@@ -13,7 +13,7 @@
     "test": "bun run test:server && bun run test:web",
     "test:server": "bun test --cwd packages/domain && bun test --cwd apps/server",
     "test:web": "cd apps/web && vp test run --passWithNoTests",
-    "e2e": "cd apps/web && playwright test",
+    "e2e": "cd apps/web && ./node_modules/.bin/playwright test",
     "build": "cd apps/web && vp build",
     "start": "bun apps/server/src/main.ts"
   },
