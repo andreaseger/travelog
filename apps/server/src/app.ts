@@ -16,7 +16,10 @@ export function createApp(deps: AppDeps) {
     await next();
   });
 
-  const api = new Hono<AppEnv>().get("/health", (c) => c.json({ ok: true }));
+  const api = new Hono<AppEnv>()
+    .get("/health", (c) => c.json({ ok: true }))
+    // Public settings the web app needs at runtime. Nothing secret here: the Maps key is a browser key.
+    .get("/config", (c) => c.json({ googleMapsApiKey: deps.config.GOOGLE_MAPS_API_KEY ?? null }));
 
   const routes = app.route("/api", api);
   return routes;
