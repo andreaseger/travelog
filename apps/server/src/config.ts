@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+const DEV_SECRET = "travelog-dev-only-secret-0f3a9c2e7b1d4a68";
+
 const Env = z.object({
   PORT: z.coerce.number().default(3000),
   /** Public URL the app is reached at, e.g. https://travelog.tailnet.ts.net. */
@@ -11,13 +13,35 @@ const Env = z.object({
   /** Folder with the SQL migrations; the bundled server in the container sets it. */
   MIGRATIONS_DIR: z.string().optional(),
   GOOGLE_MAPS_API_KEY: z.string().optional(),
+  /** e.g. smtps://user:pass@smtp.example.com:465. Without it, sign-in links are printed to the console. */
   SMTP_URL: z.string().optional(),
   MAIL_FROM: z.string().default("Travelog <travelog@localhost>"),
-  AUTH_SECRET: z.string().min(16).default("dev-secret-change-me-please"),
+  /** Signs session cookies. Required (32+ random chars, e.g. `openssl rand -base64 32`) for an https BASE_URL. */
+  AUTH_SECRET: z.string().min(32).default(DEV_SECRET),
+  /** Comma-separated emails that may sign in. Empty: anyone with a working inbox can (dev only). */
+  ALLOWED_EMAILS: z
+    .string()
+    .default("")
+    .transform((s) =>
+      s
+        .split(",")
+        .map((e) => e.trim().toLowerCase())
+        .filter(Boolean),
+    ),
+  /** Set to 1 by the end-to-end tests: enables POST /api/test/login. Never set it in production. */
+  E2E: z
+    .string()
+    .optional()
+    .transform((v) => v === "1"),
+});
+
+const Checked = Env.refine((c) => !(c.BASE_URL.startsWith("https://") && c.AUTH_SECRET === DEV_SECRET), {
+  message: "Set AUTH_SECRET: the dev default must not sign sessions on a public BASE_URL",
+  path: ["AUTH_SECRET"],
 });
 
 export type Config = z.infer<typeof Env>;
 
 export function loadConfig(env: Record<string, string | undefined> = process.env): Config {
-  return Env.parse(env);
+  return Checked.parse(env);
 }

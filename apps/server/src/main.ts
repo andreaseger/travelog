@@ -3,14 +3,16 @@ import { dirname } from "node:path";
 import { serveStatic } from "@hono/bun";
 import { openDb } from "@travelog/domain/db";
 import { createApp } from "./app.ts";
+import { createAuth, sessionPrincipal } from "./auth/auth.ts";
+import { createSendMail } from "./auth/mail.ts";
 import { loadConfig } from "./config.ts";
 
 const config = loadConfig();
 mkdirSync(dirname(config.DATABASE_PATH), { recursive: true });
 mkdirSync(config.ATTACHMENTS_DIR, { recursive: true });
 const db = openDb(config.DATABASE_PATH, config.MIGRATIONS_DIR);
-// Replaced by the real session lookup once login exists.
-const app = createApp({ db, config, resolvePrincipal: async () => null });
+const auth = createAuth({ db, config, sendMail: createSendMail(config) });
+const app = createApp({ db, config, auth, resolvePrincipal: sessionPrincipal(auth) });
 
 if (existsSync(config.WEB_DIST)) {
   app.use("/*", serveStatic({ root: config.WEB_DIST }));
