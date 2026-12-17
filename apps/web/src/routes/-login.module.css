@@ -1,0 +1,138 @@
+/* Login page. Local until the shared UI kit's Button and Field land in src/components. */
+
+.page {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: var(--space-4);
+  background: var(--ground);
+}
+
+.card {
+  width: 100%;
+  max-width: 400px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-6);
+  background: var(--panel);
+  border: var(--outline) solid var(--ink);
+  border-radius: var(--radius-l);
+}
+
+.card p {
+  margin: 0;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-h3);
+  line-height: var(--leading-h3);
+  font-weight: 800;
+}
+
+.brand img {
+  display: block;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  font-weight: 700;
+}
+
+.field input {
+  height: var(--target-min);
+  padding: 0 var(--space-3);
+  font: inherit;
+  font-size: var(--text-body);
+  font-weight: 400;
+  color: var(--ink);
+  background: var(--ground);
+  border: var(--outline) solid var(--ink);
+  border-radius: var(--radius-m);
+}
+
+.primary,
+.secondary,
+.quiet {
+  min-height: var(--target-min);
+  padding: 0 var(--space-4);
+  font: inherit;
+  font-weight: 800;
+  border-radius: var(--radius-m);
+  cursor: pointer;
+  transition: background-color var(--dur-press) var(--ease-enter);
+}
+
+.primary {
+  color: var(--on-sign-blue);
+  background: var(--sign-blue);
+  border: var(--outline) solid var(--sign-blue);
+}
+
+.primary:hover:not(:disabled) {
+  background: var(--sign-blue-hover);
+  border-color: var(--sign-blue-hover);
+}
+
+.secondary {
+  color: var(--ink);
+  background: transparent;
+  border: var(--outline) solid var(--ink);
+}
+
+.secondary:hover:not(:disabled) {
+  background: var(--ground);
+}
+
+.quiet {
+  align-self: flex-start;
+  padding: 0;
+  color: var(--sign-blue);
+  background: none;
+  border: none;
+}
+
+.quiet:hover {
+  text-decoration: underline;
+}
+
+.primary:disabled,
+.secondary:disabled {
+  cursor: progress;
+  opacity: 0.7;
+}
+
+.or {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+
+.or::before,
+.or::after {
+  content: "";
+  flex: 1;
+  border-top: var(--hairline) solid var(--line);
+}
+
+.error {
+  padding: var(--space-2) var(--space-3);
+  background: var(--conflict-tint);
+  border: var(--outline) solid var(--conflict);
+  border-radius: var(--radius-m);
+}
