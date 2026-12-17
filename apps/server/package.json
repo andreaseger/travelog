@@ -1,0 +1,20 @@
+{
+  "name": "@travelog/server",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/app.ts"
+  },
+  "scripts": {
+    "dev": "bun --watch src/main.ts",
+    "seed": "bun src/seed.ts"
+  },
+  "dependencies": {
+    "@hono/bun": "1.0.2",
+    "@hono/zod-validator": "0.9.1",
+    "@travelog/domain": "workspace:*",
+    "drizzle-orm": "1.0.0-rc.6",
+    "hono": "5.0.3",
+    "zod": "4.6.7"
+  }
+}
