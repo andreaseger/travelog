@@ -1,0 +1,207 @@
+/*
+ * Transit design tokens: see docs/design/design-language.md.
+ * Values mirror tokens.ts; change both together.
+ * Fonts load from Google Fonts: Overpass 400-900, Overpass Mono 400-700,
+ * Noto Sans JP/KR/SC 400 and 700, Material Symbols Sharp.
+ */
+
+:root {
+  color-scheme: light;
+
+  /* Colour roles (light) */
+  --ground: #ffffff;
+  --panel: #f2f4f6;
+  --ink: #0f1216;
+  --muted: #4e5662;
+  --line: #d8dde3;
+  --sign-blue: #0050aa;
+  --sign-blue-hover: #003a7d;
+  --on-sign-blue: #ffffff;
+  --sign-yellow: #ffc20e;
+  --on-sign-yellow: #0f1216;
+  --focus: #0050aa;
+  --scrim: rgb(15 18 22 / 0.4);
+
+  /* Status */
+  --booked: #00703a;
+  --on-booked: #ffffff;
+  --planned: #9a4f00;
+  --conflict: #c8102e;
+  --on-conflict: #ffffff;
+  --cancelled: #4e5662;
+  --info-tint: #e5eef8; /* syncing banner, selected row */
+  --conflict-tint: #fde4e7; /* Conflict banner */
+
+  /* Stop line colours, assigned in this order; the same in both modes */
+  --stop-1: #018823; /* Green */
+  --stop-2: #9b40ff; /* Violet */
+  --stop-3: #a96503; /* Amber */
+  --stop-4: #058196; /* Cyan */
+  --stop-5: #d000ca; /* Magenta */
+  --stop-6: #727b01; /* Olive */
+  --stop-7: #5a60ff; /* Indigo */
+  --stop-8: #cf4802; /* Vermilion */
+  --stop-9: #048474; /* Teal */
+  --stop-10: #e5016b; /* Rose */
+  --stop-11: #0178ce; /* Blue */
+  --stop-12: #eb0027; /* Red */
+  --on-stop: #ffffff;
+
+  /* Type: families. Local script is picked by lang attributes below. */
+  --font-ui: "Overpass";
+  --font-mono: "Overpass Mono";
+  --font-icons: "Material Symbols Sharp";
+
+  /* Type scale: size / line height. Desktop values; phone overrides below. */
+  --text-display: 56px;
+  --leading-display: 60px;
+  --text-h1: 32px;
+  --leading-h1: 36px;
+  --text-h2: 22px;
+  --leading-h2: 28px;
+  --text-h3: 17px;
+  --leading-h3: 24px;
+  --text-body: 15px;
+  --leading-body: 22px;
+  --text-small: 13px;
+  --leading-small: 18px;
+  --text-label: 12px;
+  --leading-label: 16px;
+  --text-mono-large: 24px;
+  --leading-mono-large: 28px;
+  --text-mono: 14px;
+  --leading-mono: 20px;
+
+  /* Spacing: 4 px base */
+  --space-0-5: 2px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+  --space-16: 64px;
+
+  /* Strokes and corners. No shadows anywhere. */
+  --hairline: 1px;
+  --outline: 2px;
+  --focus-ring: 3px;
+  --focus-offset: 2px;
+  --radius-s: 2px; /* chips, tabs, line codes */
+  --radius-m: 4px; /* buttons, inputs, markers */
+  --radius-l: 6px; /* panels, sheets */
+
+  /* Sizes */
+  --target-min: 44px;
+  --row-phone: 56px;
+  --row-desktop: 40px;
+  --pane-list: 360px;
+  --pane-detail: 360px;
+  --pane-map-min: 400px;
+
+  /* Layers */
+  --z-page: 0;
+  --z-sticky: 1;
+  --z-map-controls: 2;
+  --z-sheet: 3;
+  --z-dialog: 4;
+  --z-toast: 5;
+
+  /* Motion */
+  --dur-press: 100ms;
+  --dur-fade: 150ms;
+  --dur-panel: 200ms;
+  --dur-settle: 250ms;
+  --ease-enter: cubic-bezier(0.2, 0, 0, 1);
+  --ease-exit: cubic-bezier(0.3, 0, 1, 1);
+}
+
+/* Dark: follows the system unless the user picked a mode in settings. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --ground: #0b0d10;
+    --panel: #171b21;
+    --ink: #f2f4f7;
+    --muted: #a3acb8;
+    --line: #2a3039;
+    --sign-blue: #62a8ff;
+    --sign-blue-hover: #8cc0ff;
+    --on-sign-blue: #03101f;
+    --focus: #ffc20e;
+    --scrim: rgb(0 0 0 / 0.6);
+    --booked: #3ddc84;
+    --on-booked: #0b0d10;
+    --planned: #ffb547;
+    --conflict: #ff5c6c;
+    --on-conflict: #0b0d10;
+    --cancelled: #a3acb8;
+    --info-tint: #0e2238;
+    --conflict-tint: #3a1418;
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ground: #0b0d10;
+  --panel: #171b21;
+  --ink: #f2f4f7;
+  --muted: #a3acb8;
+  --line: #2a3039;
+  --sign-blue: #62a8ff;
+  --sign-blue-hover: #8cc0ff;
+  --on-sign-blue: #03101f;
+  --focus: #ffc20e;
+  --scrim: rgb(0 0 0 / 0.6);
+  --booked: #3ddc84;
+  --on-booked: #0b0d10;
+  --planned: #ffb547;
+  --conflict: #ff5c6c;
+  --on-conflict: #0b0d10;
+  --cancelled: #a3acb8;
+  --info-tint: #0e2238;
+  --conflict-tint: #3a1418;
+}
+
+/* Phone (< 600 px): larger body text, smaller headings. */
+@media (max-width: 599.98px) {
+  :root {
+    --text-display: 40px;
+    --leading-display: 44px;
+    --text-h1: 26px;
+    --leading-h1: 32px;
+    --text-h2: 20px;
+    --leading-h2: 26px;
+    --text-body: 16px;
+    --leading-body: 24px;
+    --text-small: 14px;
+    --leading-small: 20px;
+    --text-mono-large: 28px;
+    --leading-mono-large: 32px;
+    --text-mono: 15px;
+    --leading-mono: 20px;
+  }
+}
+
+/* Local script: Noto for the place's language, Overpass for Latin. */
+body {
+  font-family: var(--font-ui), "Noto Sans JP", "Noto Sans KR", "Noto Sans SC", sans-serif;
+}
+:lang(ja) {
+  font-family: var(--font-ui), "Noto Sans JP", sans-serif;
+}
+:lang(ko) {
+  font-family: var(--font-ui), "Noto Sans KR", sans-serif;
+}
+:lang(zh-Hans) {
+  font-family: var(--font-ui), "Noto Sans SC", sans-serif;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-fade: 80ms;
+    --dur-panel: 0ms;
+    --dur-settle: 0ms;
+  }
+}

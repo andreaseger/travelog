@@ -97,11 +97,12 @@ Rules worth spelling out:
 **Layout:** a day strip across the top (each Day of the current Stop, with Travel Days marked). Below it, the Day Plan on the left; on the right, the map with the day's route and the unscheduled Ideas of this Destination shown faded. A drawer lists the unscheduled Ideas.
 
 - **Each Day Plan starts and ends at the Stay automatically.** On a Travel Day it starts out as: check-out → (luggage note) → Segment(s) and Stopover Visits → check-in.
-- **Drag Ideas** from the drawer or the map into the plan. Reorder by dragging.
+- **Drag Ideas** from the drawer or the map into the plan. **Reorder by dragging** any row (desktop and phone), with arrival times updating live while you drag.
 - **A Hop** sits between each pair of entries and shows its mode (walk / transit / taxi) and duration. Durations come from the Google Routes API and are kept for 30 days; where Google has no route, a distance-based estimate is used; you can override by hand.
 - **Times:** each entry shows an estimated arrival time, computed from the day's start time (a Trip default of 09:00, which any Day can override; a Travel Day starts from its check-out or first Segment), the Hops and each Visit's duration. **Anchors** (a reservation at 19:00, a timed entry, a Segment's departure) are fixed. Warnings appear when an estimate misses an Anchor, falls outside opening hours, or the day runs past a set end time.
 - **Total for the day:** walking time and distance, transit time, and price.
 - **Export:** "open in Google Maps" per Visit, and the whole Trip as **KML for Google My Maps** (one layer per Day or per Destination).
+- **Move a Visit to another day:** drag it onto a day in the day strip, or use "Move to…" (on the phone: long-press). A toast offers Undo; times on both days are recalculated and Anchors stay fixed.
 - No automatic reordering. The agent can propose a Day Plan through MCP.
 
 ## 6. On the trip: phone
@@ -112,7 +113,7 @@ Rules worth spelling out:
 - The rest of the day as a list. Tap to mark a Visit **done or skipped**; drag to reorder.
 - On a Travel Day: a ticket card for the next Segment (attachment, seat, booking reference, platform note).
 - **Show driver:** a full-screen card with the destination's name and address in large local script.
-- Swipe to the next or previous day. The planning views are still reachable from a menu.
+- A day pager under the top bar (Today, Tomorrow, the next weekday, all days), plus swiping, to look ahead quickly. The planning views are still reachable from a menu.
 
 **Inbox:** the installed app appears in the phone's share menu. Sharing a link or text saves it to the Inbox with the current Destination as a hint. On the desktop or by the agent, it is later turned into an Idea.
 
