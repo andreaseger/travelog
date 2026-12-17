@@ -1,0 +1,173 @@
+import { addDays, zonedToUtc } from "./dates.ts";
+import {
+  nightsOf,
+  type RouteLeg,
+  type RouteLegOption,
+  type RouteSegment,
+  type RouteStay,
+  type RouteStop,
+  type RouteTrip,
+  selectedSegmentsByLeg,
+  sortStops,
+} from "./route.ts";
+
+export type GeneratedTodo = {
+  /** Stable across requests, so a client can track or dismiss the same item. */
+  key: string;
+  kind: "gap" | "conflict";
+  title: string;
+  link: { type: "stop" | "stay" | "leg" | "segment"; id: string };
+};
+
+/**
+ * The To-dos the route generates: gaps (no Stay, nights without a bed, no Leg, a Leg not chosen or
+ * not booked) and Conflicts (booked things that no longer match the route). They disappear as soon
+ * as the gap is fixed, because they are computed, never stored.
+ */
+export function generateTodos(input: {
+  trip: RouteTrip & { homeName: string };
+  stops: readonly RouteStop[];
+  destinationNames: ReadonlyMap<string, string>;
+  stays: readonly RouteStay[];
+  legs: readonly RouteLeg[];
+  options: readonly RouteLegOption[];
+  segments: readonly RouteSegment[];
+}): GeneratedTodo[] {
+  const stops = sortStops(input.stops);
+  const nameOf = (stopId: string | null) =>
+    stopId === null
+      ? input.trip.homeName
+      : (input.destinationNames.get(stops.find((s) => s.id === stopId)?.destinationId ?? "") ?? "?");
+  const segmentsByLeg = selectedSegmentsByLeg(input.legs, input.segments);
+  const optionById = new Map(input.options.map((o) => [o.id, o]));
+  const todos: GeneratedTodo[] = [];
+
+  // Nights spent on an overnight Segment need no bed.
+  const nightsOnBoard = new Set<string>();
+  for (const segs of segmentsByLeg.values()) {
+    for (const s of segs)
+      for (let d = s.departDate; d < s.arriveDate; d = addDays(d, 1)) nightsOnBoard.add(d);
+  }
+
+  for (const stop of stops) {
+    const name = nameOf(stop.id);
+    const stays = input.stays.filter((s) => s.stopId === stop.id && s.bookingStatus !== "cancelled");
+    const nights = nightsOf(stop);
+    if (nights.length > 0 && stays.length === 0) {
+      todos.push({
+        key: `stop-no-stay:${stop.id}`,
+        kind: "gap",
+        title: `Find a Stay in ${name}`,
+        link: stopLink(stop),
+      });
+    } else if (stays.length > 0) {
+      const uncovered = nights.filter(
+        (n) => !nightsOnBoard.has(n) && !stays.some((s) => s.checkInDate <= n && n < s.checkOutDate),
+      );
+      if (uncovered.length > 0) {
+        todos.push({
+          key: `stay-gap:${stop.id}`,
+          kind: "gap",
+          title: `No Stay for ${plural(uncovered.length, "night")} in ${name} (${uncovered.join(", ")})`,
+          link: stopLink(stop),
+        });
+      }
+    }
+    for (const stay of stays) {
+      if (stay.bookingStatus !== "booked") continue;
+      if (stay.checkInDate < stop.arriveDate || stay.checkOutDate > stop.departDate) {
+        todos.push({
+          key: `stay-dates:${stay.id}`,
+          kind: "conflict",
+          title: `${stay.name} is booked ${stay.checkInDate} to ${stay.checkOutDate}, but the Stop in ${name} is ${stop.arriveDate} to ${stop.departDate}`,
+          link: { type: "stay", id: stay.id },
+        });
+      }
+    }
+  }
+
+  // Home → first Stop, each consecutive pair, last Stop → Home.
+  if (stops.length > 0) {
+    const ids: (string | null)[] = [null, ...stops.map((s) => s.id), null];
+    for (let i = 0; i + 1 < ids.length; i++) {
+      const from = ids[i]!;
+      const to = ids[i + 1]!;
+      if (!input.legs.some((l) => l.fromStopId === from && l.toStopId === to)) {
+        todos.push({
+          key: `no-leg:${from ?? "home"}:${to ?? "home"}`,
+          kind: "gap",
+          title: `Add a Leg from ${nameOf(from)} to ${nameOf(to)}`,
+          link: { type: "stop", id: (from ?? to)! },
+        });
+      }
+    }
+  }
+
+  for (const leg of input.legs) {
+    const route = `${nameOf(leg.fromStopId)} → ${nameOf(leg.toStopId)}`;
+    const selected = leg.selectedOptionId ? optionById.get(leg.selectedOptionId) : undefined;
+    if (!selected) {
+      todos.push({
+        key: `leg-unselected:${leg.id}`,
+        kind: "gap",
+        title: `Choose how to travel ${route}`,
+        link: legLink(leg),
+      });
+      continue;
+    }
+    if (selected.bookingStatus !== "booked") {
+      todos.push({ key: `leg-unbooked:${leg.id}`, kind: "gap", title: `Book ${route}`, link: legLink(leg) });
+    }
+    const segs = segmentsByLeg.get(leg.id) ?? [];
+    const first = segs[0];
+    const fromStop = stops.find((s) => s.id === leg.fromStopId);
+    const expected = leg.fromStopId === null ? input.trip.startDate : fromStop?.departDate;
+    if (selected.bookingStatus === "booked" && first && expected && first.departDate !== expected) {
+      todos.push({
+        key: `leg-date:${leg.id}`,
+        kind: "conflict",
+        title: `${route} is booked for ${first.departDate}, but ${leg.fromStopId === null ? "the Trip starts" : `the Stop in ${nameOf(leg.fromStopId)} ends`} ${expected}`,
+        link: legLink(leg),
+      });
+    }
+    for (let i = 0; i + 1 < segs.length; i++) {
+      const a = segs[i]!;
+      const b = segs[i + 1]!;
+      if (
+        zonedToUtc(a.arriveDate, a.arriveTime, a.arriveTz) >
+        zonedToUtc(b.departDate, b.departTime, b.departTz)
+      ) {
+        todos.push({
+          key: `segment-overlap:${b.id}`,
+          kind: "conflict",
+          title: `${a.fromName} → ${a.toName} arrives after ${b.fromName} → ${b.toName} departs`,
+          link: { type: "segment", id: b.id },
+        });
+      }
+    }
+  }
+  return todos;
+}
+
+const stopLink = (stop: RouteStop) => ({ type: "stop" as const, id: stop.id });
+const legLink = (leg: RouteLeg) => ({ type: "leg" as const, id: leg.id });
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+export type RelativeDue =
+  | { days: number; before: "trip_start" }
+  | { days: number; before: "day"; day: number };
+
+/** A manual To-do's due date: the fixed one, or one counted back from the Trip start or a Day. */
+export function resolveDueDate(
+  todo: { dueDate: string | null; dueRelative: RelativeDue | null },
+  trip: { startDate: string },
+): string | null {
+  if (todo.dueRelative) {
+    const anchor =
+      todo.dueRelative.before === "trip_start"
+        ? trip.startDate
+        : addDays(trip.startDate, todo.dueRelative.day - 1);
+    return addDays(anchor, -todo.dueRelative.days);
+  }
+  return todo.dueDate;
+}

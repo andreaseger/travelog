@@ -1,0 +1,266 @@
+import type { EntryStatus, HopMode } from "../schema/trip.ts";
+import { estimateHop } from "./hops.ts";
+import type { RouteSegment } from "./route.ts";
+import { computeTimes, segmentClockMinutes, type TimedItem, type TimingWarning } from "./timing.ts";
+
+// A Day Plan is the stored entries (Visits and notes) woven around blocks derived from the route:
+// leaving or checking out of last night's Stay, the Segments of selected Leg Options departing that
+// date, and checking in to or returning to tonight's Stay. Entries remember how many blocks come
+// before them (`blocksBefore`), so a Visit can sit before check-out, at a Stopover between two
+// Segments, or after check-in.
+
+export type Place = { lat: number | null; lng: number | null; placeRef?: string | null };
+
+export type PlanStay = Place & {
+  id: string;
+  checkInDate: string;
+  checkOutDate: string;
+  checkInTime: string | null;
+  checkOutTime: string | null;
+  bookingStatus: string;
+};
+
+export type PlanSegment = RouteSegment & {
+  fromLat: number | null;
+  fromLng: number | null;
+  toLat: number | null;
+  toLng: number | null;
+};
+
+export type PlanEntry = {
+  id: string;
+  kind: "visit" | "note";
+  position: number;
+  blocksBefore: number | null;
+  anchorTime: string | null;
+  durationMin: number | null;
+  status: EntryStatus;
+  hopMode: HopMode | null;
+  hopMinutes: number | null;
+  idea: (Place & { durationMin: number }) | null;
+};
+
+export type Hop = {
+  mode: HopMode;
+  minutes: number;
+  meters: number | null;
+  source: "manual" | "google" | "estimate";
+};
+
+/** Looks up a cached route between two places; null when none is cached. */
+export type RouteLookup = (
+  from: Place,
+  to: Place,
+  mode: HopMode | null,
+) => { mode: HopMode; minutes: number; meters: number | null; source: "google" | "estimate" } | null;
+
+export type PlanBlock<S, G> =
+  | { key: "stay:start" | "stay:end"; kind: "stay"; stay: S }
+  | { key: "checkOut"; kind: "checkOut"; stay: S }
+  | { key: "checkIn"; kind: "checkIn"; stay: S }
+  | { key: string; kind: "segment"; segment: G };
+
+export type PlanItem<E, S, G> = PlanBlock<S, G> | { key: string; kind: "visit" | "note"; entry: E };
+
+export type TimedPlanItem<E, S, G> = PlanItem<E, S, G> &
+  Omit<TimedItem, "key"> & { hop: Hop | null; anchor: string | null };
+
+export type DayPlanResult<E, S, G> = {
+  start: string;
+  items: TimedPlanItem<E, S, G>[];
+  warnings: TimingWarning[];
+  totals: { walkMinutes: number; walkMeters: number; transitMinutes: number; roadMinutes: number };
+};
+
+/** Stable key for a place in the route cache: the provider's place id, else rounded coordinates. */
+export function placeKey(place: Place): string | null {
+  if (place.placeRef) return place.placeRef;
+  if (place.lat == null || place.lng == null) return null;
+  return `${place.lat.toFixed(5)},${place.lng.toFixed(5)}`;
+}
+
+/** The derived blocks of a date, in time order. */
+export function dayBlocks<S extends PlanStay, G extends PlanSegment>(
+  date: string,
+  stays: readonly S[],
+  selectedSegments: readonly G[],
+): PlanBlock<S, G>[] {
+  const active = stays.filter((s) => s.bookingStatus !== "cancelled");
+  const lastNight = active.find((s) => s.checkInDate < date && date <= s.checkOutDate);
+  const tonight = active.find((s) => s.checkInDate <= date && date < s.checkOutDate);
+  const segments = selectedSegments
+    .filter((s) => s.departDate === date)
+    .sort((a, b) => a.departTime.localeCompare(b.departTime) || a.position - b.position);
+
+  const blocks: PlanBlock<S, G>[] = [];
+  if (lastNight) {
+    blocks.push(
+      lastNight.checkOutDate === date
+        ? { key: "checkOut", kind: "checkOut", stay: lastNight }
+        : { key: "stay:start", kind: "stay", stay: lastNight },
+    );
+  }
+  for (const segment of segments) blocks.push({ key: `segment:${segment.id}`, kind: "segment", segment });
+  if (tonight) {
+    blocks.push(
+      tonight.checkInDate === date
+        ? { key: "checkIn", kind: "checkIn", stay: tonight }
+        : { key: "stay:end", kind: "stay", stay: tonight },
+    );
+  }
+  return blocks;
+}
+
+/** Orders entries around the blocks. Nothing goes before leaving the Stay or after returning to it. */
+export function daySequence<E extends PlanEntry, S, G>(
+  blocks: readonly PlanBlock<S, G>[],
+  entries: readonly E[],
+): PlanItem<E, S, G>[] {
+  const min = blocks[0]?.key === "stay:start" ? 1 : 0;
+  const max = blocks.length - (blocks.at(-1)?.key === "stay:end" ? 1 : 0);
+  const slot = (e: E) => Math.min(max, Math.max(min, e.blocksBefore ?? max));
+  const sorted = [...entries].sort((a, b) => slot(a) - slot(b) || a.position - b.position);
+  const items: PlanItem<E, S, G>[] = [];
+  let next = 0;
+  for (let i = 0; i <= blocks.length; i++) {
+    while (next < sorted.length && slot(sorted[next]!) === i) {
+      const entry = sorted[next++]!;
+      items.push({ key: entry.id, kind: entry.kind, entry });
+    }
+    if (i < blocks.length) items.push(blocks[i]!);
+  }
+  return items;
+}
+
+/**
+ * Builds a Day Plan with its Hops and estimated times. The day starts at the Day's own start time,
+ * else (on a Travel Day) at check-out or the first Segment, else at the Trip default.
+ */
+export function buildDayPlan<E extends PlanEntry, S extends PlanStay, G extends PlanSegment>(input: {
+  date: string;
+  tripDayStart: string;
+  dayStartOverride?: string | null;
+  dayEnd?: string | null;
+  stays: readonly S[];
+  selectedSegments: readonly G[];
+  entries: readonly E[];
+  lookupRoute?: RouteLookup;
+}): DayPlanResult<E, S, G> {
+  const blocks = dayBlocks(input.date, input.stays, input.selectedSegments);
+  const sequence = daySequence(blocks, input.entries);
+  const isTravelDay = blocks.some((b) => b.kind === "segment");
+
+  let lastPlace: Place | null = null;
+  const timed = sequence.map((item) => {
+    const { arrival, departure } = placesOf(item);
+    const override = "entry" in item ? item.entry : null;
+    const hop = arrival ? resolveHop(lastPlace, arrival, override, input.lookupRoute) : null;
+    if (departure) lastPlace = departure;
+    return { item, hop, anchor: anchorOf(item) };
+  });
+
+  const first = sequence[0];
+  const travelStart = !isTravelDay
+    ? null
+    : first?.kind === "checkOut"
+      ? first.stay.checkOutTime
+      : first?.kind === "segment"
+        ? first.segment.departTime
+        : null;
+  const start = input.dayStartOverride ?? travelStart ?? input.tripDayStart;
+
+  const { items: times, warnings } = computeTimes({
+    start,
+    end: input.dayEnd,
+    items: timed.map(({ item, hop, anchor }) => ({
+      key: item.key,
+      hopMinutes: hop?.minutes ?? 0,
+      durationMinutes: durationOf(item),
+      anchor,
+      deadline: item.kind === "checkOut" ? item.stay.checkOutTime : null,
+    })),
+  });
+
+  const totals = { walkMinutes: 0, walkMeters: 0, transitMinutes: 0, roadMinutes: 0 };
+  for (const { hop } of timed) {
+    if (!hop) continue;
+    if (hop.mode === "walk") {
+      totals.walkMinutes += hop.minutes;
+      totals.walkMeters += hop.meters ?? 0;
+    } else if (hop.mode === "transit") totals.transitMinutes += hop.minutes;
+    else totals.roadMinutes += hop.minutes;
+  }
+
+  return {
+    start,
+    items: timed.map(({ item, hop, anchor }, i) => {
+      const { key: _key, ...time } = times[i]!;
+      return { ...item, ...time, hop, anchor };
+    }),
+    warnings,
+    totals,
+  };
+}
+
+function isLocated(place: Place | null | undefined): place is Place & { lat: number; lng: number } {
+  return place?.lat != null && place.lng != null;
+}
+
+/** Where you arrive for an item and where you leave it from; skipped Visits and notes have neither. */
+function placesOf<E extends PlanEntry, S extends PlanStay, G extends PlanSegment>(
+  item: PlanItem<E, S, G>,
+): { arrival: Place | null; departure: Place | null } {
+  switch (item.kind) {
+    case "stay":
+    case "checkOut":
+    case "checkIn":
+      return { arrival: item.stay, departure: item.stay };
+    case "segment":
+      return {
+        arrival: { lat: item.segment.fromLat, lng: item.segment.fromLng },
+        departure: { lat: item.segment.toLat, lng: item.segment.toLng },
+      };
+    case "visit":
+    case "note": {
+      const idea = item.entry.status === "skipped" ? null : item.entry.idea;
+      return { arrival: idea, departure: idea };
+    }
+  }
+}
+
+function anchorOf<E extends PlanEntry, S, G extends PlanSegment>(item: PlanItem<E, S, G>): string | null {
+  if (item.kind === "segment") return item.segment.departTime;
+  if (item.kind === "visit" || item.kind === "note") {
+    return item.entry.status === "skipped" ? null : item.entry.anchorTime;
+  }
+  return null;
+}
+
+function durationOf<E extends PlanEntry, S, G extends PlanSegment>(item: PlanItem<E, S, G>): number {
+  if (item.kind === "segment") return segmentClockMinutes(item.segment);
+  if (item.kind === "visit") {
+    if (item.entry.status === "skipped") return 0;
+    return item.entry.durationMin ?? item.entry.idea?.durationMin ?? 0;
+  }
+  if (item.kind === "note") return item.entry.durationMin ?? 0;
+  return 0;
+}
+
+/** A manual override wins, then a cached route, then the distance estimate. */
+function resolveHop(
+  from: Place | null,
+  to: Place,
+  override: { hopMode: HopMode | null; hopMinutes: number | null } | null,
+  lookupRoute: RouteLookup | undefined,
+): Hop | null {
+  const located = isLocated(from) && isLocated(to);
+  if (override?.hopMinutes != null) {
+    const mode = override.hopMode ?? (located ? estimateHop(from, to).mode : "transit");
+    return { mode, minutes: override.hopMinutes, meters: null, source: "manual" };
+  }
+  if (!located) return null;
+  const mode = override?.hopMode ?? null;
+  const cached = lookupRoute?.(from, to, mode);
+  if (cached) return cached;
+  return { ...estimateHop(from, to, mode ?? undefined), source: "estimate" };
+}

@@ -1,0 +1,161 @@
+import { describe, expect, test } from "bun:test";
+import { generateTodos, resolveDueDate } from "../../src/rules/todos.ts";
+import { leg, option, segment, stay, stop } from "./fixtures.ts";
+
+const trip = { startDate: "2027-04-01", endDate: "2027-04-10", homeName: "Vienna" };
+const destinationNames = new Map([
+  ["d-seoul", "Seoul"],
+  ["d-busan", "Busan"],
+  ["d-osaka", "Osaka"],
+]);
+const stops = [
+  stop("seoul", 0, "2027-04-01", "2027-04-05"),
+  stop("busan", 1, "2027-04-05", "2027-04-07"),
+  stop("osaka", 2, "2027-04-08", "2027-04-10"),
+];
+
+/** A fully planned route: every Stop has a Stay, every Leg is booked. */
+function complete() {
+  return {
+    trip,
+    stops,
+    destinationNames,
+    stays: [
+      stay("s1", "seoul", "2027-04-01", "2027-04-05", "booked"),
+      stay("s2", "busan", "2027-04-05", "2027-04-07", "booked"),
+      stay("s3", "osaka", "2027-04-08", "2027-04-10", "booked"),
+    ],
+    legs: [
+      leg("in", null, "seoul"),
+      leg("ktx", "seoul", "busan"),
+      leg("ferry", "busan", "osaka"),
+      leg("out", "osaka", null),
+    ],
+    options: [
+      option("in", "booked"),
+      option("ktx", "booked"),
+      option("ferry", "booked"),
+      option("out", "booked"),
+    ],
+    segments: [
+      segment("vie-icn", "in-o", ["2027-04-01", "08:00", "Europe/Vienna"], ["2027-04-01", "23:30"]),
+      segment("ktx", "ktx-o", ["2027-04-05", "10:00"], ["2027-04-05", "12:40"]),
+      // Overnight ferry: the night of Apr 7 is spent on board.
+      segment("ferry", "ferry-o", ["2027-04-07", "15:00"], ["2027-04-08", "10:00", "Asia/Tokyo"]),
+      segment(
+        "kix-vie",
+        "out-o",
+        ["2027-04-10", "11:00", "Asia/Tokyo"],
+        ["2027-04-10", "17:00", "Europe/Vienna"],
+      ),
+    ],
+  };
+}
+
+const keys = (input: Parameters<typeof generateTodos>[0]) => generateTodos(input).map((t) => t.key);
+
+describe("generateTodos", () => {
+  test("a fully planned and booked route has nothing to do, and a night on board needs no bed", () => {
+    expect(generateTodos(complete())).toEqual([]);
+  });
+
+  test("a Stop without a Stay, and Stays that leave nights uncovered", () => {
+    const input = complete();
+    input.stays = [stay("s1", "seoul", "2027-04-01", "2027-04-03", "booked"), input.stays[2]!];
+    const todos = generateTodos(input);
+    expect(todos.map((t) => t.key)).toEqual(["stay-gap:seoul", "stop-no-stay:busan"]);
+    expect(todos[0]!.title).toBe("No Stay for 2 nights in Seoul (2027-04-03, 2027-04-04)");
+    expect(todos[1]).toMatchObject({
+      kind: "gap",
+      title: "Find a Stay in Busan",
+      link: { type: "stop", id: "busan" },
+    });
+  });
+
+  test("a cancelled Stay counts as no Stay", () => {
+    const input = complete();
+    input.stays[1] = stay("s2", "busan", "2027-04-05", "2027-04-07", "cancelled");
+    expect(keys(input)).toEqual(["stop-no-stay:busan"]);
+  });
+
+  test("missing Legs between consecutive Stops and to and from Home", () => {
+    const input = complete();
+    input.legs = [input.legs[1]!, input.legs[2]!];
+    const todos = generateTodos(input);
+    expect(todos.map((t) => t.title)).toEqual([
+      "Add a Leg from Vienna to Seoul",
+      "Add a Leg from Osaka to Vienna",
+    ]);
+    expect(todos.map((t) => t.key)).toEqual(["no-leg:home:seoul", "no-leg:osaka:home"]);
+  });
+
+  test("a Leg with no selected Leg Option, or a selected one not booked", () => {
+    const input = complete();
+    input.legs[1] = leg("ktx", "seoul", "busan", null);
+    input.options[2] = option("ferry", "planned");
+    expect(keys(input)).toEqual(["leg-unselected:ktx", "leg-unbooked:ferry"]);
+  });
+
+  test("a booked Stay with nights outside its Stop is a Conflict", () => {
+    const input = complete();
+    input.stops = [stop("seoul", 0, "2027-04-01", "2027-04-04"), ...stops.slice(1)];
+    const todos = generateTodos(input);
+    expect(todos.find((t) => t.key === "stay-dates:s1")).toMatchObject({
+      kind: "conflict",
+      link: { type: "stay", id: "s1" },
+    });
+  });
+
+  test("a booked Leg departing on a date other than its Stop's departure is a Conflict", () => {
+    const input = complete();
+    input.stops = [
+      stop("seoul", 0, "2027-04-01", "2027-04-06"),
+      stop("busan", 1, "2027-04-06", "2027-04-07"),
+      stops[2]!,
+    ];
+    expect(keys(input)).toContain("leg-date:ktx");
+    // The same date change on a Leg not yet booked is no Conflict.
+    input.options[1] = option("ktx", "planned");
+    expect(keys(input)).not.toContain("leg-date:ktx");
+  });
+
+  test("a Segment arriving after the next one departs is a Conflict, comparing across time zones", () => {
+    const input = complete();
+    // Lands at KIX 10:00 Tokyo time; the train leaves 09:30 Seoul time, which is also 09:30 in Tokyo.
+    input.segments.push(
+      segment(
+        "haruka",
+        "ferry-o",
+        ["2027-04-08", "09:30", "Asia/Seoul"],
+        ["2027-04-08", "11:00", "Asia/Tokyo"],
+        1,
+      ),
+    );
+    expect(keys(input)).toEqual(["segment-overlap:haruka"]);
+    // Vienna (UTC+2 in April) 03:30 is 10:30 in Tokyo, after the ferry arrives.
+    input.segments[4] = segment(
+      "haruka",
+      "ferry-o",
+      ["2027-04-08", "03:30", "Europe/Vienna"],
+      ["2027-04-08", "11:00", "Asia/Tokyo"],
+      1,
+    );
+    expect(keys(input)).toEqual([]);
+  });
+});
+
+describe("resolveDueDate", () => {
+  const trip = { startDate: "2027-04-01" };
+  test("a fixed date stays fixed", () => {
+    expect(resolveDueDate({ dueDate: "2027-02-01", dueRelative: null }, trip)).toBe("2027-02-01");
+  });
+  test("counts back from the Trip start or from a Day, across months", () => {
+    expect(resolveDueDate({ dueDate: null, dueRelative: { days: 14, before: "trip_start" } }, trip)).toBe(
+      "2027-03-18",
+    );
+    // Day 34 is May 4; 60 days before is March 5.
+    expect(resolveDueDate({ dueDate: null, dueRelative: { days: 60, before: "day", day: 34 } }, trip)).toBe(
+      "2027-03-05",
+    );
+  });
+});
