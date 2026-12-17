@@ -3,19 +3,26 @@ import { dirname } from "node:path";
 import { serveStatic } from "@hono/bun";
 import { openDb } from "@travelog/domain/db";
 import { createApp } from "./app.ts";
+import { createAuth, sessionPrincipal } from "./auth/auth.ts";
+import { createSendMail } from "./auth/mail.ts";
 import { loadConfig } from "./config.ts";
 
 const config = loadConfig();
 mkdirSync(dirname(config.DATABASE_PATH), { recursive: true });
 mkdirSync(config.ATTACHMENTS_DIR, { recursive: true });
 const db = openDb(config.DATABASE_PATH, config.MIGRATIONS_DIR);
-// Replaced by the real session lookup once login exists.
-const app = createApp({ db, config, resolvePrincipal: async () => null });
+const auth = createAuth({ db, config, sendMail: createSendMail(config) });
+const app = createApp({ db, config, auth, resolvePrincipal: sessionPrincipal(auth) });
 
 if (existsSync(config.WEB_DIST)) {
   app.use("/*", serveStatic({ root: config.WEB_DIST }));
   // Single-page app: unknown paths get index.html so the client router takes over.
-  app.get("*", serveStatic({ path: `${config.WEB_DIST}/index.html` }));
+  // (`path` is joined onto `root`.) Unknown /api paths stay 404s.
+  const index = serveStatic({ root: config.WEB_DIST, path: "index.html" });
+  app.get("*", async (c, next) => {
+    if (c.req.path.startsWith("/api/")) return c.notFound();
+    return (await index(c, next)) ?? c.notFound();
+  });
 }
 
 const server = Bun.serve({ port: config.PORT, fetch: app.fetch });

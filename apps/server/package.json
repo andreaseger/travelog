@@ -10,11 +10,17 @@
     "seed": "bun src/seed.ts"
   },
   "dependencies": {
+    "@better-auth/passkey": "1.7.30",
     "@hono/bun": "1.0.2",
     "@hono/zod-validator": "0.9.1",
     "@travelog/domain": "workspace:*",
+    "better-auth": "1.7.30",
     "drizzle-orm": "1.0.0-rc.6",
     "hono": "5.0.3",
+    "nodemailer": "10.6.7",
     "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/nodemailer": "8.0.2"
   }
 }

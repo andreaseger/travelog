@@ -1,0 +1,129 @@
+import { expect, test } from "bun:test";
+import { sessionPrincipal } from "../src/auth/auth.ts";
+import { loadConfig } from "../src/config.ts";
+import { makeApp } from "./helpers.ts";
+
+const ORIGIN = "http://localhost:3000";
+
+/** The `name=value` pairs of a response's Set-Cookie headers, ready for a Cookie header. */
+function cookiesOf(res: Response) {
+  return res.headers
+    .getSetCookie()
+    .map((c) => c.split(";")[0])
+    .join("; ");
+}
+
+function requestLink(app: ReturnType<typeof makeApp>["app"], email: string) {
+  return app.request("/api/auth/sign-in/magic-link", {
+    method: "POST",
+    headers: { "content-type": "application/json", origin: ORIGIN },
+    body: JSON.stringify({ email, callbackURL: "/" }),
+  });
+}
+
+test("a magic link signs in: mail, open the link, session cookie, /api/me", async () => {
+  const { app, outbox } = makeApp();
+  const sent = await requestLink(app, "ana@example.com");
+  expect(sent.status).toBe(200);
+  expect(outbox).toHaveLength(1);
+  expect(outbox[0]!.to).toBe("ana@example.com");
+  const link = outbox[0]!.text.match(/https?:\/\/\S+/)![0];
+  expect(link.startsWith(`${ORIGIN}/api/auth/magic-link/verify?token=`)).toBe(true);
+
+  const opened = await app.request(link.replace(ORIGIN, ""));
+  expect(opened.status).toBe(302);
+  expect(opened.headers.get("location")).toBe(`${ORIGIN}/`);
+  const cookie = cookiesOf(opened);
+  expect(cookie).toContain("better-auth.session_token=");
+
+  const me = await app.request("/api/me", { headers: { cookie } });
+  expect(me.status).toBe(200);
+  expect(await me.json()).toMatchObject({ kind: "user", name: "ana", email: "ana@example.com" });
+
+  // A link works once.
+  const again = await app.request(link.replace(ORIGIN, ""));
+  expect(again.headers.get("location")).toContain("error=INVALID_TOKEN");
+});
+
+test("/api/me is 401 without a session", async () => {
+  const { app } = makeApp();
+  const res = await app.request("/api/me");
+  expect(res.status).toBe(401);
+});
+
+test("the session principal is null without a cookie or with a bad one", async () => {
+  const { auth } = makeApp();
+  const resolve = sessionPrincipal(auth);
+  expect(await resolve(new Request(`${ORIGIN}/api/me`))).toBeNull();
+  const forged = new Request(`${ORIGIN}/api/me`, { headers: { cookie: "better-auth.session_token=nope.x" } });
+  expect(await resolve(forged)).toBeNull();
+});
+
+test("ALLOWED_EMAILS: listed addresses get a link, others are refused and get no mail", async () => {
+  const { app, outbox } = makeApp({ ALLOWED_EMAILS: "ana@example.com, Ben@Example.com" });
+  expect((await requestLink(app, "ben@example.com")).status).toBe(200);
+  const refused = await requestLink(app, "eve@example.com");
+  expect(refused.status).toBe(403);
+  expect(await refused.json()).toMatchObject({ code: "EMAIL_NOT_ALLOWED" });
+  expect(outbox.map((m) => m.to)).toEqual(["ben@example.com"]);
+});
+
+test("ALLOWED_EMAILS also blocks creating other users (test login included)", async () => {
+  const { app } = makeApp({ ALLOWED_EMAILS: "ana@example.com", E2E: "1" });
+  const res = await app.request("/api/test/login", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ email: "eve@example.com" }),
+  });
+  expect(res.status).toBe(403);
+});
+
+test("POST /api/test/login signs in when E2E=1, reusing the user on the next login", async () => {
+  const { app } = makeApp({ E2E: "1" });
+  const login = (name?: string) =>
+    app.request("/api/test/login", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email: "ana@example.com", name }),
+    });
+  const first = await login("Ana");
+  expect(first.status).toBe(200);
+  const me = await app.request("/api/me", { headers: { cookie: cookiesOf(first) } });
+  expect(await me.json()).toMatchObject({ name: "Ana", email: "ana@example.com" });
+  const second = await login();
+  expect((await second.json()).id).toBe((await first.clone().json()).id);
+});
+
+test("the test login does not exist without E2E=1", async () => {
+  const { app } = makeApp();
+  for (const path of ["/api/test/login", "/api/auth/e2e/login"]) {
+    const res = await app.request(path, {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: ORIGIN },
+      body: JSON.stringify({ email: "ana@example.com" }),
+    });
+    expect(res.status).toBe(404);
+  }
+});
+
+test("behind a TLS proxy (https BASE_URL) the session cookie is Secure and still works over plain http", async () => {
+  const { app } = makeApp({
+    BASE_URL: "https://travelog.example.com",
+    AUTH_SECRET: "a-real-secret-for-this-test-0123456789",
+    E2E: "1",
+  });
+  const login = await app.request("http://travelog:3000/api/test/login", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ email: "ana@example.com" }),
+  });
+  const setCookie = login.headers.getSetCookie().join("\n");
+  expect(setCookie).toContain("__Secure-better-auth.session_token=");
+  expect(setCookie).toContain("Secure");
+  const me = await app.request("http://travelog:3000/api/me", { headers: { cookie: cookiesOf(login) } });
+  expect(me.status).toBe(200);
+});
+
+test("an https BASE_URL refuses to start with the dev AUTH_SECRET", () => {
+  expect(() => loadConfig({ BASE_URL: "https://travelog.example.com" })).toThrow(/AUTH_SECRET/);
+});
