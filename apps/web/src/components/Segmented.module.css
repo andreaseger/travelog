@@ -1,0 +1,34 @@
+.group {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  display: inline-flex;
+  flex-shrink: 0;
+  border: var(--outline) solid var(--ink);
+  border-radius: var(--radius-m);
+  overflow: hidden;
+}
+.option {
+  min-height: 40px;
+  padding: 0 14px;
+  border: 0;
+  background: var(--ground);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.option + .option {
+  border-left: var(--outline) solid var(--ink);
+}
+.option:hover {
+  background: var(--panel);
+}
+.option[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--ground);
+}
+.option:focus-visible {
+  outline-offset: -5px;
+}

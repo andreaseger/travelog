@@ -8,10 +8,14 @@
     "preview": "vp preview"
   },
   "dependencies": {
+    "@dnd-kit/dom": "0.5.4",
+    "@dnd-kit/helpers": "0.5.4",
+    "@dnd-kit/react": "0.5.4",
     "@tanstack/react-query": "5.108.8",
     "@tanstack/react-router": "1.171.0",
     "@travelog/domain": "workspace:*",
     "@travelog/server": "workspace:*",
+    "@vis.gl/react-google-maps": "1.10.2",
     "hono": "5.0.3",
     "react": "19.3.1",
     "react-dom": "19.3.1",

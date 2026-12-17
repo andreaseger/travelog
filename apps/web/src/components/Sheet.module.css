@@ -1,0 +1,157 @@
+/* Modal: the dialog fills the screen; the panel inside is the visible sheet. */
+.dialog {
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  overflow: hidden;
+}
+.dialog::backdrop {
+  background: var(--scrim);
+}
+.dialogBottom .panel {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+}
+.dialogSide .panel {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+}
+
+/* Non-modal: sits at the bottom of its positioned container, e.g. over the phone map. */
+.inline {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-sheet);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  pointer-events: none;
+}
+.inlineSide {
+  flex-direction: row;
+  justify-content: flex-end;
+}
+.inline .panel {
+  pointer-events: auto;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  background: var(--ground);
+  border: var(--outline) solid var(--ink);
+}
+.bottom {
+  width: 100%;
+  border-bottom: 0;
+  border-radius: var(--radius-l) var(--radius-l) 0 0;
+  padding-bottom: env(safe-area-inset-bottom);
+  transition: height var(--dur-panel) var(--ease-enter);
+  animation: rise var(--dur-panel) var(--ease-enter);
+}
+.peek {
+  height: 112px;
+}
+.half {
+  height: 50%;
+}
+.full {
+  height: calc(100% - var(--space-12));
+}
+.side {
+  width: min(400px, 100%);
+  height: 100%;
+  border-top: 0;
+  border-right: 0;
+  border-bottom: 0;
+  animation: slide var(--dur-panel) var(--ease-enter);
+}
+
+.grabber {
+  position: relative;
+  flex-shrink: 0;
+  align-self: center;
+  width: 100%;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: grab;
+  touch-action: none;
+}
+.grabber::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 8px;
+  width: 40px;
+  height: 4px;
+  translate: -50% 0;
+  border-radius: var(--radius-s);
+  background: var(--muted);
+}
+/* 20 px to look at, 44 px to hit. */
+.grabber::after {
+  content: "";
+  position: absolute;
+  inset: -12px 0;
+}
+.grabber:focus-visible {
+  outline-offset: -3px;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 56px;
+  padding: var(--space-1) var(--space-4) var(--space-2);
+  border-bottom: var(--hairline) solid var(--line);
+}
+.side .header {
+  padding-top: var(--space-3);
+}
+.title {
+  flex: 1;
+  margin: 0;
+  font-size: var(--text-h2);
+  line-height: var(--leading-h2);
+  font-weight: 800;
+}
+.content {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--space-2) var(--space-4) var(--space-4);
+  overscroll-behavior: contain;
+}
+
+@keyframes rise {
+  from {
+    translate: 0 40px;
+    opacity: 0;
+  }
+}
+@keyframes slide {
+  from {
+    translate: 40px 0;
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bottom,
+  .side {
+    animation: none;
+    transition: none;
+  }
+}

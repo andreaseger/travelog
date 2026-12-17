@@ -1,0 +1,183 @@
+/* Rows are 40 px on the desktop and 56 px on the phone; the whole row is the target. */
+.row {
+  --row-time: 56px;
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--row-desktop);
+  padding: var(--space-2) 0;
+  border-bottom: var(--hairline) solid var(--line);
+}
+@media (max-width: 599.98px) {
+  .row {
+    min-height: var(--row-phone);
+  }
+}
+.selected::before {
+  content: "";
+  position: absolute;
+  inset: 0 calc(-1 * var(--space-3));
+  z-index: -1;
+  background: var(--info-tint);
+}
+.row:has(.rowButton:hover)::before {
+  content: "";
+  position: absolute;
+  inset: 0 calc(-1 * var(--space-3));
+  z-index: -1;
+  background: var(--panel);
+}
+.selected:has(.rowButton:hover)::before {
+  background: var(--info-tint);
+}
+
+.leading {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  width: var(--row-time);
+}
+.time,
+.timeNow {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--text-mono);
+  line-height: var(--leading-mono);
+  font-weight: 600;
+}
+.timeNow {
+  padding: 1px 3px 0;
+  margin-left: -3px;
+  border-radius: var(--radius-s);
+  background: var(--sign-yellow);
+  color: var(--on-sign-yellow);
+  font-weight: 700;
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+.title {
+  font-size: var(--text-h3);
+  line-height: var(--leading-h3);
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rowButton {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  font-size: var(--text-h3);
+  line-height: var(--leading-h3);
+  text-align: left;
+  cursor: pointer;
+}
+/* The title button covers the whole row; trailing buttons sit above it. */
+.rowButton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.rowButton:focus-visible {
+  outline: none;
+}
+.rowButton:focus-visible::after {
+  outline: var(--focus-ring) solid var(--focus);
+  outline-offset: var(--focus-offset);
+}
+.meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  color: var(--muted);
+}
+.local {
+  font-weight: 400;
+}
+.anchor {
+  margin-left: var(--space-1);
+  vertical-align: -2px;
+}
+.mutedRow .title,
+.mutedRow .time {
+  color: var(--muted);
+}
+.struck {
+  text-decoration: line-through;
+  text-decoration-thickness: 2px;
+}
+.warning {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--conflict);
+  font-weight: 700;
+}
+.waiting {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--ink);
+  font-weight: 700;
+  white-space: pre;
+}
+
+.trailing,
+.handle {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-shrink: 0;
+}
+.handle {
+  margin-right: calc(-1 * var(--space-2));
+}
+
+.tick {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--target-min);
+  height: var(--target-min);
+  padding: 0;
+  border: var(--outline) solid var(--ink);
+  border-radius: var(--radius-m);
+  background: var(--ground);
+  color: var(--ink);
+  cursor: pointer;
+}
+.tick:hover {
+  background: var(--panel);
+}
+.tick[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--ground);
+}
+
+.hop {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 32px;
+  padding-left: calc(56px + var(--space-3) + 6px);
+  color: var(--muted);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  border-bottom: var(--hairline) solid var(--line);
+}
+.hopText {
+  flex: 1;
+}
