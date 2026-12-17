@@ -1,0 +1,45 @@
+# Travelog: working in this repo
+
+Self-hosted planner for long multi-city trips. Read first: `GLOSSARY.md` (domain words, use them exactly), `docs/spec/product-spec.md`, `docs/adr/`, `docs/design/design-language.md`.
+
+## Tools
+
+mise pins Bun and Node (`mise.toml`); run `mise install` once. Use `mise exec -- <cmd>` if a tool is not on PATH. Use `podman`, never `docker`.
+
+| Task                                                                         | Command                                                                                                                                       |
+| ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| Install                                                                      | `bun install`                                                                                                                                 |
+| Dev (server :3000 + web :5173 with /api proxy)                               | `bun run dev`                                                                                                                                 |
+| Format, lint, type check                                                     | `bun run check` (`bun run fix` to autofix)                                                                                                    |
+| Server and domain tests                                                      | `bun run test:server` (single file: `bun test apps/server/test/x.test.ts`)                                                                    |
+| Web unit tests                                                               | `bun run test:web`                                                                                                                            |
+| End-to-end (builds web, real server on a fresh DB, Chromium desktop + phone) | `bun run e2e`                                                                                                                                 |
+| Screenshots for a visual check                                               | `bun apps/web/scripts/shot.ts /path [/path…]` → `.data/shots/*.png` (`BASE_URL=http://localhost:3100` for the e2e server, `DARK=1`, `FULL=1`) |
+| Container                                                                    | `podman build -t travelog -f Containerfile .`                                                                                                 |
+| New migration after a schema change                                          | `cd packages/domain && bunx drizzle-kit generate --name <what>`                                                                               |
+
+## Layout
+
+```
+packages/domain   Drizzle schema (src/schema), relations, openDb(), pure domain rules shared by server and web
+apps/server       Hono app. createApp({ db, config }) in src/app.ts; main.ts wires Bun.serve
+apps/web          React SPA: TanStack Router (file routes in src/routes), TanStack Query, design tokens in src/design
+```
+
+- The web app calls the API through the typed Hono client (`src/lib/api.ts`, `hc<AppType>`). Keep route definitions chained so `AppType` stays inferable.
+- Dates are `YYYY-MM-DD`, times `HH:MM` local plus an IANA zone, money integer minor units plus currency.
+- Ids are text and may be created by the client (`crypto.randomUUID()`).
+- Style only with the CSS variables from `apps/web/src/design/tokens.css`; follow `docs/design/design-language.md` (flat, square, 2 px ink outlines, no shadows, sign yellow only for Now/Next up).
+
+## Tests
+
+Tests exist to prove the app works, not to raise a number.
+
+- **Integration first.** Server tests call `createApp()` on an in-memory SQLite (`test/helpers.ts`) through `app.request()`: real routes, real SQL, no mocks of our own code. One test per behaviour a user or agent relies on.
+- **Unit tests only for real logic** with edge cases: date/day derivation, Day Plan timing, To-do and Conflict rules, merge rules. No tests of getters, trivial mapping or framework behaviour.
+- **E2E for the key journeys** on desktop and phone viewports; keep them few and fast.
+- Every test must run in milliseconds to a few seconds; no sleeps, no network (fake Google with an injected provider).
+
+## Commits
+
+Small, self-contained commits with a clear message; `bun run check` and the relevant tests pass before each commit.
