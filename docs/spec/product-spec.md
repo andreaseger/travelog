@@ -1,0 +1,195 @@
+# Travelog: product spec
+
+Status: draft v1, 2026-12-17. The tech stack is not decided yet.
+Vocabulary: [`/GLOSSARY.md`](../../GLOSSARY.md). Why each choice was made: [`decisions-log.md`](decisions-log.md) and [`docs/adr/`](../adr/). Research: [`docs/research/`](../research/).
+
+## 1. What it is
+
+A self-hosted planner for **long, multi-city trips**, built for one traveller (plus one or two Co-editors). You plan at three zoom levels and use it from your phone during the trip:
+
+1. **Route:** the Stops in order, the Legs between them, how many nights in each, and where you sleep.
+2. **Destination:** an idea board of things to do in each city, pinned on a map.
+3. **Day:** each Day Plan, from the Stay and back, with travel times between Visits, handed off to Google Maps.
+
+On the trip, the phone opens on **Today**, works offline for reading, and saves new finds to the **Inbox** in one tap from the phone's share menu.
+
+### Problems it solves (from the Wanderlog teardown)
+
+- Wanderlog loads a whole 51-night trip at once: about 3 MB of data, and 20–25 seconds before the page settles. → Load one Stop at a time, and keep a small offline copy.
+- There is no city level: cities appear only as day headings, and idea lists had to be split per country by hand. → Destination and Stop are real entities.
+- Trains exist only as free-text notes. → Every kind of Leg is structured, made of Segments.
+- On the phone there is no "where am I today" and no easy hand-off to navigation. → A Today screen, plus "open in Google Maps" on every Visit.
+- Copying places into Google Maps lists by hand was tedious. → KML export to Google My Maps, plus a Google Maps link on every place.
+
+### Who it's for
+
+- **Owner:** you. Plans on a desktop or tablet and travels with a phone.
+- **Co-editor:** a travel partner who can edit. No live cursors; edits merge so nothing gets lost.
+- **Share link viewer:** family and friends, read-only, with private details hidden.
+- **Agent:** Claude or another AI agent working through MCP. It reads the trip, enters bookings from confirmation emails, and proposes Leg Options and Day Plans.
+
+## 2. Domain model (summary)
+
+```
+Trip ── starts/ends at Home
+ ├─ Destination (city/area; holds idea board + notes)            ← ADR 0001
+ │   └─ Idea (location? · category · priority · duration · opening hours · notes · links)
+ ├─ Stop (Destination, arrive date, depart date)     ← ordered; Seoul can appear twice
+ │   └─ Stay (0..n; check-in/out time, address, booking status, price, attachments)
+ ├─ Leg (from Stop → to Stop)
+ │   └─ Leg Option (1..n, one selected; booking status, price)
+ │       └─ Segment (1..n: flight | train | bus | ferry; carrier, number, from/to hub, local times+tz, seat, ref, ticket)
+ │           └─ Stopover between Segments → a Destination (like a Day Trip)
+ ├─ Day (calendar date, derived) ── Day Plan
+ │   └─ entries: Visit (→ Idea) | Segment block | check-in/out block | note
+ │        with Hops between them (mode, duration, source: Google or estimate or manual)
+ │        Anchors = entries with a fixed time
+ ├─ To-do (generated from gaps/Conflicts, or manual; due date may be relative)
+ ├─ Inbox item (link/note waiting to become an Idea)
+ └─ Notes (Trip-level markdown)
+```
+
+Rules worth spelling out:
+
+- **Days are derived** from the Trip's dates, so they never drift. A Day knows its Stop or Stops from the arrival and departure dates. A **Travel Day** is a Day on which a selected Leg Option has a Segment.
+- **An Idea can be scheduled more than once.** It stays on its board with "Day 5" badges. Removing a Visit never deletes the Idea.
+- **Day Trips and Stopovers** are Destinations that have no Stop. Their boards can be planned from any Day of the Stop they belong to (a Day Trip) or from their Travel Day (a Stopover).
+- **Times:** every time is stored as local time plus an IANA time zone, taken from the place's coordinates. Segments show both ends ("dep 19:25 VIE · arr 14:15+1 ICN").
+- **Booking Status:** idea → planned → booked (→ cancelled), on Leg Options and Stays.
+- **Costs:** a price and currency on Stays, Leg Options and Visits. The Trip total is in EUR, converted at the exchange rate for that date.
+
+## 3. Level 1: Route
+
+**Purpose:** decide where to go, how long to stay, and how to get between places, and see at a glance what is still missing.
+
+**Layout:** a timeline of Stops on the left, a route map on the right (Stops as numbered pins, Legs as lines, Day Trips and Stopovers as small pins).
+
+**Timeline:**
+- Each Stop is a row whose height is proportional to its nights, showing the Destination name, dates, night count and the Stay chip with its Booking Status (dashed until booked).
+- Each Leg sits between rows: the selected Leg Option's Segments as icons plus times, and "+2 options" when alternatives exist.
+- Home is at both ends.
+- Drag a Stop's bottom edge to add or remove nights, or use the − and + buttons. When releasing, choose **shift later Stops** or **shorten the next Stop**. Booked Legs and Stays never move. Any that no longer fit become **Conflicts** (shown in red, each with a generated To-do).
+- Reorder Stops by dragging. Insert a Stop between two others.
+- Problems are shown in the timeline itself: a night without a bed, two Stops with no Leg between them, a Stay that doesn't cover its Stop's nights, a Segment arriving after the next one departs.
+
+**Leg detail panel:** the Leg Options side by side, with duration, price, Segments and Booking Status, and a "select" button. Add an option by hand, or let the agent fill them in (see §9).
+
+**Side panel:** To-dos due soon, the trip total, and the Trip notes.
+
+## 4. Level 2: Destination idea board
+
+**Purpose:** collect what you might do in a city, long before choosing days.
+
+**Layout:** the board on the left, a Google map on the right with every Idea pin, the Stay(s) and the transit hubs.
+
+- **Adding Ideas:** search Google Places; paste a Google Maps link; drop a pin on the map; or turn an Inbox item into an Idea.
+- **Idea card:** name (your own wording, or Google's shown live), category, priority (must / nice / maybe), estimated duration, opening hours (live from Google), your notes and links, Visit badges ("Day 5"), and "open in Google Maps".
+- **Filters:** category, priority, unscheduled only, non-place Ideas ("try sannakji").
+- **Map:** pins coloured by category, clustered by area to help group a day by neighbourhood. Hovering a card highlights its pin, and the reverse.
+- **Day Trips and Stopovers** have boards of their own, reached from the base Stop's board ("Also from Osaka: Nara · Uji").
+- **Destination notes:** a Markdown page per Destination (transit card, tipping, local tips).
+- **To-dos** linked to this Destination or its Ideas ("book teamLab: opens 60 days before").
+
+## 5. Level 3: Day Plans
+
+**Purpose:** turn Ideas into a realistic order for each day.
+
+**Layout:** a day strip across the top (each Day of the current Stop, with Travel Days marked). Below it, the Day Plan on the left; on the right, the map with the day's route and the unscheduled Ideas of this Destination shown faded. A drawer lists the unscheduled Ideas.
+
+- **Each Day Plan starts and ends at the Stay automatically.** On a Travel Day it starts out as: check-out → (luggage note) → Segment(s) and Stopover Visits → check-in.
+- **Drag Ideas** from the drawer or the map into the plan. Reorder by dragging.
+- **A Hop** sits between each pair of entries and shows its mode (walk / transit / taxi) and duration. Durations come from the Google Routes API and are kept for 30 days; where Google has no route, a distance-based estimate is used; you can override by hand.
+- **Times:** each entry shows an estimated arrival time, computed from the day's start time, the Hops and each Visit's duration. **Anchors** (a reservation at 19:00, a timed entry, a Segment's departure) are fixed. Warnings appear when an estimate misses an Anchor, falls outside opening hours, or the day runs past a set end time.
+- **Total for the day:** walking time and distance, transit time, and price.
+- **Export:** "open in Google Maps" per Visit, and the whole Trip as **KML for Google My Maps** (one layer per Day or per Destination).
+- No automatic reordering. The agent can propose a Day Plan through MCP.
+
+## 6. On the trip: phone
+
+**Today** (the home screen while a Trip is under way):
+- A header with the date, Stop, Day number and tonight's Stay.
+- **Next up:** a large card for the next entry, with its estimated time, the Hop to get there, and **Navigate**, which opens Google Maps.
+- The rest of the day as a list. Tap to mark a Visit **done or skipped**; drag to reorder.
+- On a Travel Day: a ticket card for the next Segment (attachment, seat, booking reference, platform note).
+- **Show driver:** a full-screen card with the destination's name and address in large local script.
+- Swipe to the next or previous day. The planning views are still reachable from a menu.
+
+**Inbox:** the installed app appears in the phone's share menu. Sharing a link or text saves it to the Inbox with the current Destination as a hint. On the desktop or by the agent, it is later turned into an Idea.
+
+**Offline:**
+- Read-only access to the whole Trip: every level, notes and attachments.
+- Three actions are queued while offline: marking done or skipped, saving to the Inbox, and reordering today's Visits. They sync when the phone reconnects.
+- An "offline · last synced 08:12" pill shows the state.
+- Maps are **not** available offline in the app; navigation is Google Maps' job.
+
+## 7. To-dos
+
+- **Generated:** a Stop without a Stay; two Stops with no Leg between them; a Leg Option not selected or not booked; a Conflict after a change; a Stay that doesn't cover its Stop's nights. These clear themselves once the gap is fixed.
+- **Manual:** a title, optional notes, an optional link to a Stop, Leg, Stay, Destination or Idea, and an optional due date. A due date can be fixed or relative ("60 days before Day 34", "14 days before Trip start").
+- They are shown on the Route side panel, on the linked item, and as a "due soon" count.
+
+## 8. Sharing and access
+
+- **Login:** built-in passkeys, with an email magic link as a fallback. The app can be exposed publicly (for example through Tailscale Funnel or an ingress).
+- **Roles:** Owner and Co-editor. Edits merge field by field, and only a clash on the very same field is resolved by "last write wins". A plain history of changes ("changed by Agent", "changed by Andreas · phone") makes merges easy to trace.
+- **Share link:** read-only and revocable. It shows the route, dates, Day Plans and the map; it hides booking references, tickets, costs, seats and room details.
+- **ICS feed:** a secret calendar URL per Trip containing the Segments and Stay check-ins and check-outs, so the phone and watch calendars pick them up.
+
+## 9. MCP server (MVP)
+
+- Uses OAuth on top of the app's own login. Each token is limited to **read-only** or **read + write**. **Delete is off by default** and can be switched on per token.
+- **Read tools:** list Trips; get a Trip's overview; get a Stop, Destination, Day Plan, To-dos or Inbox.
+- **Write tools:** create or update Legs, Leg Options and Segments; Stays; Ideas; Visits and Day Plan order; To-dos; Inbox items (including turning one into an Idea).
+- Writes are idempotent (the client supplies a key), and every change is recorded as made by the agent.
+- Main uses:
+  - **Bookings in:** the agent reads a confirmation email or PDF and writes Segments and Stays with Booking Status "booked".
+  - **Leg Options:** the agent uses Rome2Rio and web search ("options Busan→Osaka on Apr 12") and writes them in.
+  - **Inbox triage:** the agent turns shared links into Ideas.
+  - **Planning help:** "suggest Day Plans for the Tokyo Stop using must-do Ideas".
+
+## 10. Integrations
+
+| Need | Choice | Notes |
+|---|---|---|
+| Map in the app | Google Maps JavaScript API, behind our own map interface | [ADR 0002](../adr/0002-google-maps-platform-for-map-and-places.md). Free allowance of 10k map loads a month. Can be swapped for MapLibre or a China map. |
+| Place search and details | Google Places API (New), behind our own place-provider interface | Ideas store `provider:id` plus WGS-84 coordinates. Only the Google ID is stored permanently; coordinates are refreshed within 30 days; details are loaded live. |
+| Travel times (Hops) | Google Routes API | Walk, transit, drive. Fallback: distance estimate. Kept for 30 days. |
+| Navigating | Google Maps links | `maps/search/?api=1&query_place_id=…` per place. |
+| Export | KML → Google My Maps | One layer per Day or per Destination. Another app can't create Google Maps saved lists. |
+| Time zones | Offline lookup from coordinates | IANA zone per place. |
+| Exchange rates | ECB rates (Frankfurter) | For the EUR total. |
+| Calendar | ICS feed | |
+| Leg Options and bookings | Via the agent (Rome2Rio connector, confirmation emails) | No transport search inside the app: Amadeus Self-Service shut down in 2026 and Google Flights has no API. |
+
+## 11. Scope
+
+**MVP:** everything in §2–§10.
+
+**Follow-ups, roughly in priority order:**
+1. An inbound email address for confirmations (Cloudflare Email Workers or an IMAP poll), using the same import path as MCP, with schema.org JSON-LD and KItinerary as parsers.
+2. **Country packs:** China (Google is blocked, map offset → an alternative map and search provider) and Korea (Naver/Kakao links, walking routes).
+3. Push notifications (To-do reminders, "leave now" for an Anchor).
+4. Hiking: finding routes (OSM hiking routes), GPX with elevation, and Garmin export through manual GPX import (Garmin's Courses API is business-only).
+5. Packing lists (replacing or integrating LighterPack).
+6. Weather and climate (Open-Meteo); live flight status (AeroDataBox).
+7. Rental cars and road trips, and rail passes covering several Legs.
+8. JSON export and backup (otherwise covered by database backups).
+9. After the trip: journal and photos (Immich), and a "where I've been" map.
+
+**Not doing:** transport search inside the app, creating Google Maps lists, offline map tiles, automatic route optimisation, live co-editing, and an import feature (the 2025 Wanderlog trip comes in through a one-off seed script).
+
+## 12. Non-functional requirements
+
+- **Fast on long trips:** opening a Stop or a Day must not load the whole Trip's details. Aim for under 1 second to an interactive Day Plan on a mid-range phone over 4G. The offline copy of a 51-night Trip, without attachments, should stay under about 2 MB.
+- **Installable app that works offline**, following §6.
+- **Layouts:** desktop and tablet for planning (with touch drag-and-drop on a tablet), the phone for the trip.
+- **Hosting:** self-hosted on k8s (home server or cloud); a single replica is fine.
+- **Defaults:** English, metric, 24-hour clock, EUR, place names in English plus local script.
+- **Privacy:** Google sees only search and route requests. Booking data stays on your server.
+
+## 13. Open questions (for the tech-stack phase)
+
+- How offline edits are queued and merged (decision 39 sets the rule: never lose anything that was added).
+- Where attachments are stored, and how large the offline copy may get with ticket PDFs.
+- How to handle Google's "no caching" terms for the offline copy on the phone (accepted as a risk in ADR 0002).
+- The Day Plan's start time: a default per Trip (09:00) with an override per Day.

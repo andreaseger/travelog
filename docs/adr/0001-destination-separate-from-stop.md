@@ -1,0 +1,13 @@
+# Ideas belong to a Destination, not to a Stop
+
+A Trip can visit the same city more than once. In the 2025 Korea/Japan trip, Seoul came first for 11 nights and last for 2. Some places are only visited as Day Trips, such as Nara while staying in Osaka. So we keep the **Destination** (the city, which holds the idea board and its notes) separate from the **Stop** (one continuous, dated stay at a Destination). Ideas belong to a Destination. Every Stop at that Destination, and every Day Trip to it, plans from the same board. A Destination can exist with no Stop at all, which is how a Day Trip is represented.
+
+## Considered options
+
+- **Ideas owned by a Stop.** Simpler, but the two Seoul Stops would need copied or duplicated boards, and Day Trip places would have to be squeezed into the base Stop's board.
+- **Ideas found by distance from a Stop.** No assignment needed, but which board an Idea shows up on would change whenever a Stop moved, and nearby cities' boards would overlap.
+
+## Consequences
+
+- Destinations and Ideas belong to one Trip and are not shared across Trips. A later Trip copies Ideas from an earlier one when needed.
+- When planning a Day Plan, the boards offered are those of the Stop's Destination and of any Day Trip Destinations.
