@@ -1,6 +1,6 @@
 # Travelog: product spec
 
-Status: draft v1, 2026-12-17. The tech stack is not decided yet.
+Status: draft v1, 2026-12-17. Tech stack: [ADR 0003](../adr/0003-typescript-stack-bun-hono-drizzle.md).
 Vocabulary: [`/GLOSSARY.md`](../../GLOSSARY.md). Why each choice was made: [`decisions-log.md`](decisions-log.md) and [`docs/adr/`](../adr/). Research: [`docs/research/`](../research/).
 
 ## 1. What it is
@@ -99,7 +99,7 @@ Rules worth spelling out:
 - **Each Day Plan starts and ends at the Stay automatically.** On a Travel Day it starts out as: check-out → (luggage note) → Segment(s) and Stopover Visits → check-in.
 - **Drag Ideas** from the drawer or the map into the plan. Reorder by dragging.
 - **A Hop** sits between each pair of entries and shows its mode (walk / transit / taxi) and duration. Durations come from the Google Routes API and are kept for 30 days; where Google has no route, a distance-based estimate is used; you can override by hand.
-- **Times:** each entry shows an estimated arrival time, computed from the day's start time, the Hops and each Visit's duration. **Anchors** (a reservation at 19:00, a timed entry, a Segment's departure) are fixed. Warnings appear when an estimate misses an Anchor, falls outside opening hours, or the day runs past a set end time.
+- **Times:** each entry shows an estimated arrival time, computed from the day's start time (a Trip default of 09:00, which any Day can override; a Travel Day starts from its check-out or first Segment), the Hops and each Visit's duration. **Anchors** (a reservation at 19:00, a timed entry, a Segment's departure) are fixed. Warnings appear when an estimate misses an Anchor, falls outside opening hours, or the day runs past a set end time.
 - **Total for the day:** walking time and distance, transit time, and price.
 - **Export:** "open in Google Maps" per Visit, and the whole Trip as **KML for Google My Maps** (one layer per Day or per Destination).
 - No automatic reordering. The agent can propose a Day Plan through MCP.
@@ -117,7 +117,9 @@ Rules worth spelling out:
 **Inbox:** the installed app appears in the phone's share menu. Sharing a link or text saves it to the Inbox with the current Destination as a hint. On the desktop or by the agent, it is later turned into an Idea.
 
 **Offline:**
-- Read-only access to the whole Trip: every level, notes and attachments.
+- Read-only access to the whole Trip: every level and all notes.
+- **Attachments have an offline budget.** By default the phone keeps the attachments for the next 7 days (tickets, booking confirmations, GPX files of planned hikes), up to 50 MB per Trip. If that's over the limit, the nearest dates win. Every other attachment shows a **Download** button, and any attachment, or all attachments of a Stop, can be pinned to **Keep offline**. The number of days and the size limit can be changed in settings.
+- The offline copy is refreshed on every sync. The phone is not expected to be offline for more than a few days in a row.
 - Three actions are queued while offline: marking done or skipped, saving to the Inbox, and reordering today's Visits. They sync when the phone reconnects.
 - An "offline · last synced 08:12" pill shows the state.
 - Maps are **not** available offline in the app; navigation is Google Maps' job.
@@ -130,7 +132,7 @@ Rules worth spelling out:
 
 ## 8. Sharing and access
 
-- **Login:** built-in passkeys, with an email magic link as a fallback. The app can be exposed publicly (for example through Tailscale Funnel or an ingress).
+- **Login:** built-in passkeys, with an email magic link as a fallback, sent through plain SMTP (settings via environment variables, any existing mail provider). The app can be exposed publicly (for example through Tailscale Funnel or an ingress).
 - **Roles:** Owner and Co-editor. Edits merge field by field, and only a clash on the very same field is resolved by "last write wins". A plain history of changes ("changed by Agent", "changed by Andreas · phone") makes merges easy to trace.
 - **Share link:** read-only and revocable. It shows the route, dates, Day Plans and the map; it hides booking references, tickets, costs, seats and room details.
 - **ICS feed:** a secret calendar URL per Trip containing the Segments and Stay check-ins and check-outs, so the phone and watch calendars pick them up.
@@ -159,6 +161,7 @@ Rules worth spelling out:
 | Time zones | Offline lookup from coordinates | IANA zone per place. |
 | Exchange rates | ECB rates (Frankfurter) | For the EUR total. |
 | Calendar | ICS feed | |
+| Email (magic link) | Plain SMTP | Settings via environment variables; works with any existing mail provider. |
 | Leg Options and bookings | Via the agent (Rome2Rio connector, confirmation emails) | No transport search inside the app: Amadeus Self-Service shut down in 2026 and Google Flights has no API. |
 
 ## 11. Scope
@@ -183,13 +186,12 @@ Rules worth spelling out:
 - **Fast on long trips:** opening a Stop or a Day must not load the whole Trip's details. Aim for under 1 second to an interactive Day Plan on a mid-range phone over 4G. The offline copy of a 51-night Trip, without attachments, should stay under about 2 MB.
 - **Installable app that works offline**, following §6.
 - **Layouts:** desktop and tablet for planning (with touch drag-and-drop on a tablet), the phone for the trip.
-- **Hosting:** self-hosted on k8s (home server or cloud); a single replica is fine.
+- **Hosting:** self-hosted on k8s (home server or cloud) as one container with one replica; see ADR 0003.
 - **Defaults:** English, metric, 24-hour clock, EUR, place names in English plus local script.
 - **Privacy:** Google sees only search and route requests. Booking data stays on your server.
 
-## 13. Open questions (for the tech-stack phase)
+## 13. Open questions
 
-- How offline edits are queued and merged (decision 39 sets the rule: never lose anything that was added).
-- Where attachments are stored, and how large the offline copy may get with ticket PDFs.
-- How to handle Google's "no caching" terms for the offline copy on the phone (accepted as a risk in ADR 0002).
-- The Day Plan's start time: a default per Trip (09:00) with an override per Day.
+The tech stack is decided in [ADR 0003](../adr/0003-typescript-stack-bun-hono-drizzle.md) (TypeScript, Bun, Hono, Drizzle on SQLite, React built with Vite+). Still open for the build:
+
+- How offline edits are queued and merged (decision 39 sets the rule: never lose anything that was added). The stack points to paused TanStack Query mutations saved on the phone, with the merge rules in the shared domain package; the details are not designed yet.

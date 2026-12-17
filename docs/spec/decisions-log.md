@@ -68,7 +68,7 @@ Working notes from the spec interview, recorded as each answer comes in. They ge
 | 44 | Extras | None in the MVP. Weather, climate and flight status are later. Time zone lookup and exchange rates are built in because the trip times and the EUR total need them. |
 | 41′ | **Revised:** map and place search | **All-Google** ([ADR 0002](../adr/0002-google-maps-platform-for-map-and-places.md)): Google map in the app plus Google place search. Only the place ID is stored permanently, coordinates are refreshed within 30 days, and names, opening hours and other details are fetched live. Everything the user types belongs to us. Map and search sit behind a small interface of our own. Replaces 41 and 42; Kakao and Photon are dropped. Mapbox was rejected (500 free search sessions, results can't be stored, weak in Korea). |
 | 42′ | Adding an Idea | Google search box, pasting or sharing a Google Maps link, or dropping a pin on the map. |
-| — | ADRs | [0001](../adr/0001-destination-separate-from-stop.md) Destination is separate from Stop; [0002](../adr/0002-google-maps-platform-for-map-and-places.md) Google for the map and places. Decision 3 (the MCP agent instead of in-app transport search) was not recorded as an ADR. |
+| — | ADRs | [0001](../adr/0001-destination-separate-from-stop.md) Destination is separate from Stop; [0002](../adr/0002-google-maps-platform-for-map-and-places.md) Google for the map and places. [0003](../adr/0003-typescript-stack-bun-hono-drizzle.md) TypeScript stack (added in round 6). Decision 3 (the MCP agent instead of in-app transport search) was not recorded as an ADR. |
 | 25′ | **Revised:** Hop times | Google Routes API (walk / transit / taxi), fetched when a Day Plan changes and kept for 30 days. Falls back to the distance-based estimate where Google has no route for a mode (walking or driving in Korea). Manual override still works. |
 
 ## Round 5 (2026-12-17)
@@ -78,3 +78,25 @@ Working notes from the spec interview, recorded as each answer comes in. They ge
 | 45 | Country-specific features | **General product first.** Korea-specific features (Naver/Kakao) and China (the next big trip) are follow-ups. Recorded so it isn't forgotten: Google services are blocked in mainland China, and Google's China map is offset from GPS (GCJ-02). The China follow-up will probably need a second map and search provider, or a roaming eSIM that reaches Google, so the map/search interface from ADR 0002 has to be a real seam. |
 | 46 | Segments and stopovers | A Leg Option is an **ordered list of Segments** (e.g. flight PUS→KIX, then the Nankai train). Between two Segments there can be a **Stopover**: a Destination with its own board, like a Day Trip (Himeji between Osaka and Onomichi). The Travel Day's Day Plan runs check-out → Segment → Visits at the Stopover (with a luggage note) → Segment → check-in. |
 | 47 | Map and place interfaces | We **keep Google** (easy Google place search, as the user wanted) behind **two separate interfaces of our own**: a map renderer and a place provider. Ideas store `{provider, providerPlaceId}` and WGS-84 coordinates. An open-source map wouldn't solve China either, because OSM's place data there is thin too; China gets its own place provider (Amap) as a country pack. See ADR 0002. |
+
+## Round 6 (2026-12-17, tech stack)
+
+| # | Topic | Decision |
+|---|-------|----------|
+| 48 | Language | **TypeScript everywhere** (browser, server, shared domain package). Laravel Go (beta), Laravel PHP and Go were considered and rejected. See [ADR 0003](../adr/0003-typescript-stack-bun-hono-drizzle.md). |
+| 49 | Runtime | **Bun**, for a faster development loop and built-in SQLite. Hono and Drizzle also run on Node, so switching later is cheap. |
+| 50 | Server | **Hono**: plain REST (no GraphQL) with zod validation and a typed client (`hc`) for the web app. No full-stack React framework (Next.js, TanStack Start), because server-side rendering doesn't help an offline app behind a login. |
+| 51 | Database | **SQLite through Drizzle v1.** The TypeScript schema is the only source of truth: `push` in development, generated SQL migrations in production. Chosen over Kysely + sqlite3def/Atlas. |
+| 52 | Frontend | React single-page app with TanStack Router and Query, vite-plugin-pwa, and `@vis.gl/react-google-maps`. |
+| 53 | Toolchain | **Vite+** for dev and build of the web app, Oxlint, Oxfmt and Vitest (web app only). Bun stays the runtime, package manager and server test runner (`bun test`). mise manages tool versions. |
+| 54 | Login and MCP | better-auth (passkeys, magic link, OAuth 2.1 provider) and the official TypeScript MCP SDK, both mounted in Hono. |
+| 55 | Deployment | One container from `oven/bun`, built with podman. One replica with the `Recreate` strategy, a persistent volume, and Litestream backups for the database. Attachments get their own backup. |
+
+## Round 7 (2026-12-17)
+
+| # | Topic | Decision |
+|---|-------|----------|
+| 56 | Google caching and offline | **No special handling.** The server refreshes stored coordinates every couple of weeks (limit: 30 days). The phone's offline copy is refreshed on every sync, and the phone is offline for a few days at most. Updates ADR 0002; removed from the spec's open questions. |
+| 57 | Offline attachments | The phone keeps attachments for the **next 7 days, up to 50 MB per Trip**, with the nearest dates first. Every other attachment shows a Download button, and an attachment or a whole Stop can be pinned to Keep offline. The days and size limit are settings. |
+| 58 | Day Plan start time | A Trip default of **09:00**, which any Day can override. A Travel Day starts from its check-out or first Segment instead. |
+| 59 | Sending email | **Plain SMTP** for the magic link, configured through environment variables, so any existing mail provider works. Resend and dropping the magic link were considered. |
