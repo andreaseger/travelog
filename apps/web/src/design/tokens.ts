@@ -110,6 +110,12 @@ export const typeScale = {
 export const space = { 0.5: 2, 1: 4, 2: 8, 3: 12, 4: 16, 6: 24, 8: 32, 12: 48, 16: 64 } as const;
 export const radius = { s: 2, m: 4, l: 6 } as const;
 
+/** Chip sizes: m beside headings and in detail panes, s inside rows, lists and tables. */
+export const chip = {
+  m: { height: 28, fontSize: 12, icon: 16, paddingX: 10 },
+  s: { height: 22, fontSize: 11, icon: 14, paddingX: 6 },
+} as const;
+
 /** Lower bounds in CSS px. */
 export const breakpoints = { phone: 0, tablet: 600, desktop: 1024, wide: 1440 } as const;
 

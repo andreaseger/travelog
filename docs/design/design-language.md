@@ -106,6 +106,8 @@ The desktop top bar has: the app mark, a breadcrumb (Trip › Destination), a sw
   - Disabled buttons say why, and offer an alternative when there is one.
 - **Inputs:** 44 px high, with the label above.
 - **Chips:**
+  - Two sizes. 28 px (12 px caps, 16 px icon) next to headings and in detail panes; 22 px (11 px caps, 14 px icon) inside rows, lists and tables, on desktop and phone.
+  - In a row, the status chip is the last item and its right edge lines up with the row's content edge, so the chips in a list form one column. A highlighted row stretches its background outwards instead of moving its content inwards.
   - Status chips: see the colour section.
   - Filter chips can show a count.
   - Priority chips: Must do is filled ink, Want has an ink outline, Maybe has a dashed muted outline.

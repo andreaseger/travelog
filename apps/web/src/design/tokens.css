@@ -96,6 +96,8 @@
   --target-min: 44px;
   --row-phone: 56px;
   --row-desktop: 40px;
+  --chip-m: 28px; /* beside headings, detail panes */
+  --chip-s: 22px; /* in rows, lists, tables */
   --pane-list: 360px;
   --pane-detail: 360px;
   --pane-map-min: 400px;
