@@ -31,6 +31,13 @@ apps/web          React SPA: TanStack Router (file routes in src/routes), TanSta
 - Ids are text and may be created by the client (`crypto.randomUUID()`).
 - Style only with the CSS variables from `apps/web/src/design/tokens.css`; follow `docs/design/design-language.md` (flat, square, 2 px ink outlines, no shadows, sign yellow only for Now/Next up).
 
+## Signing in
+
+- Dev: open http://localhost:5173/login, enter any email; without `SMTP_URL` the sign-in link is printed in the server console. Passkeys work on `localhost`.
+- Env (see `apps/server/src/config.ts`): `BASE_URL` (passkey rpID and origin; https means Secure cookies and a required `AUTH_SECRET`), `AUTH_SECRET`, `SMTP_URL`, `MAIL_FROM`, `ALLOWED_EMAILS`.
+- Tests: `makeApp()` captures mail in `outbox`; the `x-test-user` header stands in for a session. E2E (`E2E=1`): `POST /api/test/login { email, name? }` sets a session cookie.
+- Protect a route with `beforeLoad: requireSession` from `apps/web/src/lib/auth.ts`.
+
 ## Tests
 
 Tests exist to prove the app works, not to raise a number.
