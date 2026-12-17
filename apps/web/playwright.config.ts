@@ -1,0 +1,33 @@
+import { defineConfig, devices } from "@playwright/test";
+
+const PORT = 3100;
+
+// Builds the web app, then runs the real server (serving the build) on a fresh database per run.
+export default defineConfig({
+  testDir: "e2e",
+  fullyParallel: true,
+  forbidOnly: !!process.env.CI,
+  retries: process.env.CI ? 1 : 0,
+  reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
+  use: {
+    baseURL: `http://localhost:${PORT}`,
+    trace: "retain-on-failure",
+    screenshot: "only-on-failure",
+  },
+  projects: [
+    { name: "desktop", use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } } },
+    { name: "phone", use: { ...devices["Pixel 7"] } },
+  ],
+  webServer: {
+    command: `vp build && rm -rf ../../.data/e2e && bun ../server/src/main.ts`,
+    url: `http://localhost:${PORT}/api/health`,
+    reuseExistingServer: !process.env.CI,
+    env: {
+      PORT: String(PORT),
+      BASE_URL: `http://localhost:${PORT}`,
+      DATABASE_PATH: "../../.data/e2e/travelog.sqlite",
+      ATTACHMENTS_DIR: "../../.data/e2e/attachments",
+      E2E: "1",
+    },
+  },
+});
