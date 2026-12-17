@@ -17,7 +17,12 @@ const app = createApp({ db, config, auth, resolvePrincipal: sessionPrincipal(aut
 if (existsSync(config.WEB_DIST)) {
   app.use("/*", serveStatic({ root: config.WEB_DIST }));
   // Single-page app: unknown paths get index.html so the client router takes over.
-  app.get("*", serveStatic({ path: `${config.WEB_DIST}/index.html` }));
+  // (`path` is joined onto `root`.) Unknown /api paths stay 404s.
+  const index = serveStatic({ root: config.WEB_DIST, path: "index.html" });
+  app.get("*", async (c, next) => {
+    if (c.req.path.startsWith("/api/")) return c.notFound();
+    return (await index(c, next)) ?? c.notFound();
+  });
 }
 
 const server = Bun.serve({ port: config.PORT, fetch: app.fetch });
