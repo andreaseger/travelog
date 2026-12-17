@@ -78,8 +78,22 @@ export function lineColourForStop(stopNumber: number) {
 
 /** Greys for the Google cloud map style; only Travelog's own lines and markers carry colour. */
 export const mapStyle = {
-  light: { ground: "#ECEEF0", water: "#C9D6E0", park: "#DDE5DA", road: "#FFFFFF", minorRoad: "#F7F8F9", label: "#5E6672" },
-  dark: { ground: "#14181D", water: "#0F2230", park: "#16241C", road: "#2A3039", minorRoad: "#1E232A", label: "#8D96A2" },
+  light: {
+    ground: "#ECEEF0",
+    water: "#C9D6E0",
+    park: "#DDE5DA",
+    road: "#FFFFFF",
+    minorRoad: "#F7F8F9",
+    label: "#5E6672",
+  },
+  dark: {
+    ground: "#14181D",
+    water: "#0F2230",
+    park: "#16241C",
+    road: "#2A3039",
+    minorRoad: "#1E232A",
+    label: "#8D96A2",
+  },
 } as const;
 
 /** How Hops and Legs are drawn on the map. */
@@ -98,12 +112,26 @@ export const font = {
 /** [size, line height] in px. */
 export const typeScale = {
   desktop: {
-    display: [56, 60], h1: [32, 36], h2: [22, 28], h3: [17, 24], body: [15, 22],
-    small: [13, 18], label: [12, 16], monoLarge: [24, 28], mono: [14, 20],
+    display: [56, 60],
+    h1: [32, 36],
+    h2: [22, 28],
+    h3: [17, 24],
+    body: [15, 22],
+    small: [13, 18],
+    label: [12, 16],
+    monoLarge: [24, 28],
+    mono: [14, 20],
   },
   phone: {
-    display: [40, 44], h1: [26, 32], h2: [20, 26], h3: [17, 24], body: [16, 24],
-    small: [14, 20], label: [12, 16], monoLarge: [28, 32], mono: [15, 20],
+    display: [40, 44],
+    h1: [26, 32],
+    h2: [20, 26],
+    h3: [17, 24],
+    body: [16, 24],
+    small: [14, 20],
+    label: [12, 16],
+    monoLarge: [28, 32],
+    mono: [15, 20],
   },
 } as const;
 
