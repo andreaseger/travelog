@@ -1,9 +1,10 @@
 import { Hono } from "hono";
 import type { Db } from "@travelog/domain/db";
+import type { Principal, ResolvePrincipal } from "./auth/principal.ts";
 import type { Config } from "./config.ts";
 
-export type AppDeps = { db: Db; config: Config };
-export type AppEnv = { Variables: AppDeps };
+export type AppDeps = { db: Db; config: Config; resolvePrincipal: ResolvePrincipal };
+export type AppEnv = { Variables: AppDeps & { principal: Principal } };
 
 /** Builds the whole HTTP app. Tests call this with an in-memory database and use `app.request()`. */
 export function createApp(deps: AppDeps) {
@@ -11,6 +12,7 @@ export function createApp(deps: AppDeps) {
   app.use(async (c, next) => {
     c.set("db", deps.db);
     c.set("config", deps.config);
+    c.set("resolvePrincipal", deps.resolvePrincipal);
     await next();
   });
 

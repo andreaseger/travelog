@@ -9,7 +9,8 @@ const config = loadConfig();
 mkdirSync(dirname(config.DATABASE_PATH), { recursive: true });
 mkdirSync(config.ATTACHMENTS_DIR, { recursive: true });
 const db = openDb(config.DATABASE_PATH, config.MIGRATIONS_DIR);
-const app = createApp({ db, config });
+// Replaced by the real session lookup once login exists.
+const app = createApp({ db, config, resolvePrincipal: async () => null });
 
 if (existsSync(config.WEB_DIST)) {
   app.use("/*", serveStatic({ root: config.WEB_DIST }));
