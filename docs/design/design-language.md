@@ -6,7 +6,25 @@ Travelog looks like station signage: flat surfaces, square corners, 2 px ink out
 - **Tokens:** [`apps/web/src/design/tokens.css`](../../apps/web/src/design/tokens.css) (CSS variables, for components) and [`tokens.ts`](../../apps/web/src/design/tokens.ts) (raw values for the map style, canvas drawing and tests). Change both together.
 - **Why Transit:** [ADR 0004](../adr/0004-design-language-transit.md). Decisions 60–72 in the [decisions log](../spec/decisions-log.md) record each step.
 
-"Travelog" is a working title; the name and logo come later and won't change anything here.
+"Travelog" is a working title. The name comes later and won't change anything here; the logo (below) has no letters in it, so it doesn't depend on the name.
+
+## Logo
+
+A white luggage tag on its string, with a band in a Stop line colour (Magenta `#D000CA`), on an ink tile. It says travel first, and the labelled tag says everything is in order. There are no letters in it, so it survives a rename; until there is a name, the wordmark is plain Overpass 800 next to the mark.
+
+| File | Use |
+|---|---|
+| [`assets/logo/logo.svg`](../../assets/logo/logo.svg) | Master: full-bleed ink square. The OS applies its own rounded or round mask. |
+| [`assets/logo/logo-maskable.svg`](../../assets/logo/logo-maskable.svg) | Android adaptive icon: the art sits inside the central 80 % circle, so any mask keeps it whole. |
+| [`assets/logo/logo-mono.svg`](../../assets/logo/logo-mono.svg) | One colour on transparent: themed icons, notification badges, pinned tabs. Hole, band and text lines are cut out. |
+| `apps/web/public/favicon.svg`, `favicon.ico` (16, 32, 48) | Browser tab. Simplified: no string and no text lines, the tag fills the tile. |
+| `apps/web/public/apple-touch-icon.png` (180), `pwa-192.png`, `pwa-512.png`, `pwa-maskable-512.png`, `pwa-monochrome-512.png` | PWA manifest and iOS home screen, rendered from the SVGs above. |
+
+Rules:
+- The tile is always ink, in light and dark mode alike.
+- The tag stays white with the magenta band. Don't recolour it per trip.
+- In the top bar, the mark is a 30 px square tile, with no rounding.
+- Keep the 38° tilt and the string; only the favicon drops the string.
 
 ## Colour
 

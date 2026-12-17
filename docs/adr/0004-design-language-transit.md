@@ -20,4 +20,4 @@ Five directions were drawn side by side on the design canvas, each with the same
 - **Yellow stays scarce:** sign yellow is only for Now and Next up. Using it for highlights or warnings would destroy its meaning.
 - **Google map style:** the base map has to be restyled in greys (a cloud map style), so that only our lines and markers carry colour.
 - **Fonts are loaded from Google Fonts and cached by the service worker for offline use.** The Noto CJK families are large. Google Fonts already splits them into `unicode-range` slices, so only the characters on screen download. Request each family only when a trip has places in that script.
-- **The name and logo are still open.** The design language doesn't depend on them; the wordmark is plain Overpass 800 on a black tab until there is a name.
+- **The name is still open.** The design language doesn't depend on it, and neither does the logo (a luggage tag, decision 74), which has no letters. The wordmark is plain Overpass 800 next to the mark until there is a name.
