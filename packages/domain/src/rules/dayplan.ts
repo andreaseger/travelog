@@ -12,10 +12,11 @@ import {
 } from "./timing.ts";
 
 // A Day Plan is the stored entries (Visits and notes) woven around blocks derived from the route:
-// leaving or checking out of last night's Stay, the Segments of selected Leg Options departing that
-// date, and checking in to or returning to tonight's Stay. Entries remember the key of the block
-// they follow (`afterBlock`), so a Visit can sit before check-out, at a Stopover after a Segment,
-// or after check-in, and stays there when other blocks come or go.
+// leaving or checking out of last night's Stay, arriving on an overnight Segment, the Segments of
+// selected Leg Options departing that date, and checking in to or returning to tonight's Stay.
+// Entries remember the key of the block they follow (`afterBlock`), so a Visit can sit before
+// check-out, at a Stopover after a Segment, or after check-in, and stays there when other blocks
+// come or go.
 
 /** `afterBlock` of an entry placed before every block: the morning, before check-out. */
 export const DAY_START = "start";
@@ -70,7 +71,9 @@ export type PlanBlock<S, G> =
   | { key: "stay:start" | "stay:end"; kind: "stay"; stay: S }
   | { key: "checkOut"; kind: "checkOut"; stay: S }
   | { key: "checkIn"; kind: "checkIn"; stay: S }
-  | { key: string; kind: "segment"; segment: G };
+  | { key: string; kind: "segment"; segment: G }
+  /** The end of an overnight Segment that departed on an earlier date. */
+  | { key: string; kind: "arrival"; segment: G };
 
 export type PlanItem<E, S, G> = PlanBlock<S, G> | { key: string; kind: "visit" | "note"; entry: E };
 
@@ -91,6 +94,9 @@ export function placeKey(place: Place): string | null {
   return `${place.lat.toFixed(5)},${place.lng.toFixed(5)}`;
 }
 
+const isTravelBlock = (block: PlanBlock<unknown, unknown>) =>
+  block.kind === "segment" || block.kind === "arrival";
+
 /** The derived blocks of a date, in time order. */
 export function dayBlocks<S extends PlanStay, G extends PlanSegment>(
   date: string,
@@ -103,6 +109,9 @@ export function dayBlocks<S extends PlanStay, G extends PlanSegment>(
   const segments = selectedSegments
     .filter((s) => s.departDate === date)
     .sort((a, b) => a.departTime.localeCompare(b.departTime) || a.position - b.position);
+  const arrivals = selectedSegments
+    .filter((s) => s.departDate < date && s.arriveDate === date)
+    .sort((a, b) => a.arriveTime.localeCompare(b.arriveTime) || a.position - b.position);
 
   const blocks: PlanBlock<S, G>[] = [];
   if (lastNight) {
@@ -112,6 +121,7 @@ export function dayBlocks<S extends PlanStay, G extends PlanSegment>(
         : { key: "stay:start", kind: "stay", stay: lastNight },
     );
   }
+  for (const segment of arrivals) blocks.push({ key: `arrival:${segment.id}`, kind: "arrival", segment });
   for (const segment of segments) blocks.push({ key: `segment:${segment.id}`, kind: "segment", segment });
   if (tonight) {
     blocks.push(
@@ -133,20 +143,24 @@ function blocksBefore(blocks: readonly PlanBlock<unknown, unknown>[], afterBlock
   if (afterBlock === DAY_START) return 0;
   const index = blocks.findIndex((b) => b.key === afterBlock);
   if (index >= 0) return index + 1;
-  if (afterBlock.startsWith("segment:")) {
-    const lastSegment = blocks.findLastIndex((b) => b.kind === "segment");
-    return lastSegment >= 0 ? lastSegment + 1 : blocks.length;
+  if (afterBlock.startsWith("segment:") || afterBlock.startsWith("arrival:")) {
+    const lastTravel = blocks.findLastIndex(isTravelBlock);
+    return lastTravel >= 0 ? lastTravel + 1 : blocks.length;
   }
   if (afterBlock === "checkIn" || afterBlock === "stay:end") return blocks.length;
   return 0;
 }
 
-/** Orders entries around the blocks. Nothing goes before leaving the Stay or after returning to it. */
+/**
+ * Orders entries around the blocks. Nothing goes before leaving the Stay or landing, or after
+ * returning to the Stay.
+ */
 export function daySequence<E extends PlanEntry, S, G>(
   blocks: readonly PlanBlock<S, G>[],
   entries: readonly E[],
 ): PlanItem<E, S, G>[] {
-  const min = blocks[0]?.key === "stay:start" ? 1 : 0;
+  const firstFree = blocks.findIndex((b) => b.key !== "stay:start" && b.kind !== "arrival");
+  const min = firstFree < 0 ? blocks.length : firstFree;
   const max = blocks.length - (blocks.at(-1)?.key === "stay:end" ? 1 : 0);
   const slot = (e: E) => Math.min(max, Math.max(min, blocksBefore(blocks, e.afterBlock)));
   const sorted = [...entries].sort((a, b) => slot(a) - slot(b) || a.position - b.position);
@@ -163,10 +177,10 @@ export function daySequence<E extends PlanEntry, S, G>(
 }
 
 /**
- * Builds a Day Plan with its Hops and estimated times. The day starts at the Day's own start time,
- * else (on a Travel Day) just in time for its first Anchor (usually the first Segment) and
- * check-out, or at the Trip default when that is earlier and the Stay is kept; else at the Trip
- * default.
+ * Builds a Day Plan with its Hops and estimated times. A day that begins by landing after an
+ * overnight Segment starts at the landing. Otherwise it starts at the Day's own start time, else
+ * (on a Travel Day) just in time for its first Anchor (usually the first Segment) and check-out,
+ * or at the Trip default when that is earlier and the Stay is kept; else at the Trip default.
  */
 export function buildDayPlan<E extends PlanEntry, S extends PlanStay, G extends PlanSegment>(input: {
   date: string;
@@ -180,7 +194,7 @@ export function buildDayPlan<E extends PlanEntry, S extends PlanStay, G extends 
 }): DayPlanResult<E, S, G> {
   const blocks = dayBlocks(input.date, input.stays, input.selectedSegments);
   const sequence = daySequence(blocks, input.entries);
-  const isTravelDay = blocks.some((b) => b.kind === "segment");
+  const isTravelDay = blocks.some(isTravelBlock);
 
   let lastPlace: Place | null = null;
   const timed = sequence.map((item) => {
@@ -198,11 +212,13 @@ export function buildDayPlan<E extends PlanEntry, S extends PlanStay, G extends 
     anchor,
     deadline: item.kind === "checkOut" ? item.stay.checkOutTime : null,
   }));
-  const keepsStay = sequence[0]?.key === "stay:start";
+  const first = sequence[0];
   const start =
-    input.dayStartOverride ??
-    (isTravelDay ? travelStart(timing, keepsStay ? input.tripDayStart : null) : null) ??
-    input.tripDayStart;
+    first?.kind === "arrival"
+      ? first.segment.arriveTime
+      : (input.dayStartOverride ??
+        (isTravelDay ? travelStart(timing, first?.key === "stay:start" ? input.tripDayStart : null) : null) ??
+        input.tripDayStart);
 
   const { items: times, warnings } = computeTimes({ start, end: input.dayEnd, items: timing });
 
@@ -257,6 +273,10 @@ function placesOf<E extends PlanEntry, S extends PlanStay, G extends PlanSegment
         arrival: { lat: item.segment.fromLat, lng: item.segment.fromLng },
         departure: { lat: item.segment.toLat, lng: item.segment.toLng },
       };
+    case "arrival": {
+      const landed = { lat: item.segment.toLat, lng: item.segment.toLng };
+      return { arrival: landed, departure: landed };
+    }
     case "visit":
     case "note": {
       const idea = item.entry.status === "skipped" ? null : item.entry.idea;
@@ -267,6 +287,7 @@ function placesOf<E extends PlanEntry, S extends PlanStay, G extends PlanSegment
 
 function anchorOf<E extends PlanEntry, S, G extends PlanSegment>(item: PlanItem<E, S, G>): string | null {
   if (item.kind === "segment") return item.segment.departTime;
+  if (item.kind === "arrival") return item.segment.arriveTime;
   if (item.kind === "visit" || item.kind === "note") {
     return item.entry.status === "skipped" ? null : item.entry.anchorTime;
   }

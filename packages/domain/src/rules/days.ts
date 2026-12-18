@@ -13,7 +13,7 @@ export type Day = {
   dayNumber: number;
   /** The Stop(s) the date belongs to, in route order. A departure date belongs to both Stops. */
   stopIds: string[];
-  /** Legs whose selected Leg Option has a Segment departing on this date. */
+  /** Legs whose selected Leg Option has a Segment under way on this date: departing, arriving, or overnight in between. */
   travelLegIds: string[];
   isTravelDay: boolean;
   /** A date outside every Stop: leaving Home before the first Stop, or coming back after the last. */
@@ -33,7 +33,7 @@ export function deriveDays(input: {
   return dateRange(input.startDate, input.endDate).map((date, i) => {
     const stopIds = stops.filter((s) => s.arriveDate <= date && date <= s.departDate).map((s) => s.id);
     const travelLegIds = input.legs
-      .filter((leg) => segmentsByLeg.get(leg.id)?.some((s) => s.departDate === date))
+      .filter((leg) => segmentsByLeg.get(leg.id)?.some((s) => s.departDate <= date && date <= s.arriveDate))
       .map((leg) => leg.id);
     return {
       date,

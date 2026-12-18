@@ -81,6 +81,37 @@ describe("Day Plans", () => {
     expect(day.warnings).toEqual([]);
   });
 
+  test("the day after an overnight Segment is a Travel Day that starts at the landing", async () => {
+    const f = await withIdeas();
+    await f.call(OWNER, "POST", `${f.base}/legs/${f.ferryLeg.id}/options`, {
+      title: "Night ferry",
+      bookingStatus: "booked",
+      select: true,
+      segments: [
+        {
+          mode: "ferry",
+          fromName: "Busan Port",
+          fromLat: 35.1146,
+          fromLng: 129.0453,
+          toName: "Osaka Port",
+          toLat: 34.6467,
+          toLng: 135.4131,
+          departDate: "2027-04-06",
+          departTime: "19:30",
+          departTz: "Asia/Seoul",
+          arriveDate: "2027-04-07",
+          arriveTime: "08:30",
+          arriveTz: "Asia/Tokyo",
+        },
+      ],
+    });
+    const day = (await f.call(OWNER, "GET", `${f.base}/days/2027-04-07`)).body;
+    expect(day.isTravelDay).toBe(true);
+    expect(day.start).toBe("08:30");
+    expect(day.items.map((i: any) => i.kind)).toEqual(["arrival", "checkIn"]);
+    expect(day.items[0]).toMatchObject({ arrive: "08:30", anchor: "08:30" });
+  });
+
   test("moving a Visit to another day appends it there and recomputes both days", async () => {
     const f = await withIdeas();
     const add = (date: string, ideaId: string) =>

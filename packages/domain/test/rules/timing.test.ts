@@ -316,4 +316,28 @@ describe("buildDayPlan", () => {
       expect(plan.warnings).toEqual([]);
     });
   });
+
+  test("the day after an overnight Segment starts at the landing, with Visits after it", () => {
+    const incheon: [number, number] = [37.4602, 126.4407];
+    const overnight: PlanSegment = {
+      ...segment("vie-icn", "o", ["2027-04-01", "19:25", "Europe/Vienna"], ["2027-04-02", "14:15"]),
+      fromLat: 48.1103,
+      fromLng: 16.5697,
+      toLat: incheon[0],
+      toLng: incheon[1],
+    };
+    const plan = buildDayPlan({
+      date: "2027-04-02",
+      tripDayStart: "09:00",
+      dayStartOverride: "08:00",
+      stays: [hotel({ checkInDate: "2027-04-02" })],
+      selectedSegments: [overnight],
+      entries: [visit("palace", 0, gyeongbokgung, { afterBlock: DAY_START })],
+    });
+    expect(plan.items.map((i) => i.key)).toEqual(["arrival:vie-icn", "palace", "checkIn"]);
+    expect(plan.start).toBe("14:15");
+    const palace = plan.items[1]!;
+    expect(palace.arriveMinutes).toBe(14 * 60 + 15 + palace.hop!.minutes);
+    expect(plan.warnings).toEqual([]);
+  });
 });

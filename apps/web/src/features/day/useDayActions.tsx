@@ -11,7 +11,7 @@ import {
 } from "../../data/day.ts";
 import type { DayContext } from "./context.ts";
 import { MoveSheet } from "./MoveSheet.tsx";
-import { changedTimes, movedKeys, orderOf, recomputePlan, type VisitItem } from "./plan.ts";
+import { changedTimes, isFrame, movedKeys, orderOf, recomputePlan, type VisitItem } from "./plan.ts";
 import { ShowDriver, type DriverPlace } from "./ShowDriver.tsx";
 
 /** How long a time a reorder changed stays marked. */
@@ -52,8 +52,8 @@ export function useDayActions(ctx: DayContext, plan: DayPlan | undefined) {
     const keys = orderOf(plan);
     const from = keys.indexOf(item.key);
     const to = from + delta;
-    // Leaving and coming back to the Stay frame the day; nothing moves past them.
-    if (to < 0 || to >= keys.length || keys[to] === "stay:start" || keys[to] === "stay:end") return;
+    // Leaving or landing and coming back to the Stay frame the day; nothing moves past them.
+    if (to < 0 || to >= keys.length || isFrame(plan.items[to]!)) return;
     keys.splice(from, 1);
     keys.splice(to, 0, item.key);
     reorder(keys);

@@ -41,14 +41,16 @@ describe("deriveDays", () => {
     expect(days.filter((d) => d.isHome).map((d) => d.date)).toEqual(["2027-04-01", "2027-04-08"]);
   });
 
-  test("only Segments of the selected Leg Option make a Travel Day, by departure date", () => {
+  test("only Segments of the selected Leg Option make a Travel Day, departing or arriving", () => {
     expect(days.filter((d) => d.isTravelDay).map((d) => d.date)).toEqual([
       "2027-04-01",
+      "2027-04-02",
       "2027-04-05",
       "2027-04-07",
+      "2027-04-08",
     ]);
-    // Arriving on Apr 2 after an overnight flight does not make it a Travel Day.
-    expect(days[1]!.isTravelDay).toBe(false);
+    // Landing on Apr 2 after the overnight flight from Vienna.
+    expect(days[1]!.travelLegIds).toEqual(["in"]);
     expect(days[4]!.travelLegIds).toEqual(["ktx"]);
   });
 });

@@ -12,7 +12,7 @@ function fromName(items: readonly PlanItem[], key: string): string | undefined {
   const index = items.findIndex((i) => i.key === key);
   for (let i = index - 1; i >= 0; i--) {
     const item = items[i]!;
-    if (item.kind === "segment") return item.segment.toName;
+    if (item.kind === "segment" || item.kind === "arrival") return item.segment.toName;
     if ("stay" in item) return item.stay.name;
     if ((item.kind === "visit" || item.kind === "note") && item.entry.idea && item.entry.status !== "skipped")
       return item.entry.idea.name;
