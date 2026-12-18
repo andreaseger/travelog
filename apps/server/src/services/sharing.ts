@@ -66,7 +66,10 @@ export function inviteCoeditor(ctx: Ctx, tripId: string, rawEmail: string) {
   });
 }
 
-/** Removes a Co-editor or withdraws a pending invite. The Owner can't be removed. */
+/**
+ * Removes a Co-editor. The Owner can't be removed. The ICS feed gets a new secret URL, so a copy
+ * the Co-editor kept stops working.
+ */
 export function removeMember(ctx: Ctx, tripId: string, userId: string) {
   ctx.db.transaction((tx) => {
     const member = tx
@@ -79,6 +82,7 @@ export function removeMember(ctx: Ctx, tripId: string, userId: string) {
     tx.delete(schema.tripMember)
       .where(and(eq(schema.tripMember.tripId, tripId), eq(schema.tripMember.userId, userId)))
       .run();
+    tx.update(schema.trip).set({ icsToken: newToken() }).where(eq(schema.trip.id, tripId)).run();
   });
 }
 
@@ -106,10 +110,10 @@ export function acceptInvites(q: Q, userId: string, rawEmail: string) {
 }
 
 /**
- * May this email sign in when ALLOWED_EMAILS is set? Yes if it has a pending invite or is already a
- * member of a Trip (so a Co-editor keeps access until removed).
+ * Does this email have Co-editor access: a pending invite, or Co-editor of some Trip? Owning a Trip
+ * doesn't count, so an Owner taken off ALLOWED_EMAILS is locked out.
  */
-export function isInvitedEmail(q: Q, rawEmail: string) {
+export function hasCoeditorAccess(q: Q, rawEmail: string) {
   const email = rawEmail.trim().toLowerCase();
   const invite = q
     .select({ id: schema.tripInvite.id })
@@ -117,13 +121,13 @@ export function isInvitedEmail(q: Q, rawEmail: string) {
     .where(eq(schema.tripInvite.email, email))
     .get();
   if (invite) return true;
-  const member = q
+  const coeditor = q
     .select({ id: schema.user.id })
     .from(schema.user)
     .innerJoin(schema.tripMember, eq(schema.tripMember.userId, schema.user.id))
-    .where(eq(schema.user.email, email))
+    .where(and(eq(schema.user.email, email), eq(schema.tripMember.role, "coeditor")))
     .get();
-  return member !== undefined;
+  return coeditor !== undefined;
 }
 
 /** Links for the Owner: the Share link (when active) and the ICS feed. */

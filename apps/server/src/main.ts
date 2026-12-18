@@ -8,7 +8,7 @@ import { CLIENT_IP_HEADER, createAuth, sessionPrincipal } from "./auth/auth.ts";
 import { createSendMail } from "./auth/mail.ts";
 import { loadConfig } from "./config.ts";
 import { createIntegrations } from "./integrations/index.ts";
-import { scheduleCoordinateRefresh } from "./services/coordinates.ts";
+import { scheduleGoogleRetention } from "./services/coordinates.ts";
 
 const config = loadConfig();
 mkdirSync(dirname(config.DATABASE_PATH), { recursive: true });
@@ -16,11 +16,17 @@ mkdirSync(config.ATTACHMENTS_DIR, { recursive: true });
 const db = openDb(config.DATABASE_PATH, config.MIGRATIONS_DIR);
 const auth = createAuth({ db, config, sendMail: createSendMail(config) });
 const integrations = createIntegrations(config);
-const app = createApp({ db, config, auth, resolvePrincipal: sessionPrincipal(auth), integrations });
+const app = createApp({
+  db,
+  config,
+  auth,
+  resolvePrincipal: sessionPrincipal(auth, { db, config }),
+  integrations,
+});
 if (!integrations.places)
   console.log("GOOGLE_SERVER_API_KEY not set: place search and Google travel times are off");
-// Google allows keeping coordinates for 30 days: refresh them at startup and daily.
-const stopRefresh = integrations.places ? scheduleCoordinateRefresh(db, integrations.places) : () => {};
+// Google allows keeping coordinates and travel times for 30 days: refresh or purge them daily.
+const stopRefresh = scheduleGoogleRetention(db, integrations.places);
 
 if (existsSync(config.WEB_DIST)) {
   // Vite's hashed files never change; everything else (index.html, sw.js, the manifest, icons)
@@ -41,8 +47,9 @@ if (existsSync(config.WEB_DIST)) {
 const server = Bun.serve({
   port: config.PORT,
   fetch(req, srv) {
+    // Our one proxy appends the address it saw: the last entry. Earlier ones come from the client.
     const forwarded = config.TRUST_PROXY
-      ? req.headers.get("x-forwarded-for")?.split(",")[0]?.trim()
+      ? req.headers.get("x-forwarded-for")?.split(",").at(-1)?.trim()
       : undefined;
     const ip = forwarded || srv.requestIP(req)?.address;
     const headers = new Headers(req.headers);

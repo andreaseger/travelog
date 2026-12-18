@@ -2,16 +2,7 @@ import { schema } from "@travelog/domain/db";
 import { deriveDays, generateTodos, nightsOf, sortStops } from "@travelog/domain/rules";
 import type { MemberRole } from "@travelog/domain/schema";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
-import {
-  type Ctx,
-  DomainError,
-  deleteRow,
-  must,
-  notFound,
-  patchRow,
-  type Q,
-  recordSnapshot,
-} from "./core.ts";
+import { type Ctx, DomainError, must, notFound, patchRow, type Q, recordSnapshot } from "./core.ts";
 import type { In, TripCreate, TripPatch } from "./inputs.ts";
 
 /** The member's role, or a 404 for everyone else: a Trip you can't see doesn't exist for you. */
@@ -45,6 +36,21 @@ export function listTrips(ctx: Ctx) {
     .all();
 }
 
+/** The Trip's own fields as every member sees them; the Share link and ICS tokens are the Owner's. */
+function tripFields(trip: typeof schema.trip.$inferSelect) {
+  return {
+    id: trip.id,
+    name: trip.name,
+    startDate: trip.startDate,
+    endDate: trip.endDate,
+    homeName: trip.homeName,
+    homeTimeZone: trip.homeTimeZone,
+    dayStart: trip.dayStart,
+    currency: trip.currency,
+    notes: trip.notes,
+  };
+}
+
 function checkDates(start: string, end: string) {
   if (end < start) throw new DomainError("invalid", "The Trip can't end before it starts");
 }
@@ -57,7 +63,7 @@ export function createTrip(ctx: Ctx, input: In<typeof TripCreate>) {
     tx.insert(schema.tripMember)
       .values({ tripId: trip.id, userId: ctx.principal.userId, role: "owner" })
       .run();
-    return trip;
+    return tripFields(trip);
   });
 }
 
@@ -65,12 +71,21 @@ export function updateTrip(ctx: Ctx, tripId: string, patch: In<typeof TripPatch>
   return ctx.db.transaction((tx) => {
     const before = getTrip(tx, tripId);
     checkDates(patch.startDate ?? before.startDate, patch.endDate ?? before.endDate);
-    return patchRow(tx, ctx, tripId, "trip", schema.trip, before, patch);
+    return tripFields(patchRow(tx, ctx, tripId, "trip", schema.trip, before, patch));
   });
 }
 
-export function deleteTrip(ctx: Ctx, tripId: string) {
-  ctx.db.transaction((tx) => deleteRow(tx, ctx, tripId, "trip", schema.trip, getTrip(tx, tripId)));
+/**
+ * Deletes the Trip with everything in it, history included: a new Trip that gets the same id (ids
+ * may come from the client) starts with a clean history. Only the Owner may.
+ */
+export function deleteTrip(ctx: Ctx, tripId: string, role: MemberRole) {
+  if (role !== "owner") throw new DomainError("forbidden", "Only the Owner can delete the Trip");
+  ctx.db.transaction((tx) => {
+    getTrip(tx, tripId);
+    tx.delete(schema.trip).where(eq(schema.trip.id, tripId)).run();
+    tx.delete(schema.change).where(eq(schema.change.tripId, tripId)).run();
+  });
 }
 
 /** Everything about the route of a Trip: small tables, loaded whole. Ideas and Day Plans are not part of it. */
@@ -152,17 +167,7 @@ export function tripOverview(ctx: Ctx, tripId: string, role: MemberRole) {
     .where(and(eq(schema.todo.tripId, tripId), isNull(schema.todo.doneAt)))
     .get();
   return {
-    trip: {
-      id: trip.id,
-      name: trip.name,
-      startDate: trip.startDate,
-      endDate: trip.endDate,
-      homeName: trip.homeName,
-      homeTimeZone: trip.homeTimeZone,
-      dayStart: trip.dayStart,
-      currency: trip.currency,
-      notes: trip.notes,
-    },
+    trip: tripFields(trip),
     role,
     destinations: route.destinations.map((d) => ({
       id: d.id,

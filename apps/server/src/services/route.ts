@@ -108,6 +108,32 @@ function withZones<T extends In<typeof SegmentPatch>>(s: T) {
   };
 }
 
+// Deletes that would cascade in the database first delete and record every child row, so the
+// history keeps everything that was added (decision 39).
+
+type Row<T extends { $inferSelect: unknown }> = T["$inferSelect"];
+
+/** Deletes an Idea with its Visits. */
+export function deleteIdeaRows(q: Q, ctx: Ctx, tripId: string, idea: Row<typeof schema.idea>) {
+  const visits = q.select().from(schema.planEntry).where(eq(schema.planEntry.ideaId, idea.id)).all();
+  for (const visit of visits) deleteRow(q, ctx, tripId, "planEntry", schema.planEntry, visit);
+  deleteRow(q, ctx, tripId, "idea", schema.idea, idea);
+}
+
+/** Deletes a Leg Option with its Segments. */
+function deleteOptionRows(q: Q, ctx: Ctx, tripId: string, option: Row<typeof schema.legOption>) {
+  const segments = q.select().from(schema.segment).where(eq(schema.segment.legOptionId, option.id)).all();
+  for (const segment of segments) deleteRow(q, ctx, tripId, "segment", schema.segment, segment);
+  deleteRow(q, ctx, tripId, "legOption", schema.legOption, option);
+}
+
+/** Deletes a Leg with its Leg Options and their Segments. */
+function deleteLegRows(q: Q, ctx: Ctx, tripId: string, leg: Row<typeof schema.leg>) {
+  const options = q.select().from(schema.legOption).where(eq(schema.legOption.legId, leg.id)).all();
+  for (const option of options) deleteOptionRows(q, ctx, tripId, option);
+  deleteRow(q, ctx, tripId, "leg", schema.leg, leg);
+}
+
 // Destinations
 
 export function getDestinationDetail(ctx: Ctx, tripId: string, id: string) {
@@ -142,7 +168,10 @@ export function updateDestination(ctx: Ctx, tripId: string, id: string, patch: I
   });
 }
 
-/** Refused while a Stop is at the Destination; Day Trips and Stopovers pointing at it are unlinked. */
+/**
+ * Refused while a Stop is at the Destination. Its Ideas and their Visits go with it; Day Trips and
+ * Stopovers pointing at it are unlinked.
+ */
 export function deleteDestination(ctx: Ctx, tripId: string, id: string) {
   ctx.db.transaction((tx) => {
     const destination = getDestination(tx, tripId, id);
@@ -166,6 +195,8 @@ export function deleteDestination(ctx: Ctx, tripId: string, id: string) {
     for (const { segment } of stopovers) {
       patchRow(tx, ctx, tripId, "segment", schema.segment, segment, { stopoverDestinationId: null });
     }
+    const ideas = tx.select().from(schema.idea).where(eq(schema.idea.destinationId, id)).all();
+    for (const idea of ideas) deleteIdeaRows(tx, ctx, tripId, idea);
     deleteRow(tx, ctx, tripId, "destination", schema.destination, destination);
   });
 }
@@ -242,7 +273,9 @@ export function deleteStop(ctx: Ctx, tripId: string, id: string) {
         and(eq(schema.leg.tripId, tripId), or(eq(schema.leg.fromStopId, id), eq(schema.leg.toStopId, id))),
       )
       .all();
-    for (const leg of legs) deleteRow(tx, ctx, tripId, "leg", schema.leg, leg);
+    for (const leg of legs) deleteLegRows(tx, ctx, tripId, leg);
+    const stays = tx.select().from(schema.stay).where(eq(schema.stay.stopId, id)).all();
+    for (const stay of stays) deleteRow(tx, ctx, tripId, "stay", schema.stay, stay);
     deleteRow(tx, ctx, tripId, "stop", schema.stop, stop);
     renumber(tx, ctx, tripId, stopsOf(tx, tripId));
   });
@@ -401,7 +434,7 @@ export function updateLeg(ctx: Ctx, tripId: string, id: string, patch: In<typeof
 }
 
 export function deleteLeg(ctx: Ctx, tripId: string, id: string) {
-  ctx.db.transaction((tx) => deleteRow(tx, ctx, tripId, "leg", schema.leg, getLeg(tx, tripId, id)));
+  ctx.db.transaction((tx) => deleteLegRows(tx, ctx, tripId, getLeg(tx, tripId, id)));
 }
 
 function checkSegment(
@@ -460,7 +493,7 @@ export function deleteLegOption(ctx: Ctx, tripId: string, id: string) {
     if (leg.selectedOptionId === id) {
       patchRow(tx, ctx, tripId, "leg", schema.leg, leg, { selectedOptionId: null });
     }
-    deleteRow(tx, ctx, tripId, "legOption", schema.legOption, option);
+    deleteOptionRows(tx, ctx, tripId, option);
   });
 }
 

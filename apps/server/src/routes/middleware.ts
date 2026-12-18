@@ -30,14 +30,15 @@ export const permission = createMiddleware<AppEnv>(async (c, next) => {
 });
 
 /**
- * Writes with an `Idempotency-Key` header run once per principal and key: a repeat gets the stored
- * response and writes nothing, so an agent or a phone can safely retry.
+ * Writes with an `Idempotency-Key` header run once per principal, method, path and key: a repeat
+ * gets the stored response and writes nothing, so an agent or a phone can safely retry. The same key
+ * on another endpoint is another write.
  */
 export const idempotency = createMiddleware<AppEnv>(async (c, next) => {
   const header = c.req.header("idempotency-key");
   if (!header || c.req.method === "GET" || c.req.method === "HEAD") return next();
   const principal = `${c.var.principal.kind}:${c.var.principal.userId}`;
-  const key = `${principal}:${header}`;
+  const key = `${principal}:${c.req.method} ${c.req.path}:${header}`;
   const { db } = c.var;
   const stored = findIdempotent(db, key);
   if (stored) {

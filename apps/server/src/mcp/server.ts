@@ -4,7 +4,7 @@ import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { schema, type Db } from "@travelog/domain/db";
 import { eq } from "drizzle-orm";
-import { type Auth, MCP_SCOPES, mcpResource, SCOPE } from "../auth/auth.ts";
+import { type Auth, MCP_SCOPES, mcpResource, SCOPE, userAllowed } from "../auth/auth.ts";
 import type { Principal } from "../auth/principal.ts";
 import type { Config } from "../config.ts";
 import { type Ctx, DomainError } from "../services/core.ts";
@@ -104,6 +104,10 @@ export function createMcpHandler(deps: { db: Db; config: Config; auth: Auth }) {
   return requireMcpAuth(
     deps.auth,
     async (req, claims) => {
+      // Tokens live up to an hour: someone who lost access in the meantime is refused at once.
+      if (!userAllowed(deps.db, deps.config, str(claims.sub))) {
+        return Response.json({ error: "This account can't use Travelog any more" }, { status: 403 });
+      }
       const ctx: Ctx = { db: deps.db, principal: agentPrincipal(deps.db, claims) };
       const server = buildServer(ctx, str(claims.azp));
       const transport = new WebStandardStreamableHTTPServerTransport({

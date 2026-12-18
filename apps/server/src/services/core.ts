@@ -44,7 +44,8 @@ export type Entity =
   | "todo"
   | "inboxItem";
 
-const NOT_RECORDED = new Set(["id", "tripId", "createdAt", "updatedAt"]);
+/** Never in the history: bookkeeping, and the Trip's secret tokens (Co-editors read the history). */
+const NOT_RECORDED = new Set(["id", "tripId", "createdAt", "updatedAt", "shareToken", "icsToken"]);
 
 /** Records a create or delete with the row's fields (after resp. before), so nothing added is lost. */
 export function recordSnapshot(

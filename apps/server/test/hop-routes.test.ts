@@ -1,7 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import { schema } from "@travelog/domain/db";
+import { eq } from "drizzle-orm";
 import { fakeRoutes } from "../src/integrations/fakes.ts";
 import type { RoutesProvider } from "../src/integrations/types.ts";
+import { purgeRouteCache } from "../src/services/coordinates.ts";
 import { refreshDayRoutes, transitDeparture } from "../src/services/hop-routes.ts";
 import { OWNER, routeFixture } from "./route-fixture.ts";
 
@@ -68,6 +70,21 @@ describe("Hops from the routes provider", () => {
       ["google", 23],
     ]);
     expect(f.db.select().from(schema.routeCache).all()).toHaveLength(3);
+  });
+
+  test("the daily purge deletes travel times older than 30 days and keeps the rest", async () => {
+    const f = await dayWithVisits(fakeRoutes(() => ({ minutes: 17, meters: null })));
+    await f.day("?refresh=routes");
+    const [oldest] = f.db.select().from(schema.routeCache).all();
+    const old = new Date(Date.now() - 31 * 86_400_000).toISOString();
+    f.db
+      .update(schema.routeCache)
+      .set({ fetchedAt: old })
+      .where(eq(schema.routeCache.fromKey, oldest!.fromKey))
+      .run();
+
+    expect(purgeRouteCache(f.db)).toBe(1);
+    expect(f.db.select().from(schema.routeCache).all()).toHaveLength(2);
   });
 
   test("where Google has no route, the estimate is cached and not asked again", async () => {
