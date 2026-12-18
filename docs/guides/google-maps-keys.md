@@ -1,11 +1,11 @@
 # Get the Google Maps keys
 
-Travelog works without Google: you get a schematic map, and Ideas come from pasted Google Maps links or are added by hand. With two keys it gets the real map, place search, opening hours and travel times between Visits (ADR 0002).
+Travelog works without Google: you get a schematic map, and Ideas come from pasted Google Maps links or are added by hand. With two keys it gets the real map, place search, opening hours, travel times between Visits and city suggestions beyond the bundled list (ADR 0002).
 
 | Setting                 | Used for                                         | APIs                       | Seen by                             |
 | ----------------------- | ------------------------------------------------ | -------------------------- | ----------------------------------- |
 | `GOOGLE_MAPS_API_KEY`   | The map in the browser                           | Maps JavaScript API        | Every browser that opens the app    |
-| `GOOGLE_SERVER_API_KEY` | Place search, opening hours, travel times        | Places API (New), Routes API | Only the server                   |
+| `GOOGLE_SERVER_API_KEY` | Place search, opening hours, travel times, city suggestions | Places API (New), Routes API | Only the server        |
 
 Keep them as two keys: the browser key is public by nature, so it may only draw maps.
 
@@ -42,5 +42,6 @@ Never commit the keys. In k8s put them in a Secret; locally in an env file under
 ## Check it
 
 - Open a Trip's Board: the map shows Google tiles, and searching "ramen" near a Destination returns places.
+- Add a Stop and type "Pingyao" as the new Destination's name: after the listed cities, Google's suggestions appear, marked "Google Maps". They are only asked for when the list has no good match, from three letters on.
 - Open a Day Plan with two Visits: the Hop between them shows a transit time instead of an estimate.
 - If the map shows "For development purposes only" or stays grey, the browser console names the problem: usually the referrer restriction doesn't match the address, or the Maps JavaScript API isn't enabled.
