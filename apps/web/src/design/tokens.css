@@ -1,8 +1,8 @@
 /*
  * Transit design tokens: see docs/design/design-language.md.
  * Values mirror tokens.ts; change both together.
- * Fonts load from Google Fonts: Overpass 400-900, Overpass Mono 400-700,
- * Noto Sans JP/KR/SC 400 and 700, Material Symbols Sharp.
+ * Fonts are self-hosted (fonts.css, fonts.ts): Overpass and Overpass Mono variable,
+ * Noto Sans JP/KR/SC variable on demand, Material Symbols Sharp.
  */
 
 :root {
@@ -48,8 +48,8 @@
   --on-stop: #ffffff;
 
   /* Type: families. Local script is picked by lang attributes below. */
-  --font-ui: "Overpass";
-  --font-mono: "Overpass Mono";
+  --font-ui: "Overpass Variable";
+  --font-mono: "Overpass Mono Variable";
   --font-icons: "Material Symbols Sharp";
 
   /* Type scale: size / line height. Desktop values; phone overrides below. */
@@ -188,16 +188,17 @@
 
 /* Local script: Noto for the place's language, Overpass for Latin. */
 body {
-  font-family: var(--font-ui), "Noto Sans JP", "Noto Sans KR", "Noto Sans SC", sans-serif;
+  font-family:
+    var(--font-ui), "Noto Sans JP Variable", "Noto Sans KR Variable", "Noto Sans SC Variable", sans-serif;
 }
 :lang(ja) {
-  font-family: var(--font-ui), "Noto Sans JP", sans-serif;
+  font-family: var(--font-ui), "Noto Sans JP Variable", "Hiragino Sans", "Yu Gothic", sans-serif;
 }
 :lang(ko) {
-  font-family: var(--font-ui), "Noto Sans KR", sans-serif;
+  font-family: var(--font-ui), "Noto Sans KR Variable", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
 }
 :lang(zh-Hans) {
-  font-family: var(--font-ui), "Noto Sans SC", sans-serif;
+  font-family: var(--font-ui), "Noto Sans SC Variable", "PingFang SC", "Microsoft YaHei", sans-serif;
 }
 
 @media (prefers-reduced-motion: reduce) {

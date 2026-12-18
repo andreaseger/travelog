@@ -103,10 +103,14 @@ export const mapLines = {
 } as const;
 
 export const font = {
-  ui: "Overpass",
-  mono: "Overpass Mono",
+  ui: "Overpass Variable",
+  mono: "Overpass Mono Variable",
   icons: "Material Symbols Sharp",
-  localScript: { ja: "Noto Sans JP", ko: "Noto Sans KR", "zh-Hans": "Noto Sans SC" },
+  localScript: {
+    ja: "Noto Sans JP Variable",
+    ko: "Noto Sans KR Variable",
+    "zh-Hans": "Noto Sans SC Variable",
+  },
 } as const;
 
 /** [size, line height] in px. */
