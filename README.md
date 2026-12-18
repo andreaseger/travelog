@@ -78,3 +78,7 @@ Follow `docs/guides/connect-claude.md`. You add `BASE_URL/mcp` as a custom conne
 - `docs/design/design-language.md`: the Transit design language.
 - `docs/research/`: research notes.
 - `docs/mockups/`: mockups.
+
+## Data and credits
+
+City suggestions (name, local name, time zone, coordinates) come from [GeoNames](https://www.geonames.org), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The compact list in `apps/server/data/cities.json` is built from it by `bun apps/server/scripts/build-cities.ts`, which downloads the GeoNames files into `.data/geonames`.

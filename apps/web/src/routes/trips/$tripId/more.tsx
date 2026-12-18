@@ -6,7 +6,7 @@ import { useRouteMutations } from "../../../data/route.ts";
 import { useOverview } from "../../../data/trip.ts";
 import { NotesEditor } from "../../../features/route/forms.tsx";
 import styles from "../../../features/route/Route.module.css";
-import { ServerVersion } from "../../../features/ServerVersion.tsx";
+import { DataCredits, ServerVersion } from "../../../features/ServerVersion.tsx";
 import { TripFrame } from "../../../features/TripFrame.tsx";
 import { useSignOut } from "../../../features/SignOut.tsx";
 
@@ -81,6 +81,7 @@ function Page() {
         </Button>
         {signOut.dialog}
         <ServerVersion className={`${styles.small} ${styles.muted}`} />
+        <DataCredits className={`${styles.small} ${styles.muted}`} />
       </section>
     </div>
   );

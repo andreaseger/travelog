@@ -100,3 +100,50 @@ test("a new Trip from the list gets its first Stop", async ({ page }) => {
   // The new Stop is selected and still needs a Stay.
   await expect(page.getByText("No Stay yet: where will you sleep in Lisbon?")).toBeVisible();
 });
+
+test("picking suggested cities fills in Home's time zone and the new Destination", async ({ page }) => {
+  const email = `cities-${crypto.randomUUID()}@example.com`;
+  expect((await page.request.post("/api/test/login", { data: { email, name: "Ana" } })).ok()).toBe(true);
+  await page.goto("/");
+  await page.getByRole("button", { name: "New Trip" }).click();
+  const form = page.getByRole("form", { name: "New Trip" });
+  await form.getByLabel("Name", { exact: true }).fill("Korea");
+  await form.getByLabel("Leave home").fill("2027-05-01");
+  await form.getByLabel("Back home").fill("2027-05-10");
+  const home = form.getByRole("combobox", { name: "Home" });
+  await home.fill("Seoul");
+  await form.getByRole("option", { name: /^Seoul 서울/ }).click();
+  await expect(home).toHaveValue("Seoul");
+  await expect(form.getByLabel("Home time zone")).toHaveValue("Asia/Seoul");
+  await form.getByRole("button", { name: "Create Trip" }).click();
+
+  const stop = page.getByRole("form", { name: "New Stop" });
+  const name = stop.getByRole("combobox", { name: "Name" });
+  await name.fill("Busan");
+  const busan = stop.getByRole("option", { name: /^Busan 부산/ });
+  await expect(busan).toBeVisible();
+  await name.press("ArrowDown");
+  await expect(busan).toHaveAttribute("aria-selected", "true");
+  await expect(name).toHaveAttribute("aria-activedescendant", (await busan.getAttribute("id"))!);
+  await name.press("Enter");
+  await expect(stop.getByRole("listbox")).toBeHidden();
+  await expect(stop.getByLabel("Local name")).toHaveValue("부산");
+  await expect(stop.getByLabel("Time zone")).toHaveValue("Asia/Seoul");
+  await stop.getByLabel("Arrive").fill("2027-05-01");
+  await stop.getByLabel("Depart").fill("2027-05-04");
+  await stop.getByRole("button", { name: "Add Stop" }).click();
+
+  await expect(page.getByRole("button", { name: "Stop 1: Busan, 3 nights" })).toBeVisible();
+  const tripId = new URL(page.url()).pathname.split("/")[2]!;
+  const overview = await (await page.request.get(`/api/trips/${tripId}`)).json();
+  expect(overview.trip.homeTimeZone).toBe("Asia/Seoul");
+  expect(overview.destinations).toEqual([
+    expect.objectContaining({
+      name: "Busan",
+      localName: "부산",
+      lang: "ko",
+      countryCode: "KR",
+      timeZone: "Asia/Seoul",
+    }),
+  ]);
+});

@@ -8,6 +8,7 @@ import { TextField } from "../components/Field.tsx";
 import { Icon } from "../components/Icon.tsx";
 import { send, type TripInput } from "../data/route.ts";
 import { tripsQuery } from "../data/trip.ts";
+import { type City, CityField } from "../features/CityField.tsx";
 import { browserTimeZone, formText } from "../features/route/forms.tsx";
 import { formatLongDate } from "../features/route/format.ts";
 import styles from "../features/route/Route.module.css";
@@ -87,6 +88,14 @@ function NewTrip({ onCancel }: { onCancel: () => void }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [error, setError] = useState<string | null>(null);
+  // Picking Home from the city list fills in its time zone; it stays editable.
+  const [home, setHome] = useState<City | null>(null);
+  const [homeTimeZone, setHomeTimeZone] = useState(browserTimeZone);
+  const pickHome = (city: City | null) => {
+    if (city) setHomeTimeZone(city.timeZone);
+    else if (home && homeTimeZone === home.timeZone) setHomeTimeZone(browserTimeZone());
+    setHome(city);
+  };
   const create = useMutation({
     mutationFn: (json: TripInput) => send(api.api.trips.$post({ json })),
     onSuccess: async (trip) => {
@@ -111,7 +120,7 @@ function NewTrip({ onCancel }: { onCancel: () => void }) {
           startDate,
           endDate,
           homeName: formText(data, "homeName") || undefined,
-          homeTimeZone: formText(data, "homeTimeZone") || undefined,
+          homeTimeZone: homeTimeZone.trim() || undefined,
         });
       }}
     >
@@ -122,12 +131,13 @@ function NewTrip({ onCancel }: { onCancel: () => void }) {
         <TextField label="Back home" name="endDate" type="date" required />
       </div>
       <div className={styles.fieldRow}>
-        <TextField label="Home" name="homeName" autoComplete="off" placeholder="Vienna" />
+        <CityField label="Home" name="homeName" placeholder="Vienna" onPick={pickHome} />
         <TextField
           label="Home time zone"
           name="homeTimeZone"
           autoComplete="off"
-          defaultValue={browserTimeZone()}
+          value={homeTimeZone}
+          onChange={(e) => setHomeTimeZone(e.target.value)}
         />
       </div>
       {error && (

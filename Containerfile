@@ -30,10 +30,12 @@ WORKDIR /app
 COPY --from=build /out/ ./
 COPY --from=build /src/apps/web/dist ./web
 COPY --from=build /src/packages/domain/drizzle ./drizzle
+COPY --from=build /src/apps/server/data/cities.json ./cities.json
 ENV NODE_ENV=production \
     PORT=3000 \
     WEB_DIST=/app/web \
     MIGRATIONS_DIR=/app/drizzle \
+    CITIES_PATH=/app/cities.json \
     DATABASE_PATH=/data/travelog.sqlite \
     ATTACHMENTS_DIR=/data/attachments \
     TRAVELOG_VERSION=${VERSION} \

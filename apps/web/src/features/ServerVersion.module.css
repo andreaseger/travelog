@@ -1,0 +1,4 @@
+.link {
+  color: var(--sign-blue);
+  text-underline-offset: 3px;
+}

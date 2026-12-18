@@ -3,6 +3,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import type { AppEnv } from "../app.ts";
 import type { LatLng } from "../integrations/types.ts";
+import { loadCities } from "../services/cities.ts";
 import { IdeaFromPlace } from "../services/inputs.ts";
 import { checkRef, createIdeaFromPlace, requirePlaces } from "../services/places.ts";
 import { ctxOf } from "./middleware.ts";
@@ -19,10 +20,16 @@ const Near = z
   .optional();
 
 /**
- * Place search and live details (mounted at /places, signed-in users only). Results are shown,
- * not stored: only an Idea made from a place keeps its ref and coordinates.
+ * Place search and live details (mounted at /places, signed-in users only). Google results are
+ * shown, not stored: only an Idea made from a place keeps its ref and coordinates. City
+ * suggestions come from the bundled GeoNames list instead, and may be stored.
  */
 export const placeRoutes = new Hono<AppEnv>()
+  /** Cities whose English or local name starts with `q`, biggest first. */
+  .get("/cities", zValidator("query", z.object({ q: z.string().trim().min(1).max(100) })), async (c) => {
+    const cities = await loadCities(c.var.config.CITIES_PATH);
+    return c.json({ cities: cities.search(c.req.valid("query").q, 10) });
+  })
   .get(
     "/search",
     zValidator("query", z.object({ q: z.string().trim().min(1).max(200), near: Near })),
