@@ -335,7 +335,7 @@ export function DayPlanList({
         meta={separated([
           categoryLabel(idea.category),
           formatDuration(duration),
-          item.anchor && `Anchor ${item.anchor}`,
+          item.anchor && `Anchor\u00a0${item.anchor}`,
         ])}
         anchor={!!item.anchor}
         warning={warning}

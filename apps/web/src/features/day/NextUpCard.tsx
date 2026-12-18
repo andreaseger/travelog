@@ -56,7 +56,7 @@ export function NextUpVisit({
             local && <span lang={local.lang}>{local.text}</span>,
             categoryLabel(idea.category),
             formatDuration(duration),
-            item.anchor && `Anchor ${item.anchor}`,
+            item.anchor && `Anchor\u00a0${item.anchor}`,
           ]}
         />
       </p>
