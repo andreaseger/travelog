@@ -168,4 +168,32 @@ describe("route", () => {
     ).body;
     expect((await f.call(OWNER, "GET", `/trips/${other.id}/stops/${f.seoul.id}`)).status).toBe(404);
   });
+
+  test("a Segment's arrival is checked against its departure as instants, across time zones", async () => {
+    const f = await routeFixture();
+    const segment = (depart: [string, string, string], arrive: [string, string, string]) => ({
+      mode: "flight",
+      fromName: "From",
+      toName: "To",
+      departDate: depart[0],
+      departTime: depart[1],
+      departTz: depart[2],
+      arriveDate: arrive[0],
+      arriveTime: arrive[1],
+      arriveTz: arrive[2],
+    });
+    const option = (s: ReturnType<typeof segment>) =>
+      f.call(OWNER, "POST", `${f.base}/legs/${f.ferryLeg.id}/options`, { title: "Test", segments: [s] });
+    // Haneda after midnight lands in Honolulu the evening before, local time.
+    const dateline = segment(
+      ["2027-04-10", "00:30", "Asia/Tokyo"],
+      ["2027-04-09", "12:40", "Pacific/Honolulu"],
+    );
+    expect((await option(dateline)).status).toBe(201);
+    const backwards = segment(["2027-04-07", "18:00", "Asia/Seoul"], ["2027-04-07", "09:00", "Asia/Seoul"]);
+    expect(await option(backwards)).toEqual({
+      status: 400,
+      body: { error: "A Segment can't arrive before it departs" },
+    });
+  });
 });

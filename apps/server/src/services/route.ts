@@ -1,5 +1,5 @@
 import { schema } from "@travelog/domain/db";
-import { reorderStops, resizeStop, sortStops } from "@travelog/domain/rules";
+import { reorderStops, resizeStop, sortStops, zonedToUtc } from "@travelog/domain/rules";
 import { and, asc, eq, inArray, or } from "drizzle-orm";
 import { type Ctx, DomainError, deleteRow, insertRow, must, patchRow, type Q } from "./core.ts";
 import type {
@@ -407,9 +407,22 @@ export function deleteLeg(ctx: Ctx, tripId: string, id: string) {
 function checkSegment(
   q: Q,
   tripId: string,
-  s: { departDate: string; arriveDate: string; stopoverDestinationId?: string | null },
+  s: {
+    departDate: string;
+    departTime: string;
+    departTz: string;
+    arriveDate: string;
+    arriveTime: string;
+    arriveTz: string;
+    stopoverDestinationId?: string | null;
+  },
 ) {
-  if (s.arriveDate < s.departDate) throw invalid("A Segment can't arrive before it departs");
+  // Local times in two zones: only the instants tell which comes first.
+  if (
+    zonedToUtc(s.arriveDate, s.arriveTime, s.arriveTz) < zonedToUtc(s.departDate, s.departTime, s.departTz)
+  ) {
+    throw invalid("A Segment can't arrive before it departs");
+  }
   if (s.stopoverDestinationId) getDestination(q, tripId, s.stopoverDestinationId);
 }
 
@@ -424,9 +437,10 @@ export function createLegOption(ctx: Ctx, tripId: string, legId: string, input: 
       position: count,
     });
     segments.forEach((segment, position) => {
-      checkSegment(tx, tripId, segment);
+      const zoned = withZones(segment);
+      checkSegment(tx, tripId, zoned);
       insertRow(tx, ctx, tripId, "segment", schema.segment, {
-        ...withZones(segment),
+        ...zoned,
         legOptionId: option.id,
         position,
       });
@@ -467,14 +481,15 @@ export function deleteLegOption(ctx: Ctx, tripId: string, id: string) {
 export function createSegment(ctx: Ctx, tripId: string, optionId: string, input: In<typeof SegmentCreate>) {
   return ctx.db.transaction((tx) => {
     getOption(tx, tripId, optionId);
-    checkSegment(tx, tripId, input);
+    const zoned = withZones(input);
+    checkSegment(tx, tripId, zoned);
     const count = tx
       .select()
       .from(schema.segment)
       .where(eq(schema.segment.legOptionId, optionId))
       .all().length;
     return insertRow(tx, ctx, tripId, "segment", schema.segment, {
-      ...withZones(input),
+      ...zoned,
       legOptionId: optionId,
       position: input.position ?? count,
     });
