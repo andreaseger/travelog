@@ -231,10 +231,39 @@ export function updateStop(ctx: Ctx, tripId: string, id: string, patch: In<typeo
   });
 }
 
-/** Deletes a Stop with its Stays, and the Legs to and from it (they no longer connect anything). */
+/** A Stop with a booked Stay or Leg can't go: the error says which bookings to cancel or move first. */
+function refuseBooked(q: Q, tripId: string, stopId: string) {
+  const route = loadRoute(q, tripId);
+  const name = (id: string | null) =>
+    id === null
+      ? route.trip.homeName
+      : (route.destinations.find((d) => d.id === route.stops.find((s) => s.id === id)?.destinationId)?.name ??
+        "?");
+  const stays = route.stays.filter((s) => s.stopId === stopId && s.bookingStatus === "booked");
+  const legs = route.legs.filter(
+    (l) =>
+      (l.fromStopId === stopId || l.toStopId === stopId) &&
+      route.options.some((o) => o.legId === l.id && o.bookingStatus === "booked"),
+  );
+  const booked = [
+    ...stays.map((s) => `the Stay ${s.name}`),
+    ...legs.map((l) => `the Leg ${name(l.fromStopId)} → ${name(l.toStopId)}`),
+  ];
+  if (booked.length === 0) return;
+  throw new DomainError(
+    "conflict",
+    `${name(stopId)} has bookings: ${booked.join(", ")}. Cancel them or move them to another Stop first.`,
+  );
+}
+
+/**
+ * Deletes a Stop with its Stays, and the Legs to and from it (they no longer connect anything).
+ * Refused while a Stay or Leg of it is booked, so no booking is lost.
+ */
 export function deleteStop(ctx: Ctx, tripId: string, id: string) {
   ctx.db.transaction((tx) => {
     const stop = getStop(tx, tripId, id);
+    refuseBooked(tx, tripId, id);
     const legs = tx
       .select()
       .from(schema.leg)

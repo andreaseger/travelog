@@ -120,7 +120,7 @@ describe("route", () => {
     expect(tooMuch).toEqual({ status: 400, body: { error: "The next Stop would have no nights left" } });
   });
 
-  test("selecting another Leg Option, and deleting a Stop removes its Legs", async () => {
+  test("selecting another Leg Option, and deleting a Stop removes its Legs once nothing is booked", async () => {
     const f = await routeFixture();
     const bus = (
       await f.call(OWNER, "POST", `${f.base}/legs/${f.ktxLeg.id}/options`, { title: "Express bus" })
@@ -134,6 +134,14 @@ describe("route", () => {
     leg = (await f.call(OWNER, "GET", `${f.base}/legs/${f.ktxLeg.id}`)).body;
     expect(leg.selectedOptionId).toBe(bus.id);
 
+    // The KTX is still booked, though no longer selected: deleting Busan would lose that booking.
+    expect(await f.call(OWNER, "DELETE", `${f.base}/stops/${f.busan.id}`)).toEqual({
+      status: 409,
+      body: {
+        error: "Busan has bookings: the Leg Seoul → Busan. Cancel them or move them to another Stop first.",
+      },
+    });
+    await f.call(OWNER, "PATCH", `${f.base}/leg-options/${f.ktx.id}`, { bookingStatus: "cancelled" });
     expect((await f.call(OWNER, "DELETE", `${f.base}/stops/${f.busan.id}`)).status).toBe(204);
     const overview = (await f.call(OWNER, "GET", f.base)).body;
     expect(overview.stops.map((s: any) => [s.number, s.id])).toEqual([
