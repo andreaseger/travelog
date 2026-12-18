@@ -77,9 +77,10 @@ export function updateTrip(ctx: Ctx, tripId: string, patch: In<typeof TripPatch>
 
 /**
  * Deletes the Trip with everything in it, history included: a new Trip that gets the same id (ids
- * may come from the client) starts with a clean history.
+ * may come from the client) starts with a clean history. Only the Owner may.
  */
-export function deleteTrip(ctx: Ctx, tripId: string) {
+export function deleteTrip(ctx: Ctx, tripId: string, role: MemberRole) {
+  if (role !== "owner") throw new DomainError("forbidden", "Only the Owner can delete the Trip");
   ctx.db.transaction((tx) => {
     getTrip(tx, tripId);
     tx.delete(schema.trip).where(eq(schema.trip.id, tripId)).run();

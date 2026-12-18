@@ -26,7 +26,7 @@ export const tripRoutes = new Hono<AppEnv>()
     c.json(updateTrip(ctxOf(c), c.var.tripId, c.req.valid("json"))),
   )
   .delete("/:tripId", (c) => {
-    deleteTrip(ctxOf(c), c.var.tripId);
+    deleteTrip(ctxOf(c), c.var.tripId, c.var.role);
     return c.body(null, 204);
   })
   .get(
