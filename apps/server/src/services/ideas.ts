@@ -1,9 +1,9 @@
 import { schema } from "@travelog/domain/db";
 import { dayNumberOf } from "@travelog/domain/rules";
 import { and, asc, eq, inArray } from "drizzle-orm";
-import { type Ctx, deleteRow, insertRow, must, patchRow, type Q } from "./core.ts";
+import { type Ctx, insertRow, must, patchRow, type Q } from "./core.ts";
 import type { IdeaCreate, IdeaPatch, In } from "./inputs.ts";
-import { getDestination } from "./route.ts";
+import { deleteIdeaRows, getDestination } from "./route.ts";
 import { getTrip } from "./trips.ts";
 
 export function getIdea(q: Q, tripId: string, id: string) {
@@ -70,5 +70,5 @@ export function updateIdea(ctx: Ctx, tripId: string, id: string, patch: In<typeo
 
 /** Deleting an Idea also removes its Visits. */
 export function deleteIdea(ctx: Ctx, tripId: string, id: string) {
-  ctx.db.transaction((tx) => deleteRow(tx, ctx, tripId, "idea", schema.idea, getIdea(tx, tripId, id)));
+  ctx.db.transaction((tx) => deleteIdeaRows(tx, ctx, tripId, getIdea(tx, tripId, id)));
 }

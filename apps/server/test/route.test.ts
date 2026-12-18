@@ -155,6 +155,40 @@ describe("route", () => {
     expect((await f.call(OWNER, "DELETE", `${f.base}/destinations/${f.osakaD.id}`)).status).toBe(409);
     expect((await f.call(OWNER, "DELETE", `${f.base}/destinations/${nara.id}`)).status).toBe(204);
   });
+  test("deleting a Stop records every Stay, Leg, Leg Option and Segment it takes along", async () => {
+    const f = await routeFixture();
+    const stay = (
+      await f.call(OWNER, "POST", `${f.base}/stops/${f.busan.id}/stays`, {
+        name: "Haeundae Guesthouse",
+        checkInDate: "2027-04-05",
+        checkOutDate: "2027-04-07",
+        bookingStatus: "booked",
+        bookingRef: "HAE-42",
+      })
+    ).body;
+    const segment = (await f.call(OWNER, "GET", `${f.base}/legs/${f.ktxLeg.id}`)).body.options[0].segments[0];
+
+    expect((await f.call(OWNER, "DELETE", `${f.base}/stops/${f.busan.id}`)).status).toBe(204);
+    const history = (await f.call(OWNER, "GET", `${f.base}/changes`)).body;
+    const deleted = history.filter((c: any) => c.action === "delete");
+    // The KTX Leg arrives with its booked option and Segment; the ferry Leg leaves with its option.
+    expect(deleted.map((c: any) => c.entity).sort()).toEqual([
+      "leg",
+      "leg",
+      "legOption",
+      "legOption",
+      "segment",
+      "stay",
+      "stop",
+    ]);
+    expect(deleted.map((c: any) => c.entityId)).toEqual(
+      expect.arrayContaining([f.busan.id, stay.id, f.ktxLeg.id, f.ktx.id, segment.id, f.ferryLeg.id]),
+    );
+    // What was booked can be found again in the history.
+    expect(deleted.find((c: any) => c.entity === "stay").fields.bookingRef).toEqual(["HAE-42", null]);
+    expect(deleted.find((c: any) => c.entity === "segment").fields.number).toEqual(["KTX 101", null]);
+  });
+
   test("a Stop's detail has its Stays in full, and only inside its own Trip", async () => {
     const f = await routeFixture();
     const { status, body } = await f.call(OWNER, "GET", `${f.base}/stops/${f.seoul.id}`);
