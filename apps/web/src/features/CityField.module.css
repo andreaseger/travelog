@@ -57,6 +57,22 @@
   line-height: var(--leading-small);
   color: var(--muted);
 }
+/* Google's suggestions name their source, as Google's attribution rules ask. */
+.source {
+  flex-shrink: 0;
+  font-size: var(--text-label);
+  line-height: var(--leading-label);
+  white-space: nowrap;
+}
+/* Why Google's suggestions are missing (its quota, the network): quiet, under the options. */
+.note {
+  margin: 0;
+  padding: var(--space-1) var(--space-3);
+  border-top: var(--hairline) solid var(--line);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  color: var(--muted);
+}
 .population {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;

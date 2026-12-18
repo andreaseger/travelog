@@ -1,5 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { type City, cityIndex, fold } from "../src/services/cities.ts";
+import { schema } from "@travelog/domain/db";
+import { eq } from "drizzle-orm";
+import { type FakePlaces, fakePlaces } from "../src/integrations/fakes.ts";
+import { IntegrationError } from "../src/integrations/types.ts";
+import { refreshCoordinates } from "../src/services/coordinates.ts";
+import { type City, type CitySearch, cityIndex, fold } from "../src/services/cities.ts";
 import { makeApp } from "./helpers.ts";
 
 describe("GET /places/cities, on the bundled GeoNames list", () => {
@@ -73,5 +78,153 @@ describe("city search", () => {
     expect(index.search("bath", 2).map((c) => c.name)).toEqual(["Bathinda", "Bath"]);
     expect(index.search("bat", 2).map((c) => c.name)).toEqual(["Bathinda", "Bathurst"]);
     expect(index.search("   ")).toEqual([]);
+  });
+});
+
+describe("Google's city suggestions, when the bundled list misses a place", () => {
+  const google = () =>
+    fakePlaces([
+      {
+        ref: "google:pingyao",
+        name: "Pingyao",
+        localNames: { "zh-CN": "平遥县" },
+        address: "Jinzhong, Shanxi, China",
+        countryCode: "CN",
+        location: { lat: 37.2, lng: 112.18 },
+        types: ["locality", "political"],
+      },
+      // Not a Destination: Autocomplete is limited to towns, districts, areas and natural features.
+      {
+        ref: "google:pingyao-wall",
+        name: "Pingyao City Wall",
+        address: "Pingyao, Jinzhong, Shanxi, China",
+        location: { lat: 37.2, lng: 112.18 },
+        types: ["tourist_attraction"],
+      },
+      {
+        ref: "google:hallstatt",
+        name: "Hallstatt",
+        localNames: { de: "Hallstatt" },
+        address: "Austria",
+        countryCode: "AT",
+        location: { lat: 47.56, lng: 13.65 },
+        types: ["locality", "political"],
+      },
+    ]);
+  const setup = (places: FakePlaces | null = google()) => {
+    const t = makeApp({}, {}, { places });
+    const search = async (q: string, session: string | null = "s1") => {
+      const query = new URLSearchParams({ q, ...(session ? { session } : {}) });
+      const res = await t.call<CitySearch>("u1", "GET", `/places/cities?${query}`);
+      expect(res.status).toBe(200);
+      return res.body;
+    };
+    return { ...t, places, search };
+  };
+
+  test("Pingyao comes from Google, after the bundled cities that start with Pingy", async () => {
+    const { search, places } = setup();
+    const found = await search("Pingy");
+    expect(found.cities.map((c) => c.name)).toEqual(["Pingyin", "Pingyi"]);
+    expect(found.places).toEqual([
+      { ref: "google:pingyao", name: "Pingyao", place: "Jinzhong, Shanxi, China", countryCode: "CN" },
+    ]);
+    expect(found.note).toBeNull();
+    expect(places!.calls).toEqual([{ method: "autocomplete", arg: "Pingy" }]);
+  });
+
+  test("Google isn't asked when the list has a good match, for short input or without a session", async () => {
+    const { search, places } = setup();
+    expect((await search("Osaka")).places).toEqual([]); // named exactly
+    expect((await search("Osa")).places).toEqual([]); // plenty of cities start with it
+    expect((await search("Ha")).places).toEqual([]); // too short
+    expect((await search("Hallst", null)).places).toEqual([]); // no session: list only
+    expect(places!.calls).toEqual([]);
+    expect((await search("Hallst")).places.map((p) => p.name)).toEqual(["Hallstatt"]);
+  });
+
+  test("picking Pingyao fills in the country, coordinates, time zone and local name", async () => {
+    const { call, places } = setup();
+    const res = await call<City>(
+      "u1",
+      "GET",
+      "/places/cities/google:pingyao?name=Pingyao&country=CN&session=s1",
+    );
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({
+      name: "Pingyao",
+      localName: "平遥县",
+      lang: "zh-Hans",
+      countryCode: "CN",
+      country: "China",
+      region: null,
+      lat: 37.2,
+      lng: 112.18,
+      timeZone: "Asia/Shanghai",
+      population: 0,
+      placeRef: "google:pingyao",
+    });
+    // One Place Details Essentials lookup.
+    expect(places!.calls).toEqual([{ method: "area", arg: "google:pingyao" }]);
+    // A local name that is just the English one is left out.
+    const hallstatt = await call<City>(
+      "u1",
+      "GET",
+      "/places/cities/google:hallstatt?name=Hallstatt&country=AT",
+    );
+    expect(hallstatt.body).toMatchObject({ localName: null, lang: null, timeZone: "Europe/Vienna" });
+  });
+
+  test("a Destination made from Google's Pingyao keeps the place ref, and the refresh covers it", async () => {
+    const { call, db, places } = setup();
+    const trip = (
+      await call("u1", "POST", "/trips", { name: "China", startDate: "2027-05-01", endDate: "2027-05-20" })
+    ).body;
+    const city = (await call<City>("u1", "GET", "/places/cities/google:pingyao?name=Pingyao&country=CN"))
+      .body;
+    const { placeRef, lat, lng, timeZone, countryCode, localName, lang } = city;
+    const created = await call("u1", "POST", `/trips/${trip.id}/destinations`, {
+      name: "Pingyao",
+      placeRef,
+      lat,
+      lng,
+      timeZone,
+      countryCode,
+      localName,
+      lang,
+    });
+    expect(created.status).toBe(201);
+    const row = () =>
+      db.select().from(schema.destination).where(eq(schema.destination.id, created.body.id)).get()!;
+    expect(row().placeRef).toBe("google:pingyao");
+    expect(Date.parse(row().coordsFetchedAt!)).toBeGreaterThan(Date.now() - 60_000);
+
+    // Two weeks later Google has moved it a little.
+    const old = new Date(Date.now() - 15 * 86_400_000).toISOString();
+    db.update(schema.destination)
+      .set({ coordsFetchedAt: old })
+      .where(eq(schema.destination.id, created.body.id))
+      .run();
+    places!.places.get("google:pingyao")!.location = { lat: 37.21, lng: 112.19 };
+    expect(await refreshCoordinates(db, places!)).toEqual({ refreshed: 1, cleared: 0, failed: 0 });
+    expect(row()).toMatchObject({ lat: 37.21, lng: 112.19 });
+    expect(row().coordsFetchedAt! > old).toBe(true);
+  });
+
+  test("without a place provider there are no Google suggestions", async () => {
+    const { search, call } = setup(null);
+    expect(await search("Pingy")).toMatchObject({ places: [], note: null });
+    expect((await call("u1", "GET", "/places/cities/google:pingyao?name=Pingyao")).status).toBe(503);
+  });
+
+  test("a Google error still returns the bundled cities, with a note", async () => {
+    const places = google();
+    places.autocomplete = async () => {
+      throw new IntegrationError("Google Places answered 429: quota", 502, 429);
+    };
+    const found = await setup(places).search("Pingy");
+    expect(found.cities.map((c) => c.name)).toEqual(["Pingyin", "Pingyi"]);
+    expect(found.places).toEqual([]);
+    expect(found.note).toContain("daily limit");
   });
 });

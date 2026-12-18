@@ -3,7 +3,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import type { AppEnv } from "../app.ts";
 import type { LatLng } from "../integrations/types.ts";
-import { loadCities } from "../services/cities.ts";
+import { cityFromPlace, loadCities, searchCities } from "../services/cities.ts";
 import { IdeaFromPlace } from "../services/inputs.ts";
 import { checkRef, createIdeaFromPlace, requirePlaces } from "../services/places.ts";
 import { ctxOf } from "./middleware.ts";
@@ -21,15 +21,48 @@ const Near = z
 
 /**
  * Place search and live details (mounted at /places, signed-in users only). Google results are
- * shown, not stored: only an Idea made from a place keeps its ref and coordinates. City
- * suggestions come from the bundled GeoNames list instead, and may be stored.
+ * shown, not stored: only an Idea or Destination made from a place keeps its ref and coordinates.
+ * City suggestions come from the bundled GeoNames list, and may be stored.
  */
 export const placeRoutes = new Hono<AppEnv>()
-  /** Cities whose English or local name starts with `q`, biggest first. */
-  .get("/cities", zValidator("query", z.object({ q: z.string().trim().min(1).max(100) })), async (c) => {
-    const cities = await loadCities(c.var.config.CITIES_PATH);
-    return c.json({ cities: cities.search(c.req.valid("query").q, 10) });
-  })
+  /**
+   * Cities whose English or local name starts with `q`, biggest first. With an Autocomplete
+   * `session` and a place provider, Google's suggestions follow when the list has no good match.
+   */
+  .get(
+    "/cities",
+    zValidator(
+      "query",
+      z.object({ q: z.string().trim().min(1).max(100), session: z.string().min(1).max(200).optional() }),
+    ),
+    async (c) => {
+      const { q, session } = c.req.valid("query");
+      const index = await loadCities(c.var.config.CITIES_PATH);
+      return c.json(await searchCities(index, c.var.integrations.places, q, session));
+    },
+  )
+  /** A city from one of Google's suggestions: one lookup, which ends the Autocomplete session. */
+  .get(
+    "/cities/:ref",
+    zValidator(
+      "query",
+      z.object({
+        /** The suggestion's name, which the city keeps (the user's own, ADR 0002). */
+        name: z.string().trim().min(1).max(200),
+        /** The suggestion's guessed country: the local name is asked in its language. */
+        country: z.string().length(2).optional(),
+        session: z.string().max(200).optional(),
+      }),
+    ),
+    async (c) => {
+      const places = requirePlaces(c.var.integrations.places);
+      const ref = c.req.param("ref");
+      checkRef(places, ref);
+      const { name, country, session } = c.req.valid("query");
+      const index = await loadCities(c.var.config.CITIES_PATH);
+      return c.json(await cityFromPlace(index, places, ref, { name, countryCode: country, session }));
+    },
+  )
   .get(
     "/search",
     zValidator("query", z.object({ q: z.string().trim().min(1).max(200), near: Near })),

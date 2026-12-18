@@ -25,6 +25,8 @@ export type FakePlace = {
   types?: string[];
   primaryType?: string | null;
   address?: string | null;
+  /** ISO country code, e.g. "CN". */
+  countryCode?: string | null;
   openingHours?: OpeningHours | null;
 };
 
@@ -42,8 +44,7 @@ export function fakePlaces(places: FakePlace[], links: Record<string, string> = 
     if (!place) throw new IntegrationError(`Google Places answered 404: ${ref} not found`, 502, 404);
     return place;
   };
-  const search = async (query: string) => {
-    calls.push({ method: "search", arg: query });
+  const match = (query: string) => {
     const q = query.toLowerCase();
     return [...byRef.values()]
       .filter((p) => p.name.toLowerCase().includes(q))
@@ -55,20 +56,26 @@ export function fakePlaces(places: FakePlace[], links: Record<string, string> = 
         types: p.types ?? [],
       }));
   };
+  const search = async (query: string) => {
+    calls.push({ method: "search", arg: query });
+    return match(query);
+  };
   const nameIn = (p: FakePlace, language?: string) => (language && p.localNames?.[language]) || p.name;
   return {
     id: "google",
     places: byRef,
     calls,
     search,
-    async autocomplete(input) {
+    async autocomplete(input, _session, _near, types) {
       calls.push({ method: "autocomplete", arg: input });
-      return (await search(input)).map((p) => ({
-        ref: p.ref,
-        mainText: p.name,
-        secondaryText: p.address,
-        types: p.types,
-      }));
+      return match(input)
+        .filter((p) => !types?.length || p.types.some((t) => types.includes(t)))
+        .map((p) => ({
+          ref: p.ref,
+          mainText: p.name,
+          secondaryText: p.address,
+          types: p.types,
+        }));
     },
     async details(ref, options = {}) {
       calls.push({ method: "details", arg: ref });
@@ -94,6 +101,16 @@ export function fakePlaces(places: FakePlace[], links: Record<string, string> = 
         location: p.location,
         types: p.types ?? [],
         primaryType: p.primaryType ?? null,
+      };
+    },
+    async area(ref, options = {}) {
+      calls.push({ method: "area", arg: ref });
+      const p = find(ref);
+      return {
+        ref: p.ref,
+        location: p.location,
+        countryCode: p.countryCode ?? null,
+        name: nameIn(p, options.language),
       };
     },
     async coordinates(ref) {

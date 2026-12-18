@@ -43,6 +43,16 @@ export type OpeningHours = {
 };
 export type DayTime = { day: number; hour: number; minute: number };
 
+/** Where a place is, for naming a Destination: the cheapest lookup that has the country. */
+export type PlaceArea = {
+  ref: PlaceRef;
+  location: LatLng | null;
+  /** ISO 3166-1 alpha-2, e.g. "CN". */
+  countryCode: string | null;
+  /** The place's own name in the asked language (from its address), e.g. 平遥县 for "zh-CN". */
+  name: string | null;
+};
+
 /** Live details: shown, never stored (except the ref and coordinates, see ADR 0002). */
 export type PlaceDetails = PlaceBasics & {
   address: string | null;
@@ -70,11 +80,14 @@ export interface PlaceProvider {
   /** The prefix of this provider's refs, e.g. "google". */
   readonly id: string;
   search(query: string, near?: LatLng): Promise<PlaceSummary[]>;
-  autocomplete(input: string, session: string, near?: LatLng): Promise<PlaceSuggestion[]>;
+  /** `types` limits the suggestions to places of these primary types (at most five). */
+  autocomplete(input: string, session: string, near?: LatLng, types?: string[]): Promise<PlaceSuggestion[]>;
   /** Live details for showing (name, address, opening hours…). */
   details(ref: PlaceRef, options?: LookupOptions): Promise<PlaceDetails>;
   /** The cheaper subset needed to create an Idea. */
   basics(ref: PlaceRef, options?: LookupOptions): Promise<PlaceBasics>;
+  /** Coordinates, country and local name, to make a Destination from a city suggestion. */
+  area(ref: PlaceRef, options?: LookupOptions): Promise<PlaceArea>;
   /** Current coordinates only (for the 30-day refresh); null when the place no longer exists. */
   coordinates(ref: PlaceRef): Promise<LatLng | null>;
   /** Resolves a pasted map link; null when it points at nothing usable. */

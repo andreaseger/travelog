@@ -3,8 +3,8 @@ import { schema } from "@travelog/domain/db";
 import { and, eq, isNull, like, lt, or } from "drizzle-orm";
 import type { PlaceProvider } from "../integrations/types.ts";
 
-// Google allows keeping a place's coordinates for 30 days (ADR 0002). Coordinates of Ideas and Stays
-// with a place ref are refreshed once they are two weeks old, so a missed run or two still keeps
+// Google allows keeping a place's coordinates for 30 days (ADR 0002). Coordinates of Ideas, Stays and
+// Destinations with a place ref are refreshed once they are two weeks old, so a missed run or two still keeps
 // them inside the limit. Coordinates that could not be refreshed for 30 days are removed, and so are
 // cached travel times (route_cache) older than 30 days.
 
@@ -14,7 +14,7 @@ export const KEEP_DAYS = 30;
 
 export type RefreshResult = { refreshed: number; cleared: number; failed: number };
 
-/** Refreshes stale provider coordinates of Ideas and Stays, at most `limit` places per run. */
+/** Refreshes stale provider coordinates of Ideas, Stays and Destinations, at most `limit` places per run. */
 export async function refreshCoordinates(
   db: Db,
   places: PlaceProvider,
@@ -26,7 +26,7 @@ export async function refreshCoordinates(
   const expiredBefore = new Date(now.getTime() - KEEP_DAYS * DAY).toISOString();
   const result: RefreshResult = { refreshed: 0, cleared: 0, failed: 0 };
 
-  for (const table of [schema.idea, schema.stay]) {
+  for (const table of [schema.idea, schema.stay, schema.destination]) {
     const stale = and(
       like(table.placeRef, `${places.id}:%`),
       or(isNull(table.coordsFetchedAt), lt(table.coordsFetchedAt, staleBefore)),

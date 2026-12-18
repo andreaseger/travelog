@@ -17,6 +17,7 @@ import {
 // - autocomplete: Autocomplete requests (no field mask needed; a session token groups them)
 // - basics (making an Idea): Place Details Pro
 // - details (shown live, with opening hours): Place Details Enterprise
+// - area (making a Destination from a city suggestion): Place Details Essentials
 // - coordinates (the 30-day refresh): Place Details Essentials
 
 const BASE = "https://places.googleapis.com/v1";
@@ -29,6 +30,7 @@ const AUTOCOMPLETE_MASK =
   "suggestions.placePrediction.placeId,suggestions.placePrediction.structuredFormat,suggestions.placePrediction.types";
 const BASICS_MASK = "id,displayName,location,types,primaryType";
 const DETAILS_MASK = `${BASICS_MASK},formattedAddress,googleMapsUri,regularOpeningHours,utcOffsetMinutes`;
+const AREA_MASK = "id,location,types,addressComponents";
 const COORDINATES_MASK = "id,location";
 
 type GLatLng = { latitude: number; longitude: number };
@@ -46,6 +48,7 @@ type GPlace = {
     periods?: { open: GDayTime; close?: GDayTime }[];
   };
   utcOffsetMinutes?: number;
+  addressComponents?: { longText?: string; shortText?: string; types?: string[] }[];
 };
 type GAutocomplete = {
   suggestions?: {
@@ -133,11 +136,12 @@ export function createGooglePlaces(apiKey: string, fetchFn: typeof fetch = fetch
     id: "google",
     search,
 
-    async autocomplete(input, session, near) {
+    async autocomplete(input, session, near, types) {
       const res = await post<GAutocomplete>("places:autocomplete", AUTOCOMPLETE_MASK, {
         input,
         sessionToken: session,
         languageCode: "en",
+        ...(types?.length ? { includedPrimaryTypes: types } : {}),
         ...bias(near),
       });
       return (res.suggestions ?? []).flatMap(({ placePrediction: p }) =>
@@ -167,6 +171,19 @@ export function createGooglePlaces(apiKey: string, fetchFn: typeof fetch = fetch
 
     async basics(placeRef, options) {
       return basicsOf(await get(placeRef, BASICS_MASK, options));
+    },
+
+    async area(placeRef, options) {
+      const p = await get(placeRef, AREA_MASK, options);
+      const parts = p.addressComponents ?? [];
+      // The place itself is the address part that shares one of its types (locality, …).
+      const own = new Set((p.types ?? []).filter((t) => t !== "political"));
+      return {
+        ref: ref(p.id),
+        location: toLatLng(p.location),
+        countryCode: parts.find((c) => c.types?.includes("country"))?.shortText ?? null,
+        name: parts.find((c) => c.types?.some((t) => own.has(t)))?.longText ?? null,
+      };
     },
 
     async coordinates(placeRef) {

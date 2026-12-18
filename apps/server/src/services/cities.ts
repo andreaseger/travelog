@@ -1,5 +1,10 @@
+import { timeZoneAt } from "../integrations/timezone.ts";
+import { IntegrationError, type PlaceProvider } from "../integrations/types.ts";
+
 // City suggestions for naming a Destination or Home, from the GeoNames list built by
-// scripts/build-cities.ts (cities with 15,000+ people). Search runs in memory: no network.
+// scripts/build-cities.ts (cities with 15,000+ people). Search runs in memory: no network. When
+// that list has no good match and a place provider is configured, Google suggests places too
+// (Pingyao, Hallstatt): see searchCities.
 
 /** A city as the API returns it: everything a new Destination needs. */
 export type City = {
@@ -17,6 +22,8 @@ export type City = {
   lng: number;
   timeZone: string;
   population: number;
+  /** The provider's place ref ("google:…") for a city picked from Google's suggestions. */
+  placeRef?: string;
 };
 
 /** The shape of data/cities.json; `cities` rows follow `columns`. */
@@ -46,13 +53,17 @@ const FOLD_LETTERS: Record<string, string> = { ß: "ss", ø: "o", ł: "l", đ: "
 
 type Entry = { city: City; name: string; local: string | null };
 
-export type CityIndex = { search: (query: string, limit?: number) => City[] };
+export type CityIndex = {
+  search: (query: string, limit?: number) => City[];
+  /** BCP 47 tag of a country's local names, e.g. "ja" for JP; null without one main language. */
+  languageOf: (countryCode: string) => string | null;
+};
 
 /**
  * Prefix search over the English and local names. Biggest cities first, except that a city named
  * exactly what was typed always makes the list (Bath, even when bigger "Bath…" towns exist).
  */
-export function cityIndex(cities: City[]): CityIndex {
+export function cityIndex(cities: City[], languages: Record<string, string> = {}): CityIndex {
   const entries: Entry[] = cities
     .toSorted((a, b) => b.population - a.population)
     .map((city) => ({ city, name: fold(city.name), local: city.localName ? fold(city.localName) : null }));
@@ -77,6 +88,7 @@ export function cityIndex(cities: City[]): CityIndex {
       }
       return found.map((e) => e.city);
     },
+    languageOf: (cc) => languages[cc] ?? null,
   };
 }
 
@@ -106,10 +118,162 @@ export function loadCities(path: string): Promise<CityIndex> {
   if (!index) {
     index = Bun.file(path)
       .json()
-      .then((file: CityFile) => cityIndex(parseCities(file)));
+      .then((file: CityFile) => cityIndex(parseCities(file), file.languages));
     // A failed read is retried on the next search instead of being kept.
     index.catch(() => loaded.delete(path));
     loaded.set(path, index);
   }
   return index;
+}
+
+// Google's suggestions. Its daily quota is small (a few hundred Autocomplete requests and a few
+// dozen Place Details), so Google is asked only when the bundled list has no good match.
+
+/**
+ * Primary types that make sense as a Destination: towns and cities, counties and districts
+ * (平遥县), named areas (Cinque Terre) and natural features (islands, bays). Google takes five.
+ */
+export const DESTINATION_TYPES = [
+  "locality",
+  "administrative_area_level_2",
+  "administrative_area_level_3",
+  "colloquial_area",
+  "natural_feature",
+];
+
+/** Google is asked from this many letters on. */
+export const GOOGLE_MIN_LENGTH = 3;
+
+/** A suggestion from Google: picking it costs one lookup (GET /places/cities/:ref). */
+export type PlaceCity = {
+  ref: string;
+  name: string;
+  /** Where it is, e.g. "Jinzhong, Shanxi, China". */
+  place: string | null;
+  /** Guessed from the last part of `place`; it decides the language of the local name. */
+  countryCode: string | null;
+};
+
+export type CitySearch = {
+  cities: City[];
+  /** Google's suggestions, after the bundled cities; empty when Google wasn't asked. */
+  places: PlaceCity[];
+  /** Why Google's suggestions are missing when they should be there, e.g. a quota error. */
+  note: string | null;
+};
+
+/**
+ * Does the bundled list miss what was typed? Not when a city is named exactly that, nor when there
+ * are a few cities whose English name starts with it.
+ */
+export function needsMoreCities(query: string, cities: City[]) {
+  const q = fold(query);
+  if (q.length < GOOGLE_MIN_LENGTH) return false;
+  if (cities.some((c) => fold(c.name) === q || (c.localName && fold(c.localName) === q))) return false;
+  return cities.length < 3 || !cities.some((c) => fold(c.name).startsWith(q));
+}
+
+/**
+ * Bundled cities whose name starts with `query`, then Google's suggestions when the list misses it.
+ * Google is only asked with a `session` (the client's Autocomplete session token), and its errors
+ * only add a note: the bundled cities always come back.
+ */
+export async function searchCities(
+  index: CityIndex,
+  places: PlaceProvider | null,
+  query: string,
+  session?: string,
+): Promise<CitySearch> {
+  const cities = index.search(query, 10);
+  if (!places || !session || !needsMoreCities(query, cities)) return { cities, places: [], note: null };
+  try {
+    const found = await places.autocomplete(query, session, undefined, DESTINATION_TYPES);
+    return {
+      cities,
+      places: found.map((s) => ({
+        ref: s.ref,
+        name: s.mainText,
+        place: s.secondaryText,
+        countryCode: countryCodeOf(s.secondaryText?.split(",").at(-1) ?? ""),
+      })),
+      note: null,
+    };
+  } catch (err) {
+    console.error(`Google city suggestions for "${query}": ${(err as Error).message}`);
+    const quota = err instanceof IntegrationError && err.upstreamStatus === 429;
+    return {
+      cities,
+      places: [],
+      note: quota
+        ? "Google's daily limit is used up: cities from the list only"
+        : "Google didn't answer: cities from the list only",
+    };
+  }
+}
+
+/**
+ * A city from one of Google's suggestions, with everything a new Destination needs: one Place
+ * Details Essentials lookup (coordinates, country and address) in the country's language, which
+ * gives the local name too. The time zone comes from the coordinates. Ends the Autocomplete session.
+ */
+export async function cityFromPlace(
+  index: CityIndex,
+  places: PlaceProvider,
+  ref: string,
+  options: { name: string; countryCode?: string; session?: string },
+): Promise<City> {
+  const guessed = options.countryCode?.toUpperCase();
+  const lang = guessed ? index.languageOf(guessed) : null;
+  const area = await places.area(ref, {
+    session: options.session,
+    language: lang ? googleLanguage(lang, guessed!) : "en",
+  });
+  if (!area.location) throw new IntegrationError("Google has no location for this place");
+  const { lat, lng } = area.location;
+  const timeZone = timeZoneAt(lat, lng);
+  if (!timeZone) throw new IntegrationError("No time zone found for this place");
+  const cc = area.countryCode?.toUpperCase() ?? "";
+  // The name came in the guessed country's language; it only counts if the guess was right.
+  const local =
+    lang && cc === guessed && area.name && fold(area.name) !== fold(options.name) ? area.name : null;
+  return {
+    name: options.name,
+    localName: local,
+    lang: local ? lang : null,
+    countryCode: cc,
+    country: cc ? (countryNames.of(cc) ?? cc) : "",
+    region: null,
+    lat,
+    lng,
+    timeZone,
+    population: 0,
+    placeRef: area.ref,
+  };
+}
+
+/** Google's code for a local-name language: it knows Chinese by region and Norwegian as "no". */
+function googleLanguage(tag: string, countryCode: string) {
+  if (tag === "zh-Hans") return "zh-CN";
+  if (tag === "zh-Hant") return countryCode === "HK" || countryCode === "MO" ? "zh-HK" : "zh-TW";
+  if (tag === "nb") return "no";
+  return tag;
+}
+
+let countryCodes: Map<string, string> | undefined;
+
+/** "China" → "CN", from the English country names that Intl knows (and Google's USA and UK). */
+export function countryCodeOf(name: string): string | null {
+  if (!countryCodes) {
+    countryCodes = new Map([
+      ["usa", "US"],
+      ["uk", "GB"],
+    ]);
+    const A = "A".charCodeAt(0);
+    for (let i = 0; i < 26 * 26; i++) {
+      const code = String.fromCharCode(A + Math.floor(i / 26), A + (i % 26));
+      const english = countryNames.of(code);
+      if (english && english !== code) countryCodes.set(english.toLowerCase(), code);
+    }
+  }
+  return countryCodes.get(name.trim().toLowerCase()) ?? null;
 }
