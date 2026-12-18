@@ -13,7 +13,10 @@
   background: var(--ground);
   border: var(--outline) solid var(--ink);
   border-radius: var(--radius-m);
-  overflow: hidden;
+  /* The Trip's Destinations and the cities together can be taller than the screen. */
+  max-height: min(26rem, 60dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .list[hidden] {
   display: none;

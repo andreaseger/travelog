@@ -133,12 +133,18 @@ export function CityField({
   );
 
   const highlighted = expanded && active >= 0 ? options[active] : undefined;
+  const activeId = highlighted ? optionId(active) : undefined;
   const highlightedKey = highlighted ? optionKey(highlighted) : null;
   const emitHighlight = useEffectEvent(() =>
     onHighlight?.(highlighted && !("create" in highlighted) ? highlighted : null),
   );
   // By key: the options are new objects on every render, the option is the same.
   useEffect(() => emitHighlight(), [highlightedKey]);
+
+  // The list scrolls: keep the keyboard's option in view.
+  useEffect(() => {
+    if (activeId) document.getElementById(activeId)?.scrollIntoView({ block: "nearest" });
+  }, [activeId]);
 
   const settle = () => {
     setOpen(false);
@@ -325,7 +331,7 @@ export function CityField({
         aria-autocomplete="list"
         aria-expanded={expanded}
         aria-controls={listId}
-        aria-activedescendant={expanded && active >= 0 ? optionId(active) : undefined}
+        aria-activedescendant={activeId}
         aria-busy={loading !== null}
         onChange={(e) => {
           setText(e.target.value);
