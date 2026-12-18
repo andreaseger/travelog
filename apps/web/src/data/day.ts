@@ -29,10 +29,12 @@ async function send<T>(res: Reply): Promise<T> {
 const dayKey = (tripId: string, date: string) => ["trip", tripId, "day", date] as const;
 const ideasKey = (tripId: string, destinationId: string) => ["trip", tripId, "ideas", destinationId] as const;
 
+/** A day with its Hop travel times; missing ones are fetched from Google first when the server can. */
 export const dayQuery = (tripId: string, date: string) =>
   queryOptions({
     queryKey: dayKey(tripId, date),
-    queryFn: async () => send<DayPlan>(await dayApi.$get({ param: { tripId, date } })),
+    queryFn: async () =>
+      send<DayPlan>(await dayApi.$get({ param: { tripId, date }, query: { refresh: "routes" } })),
   });
 
 export function useDayPlan(tripId: string, date: string) {
