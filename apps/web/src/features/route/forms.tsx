@@ -11,8 +11,12 @@ import type {
 } from "../../data/route.ts";
 import type { Overview } from "../../data/trip.ts";
 import { Markdown } from "../board/Markdown.tsx";
+import { addDays } from "@travelog/domain/rules";
 import { type City, CityField } from "../CityField.tsx";
+import type { DateRange } from "../dateRange.ts";
+import { type CalendarBand, RangeCalendar } from "../RangeCalendar.tsx";
 import { formatDate, moneyInput, parseMoney } from "./format.ts";
+import { destinationName } from "./RouteTimeline.tsx";
 import { newStopDates } from "./timeline.ts";
 import styles from "./Route.module.css";
 
@@ -68,6 +72,30 @@ export const formText = (data: FormData, name: string) => {
   return typeof value === "string" ? value.trim() : "";
 };
 const text = formText;
+
+/** A Stop's nights on a calendar, in its line colour: "Stop 03 Osaka". */
+export function stopBand(
+  stop: { number: number; arriveDate: string; departDate: string },
+  name: string,
+): CalendarBand {
+  return {
+    start: stop.arriveDate,
+    end: stop.departDate,
+    label: `Stop ${String(stop.number).padStart(2, "0")} ${name}`,
+    colour: `var(--stop-${((stop.number - 1) % 12) + 1})`,
+  };
+}
+
+/** Where a new Stop's dates leave the Trip's: the start or end they move it to. */
+function tripMoveNote(trip: { startDate: string; endDate: string }, range: DateRange): string {
+  const moves = [
+    range.start && range.start < trip.startDate && `the Trip start to ${formatDate(range.start)}`,
+    range.end && range.end > trip.endDate && `the Trip end to ${formatDate(range.end)}`,
+  ].filter(Boolean);
+  if (moves.length) return `Adding this Stop moves ${moves.join(" and ")}.`;
+  return `The Trip runs ${formatDate(trip.startDate)} → ${formatDate(trip.endDate)}; days outside it move it.`;
+}
+
 const optional = (data: FormData, name: string) => text(data, name) || null;
 
 function FormShell({
@@ -135,7 +163,10 @@ export function StopForm({
   const [destination, setDestination] = useState(hasDestinations ? "" : "new");
   const [error, setError] = useState<string | null>(null);
   const zonesId = useId();
-  const dates = newStopDates(overview, position);
+  const [dates, setDates] = useState<DateRange>(() => {
+    const suggested = newStopDates(overview, position);
+    return { start: suggested.arriveDate, end: suggested.departDate };
+  });
   const before = overview.stops[position - 1];
   const defaultZone =
     overview.destinations.find((d) => d.id === before?.destinationId)?.timeZone ?? browserTimeZone();
@@ -163,6 +194,8 @@ export function StopForm({
     setError(null);
     const arriveDate = text(data, "arriveDate");
     const departDate = text(data, "departDate");
+    if (!arriveDate) return setError("Pick the day you arrive on the calendar.");
+    if (!departDate) return setError("Pick the day you leave on the calendar.");
     if (departDate <= arriveDate) return setError("The Stop must end after it starts.");
     const { trip } = overview;
     try {
@@ -255,17 +288,22 @@ export function StopForm({
           <TimeZoneList id={zonesId} />
         </fieldset>
       )}
-      <div className={styles.fieldRow}>
-        <TextField label="Arrive" name="arriveDate" type="date" required defaultValue={dates.arriveDate} />
-        <TextField
-          label="Depart"
-          name="departDate"
-          type="date"
-          required
-          defaultValue={dates.departDate}
-          hint={`The Trip ends ${formatDate(overview.trip.endDate)}; a later date moves it`}
-        />
-      </div>
+      <RangeCalendar
+        label="Arrive and Depart"
+        unit="nights"
+        value={dates}
+        onChange={setDates}
+        names={{ start: "arriveDate", end: "departDate" }}
+        ends={{ start: "Arrive", end: "Depart" }}
+        prompts={{ start: "Pick the day you arrive", end: "pick the day you leave" }}
+        trip={{
+          start: overview.trip.startDate,
+          end: overview.trip.endDate,
+          outside: "Outside the Trip: picking it moves the Trip's dates",
+        }}
+        bands={overview.stops.map((s) => stopBand(s, destinationName(overview, s.destinationId).name))}
+        note={tripMoveNote(overview.trip, dates)}
+      />
     </FormShell>
   );
 }
@@ -279,7 +317,8 @@ export function StayForm({
   onSubmit,
   onCancel,
 }: {
-  stop: { arriveDate: string; departDate: string };
+  /** The Stop and its Destination's name: its nights are marked, and the calendar stays near them. */
+  stop: { number: number; arriveDate: string; departDate: string; name: string };
   stay?: Stay;
   currency: string;
   busy: boolean;
@@ -287,11 +326,21 @@ export function StayForm({
   onCancel: () => void;
 }) {
   const [error, setError] = useState<string | null>(null);
+  const [dates, setDates] = useState<DateRange>({
+    start: stay?.checkInDate ?? stop.arriveDate,
+    end: stay?.checkOutDate ?? stop.departDate,
+  });
   const stayCurrency = stay?.currency ?? currency;
+  // Two weeks either side of the Stop, and wherever the Stay already is.
+  const near = { min: addDays(stop.arriveDate, -14), max: addDays(stop.departDate, 14) };
+  const min = stay && stay.checkInDate < near.min ? stay.checkInDate : near.min;
+  const max = stay && stay.checkOutDate > near.max ? stay.checkOutDate : near.max;
   const submit = async (data: FormData) => {
     setError(null);
     const checkInDate = text(data, "checkInDate");
     const checkOutDate = text(data, "checkOutDate");
+    if (!checkInDate) return setError("Pick the check-in day on the calendar.");
+    if (!checkOutDate) return setError("Pick the check-out day on the calendar.");
     if (checkOutDate <= checkInDate) return setError("Check-out must be after check-in.");
     const cur = text(data, "currency").toUpperCase() || currency;
     const priceText = text(data, "price");
@@ -324,21 +373,20 @@ export function StayForm({
       error={error}
     >
       <TextField label="Name" name="name" required defaultValue={stay?.name} autoComplete="off" />
+      <RangeCalendar
+        label="Check-in and Check-out"
+        unit="nights"
+        value={dates}
+        onChange={setDates}
+        names={{ start: "checkInDate", end: "checkOutDate" }}
+        ends={{ start: "Check-in", end: "Check-out" }}
+        prompts={{ start: "Pick the check-in day", end: "pick the check-out day" }}
+        min={min}
+        max={max}
+        bands={[stopBand(stop, stop.name)]}
+        bandsLabel="Nights at this Stop"
+      />
       <div className={styles.fieldRow}>
-        <TextField
-          label="Check-in"
-          name="checkInDate"
-          type="date"
-          required
-          defaultValue={stay?.checkInDate ?? stop.arriveDate}
-        />
-        <TextField
-          label="Check-out"
-          name="checkOutDate"
-          type="date"
-          required
-          defaultValue={stay?.checkOutDate ?? stop.departDate}
-        />
         <TextField
           label="Check-in time"
           name="checkInTime"

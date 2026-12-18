@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 /**
  * Signs a fresh user in (E2E-only endpoints) and gives them the demo Trip "Korea → Japan",
@@ -12,4 +12,20 @@ export async function signInWithDemoTrip(page: Page, name = "Ana") {
   if (!seed.ok()) throw new Error(`test seed failed: ${seed.status()}`);
   const trip = (await seed.json()) as { tripId: string; startDate: string; endDate: string; today: string };
   return { ...trip, email };
+}
+
+/** A day on a range calendar inside `scope`, by its `YYYY-MM-DD` date. */
+export const calendarDay = (scope: Locator, date: string) =>
+  scope.locator(`[role="gridcell"][data-date="${date}"]`);
+
+/** Picks a range on the calendar inside `scope` by clicking its two days, paging months as needed. */
+export async function pickDates(scope: Locator, start: string, end: string) {
+  for (const date of [start, end]) {
+    const day = calendarDay(scope, date);
+    for (let i = 0; i < 36 && !(await day.isVisible()); i++) {
+      const first = await scope.locator('[role="gridcell"]').first().getAttribute("data-date");
+      await scope.getByRole("button", { name: date < first! ? "Previous month" : "Next month" }).click();
+    }
+    await day.click();
+  }
 }

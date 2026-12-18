@@ -9,6 +9,8 @@ import { Icon } from "../components/Icon.tsx";
 import { send, type TripInput } from "../data/route.ts";
 import { tripsQuery } from "../data/trip.ts";
 import { type City, CityField } from "../features/CityField.tsx";
+import type { DateRange } from "../features/dateRange.ts";
+import { RangeCalendar } from "../features/RangeCalendar.tsx";
 import { browserTimeZone, formText } from "../features/route/forms.tsx";
 import { formatLongDate } from "../features/route/format.ts";
 import styles from "../features/route/Route.module.css";
@@ -88,6 +90,7 @@ function NewTrip({ onCancel }: { onCancel: () => void }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [error, setError] = useState<string | null>(null);
+  const [dates, setDates] = useState<DateRange>({ start: null, end: null });
   // Picking Home from the city list fills in its time zone; it stays editable.
   const [home, setHome] = useState<City | null>(null);
   const [homeTimeZone, setHomeTimeZone] = useState(browserTimeZone);
@@ -114,6 +117,8 @@ function NewTrip({ onCancel }: { onCancel: () => void }) {
         const data = new FormData(event.currentTarget);
         const startDate = formText(data, "startDate");
         const endDate = formText(data, "endDate");
+        if (!startDate) return setError("Pick the day you leave home on the calendar.");
+        if (!endDate) return setError("Pick the day you're back home on the calendar.");
         if (endDate < startDate) return setError("The Trip can't end before it starts.");
         create.mutate({
           name: formText(data, "name"),
@@ -126,10 +131,15 @@ function NewTrip({ onCancel }: { onCancel: () => void }) {
     >
       <LabelTab as="h2">New Trip</LabelTab>
       <TextField label="Name" name="name" required autoComplete="off" />
-      <div className={styles.fieldRow}>
-        <TextField label="Leave home" name="startDate" type="date" required />
-        <TextField label="Back home" name="endDate" type="date" required />
-      </div>
+      <RangeCalendar
+        label="Leave home and Back home"
+        unit="days"
+        value={dates}
+        onChange={setDates}
+        names={{ start: "startDate", end: "endDate" }}
+        ends={{ start: "Leave home", end: "Back home" }}
+        prompts={{ start: "Pick the day you leave home", end: "pick the day you're back home" }}
+      />
       <div className={styles.fieldRow}>
         <CityField label="Home" name="homeName" placeholder="Start typing a city" onPick={pickHome} />
         <TextField
