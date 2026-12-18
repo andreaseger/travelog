@@ -515,6 +515,32 @@
   color: var(--conflict);
   font-weight: 600;
 }
+/* A checkbox with its consequence below: "Also delete Pingyao". */
+.check {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: var(--outline) solid var(--line);
+  border-radius: var(--radius-m);
+  cursor: pointer;
+}
+.check:has(input:checked) {
+  border-color: var(--ink);
+}
+.check input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--ink);
+}
+.check small {
+  display: block;
+  color: var(--muted);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+}
 
 /* To-dos */
 .todoList {

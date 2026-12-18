@@ -1,5 +1,6 @@
+import { useNavigate } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
-import { Button, LabelTab, ListRow, TextArea, TextField, useToast } from "../../components/index.ts";
+import { Button, Dialog, LabelTab, ListRow, TextArea, TextField, useToast } from "../../components/index.ts";
 import {
   useCreateTodo,
   useSaveDestinationNotes,
@@ -8,8 +9,10 @@ import {
   type DestinationDetail,
   type Idea,
 } from "../../data/board.ts";
+import { useDeleteDestination } from "../../data/route.ts";
+import type { Overview } from "../../data/trip.ts";
 import { Markdown } from "./Markdown.tsx";
-import { shortDate } from "./logic.ts";
+import { dayTripsKept, destinationLosses, shortDate } from "./logic.ts";
 import styles from "./Board.module.css";
 import { separated } from "../../components/Separated.tsx";
 
@@ -136,6 +139,82 @@ export function DestinationTodos({
           Add
         </Button>
       </form>
+    </section>
+  );
+}
+
+const stopCode = (n: number) => String(n).padStart(2, "0");
+
+/**
+ * Deletes the Destination with its board, after a dialog that says what goes. Only once no Stop is
+ * there: the route keeps its Stops until they are deleted on their own.
+ */
+export function DeleteDestination({
+  tripId,
+  destination,
+  ideas,
+  overview,
+}: {
+  tripId: string;
+  destination: DestinationDetail;
+  ideas: readonly Idea[];
+  overview: Overview;
+}) {
+  const remove = useDeleteDestination(tripId);
+  const navigate = useNavigate();
+  const toast = useToast();
+  const [confirm, setConfirm] = useState(false);
+  const { name } = destination;
+  const stops = overview.stops.filter((s) => s.destinationId === destination.id).map((s) => s.number);
+  const blocked =
+    stops.length === 0
+      ? undefined
+      : stops.length === 1
+        ? `${name} still has Stop ${stopCode(stops[0]!)}: remove the Stop first`
+        : `${name} still has Stops ${stops.map(stopCode).join(", ")}: remove them first`;
+  const losses = destinationLosses(ideas, destination.notes.trim() !== "");
+  const kept = dayTripsKept(destination.dayTrips.map((d) => d.name));
+
+  return (
+    <section className={styles.section} aria-label={`Delete ${name}`}>
+      <div className={styles.actions}>
+        <Button variant="danger" icon="delete" disabledReason={blocked} onClick={() => setConfirm(true)}>
+          Delete Destination
+        </Button>
+      </div>
+      <Dialog
+        open={confirm}
+        onClose={() => setConfirm(false)}
+        label="Delete Destination"
+        title={`Delete ${name}?`}
+        actions={
+          <>
+            <Button variant="quiet" onClick={() => setConfirm(false)}>
+              Cancel
+            </Button>
+            <Button
+              variant="danger"
+              icon="delete"
+              busy={remove.isPending}
+              onClick={() =>
+                remove.mutate(destination.id, {
+                  onSuccess: () => {
+                    setConfirm(false);
+                    toast.show({ message: `${name} deleted`, icon: "delete" });
+                    void navigate({ to: "/trips/$tripId/board", params: { tripId } });
+                  },
+                })
+              }
+            >
+              Delete
+            </Button>
+          </>
+        }
+      >
+        {losses && <p>{losses}</p>}
+        {kept && <p>{kept}</p>}
+        {!losses && !kept && <p>Its board is empty, so nothing else goes.</p>}
+      </Dialog>
     </section>
   );
 }

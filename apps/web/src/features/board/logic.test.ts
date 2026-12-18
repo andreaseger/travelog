@@ -1,6 +1,8 @@
 import { describe, expect, test } from "vite-plus/test";
 import {
   boardDays,
+  dayTripsKept,
+  destinationLosses,
   filterCounts,
   filterIdeas,
   googleMapsUrl,
@@ -125,5 +127,35 @@ describe("boardDays", () => {
   test("a Day Trip is planned on its base's days, a Stopover on its Travel Day", () => {
     expect(numbers(boardDays(overview, "nara"))).toEqual(numbers(boardDays(overview, "osaka")));
     expect(numbers(boardDays(overview, "himeji"))).toEqual([[12, 4]]);
+  });
+});
+
+describe("deleting a Destination", () => {
+  const planned = { visits: [{ date: "2027-04-10" }] };
+  const unplanned = { visits: [] };
+
+  test("names what goes, leaving out what it doesn't have", () => {
+    expect(destinationLosses([planned, planned, unplanned, unplanned], false)).toBe(
+      "Its 4 Ideas go too, 2 of them planned on days.",
+    );
+    expect(destinationLosses([planned, unplanned], false)).toBe(
+      "Its 2 Ideas go too, 1 of them planned on a day.",
+    );
+    expect(destinationLosses([unplanned, unplanned], false)).toBe("Its 2 Ideas go too.");
+    expect(destinationLosses([planned, planned], false)).toBe(
+      "Its 2 Ideas go too, all of them planned on days.",
+    );
+    expect(destinationLosses([planned], false)).toBe("Its 1 Idea goes too, and it is planned on a day.");
+    expect(destinationLosses([unplanned], true)).toBe("Its notes and 1 Idea go too.");
+    expect(destinationLosses([], true)).toBe("Its notes go too.");
+    expect(destinationLosses([], false)).toBeNull();
+  });
+
+  test("Day Trips based there are kept", () => {
+    expect(dayTripsKept([])).toBeNull();
+    expect(dayTripsKept(["Nara"])).toBe("Nara, a Day Trip from here, stays and becomes standalone.");
+    expect(dayTripsKept(["Nara", "Uji"])).toBe(
+      "The Day Trips from here (Nara, Uji) stay and become standalone.",
+    );
   });
 });

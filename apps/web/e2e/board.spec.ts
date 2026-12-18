@@ -131,3 +131,23 @@ test("phone: the board opens an Idea in a sheet and adds it to a day", async ({ 
   await sheet.getByRole("button", { name: /^Day 24 / }).click();
   await expect(sheet.getByRole("button", { name: /^Day 24 / })).toHaveAttribute("aria-pressed", "true");
 });
+
+test("a Destination without Stops is deleted from its board, with its Ideas", async ({ page }) => {
+  const { tripId } = await signInWithDemoTrip(page);
+  await page.goto(`/trips/${tripId}/board`);
+  await expect(page.getByRole("heading", { level: 1, name: /Osaka/ })).toBeVisible();
+  // Osaka has a Stop, so it can't go yet.
+  await expect(page.getByText("Osaka still has Stop 03: remove the Stop first")).toBeVisible();
+
+  await page.getByRole("link", { name: "Nara", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name: /Nara/ })).toBeVisible();
+  await page.getByRole("button", { name: "Delete Destination" }).click();
+  const dialog = page.getByRole("dialog", { name: "Delete Nara?" });
+  await expect(dialog).toContainText("Its 4 Ideas go too, all of them planned on days.");
+  await dialog.getByRole("button", { name: "Delete", exact: true }).click();
+
+  // Back on the board, which opens on today's Stop; Nara is no longer a Day Trip from it.
+  await expect(page.getByRole("heading", { level: 1, name: /Osaka/ })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Nara deleted" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Nara", exact: true })).toHaveCount(0);
+});

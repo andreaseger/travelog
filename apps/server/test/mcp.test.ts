@@ -270,6 +270,53 @@ test("deleting is off unless the grant allows it", async () => {
   });
 });
 
+test("delete_destination needs the delete grant, refuses while a Stop is there, then takes its Ideas", async () => {
+  const { t, ana, trip, base, seoulD } = await setup();
+  const gyeongju = (
+    await t.call(ana.userId, "POST", `${base}/destinations`, {
+      name: "Gyeongju",
+      timeZone: "Asia/Seoul",
+    })
+  ).body;
+  await t.call(ana.userId, "POST", `${base}/destinations/${gyeongju.id}/ideas`, {
+    name: "Bulguksa",
+  });
+  const destinations = async () =>
+    (await t.call(ana.userId, "GET", base)).body.destinations.map((d: any) => d.name).sort();
+
+  const writer = await mcpClient(t, (await connectAgent(t, ana.cookie, WRITE)).access_token);
+  expect((await writer.listTools()).tools.map((tool) => tool.name)).not.toContain("delete_destination");
+  const notAllowed = await writer.callTool({
+    name: "delete_destination",
+    arguments: { tripId: trip.id, id: gyeongju.id, idempotencyKey: "del-1" },
+  });
+  expect(notAllowed.isError).toBe(true);
+
+  const deleter = await mcpClient(t, (await connectAgent(t, ana.cookie, ALL_SCOPES)).access_token);
+  const withStop = await deleter.callTool({
+    name: "delete_destination",
+    arguments: { tripId: trip.id, id: seoulD.id, idempotencyKey: "del-2" },
+  });
+  expect(withStop.isError).toBe(true);
+  expect((withStop.content as { text: string }[])[0]!.text).toBe(
+    "Remove the Stops at this Destination first",
+  );
+  expect(await destinations()).toEqual(["Busan", "Gyeongju", "Seoul"]);
+
+  expect(
+    await call(deleter, "delete_destination", {
+      tripId: trip.id,
+      id: gyeongju.id,
+      idempotencyKey: "del-3",
+    }),
+  ).toEqual({ deleted: gyeongju.id });
+  expect(await destinations()).toEqual(["Busan", "Seoul"]);
+  const changes = (await t.call(ana.userId, "GET", `${base}/changes`)).body;
+  expect(
+    changes.filter((c: any) => c.actorType === "agent").map((c: any) => `${c.entity} ${c.action}`),
+  ).toEqual(expect.arrayContaining(["idea delete", "destination delete"]));
+});
+
 test("an agent only sees the Trips of the user who granted it", async () => {
   const { t, trip } = await setup();
   const bob = await signIn(t, "bob@example.com");

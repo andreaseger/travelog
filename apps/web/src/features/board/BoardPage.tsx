@@ -16,7 +16,7 @@ import { useIsPhone } from "../../lib/useMediaQuery.ts";
 import { MapView, type LatLng, type MapMarker } from "../../map/index.ts";
 import { TripFrame } from "../TripFrame.tsx";
 import { useVisitActions } from "./AddToDay.tsx";
-import { DestinationNotes, DestinationTodos } from "./BoardSections.tsx";
+import { DeleteDestination, DestinationNotes, DestinationTodos } from "./BoardSections.tsx";
 import { IdeaDetail } from "./IdeaDetail.tsx";
 import { IdeaForm } from "./IdeaForm.tsx";
 import { BoardHeader, IdeaFilters, IdeaRows, ideaStop } from "./IdeaList.tsx";
@@ -245,6 +245,7 @@ export function BoardPage({ tripId, destinationId }: { tripId: string; destinati
       />
       <DestinationNotes tripId={tripId} destination={dest} />
       <DestinationTodos tripId={tripId} destination={dest} ideas={ideas} />
+      <DeleteDestination tripId={tripId} destination={dest} ideas={ideas} overview={overview} />
     </div>
   );
 
