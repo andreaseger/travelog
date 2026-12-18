@@ -34,14 +34,17 @@ function greyStyle(mode: ColourMode): google.maps.MapTypeStyle[] {
 /** The Google renderer behind `MapView`: loaded lazily, only when the server has a Maps key. */
 export default function GoogleMap({ apiKey, ...props }: MapViewProps & { apiKey: string }) {
   const mode = useColourMode();
-  const bounds = boundsOf(pointsOf(props.markers, props.lines ?? [], props.fitTo)) ?? {
+  const bounds = cityBounds(pointsOf(props.markers, props.lines ?? [], props.fitTo)) ?? {
     north: 1,
     south: -1,
     east: 1,
     west: -1,
   };
+  const interactive = props.interactive ?? true;
   return (
     <section
+      // A map that only shows is one picture, named by its label.
+      role={interactive ? undefined : "img"}
       aria-label={props.label}
       className={props.className ? `${styles.map} ${props.className}` : styles.map}
       data-renderer="google"
@@ -54,7 +57,8 @@ export default function GoogleMap({ apiKey, ...props }: MapViewProps & { apiKey:
           backgroundColor={mapStyle[mode].ground}
           disableDefaultUI
           clickableIcons={false}
-          gestureHandling="greedy"
+          gestureHandling={interactive ? "greedy" : "none"}
+          keyboardShortcuts={interactive}
           draggableCursor={props.onMapClick ? "crosshair" : undefined}
           onClick={(event) => {
             const at = event.detail.latLng;
@@ -125,7 +129,14 @@ function Lines({
 }
 
 /** Our own HTML markers in an OverlayView, so they look the same as on the schematic map. */
-function HtmlMarkers({ markers, selectedId, hoveredId, onMarkerClick, onMarkerHover }: MapViewProps) {
+function HtmlMarkers({
+  markers,
+  selectedId,
+  hoveredId,
+  onMarkerClick,
+  onMarkerHover,
+  interactive = true,
+}: MapViewProps) {
   const map = useMap();
   const [container, setContainer] = useState<HTMLDivElement | null>(null);
   const [positions, setPositions] = useState<Record<string, Point>>({});
@@ -166,6 +177,9 @@ function HtmlMarkers({ markers, selectedId, hoveredId, onMarkerClick, onMarkerHo
   }, [map]);
 
   useEffect(() => layer.current?.draw(), [markers]);
+  useEffect(() => {
+    if (container) container.inert = !interactive;
+  }, [container, interactive]);
 
   if (!container) return null;
   return createPortal(
@@ -188,10 +202,24 @@ function HtmlMarkers({ markers, selectedId, hoveredId, onMarkerClick, onMarkerHo
   );
 }
 
-function Controls({ markers, lines, fitTo, fitKey, fitPadding: extra }: MapViewProps) {
+/** The bounds of `points`, at least a city wide: one marker alone is not shown at street level. */
+function cityBounds(points: Parameters<typeof boundsOf>[0]) {
+  const bounds = boundsOf(points);
+  if (!bounds) return null;
+  const lat = Math.max(0, 0.1 - (bounds.north - bounds.south)) / 2;
+  const lng = Math.max(0, 0.1 - (bounds.east - bounds.west)) / 2;
+  return {
+    north: bounds.north + lat,
+    south: bounds.south - lat,
+    east: bounds.east + lng,
+    west: bounds.west - lng,
+  };
+}
+
+function Controls({ markers, lines, fitTo, fitKey, fitPadding: extra, interactive = true }: MapViewProps) {
   const map = useMap();
   const fit = useEffectEvent(() => {
-    const bounds = boundsOf(pointsOf(markers, lines ?? [], fitTo));
+    const bounds = cityBounds(pointsOf(markers, lines ?? [], fitTo));
     if (map && bounds) map.fitBounds(bounds, fitPadding(extra));
   });
   const first = useRef(true);
@@ -204,6 +232,7 @@ function Controls({ markers, lines, fitTo, fitKey, fitPadding: extra }: MapViewP
     fit();
   }, [fitKey]);
   const zoomBy = (delta: number) => map?.setZoom((map.getZoom() ?? 12) + delta);
+  if (!interactive) return null;
   return (
     <div className={styles.controls}>
       <IconButton icon="add" label="Zoom in" onClick={() => zoomBy(1)} />

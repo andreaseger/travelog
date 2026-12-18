@@ -20,7 +20,9 @@ export type MarkerKind =
   /** Several markers too close to tell apart: an ink square with a count. */
   | "cluster"
   /** The phone's own position. */
-  | "you";
+  | "you"
+  /** A place about to be added, not saved yet: a dashed station ring with its label. */
+  | "preview";
 
 export type MapMarker = {
   id: string;
@@ -79,4 +81,6 @@ export type MapViewProps = {
   /** Extra room in px kept clear when fitting, e.g. `{ bottom: 112 }` for a sheet over the map. */
   fitPadding?: Partial<{ top: number; right: number; bottom: number; left: number }>;
   className?: string;
+  /** False for a small map that only shows: no gestures, controls or pressable markers. */
+  interactive?: boolean;
 };
