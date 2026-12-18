@@ -52,10 +52,18 @@ podman run -p 3000:3000 -v travelog-data:/data \
 ```
 
 - The image runs a single process, keeps everything under the `/data` volume, and applies database migrations at startup.
-- `GET /api/health` is the health check. On SIGTERM the server finishes open requests and stops.
+- `GET /api/health` is the health check and reports the running version and commit. On SIGTERM the server finishes open requests and stops.
 - Run one replica only, because the database is SQLite.
 
-CI is in `.github/workflows/ci.yml`. It runs the checks, unit and integration tests and end-to-end tests, then builds the image. Pushes publish the image to `ghcr.io`.
+CI is in `.github/workflows/ci.yml`. It runs the checks, unit and integration tests and end-to-end tests, then builds the image on every branch and pull request.
+
+Only a push to `main` publishes the image to `ghcr.io/andreaseger/travelog`, and every one is a release:
+
+- **Version:** `YEAR.MONTH.PATCH`, for example `2026.12.0`. PATCH starts at 0 each month and counts up with each release. The commit gets the git tag `v2026.12.0`.
+- **Image tags:** `2026.12.0`, `2026.12` (the newest release of the month), `main` and `sha-<short commit>`.
+- **Image labels:** the OCI version, revision (the full commit), source and created labels, plus `travelog.branch` and `travelog.commit` (the short commit).
+
+The app shows its version under More and at the bottom of Sharing and settings. Run from a checkout, or built locally without `--build-arg VERSION=…`, it says `dev`.
 
 ## Connect Claude
 

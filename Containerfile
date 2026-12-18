@@ -1,5 +1,6 @@
 # syntax=docker/dockerfile:1
 # Build: podman build -t travelog -f Containerfile .
+# CI passes VERSION (YYYY.M.PATCH), REVISION (short commit) and BRANCH; a local build is "dev".
 
 FROM docker.io/library/node:26.15.0-bookworm-slim AS build
 COPY --from=docker.io/oven/bun:1.4.5 /usr/local/bin/bun /usr/local/bin/bun
@@ -15,6 +16,16 @@ RUN cd apps/web && ./node_modules/.bin/vp build
 RUN bun build apps/server/src/main.ts --target=bun --outdir=/out --minify-syntax --sourcemap=linked
 
 FROM docker.io/oven/bun:1.4.5-slim
+ARG VERSION=dev
+ARG REVISION=
+ARG BRANCH=
+LABEL org.opencontainers.image.title="Travelog" \
+      org.opencontainers.image.description="Self-hosted planner for long multi-city trips" \
+      org.opencontainers.image.source="https://github.com/andreaseger/travelog" \
+      org.opencontainers.image.url="https://github.com/andreaseger/travelog" \
+      org.opencontainers.image.version="${VERSION}" \
+      org.opencontainers.image.revision="${REVISION}" \
+      travelog.branch="${BRANCH}"
 WORKDIR /app
 COPY --from=build /out/ ./
 COPY --from=build /src/apps/web/dist ./web
@@ -24,7 +35,9 @@ ENV NODE_ENV=production \
     WEB_DIST=/app/web \
     MIGRATIONS_DIR=/app/drizzle \
     DATABASE_PATH=/data/travelog.sqlite \
-    ATTACHMENTS_DIR=/data/attachments
+    ATTACHMENTS_DIR=/data/attachments \
+    TRAVELOG_VERSION=${VERSION} \
+    TRAVELOG_REVISION=${REVISION}
 VOLUME /data
 EXPOSE 3000
 USER bun
