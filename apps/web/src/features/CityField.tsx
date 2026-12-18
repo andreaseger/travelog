@@ -2,7 +2,15 @@
 // option with aria-activedescendant. So the list can't be a native select, and the options are
 // neither focusable nor keyed themselves.
 /* oxlint-disable jsx-a11y/prefer-tag-over-role, jsx-a11y/interactive-supports-focus, jsx-a11y/click-events-have-key-events */
-import { useEffect, useId, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useId,
+  useState,
+  type KeyboardEvent,
+  type MouseEvent,
+  type ReactNode,
+} from "react";
 import { TextField } from "../components/Field.tsx";
 import {
   type City,
@@ -14,14 +22,25 @@ import {
 import { usePlacesEnabled } from "../data/places.ts";
 import { useScriptFonts } from "../design/fonts.ts";
 import { font } from "../design/tokens.ts";
+import { cityRows, exactRow, type Known, type Row } from "./cityRows.ts";
 import styles from "./CityField.module.css";
 
 export type { City } from "../data/cities.ts";
+export type { Known, Row } from "./cityRows.ts";
 
 const compact = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 });
 
-/** An option: a city from the bundled list, or a place Google suggested. */
-type Row = { city: City; place?: never } | { place: PlaceCity; city?: never };
+/** An option: a known place, a city, a Google place, or the last one that takes the text as typed. */
+type Option = Row | { create: string };
+
+const optionKey = (option: Option) =>
+  "known" in option
+    ? `known|${option.known.id}`
+    : "city" in option
+      ? `city|${option.city.name}|${option.city.lat}|${option.city.lng}`
+      : "place" in option
+        ? `place|${option.place.ref}`
+        : "create";
 
 /**
  * A place name with city suggestions: an ARIA combobox over a text field. Arrow keys move through
@@ -30,6 +49,10 @@ type Row = { city: City; place?: never } | { place: PlaceCity; city?: never };
  * in. When the list misses a place and a Google key is set, Google's suggestions follow the
  * listed cities, marked as Google's; picking one looks it up first (the pick then carries its
  * `placeRef`). Offline, or for a name nobody knows, it is a plain text field.
+ *
+ * With `known`, places the form already has (a Trip's Destinations) come first, under their own
+ * heading and with the cities under "Cities"; on an empty field they are the whole list. With
+ * `create`, a last option takes the text as typed, and so does Enter on text no option is named.
  */
 export function CityField({
   label,
@@ -38,7 +61,11 @@ export function CityField({
   placeholder,
   required,
   hint,
+  autoFocus,
   onPick,
+  known,
+  create,
+  onHighlight,
 }: {
   label: string;
   /** The form field name; the text is submitted as typed or picked. */
@@ -47,13 +74,27 @@ export function CityField({
   placeholder?: string;
   required?: boolean;
   hint?: ReactNode;
+  autoFocus?: boolean;
   onPick: (city: City | null) => void;
+  known?: {
+    heading: string;
+    /** The known places for the text, best first; all of them, most useful first, for "". */
+    find: (text: string) => Known[];
+    onPick: (known: Known) => void;
+  };
+  create?: {
+    /** The last option's text, e.g. `New Destination “Gyeongju”`. */
+    label: (text: string) => string;
+    onCreate: (text: string) => void;
+  };
+  /** The option the keyboard is on, or null: to preview it, e.g. as a pin on a map. */
+  onHighlight?: (row: Row | null) => void;
 }) {
   const [text, setText] = useState(defaultValue);
   const [typed, setTyped] = useState("");
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
-  const [picked, setPicked] = useState<City | null>(null);
+  const [picked, setPicked] = useState<City | Known | null>(null);
   // Google's Autocomplete session: from the first keystroke to a Google pick, which ends it.
   const [session, setSession] = useState(() => crypto.randomUUID());
   const [loading, setLoading] = useState<string | null>(null);
@@ -74,41 +115,47 @@ export function CityField({
   const listening = open && !picked && !loading;
   const suggestions = useCitySuggestions(typed, listening);
   const google = useGoogleCities(slow, session, listening && places.enabled);
-  const cities = (text.trim() && suggestions.data) || [];
+  const query = text.trim();
+  const cities = (query && suggestions.data) || [];
   // Google's answer for what was typed before still fits while the text only grows.
   const fromGoogle =
-    google.data && text.trim().toLowerCase().startsWith(google.data.q.toLowerCase()) ? google.data : null;
-  const rows: Row[] = [
-    ...cities.map((city) => ({ city })),
-    ...(fromGoogle?.places ?? [])
-      // A town the list has already (Google's Hakone, the list's Hakone) is shown once.
-      .filter((p) => !cities.some((c) => c.name === p.name && c.countryCode === p.countryCode))
-      .map((place) => ({ place })),
-  ];
+    google.data && query.toLowerCase().startsWith(google.data.q.toLowerCase()) ? google.data : null;
+  const rows = cityRows(known?.find(text) ?? [], cities, fromGoogle?.places ?? []);
+  const options: Option[] = create && query ? [...rows, { create: query }] : rows;
   const note = fromGoogle?.note ?? null;
-  const expanded = listening && (rows.length > 0 || note !== null);
+  const expanded = listening && (options.length > 0 || note !== null);
   const optionId = (i: number) => `${listId}-${i}`;
   // Local names in the list (and the one a pick fills in) need their Noto face.
   useScriptFonts(
-    [...cities, ...(picked ? [picked] : [])].flatMap((c) =>
-      c.lang && c.lang in font.localScript ? [c.lang as keyof typeof font.localScript] : [],
+    [...rows.map((r) => ("known" in r ? r.known : "city" in r ? r.city : null)), picked].flatMap((c) =>
+      c?.lang && c.lang in font.localScript ? [c.lang as keyof typeof font.localScript] : [],
     ),
   );
+
+  const highlighted = expanded && active >= 0 ? options[active] : undefined;
+  const highlightedKey = highlighted ? optionKey(highlighted) : null;
+  const emitHighlight = useEffectEvent(() =>
+    onHighlight?.(highlighted && !("create" in highlighted) ? highlighted : null),
+  );
+  // By key: the options are new objects on every render, the option is the same.
+  useEffect(() => emitHighlight(), [highlightedKey]);
+
+  const settle = () => {
+    setOpen(false);
+    setActive(-1);
+    setPickError(null);
+  };
 
   const pick = (city: City) => {
     setText(city.name);
     setPicked(city);
-    setOpen(false);
-    setActive(-1);
-    setPickError(null);
+    settle();
     onPick(city);
   };
 
   const pickPlace = async (place: PlaceCity) => {
     setText(place.name);
-    setOpen(false);
-    setActive(-1);
-    setPickError(null);
+    settle();
     setLoading(place.ref);
     try {
       pick(await pickPlaceCity(place, session));
@@ -122,16 +169,27 @@ export function CityField({
     }
   };
 
-  const choose = (row: Row) => (row.city ? pick(row.city) : void pickPlace(row.place));
+  const choose = (option: Option) => {
+    if ("create" in option) {
+      settle();
+      create?.onCreate(option.create);
+    } else if ("known" in option) {
+      setText(option.known.name);
+      setPicked(option.known);
+      settle();
+      known?.onPick(option.known);
+    } else if ("city" in option) pick(option.city);
+    else void pickPlace(option.place);
+  };
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     // Keys that confirm an input method's composition (Japanese, Korean…) are not for the list.
     if (event.nativeEvent.isComposing) return;
-    const last = rows.length - 1;
+    const last = options.length - 1;
     switch (event.key) {
       case "ArrowDown":
       case "ArrowUp": {
-        if (rows.length === 0) return;
+        if (options.length === 0) return;
         event.preventDefault();
         const down = event.key === "ArrowDown";
         if (!expanded) {
@@ -144,9 +202,21 @@ export function CityField({
         return;
       }
       case "Enter":
-        if (expanded && active >= 0 && rows[active]) {
+        if (expanded && active >= 0 && options[active]) {
           event.preventDefault();
-          choose(rows[active]);
+          choose(options[active]);
+          return;
+        }
+        // Text that is not a pick yet: never submit the form with it.
+        if (create && query && !picked && !loading) {
+          event.preventDefault();
+          const exact = exactRow(rows, query);
+          if (exact) choose(exact);
+          // Something matches: show it, a second Enter picks it.
+          else if (rows.length > 0) {
+            setOpen(true);
+            setActive(0);
+          } else choose({ create: query });
         }
         return;
       case "Escape":
@@ -161,6 +231,80 @@ export function CityField({
     }
   };
 
+  const renderOption = (option: Option, i: number) => {
+    const props = {
+      id: optionId(i),
+      role: "option",
+      "aria-selected": i === active,
+      className: styles.option,
+      // Keep focus in the field; the click picks.
+      onMouseDown: (e: MouseEvent) => e.preventDefault(),
+      onClick: () => choose(option),
+    } as const;
+    const key = optionKey(option);
+    if ("create" in option) {
+      return (
+        <div key={key} {...props}>
+          <span className={styles.name}>{create?.label(option.create)}</span>
+        </div>
+      );
+    }
+    if ("place" in option) {
+      const { place } = option;
+      return (
+        <div key={key} {...props}>
+          <span className={styles.name}>{place.name}</span>
+          <span className={styles.meta}>
+            <span>{place.place}</span>
+            <span className={styles.source}>Google Maps</span>
+          </span>
+        </div>
+      );
+    }
+    const item = "known" in option ? option.known : option.city;
+    let meta: ReactNode;
+    if ("known" in option) meta = <span>{option.known.detail}</span>;
+    else {
+      const { city } = option;
+      const twin = cities.some((other) => other !== city && other.name === city.name);
+      meta = (
+        <>
+          <span>{twin && city.region ? `${city.region}, ${city.country}` : city.country}</span>
+          {city.population > 0 && (
+            <span className={styles.population}>{compact.format(city.population)}</span>
+          )}
+        </>
+      );
+    }
+    return (
+      <div key={key} {...props}>
+        <span className={styles.name}>
+          {item.name}
+          {item.localName && (
+            <>
+              {" "}
+              <span lang={item.lang ?? undefined} className={styles.local}>
+                {item.localName}
+              </span>
+            </>
+          )}
+        </span>
+        <span className={styles.meta}>{meta}</span>
+      </div>
+    );
+  };
+
+  const knownCount = rows.filter((r) => "known" in r).length;
+  const group = (n: number, heading: string, from: number, to: number) =>
+    from < to && (
+      <div role="group" aria-labelledby={`${listId}-g${n}`}>
+        <div role="presentation" id={`${listId}-g${n}`} className={styles.heading}>
+          {heading}
+        </div>
+        {options.slice(from, to).map((option, i) => renderOption(option, from + i))}
+      </div>
+    );
+
   return (
     <div className={styles.wrap}>
       <TextField
@@ -169,6 +313,11 @@ export function CityField({
         value={text}
         placeholder={placeholder}
         required={required}
+        // oxlint-disable-next-line jsx-a11y/no-autofocus -- the form opens to this one field
+        autoFocus={autoFocus}
+        // React focuses on mount, but a modal sheet opening after that focuses its first control,
+        // unless an element has the attribute itself.
+        ref={autoFocus ? (input: HTMLInputElement | null) => input?.setAttribute("autofocus", "") : undefined}
         hint={pickError ?? (loading ? "Looking it up on Google…" : hint)}
         autoComplete="off"
         spellCheck={false}
@@ -188,6 +337,9 @@ export function CityField({
             onPick(null);
           }
         }}
+        // Known places are offered before anything is typed.
+        onFocus={() => known && setOpen(true)}
+        onClick={() => known && setOpen(true)}
         onKeyDown={onKeyDown}
         onBlur={() => {
           setOpen(false);
@@ -196,53 +348,15 @@ export function CityField({
       />
       <div className={styles.list} hidden={!expanded}>
         <div id={listId} role="listbox" aria-label={`${label} suggestions`}>
-          {rows.map((row, i) => {
-            const option = {
-              id: optionId(i),
-              role: "option",
-              "aria-selected": i === active,
-              className: styles.option,
-              // Keep focus in the field; the click picks.
-              onMouseDown: (e: MouseEvent) => e.preventDefault(),
-              onClick: () => choose(row),
-            } as const;
-            if (row.place) {
-              const { place } = row;
-              return (
-                <div key={place.ref} {...option}>
-                  <span className={styles.name}>{place.name}</span>
-                  <span className={styles.meta}>
-                    <span>{place.place}</span>
-                    <span className={styles.source}>Google Maps</span>
-                  </span>
-                </div>
-              );
-            }
-            const { city } = row;
-            const twin = cities.some((other) => other !== city && other.name === city.name);
-            const where = twin && city.region ? `${city.region}, ${city.country}` : city.country;
-            return (
-              <div key={`${city.name}|${city.lat}|${city.lng}`} {...option}>
-                <span className={styles.name}>
-                  {city.name}
-                  {city.localName && (
-                    <>
-                      {" "}
-                      <span lang={city.lang ?? undefined} className={styles.local}>
-                        {city.localName}
-                      </span>
-                    </>
-                  )}
-                </span>
-                <span className={styles.meta}>
-                  <span>{where}</span>
-                  {city.population > 0 && (
-                    <span className={styles.population}>{compact.format(city.population)}</span>
-                  )}
-                </span>
-              </div>
-            );
-          })}
+          {known ? (
+            <>
+              {group(0, known.heading, 0, knownCount)}
+              {group(1, "Cities", knownCount, rows.length)}
+              {options.slice(rows.length).map((option, i) => renderOption(option, rows.length + i))}
+            </>
+          ) : (
+            options.map(renderOption)
+          )}
         </div>
         {note && <p className={styles.note}>{note}</p>}
       </div>

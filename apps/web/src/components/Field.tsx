@@ -2,6 +2,7 @@ import {
   useId,
   type InputHTMLAttributes,
   type ReactNode,
+  type Ref,
   type SelectHTMLAttributes,
   type TextareaHTMLAttributes,
 } from "react";
@@ -53,6 +54,7 @@ function Messages({
 
 export type TextFieldProps = FieldFrameProps &
   Omit<InputHTMLAttributes<HTMLInputElement>, "size"> & {
+    ref?: Ref<HTMLInputElement>;
     /** Leading icon, e.g. `search`. */
     icon?: string;
     /** Trailing content inside the field, e.g. a currency or a shortcut. */
