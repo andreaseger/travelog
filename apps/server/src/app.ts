@@ -4,6 +4,7 @@ import type { MemberRole } from "@travelog/domain/schema";
 import { type Principal, requireAuth, type ResolvePrincipal } from "./auth/principal.ts";
 import type { Config } from "./config.ts";
 import { idempotency, permission, tripMember } from "./routes/middleware.ts";
+import { planRoutes } from "./routes/plan.ts";
 import { routeRoutes } from "./routes/route.ts";
 import { tripRoutes } from "./routes/trips.ts";
 import { DomainError } from "./services/core.ts";
@@ -46,7 +47,8 @@ export function createApp(deps: AppDeps) {
     .use("/trips/:tripId/*", tripMember)
     .use("/trips/*", permission, idempotency)
     .route("/trips", tripRoutes)
-    .route("/trips/:tripId", routeRoutes);
+    .route("/trips/:tripId", routeRoutes)
+    .route("/trips/:tripId", planRoutes);
 
   const routes = app.route("/api", api);
   return routes;

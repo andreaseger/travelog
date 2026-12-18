@@ -1,0 +1,89 @@
+import { zValidator } from "@hono/zod-validator";
+import { Hono } from "hono";
+import { z } from "zod";
+import type { AppEnv } from "../app.ts";
+import * as days from "../services/days.ts";
+import * as ideas from "../services/ideas.ts";
+import {
+  DateString,
+  DayOrder,
+  DaySettings,
+  EntryCreate,
+  EntryMove,
+  EntryPatch,
+  IdeaCreate,
+  IdeaPatch,
+  InboxConvert,
+  InboxCreate,
+  InboxPatch,
+  TodoCreate,
+  TodoPatch,
+} from "../services/inputs.ts";
+import * as todos from "../services/todos.ts";
+import { ctxOf } from "./middleware.ts";
+
+const DateParam = zValidator("param", z.object({ date: DateString }));
+
+/** Ideas, Day Plans, To-dos and the Inbox of one Trip (mounted at /trips/:tripId). */
+export const planRoutes = new Hono<AppEnv>()
+  .get("/destinations/:id/ideas", (c) => c.json(ideas.listIdeas(ctxOf(c), c.var.tripId, c.req.param("id"))))
+  .post("/destinations/:id/ideas", zValidator("json", IdeaCreate), (c) =>
+    c.json(ideas.createIdea(ctxOf(c), c.var.tripId, c.req.param("id"), c.req.valid("json")), 201),
+  )
+  .patch("/ideas/:id", zValidator("json", IdeaPatch), (c) =>
+    c.json(ideas.updateIdea(ctxOf(c), c.var.tripId, c.req.param("id"), c.req.valid("json"))),
+  )
+  .delete("/ideas/:id", (c) => {
+    ideas.deleteIdea(ctxOf(c), c.var.tripId, c.req.param("id"));
+    return c.body(null, 204);
+  })
+
+  .get("/days/:date", DateParam, (c) =>
+    c.json(days.getDayPlan(ctxOf(c), c.var.tripId, c.req.valid("param").date)),
+  )
+  .patch("/days/:date", DateParam, zValidator("json", DaySettings), (c) =>
+    c.json(days.updateDaySettings(ctxOf(c), c.var.tripId, c.req.valid("param").date, c.req.valid("json"))),
+  )
+  .post("/days/:date/entries", DateParam, zValidator("json", EntryCreate), (c) =>
+    c.json(days.addEntry(ctxOf(c), c.var.tripId, c.req.valid("param").date, c.req.valid("json")), 201),
+  )
+  .put("/days/:date/order", DateParam, zValidator("json", DayOrder), (c) =>
+    c.json(days.reorderDay(ctxOf(c), c.var.tripId, c.req.valid("param").date, c.req.valid("json").ids)),
+  )
+  .patch("/entries/:id", zValidator("json", EntryPatch), (c) =>
+    c.json(days.updateEntry(ctxOf(c), c.var.tripId, c.req.param("id"), c.req.valid("json"))),
+  )
+  .post("/entries/:id/move", zValidator("json", EntryMove), (c) =>
+    c.json(days.moveEntry(ctxOf(c), c.var.tripId, c.req.param("id"), c.req.valid("json").date)),
+  )
+  .delete("/entries/:id", (c) => {
+    days.deleteEntry(ctxOf(c), c.var.tripId, c.req.param("id"));
+    return c.body(null, 204);
+  })
+
+  .get("/todos", (c) => c.json(todos.listTodos(ctxOf(c), c.var.tripId)))
+  .post("/todos", zValidator("json", TodoCreate), (c) =>
+    c.json(todos.createTodo(ctxOf(c), c.var.tripId, c.req.valid("json")), 201),
+  )
+  .patch("/todos/:id", zValidator("json", TodoPatch), (c) =>
+    c.json(todos.updateTodo(ctxOf(c), c.var.tripId, c.req.param("id"), c.req.valid("json"))),
+  )
+  .delete("/todos/:id", (c) => {
+    todos.deleteTodo(ctxOf(c), c.var.tripId, c.req.param("id"));
+    return c.body(null, 204);
+  })
+
+  .get("/inbox", (c) => c.json(todos.listInbox(ctxOf(c), c.var.tripId)))
+  .post("/inbox", zValidator("json", InboxCreate), (c) =>
+    c.json(todos.createInboxItem(ctxOf(c), c.var.tripId, c.req.valid("json")), 201),
+  )
+  .patch("/inbox/:id", zValidator("json", InboxPatch), (c) =>
+    c.json(todos.updateInboxItem(ctxOf(c), c.var.tripId, c.req.param("id"), c.req.valid("json"))),
+  )
+  .post("/inbox/:id/convert", zValidator("json", InboxConvert), (c) =>
+    c.json(todos.convertInboxItem(ctxOf(c), c.var.tripId, c.req.param("id"), c.req.valid("json")), 201),
+  )
+  .delete("/inbox/:id", (c) => {
+    todos.deleteInboxItem(ctxOf(c), c.var.tripId, c.req.param("id"));
+    return c.body(null, 204);
+  });
