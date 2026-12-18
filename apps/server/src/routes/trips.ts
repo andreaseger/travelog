@@ -11,12 +11,17 @@ import {
   tripOverview,
   updateTrip,
 } from "../services/trips.ts";
+import { tripTotals } from "../services/money.ts";
 import { ctxOf } from "./middleware.ts";
 
 export const tripRoutes = new Hono<AppEnv>()
   .get("/", (c) => c.json(listTrips(ctxOf(c))))
   .post("/", zValidator("json", TripCreate), (c) => c.json(createTrip(ctxOf(c), c.req.valid("json")), 201))
-  .get("/:tripId", (c) => c.json(tripOverview(ctxOf(c), c.var.tripId, c.var.role)))
+  .get("/:tripId", async (c) => {
+    const overview = tripOverview(ctxOf(c), c.var.tripId, c.var.role);
+    const totals = await tripTotals(ctxOf(c), c.var.integrations.rates, c.var.tripId);
+    return c.json({ ...overview, totals });
+  })
   .patch("/:tripId", zValidator("json", TripPatch), (c) =>
     c.json(updateTrip(ctxOf(c), c.var.tripId, c.req.valid("json"))),
   )
