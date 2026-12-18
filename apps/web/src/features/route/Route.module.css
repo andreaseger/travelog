@@ -486,6 +486,22 @@
   border-radius: var(--radius-l);
   min-width: 0;
 }
+/* The New Destination's name, with Change to search again beside it. */
+.nameRow {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+.nameRow > :first-child {
+  flex: 1;
+}
+/* The phone's still map of the New Stop, under its Destination. */
+.formMap {
+  height: 160px;
+  min-height: 0;
+  border: var(--outline) solid var(--ink);
+  border-radius: var(--radius-l);
+}
 .fieldset legend {
   padding: 0 var(--space-1);
   font-weight: 800;

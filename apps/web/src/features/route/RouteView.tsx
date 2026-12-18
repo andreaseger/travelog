@@ -11,7 +11,7 @@ import { useRouteMutations, type RouteMutations } from "../../data/route.ts";
 import { useOverview, type Overview } from "../../data/trip.ts";
 import { useIsPhone } from "../../lib/useMediaQuery.ts";
 import { TripFrame } from "../TripFrame.tsx";
-import { NotesEditor, StopForm } from "./forms.tsx";
+import { NotesEditor, StopForm, type StopPreview } from "./forms.tsx";
 import { formatDate, formatMoney, plural } from "./format.ts";
 import { LegDetail } from "./LegDetail.tsx";
 import { RouteMap } from "./RouteMap.tsx";
@@ -60,6 +60,8 @@ export function RouteView({
   const overview = useOverview(tripId).data;
   const isPhone = useIsPhone();
   const mutations = useRouteMutations(tripId);
+  // The New Stop's place, pinned on the Route map until it is saved or the form closes.
+  const [preview, setPreview] = useState<StopPreview | null>(null);
   if (!overview) return null;
 
   const tab = search.tab ?? "route";
@@ -113,6 +115,8 @@ export function RouteView({
           mutations={mutations}
           onDone={(id) => setSearch({ tab: search.tab, stop: id })}
           onCancel={close}
+          onPreview={setPreview}
+          showMap={isPhone}
         />
       </div>
     );
@@ -220,7 +224,14 @@ export function RouteView({
           )}
         </>
       }
-      map={<RouteMap overview={overview} selected={selected} onSelect={select} />}
+      map={
+        <RouteMap
+          overview={overview}
+          selected={selected}
+          onSelect={select}
+          preview={search.add !== undefined ? preview : null}
+        />
+      }
       detail={detail ?? undefined}
     />
   );

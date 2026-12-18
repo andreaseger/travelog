@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useId, useState, type FormEvent, type ReactNode } from "react";
 import { Button } from "../../components/Button.tsx";
 import { Select, TextArea, TextField } from "../../components/Field.tsx";
 import type {
@@ -12,10 +12,13 @@ import type {
 import type { Overview } from "../../data/trip.ts";
 import { Markdown } from "../board/Markdown.tsx";
 import { addDays } from "@travelog/domain/rules";
-import { type City, CityField } from "../CityField.tsx";
+import { type City, CityField, type Row } from "../CityField.tsx";
 import type { DateRange } from "../dateRange.ts";
 import { type CalendarBand, RangeCalendar } from "../RangeCalendar.tsx";
 import { formatDate, moneyInput, parseMoney } from "./format.ts";
+import type { LatLng } from "../../map/types.ts";
+import { findDestinations } from "./destinationSearch.ts";
+import { RouteMap } from "./RouteMap.tsx";
 import { destinationName } from "./RouteTimeline.tsx";
 import { newStopDates } from "./timeline.ts";
 import styles from "./Route.module.css";
@@ -142,9 +145,22 @@ function FormShell({
   );
 }
 
+/** Where the New Stop is going, before it is saved: a pin on the map. */
+export type StopPreview = { position: LatLng; label: string };
+
+/** What the New Stop's Destination is so far. */
+type Choice =
+  | { kind: "search"; text: string }
+  | { kind: "known"; id: string }
+  | { kind: "new"; name: string; city: City | null };
+
 /**
- * A new Stop at `position`: an existing Destination or a new one (name, local name, language, time
- * zone). A Stop has to be within the Trip's dates, so dates past them move the Trip's start or end.
+ * A new Stop at `position`. One Destination field: typing lists the Trip's Destinations that
+ * match, then cities. Picking a Destination is all it needs; picking a city, or Enter on a name
+ * nothing matches, opens the New Destination fields (name, local name, language, time zone),
+ * filled in from the city. A Stop has to be within the Trip's dates, so dates past them move the
+ * Trip's start or end. `onPreview` gets the place to pin on the map; `showMap` draws that map in
+ * the form, for the phone, where the Route map is hidden behind the sheet.
  */
 export function StopForm({
   overview,
@@ -152,15 +168,19 @@ export function StopForm({
   mutations,
   onDone,
   onCancel,
+  onPreview,
+  showMap,
 }: {
   overview: Overview;
   position: number;
   mutations: RouteMutations;
   onDone: (stopId: string) => void;
   onCancel: () => void;
+  onPreview?: (preview: StopPreview | null) => void;
+  showMap?: boolean;
 }) {
-  const hasDestinations = overview.destinations.length > 0;
-  const [destination, setDestination] = useState(hasDestinations ? "" : "new");
+  const [choice, setChoice] = useState<Choice>({ kind: "search", text: "" });
+  const [highlight, setHighlight] = useState<Row | null>(null);
   const [error, setError] = useState<string | null>(null);
   const zonesId = useId();
   const [dates, setDates] = useState<DateRange>(() => {
@@ -170,28 +190,33 @@ export function StopForm({
   const before = overview.stops[position - 1];
   const defaultZone =
     overview.destinations.find((d) => d.id === before?.destinationId)?.timeZone ?? browserTimeZone();
-  // A picked city fills these in; they stay editable. Typing another name drops what it filled.
-  const [city, setCity] = useState<City | null>(null);
+  // A picked city fills these in; they stay editable.
   const [localName, setLocalName] = useState("");
   const [lang, setLang] = useState("");
   const [timeZone, setTimeZone] = useState(defaultZone);
-  const pickCity = (picked: City | null) => {
-    if (picked) {
-      setLocalName(picked.localName ?? "");
-      setLang(picked.lang ?? "");
-      setTimeZone(picked.timeZone);
-    } else if (city) {
-      if (localName === (city.localName ?? "")) setLocalName("");
-      if (lang === (city.lang ?? "")) setLang("");
-      if (timeZone === city.timeZone) setTimeZone(defaultZone);
-    }
-    setCity(picked);
+  const startNew = (name: string, city: City | null) => {
+    setLocalName(city?.localName ?? "");
+    setLang(city?.lang ?? "");
+    setTimeZone(city?.timeZone ?? defaultZone);
+    setChoice({ kind: "new", name, city });
+    setHighlight(null);
   };
   const busy =
     mutations.createDestination.isPending || mutations.createStop.isPending || mutations.patchTrip.isPending;
 
+  const preview = stopPreview(overview, choice, highlight);
+  const previewKey = preview && `${preview.label}|${preview.position.lat}|${preview.position.lng}`;
+  const emitPreview = useEffectEvent(() => onPreview?.(preview));
+  useEffect(() => emitPreview(), [previewKey]);
+  const clearPreview = useEffectEvent(() => onPreview?.(null));
+  useEffect(() => () => clearPreview(), []);
+
   const submit = async (data: FormData) => {
     setError(null);
+    if (choice.kind === "search")
+      return setError(
+        "Choose a Destination: one of this Trip's, or a city for a New Destination (Enter takes the name as typed).",
+      );
     const arriveDate = text(data, "arriveDate");
     const departDate = text(data, "departDate");
     if (!arriveDate) return setError("Pick the day you arrive on the calendar.");
@@ -205,8 +230,10 @@ export function StopForm({
           endDate: departDate > trip.endDate ? departDate : trip.endDate,
         });
       }
-      let destinationId = destination;
-      if (destination === "new") {
+      let destinationId: string;
+      if (choice.kind === "known") destinationId = choice.id;
+      else {
+        const { city } = choice;
         destinationId = crypto.randomUUID();
         await mutations.createDestination.mutateAsync({
           id: destinationId,
@@ -237,28 +264,28 @@ export function StopForm({
       busy={busy}
       error={error}
     >
-      {hasDestinations && (
-        <Select
-          label="Destination"
-          required
-          value={destination}
-          onChange={(e) => setDestination(e.target.value)}
-        >
-          <option value="" disabled>
-            Choose a Destination
-          </option>
-          {overview.destinations.map((d) => (
-            <option key={d.id} value={d.id}>
-              {d.localName ? `${d.name} ${d.localName}` : d.name}
-            </option>
-          ))}
-          <option value="new">New Destination…</option>
-        </Select>
-      )}
-      {destination === "new" && (
+      {choice.kind === "new" ? (
         <fieldset className={styles.fieldset}>
           <legend>New Destination</legend>
-          <CityField label="Name" name="name" required placeholder="Start typing a city" onPick={pickCity} />
+          <div className={styles.nameRow}>
+            <TextField
+              label="Name"
+              name="name"
+              required
+              autoComplete="off"
+              // oxlint-disable-next-line jsx-a11y/no-autofocus -- the field the Destination field turned into
+              autoFocus
+              value={choice.name}
+              onChange={(e) => setChoice({ ...choice, name: e.target.value })}
+            />
+            <Button
+              variant="quiet"
+              icon="search"
+              onClick={() => setChoice({ kind: "search", text: choice.name })}
+            >
+              Change
+            </Button>
+          </div>
           <div className={styles.fieldRow}>
             <TextField
               label="Local name"
@@ -284,10 +311,34 @@ export function StopForm({
             value={timeZone}
             onChange={(e) => setTimeZone(e.target.value)}
             autoComplete="off"
-            hint={city ? `From ${city.name}, ${city.country}` : "IANA name: Region/City"}
+            hint={choice.city ? `From ${choice.city.name}, ${choice.city.country}` : "IANA name: Region/City"}
           />
           <TimeZoneList id={zonesId} />
         </fieldset>
+      ) : (
+        <CityField
+          label="Destination"
+          name="destination"
+          defaultValue={choice.kind === "search" ? choice.text : ""}
+          placeholder={overview.destinations.length ? "Type a Destination or a city" : "Start typing a city"}
+          required
+          // oxlint-disable-next-line jsx-a11y/no-autofocus -- the panel opens to this one field
+          autoFocus
+          known={{
+            heading: "In this Trip",
+            find: (q) => findDestinations(overview, q),
+            onPick: (known) => setChoice({ kind: "known", id: known.id }),
+          }}
+          create={{
+            label: (name) => `New Destination “${name}”`,
+            onCreate: (name) => startNew(name, null),
+          }}
+          onPick={(city) => (city ? startNew(city.name, city) : setChoice({ kind: "search", text: "" }))}
+          onHighlight={setHighlight}
+        />
+      )}
+      {showMap && preview && (
+        <RouteMap overview={overview} preview={preview} interactive={false} className={styles.formMap} />
       )}
       <RangeCalendar
         label="Arrive and Depart"
@@ -307,6 +358,22 @@ export function StopForm({
       />
     </FormShell>
   );
+}
+
+/**
+ * The pin for a New Stop: the Destination or city it is going to, or the option the keyboard is on
+ * while searching. A name typed by hand has no place, so no pin.
+ */
+function stopPreview(overview: Overview, choice: Choice, highlight: Row | null): StopPreview | null {
+  const at = (p: { lat: number | null; lng: number | null; name: string } | null | undefined) =>
+    p && p.lat !== null && p.lng !== null ? { position: { lat: p.lat, lng: p.lng }, label: p.name } : null;
+  const destination = (id: string) => overview.destinations.find((d) => d.id === id);
+  if (choice.kind === "known") return at(destination(choice.id));
+  if (choice.kind === "new") return choice.city && at({ ...choice.city, name: choice.name });
+  if (!highlight) return null;
+  if ("known" in highlight) return at(destination(highlight.known.id));
+  if ("city" in highlight) return at(highlight.city);
+  return null;
 }
 
 /** Add or edit a Stay. */
