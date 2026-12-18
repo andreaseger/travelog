@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as KitRouteImport } from './routes/kit'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as OauthConsentRouteImport } from './routes/oauth/consent'
 import { Route as TripsTripIdRouteImport } from './routes/trips/$tripId'
 import { Route as TripsTripIdIndexRouteImport } from './routes/trips/$tripId/index'
 import { Route as TripsTripIdInboxRouteImport } from './routes/trips/$tripId/inbox'
@@ -37,6 +38,11 @@ const KitRoute = KitRouteImport.update({
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OauthConsentRoute = OauthConsentRouteImport.update({
+  id: '/oauth/consent',
+  path: '/oauth/consent',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TripsTripIdRoute = TripsTripIdRouteImport.update({
@@ -101,6 +107,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/kit': typeof KitRoute
   '/login': typeof LoginRoute
+  '/oauth/consent': typeof OauthConsentRoute
   '/trips/$tripId': typeof TripsTripIdRouteWithChildren
   '/trips/$tripId/inbox': typeof TripsTripIdInboxRoute
   '/trips/$tripId/map': typeof TripsTripIdMapRoute
@@ -117,6 +124,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/kit': typeof KitRoute
   '/login': typeof LoginRoute
+  '/oauth/consent': typeof OauthConsentRoute
   '/trips/$tripId/inbox': typeof TripsTripIdInboxRoute
   '/trips/$tripId/map': typeof TripsTripIdMapRoute
   '/trips/$tripId/more': typeof TripsTripIdMoreRoute
@@ -133,6 +141,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/kit': typeof KitRoute
   '/login': typeof LoginRoute
+  '/oauth/consent': typeof OauthConsentRoute
   '/trips/$tripId': typeof TripsTripIdRouteWithChildren
   '/trips/$tripId/inbox': typeof TripsTripIdInboxRoute
   '/trips/$tripId/map': typeof TripsTripIdMapRoute
@@ -151,6 +160,7 @@ export interface FileRouteTypes {
     | '/'
     | '/kit'
     | '/login'
+    | '/oauth/consent'
     | '/trips/$tripId'
     | '/trips/$tripId/inbox'
     | '/trips/$tripId/map'
@@ -167,6 +177,7 @@ export interface FileRouteTypes {
     | '/'
     | '/kit'
     | '/login'
+    | '/oauth/consent'
     | '/trips/$tripId/inbox'
     | '/trips/$tripId/map'
     | '/trips/$tripId/more'
@@ -182,6 +193,7 @@ export interface FileRouteTypes {
     | '/'
     | '/kit'
     | '/login'
+    | '/oauth/consent'
     | '/trips/$tripId'
     | '/trips/$tripId/inbox'
     | '/trips/$tripId/map'
@@ -199,6 +211,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   KitRoute: typeof KitRoute
   LoginRoute: typeof LoginRoute
+  OauthConsentRoute: typeof OauthConsentRoute
   TripsTripIdRoute: typeof TripsTripIdRouteWithChildren
 }
 
@@ -223,6 +236,13 @@ declare module '@tanstack/react-router' {
       path: '/login'
       fullPath: '/login'
       preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/oauth/consent': {
+      id: '/oauth/consent'
+      path: '/oauth/consent'
+      fullPath: '/oauth/consent'
+      preLoaderRoute: typeof OauthConsentRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/trips/$tripId': {
@@ -339,6 +359,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   KitRoute: KitRoute,
   LoginRoute: LoginRoute,
+  OauthConsentRoute: OauthConsentRoute,
   TripsTripIdRoute: TripsTripIdRouteWithChildren,
 }
 export const routeTree = rootRouteImport

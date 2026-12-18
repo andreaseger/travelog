@@ -6,21 +6,29 @@ import { createApp } from "./app.ts";
 import { createAuth, sessionPrincipal } from "./auth/auth.ts";
 import { createSendMail } from "./auth/mail.ts";
 import { loadConfig } from "./config.ts";
+import { createIntegrations } from "./integrations/index.ts";
+import { scheduleCoordinateRefresh } from "./services/coordinates.ts";
 
 const config = loadConfig();
 mkdirSync(dirname(config.DATABASE_PATH), { recursive: true });
 mkdirSync(config.ATTACHMENTS_DIR, { recursive: true });
 const db = openDb(config.DATABASE_PATH, config.MIGRATIONS_DIR);
 const auth = createAuth({ db, config, sendMail: createSendMail(config) });
-const app = createApp({ db, config, auth, resolvePrincipal: sessionPrincipal(auth) });
+const integrations = createIntegrations(config);
+const app = createApp({ db, config, auth, resolvePrincipal: sessionPrincipal(auth), integrations });
+if (!integrations.places)
+  console.log("GOOGLE_SERVER_API_KEY not set: place search and Google travel times are off");
+// Google allows keeping coordinates for 30 days: refresh them at startup and daily.
+const stopRefresh = integrations.places ? scheduleCoordinateRefresh(db, integrations.places) : () => {};
 
 if (existsSync(config.WEB_DIST)) {
   app.use("/*", serveStatic({ root: config.WEB_DIST }));
   // Single-page app: unknown paths get index.html so the client router takes over.
-  // (`path` is joined onto `root`.) Unknown /api paths stay 404s.
+  // (`path` is joined onto `root`.) Unknown /api and /.well-known paths stay 404s, so OAuth
+  // discovery by MCP clients never mistakes the app's HTML for metadata.
   const index = serveStatic({ root: config.WEB_DIST, path: "index.html" });
   app.get("*", async (c, next) => {
-    if (c.req.path.startsWith("/api/")) return c.notFound();
+    if (c.req.path.startsWith("/api/") || c.req.path.startsWith("/.well-known/")) return c.notFound();
     return (await index(c, next)) ?? c.notFound();
   });
 }
@@ -31,6 +39,7 @@ console.log(`travelog listening on ${server.url}`);
 // k8s stops the pod with SIGTERM: finish open requests, close the database, exit.
 for (const signal of ["SIGTERM", "SIGINT"] as const) {
   process.on(signal, async () => {
+    stopRefresh();
     await server.stop();
     db.$client.close();
     process.exit(0);

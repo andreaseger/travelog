@@ -18,7 +18,8 @@ import type {
   StopPatch,
   StopResize,
 } from "./inputs.ts";
-import { loadRoute } from "./trips.ts";
+import { loadRoute, routeDays, routeTodos } from "./trips.ts";
+import { timeZoneAt } from "../integrations/timezone.ts";
 
 // Loaders: each finds a row only inside the given Trip, so an id from another Trip is a 404.
 
@@ -86,6 +87,27 @@ function checkRange(from: string, to: string, what: string) {
   if (to <= from) throw invalid(`${what} must end after it starts`);
 }
 
+/** The given zone, else the one at the coordinates (looked up offline). */
+function zoneOf(
+  zone: string | undefined,
+  lat: number | null | undefined,
+  lng: number | null | undefined,
+  what: string,
+) {
+  const found = zone ?? (lat != null && lng != null ? timeZoneAt(lat, lng) : null);
+  if (!found) throw invalid(`${what} needs a time zone or coordinates`);
+  return found;
+}
+
+/** A Segment with both zones filled in from its hubs' coordinates where they were left out. */
+function withZones<T extends In<typeof SegmentPatch>>(s: T) {
+  return {
+    ...s,
+    departTz: zoneOf(s.departTz, s.fromLat, s.fromLng, "The departure"),
+    arriveTz: zoneOf(s.arriveTz, s.toLat, s.toLng, "The arrival"),
+  };
+}
+
 // Destinations
 
 export function getDestinationDetail(ctx: Ctx, tripId: string, id: string) {
@@ -107,7 +129,8 @@ function checkBase(q: Q, tripId: string, id: string | undefined, baseId: string 
 export function createDestination(ctx: Ctx, tripId: string, input: In<typeof DestinationCreate>) {
   return ctx.db.transaction((tx) => {
     checkBase(tx, tripId, input.id, input.baseDestinationId);
-    return insertRow(tx, ctx, tripId, "destination", schema.destination, { ...input, tripId });
+    const timeZone = zoneOf(input.timeZone, input.lat, input.lng, "A Destination");
+    return insertRow(tx, ctx, tripId, "destination", schema.destination, { ...input, timeZone, tripId });
   });
 }
 
@@ -148,6 +171,33 @@ export function deleteDestination(ctx: Ctx, tripId: string, id: string) {
 }
 
 // Stops
+
+/**
+ * One Stop in full: its Destination, Stays, the Legs that arrive and leave with all their Leg Options
+ * and Segments, its Days, and the generated To-dos that concern it.
+ */
+export function getStopDetail(ctx: Ctx, tripId: string, id: string) {
+  const route = loadRoute(ctx.db, tripId);
+  const index = route.stops.findIndex((s) => s.id === id);
+  const stop = must(route.stops[index], "Stop");
+  const legOf = (legId: string | undefined) => (legId ? getLegDetail(ctx, tripId, legId) : null);
+  const stays = route.stays.filter((s) => s.stopId === id);
+  const arriving = route.legs.find((l) => l.toStopId === id);
+  const departing = route.legs.find((l) => l.fromStopId === id);
+  const related = new Set([id, ...stays.map((s) => s.id), arriving?.id, departing?.id]);
+  return {
+    ...stop,
+    number: index + 1,
+    destination: route.destinations.find((d) => d.id === stop.destinationId)!,
+    stays,
+    arrivingLeg: legOf(arriving?.id),
+    departingLeg: legOf(departing?.id),
+    days: routeDays(route)
+      .filter((d) => d.stopIds.includes(id))
+      .map(({ date, dayNumber, isTravelDay }) => ({ date, dayNumber, isTravelDay })),
+    todos: routeTodos(route).filter((t) => related.has(t.link.id)),
+  };
+}
 
 function stopsOf(q: Q, tripId: string) {
   return sortStops(q.select().from(schema.stop).where(eq(schema.stop.tripId, tripId)).all());
@@ -375,7 +425,11 @@ export function createLegOption(ctx: Ctx, tripId: string, legId: string, input: 
     });
     segments.forEach((segment, position) => {
       checkSegment(tx, tripId, segment);
-      insertRow(tx, ctx, tripId, "segment", schema.segment, { ...segment, legOptionId: option.id, position });
+      insertRow(tx, ctx, tripId, "segment", schema.segment, {
+        ...withZones(segment),
+        legOptionId: option.id,
+        position,
+      });
     });
     if (select || !leg.selectedOptionId) {
       patchRow(tx, ctx, tripId, "leg", schema.leg, leg, { selectedOptionId: option.id });
@@ -420,7 +474,7 @@ export function createSegment(ctx: Ctx, tripId: string, optionId: string, input:
       .where(eq(schema.segment.legOptionId, optionId))
       .all().length;
     return insertRow(tx, ctx, tripId, "segment", schema.segment, {
-      ...input,
+      ...withZones(input),
       legOptionId: optionId,
       position: input.position ?? count,
     });
