@@ -1,10 +1,10 @@
 import { schema } from "@travelog/domain/db";
-import { addDays } from "@travelog/domain/rules";
+import { addDays, onRoute } from "@travelog/domain/rules";
 import { eq } from "drizzle-orm";
 import { type Ctx, notFound } from "./core.ts";
 import { loadRoute } from "./trips.ts";
 
-// The ICS feed: a secret calendar URL per Trip with the selected Leg Options' Segments and the Stays'
+// The ICS feed: a secret calendar URL per Trip with the Segments of the route's selected Leg Options, the Stays'
 // check-ins and check-outs, so phone and watch calendars pick them up. Times stay local with a TZID
 // per event, and every zone used gets a VTIMEZONE with its real offsets, so clients that don't know
 // IANA names (Outlook) still place events correctly.
@@ -43,7 +43,7 @@ export function tripCalendar(ctx: Pick<Ctx, "db">, tripId: string, baseUrl: stri
   const stopTz = new Map(
     route.stops.map((s) => [s.id, route.destinations.find((d) => d.id === s.destinationId)?.timeZone]),
   );
-  for (const leg of route.legs) {
+  for (const leg of route.legs.filter(onRoute(route.stops))) {
     const option = route.options.find((o) => o.id === leg.selectedOptionId);
     if (!option || option.bookingStatus === "cancelled") continue;
     for (const s of route.segments.filter((sg) => sg.legOptionId === option.id)) {

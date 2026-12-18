@@ -53,7 +53,7 @@ _Avoid_: Accommodation, lodging, hotel
 ### Ideas and days
 
 **Idea**:
-Something you might do at a Destination, shown on that Destination's idea board. It usually has a location, but it doesn't have to ("try sannakji").
+Something you might do at a Destination, shown on that Destination's idea board. It usually has a location, but it doesn't have to ("try sannakji"). Its priority is must, want or maybe.
 _Avoid_: Location, place, POI, wishlist item
 
 **Inbox**:
@@ -91,7 +91,7 @@ Something that has to be done before or during a Trip. It is either generated fr
 _Avoid_: Task, checklist item, reminder
 
 **Conflict**:
-A booked Leg or Stay that no longer matches the route after a change, for example a hotel booked for nights that are now spent somewhere else.
+Something already arranged that no longer matches the route after a change, for example a hotel booked for nights that are now spent somewhere else. It is a booked Leg, a Stay (booked, or one that couldn't move with its Stop), or a Visit on a day outside its Stop or the Trip.
 _Avoid_: Error, invalid booking
 
 ### People

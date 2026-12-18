@@ -28,7 +28,7 @@ export function listTodos(ctx: Ctx, tripId: string) {
     .orderBy(asc(schema.todo.createdAt))
     .all()
     .map((todo) => ({ ...todo, due: resolveDueDate(todo, route.trip), done: todo.doneAt !== null }));
-  return { manual, generated: routeTodos(route) };
+  return { manual, generated: routeTodos(ctx.db, route) };
 }
 
 function toRow(input: Omit<In<typeof TodoPatch>, "done">) {

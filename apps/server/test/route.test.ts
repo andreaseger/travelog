@@ -1,7 +1,26 @@
 import { describe, expect, test } from "bun:test";
+import { fakeRates } from "../src/integrations/fakes.ts";
 import { OWNER, routeFixture } from "./route-fixture.ts";
 
 const keys = (todos: { key: string }[]) => todos.map((t) => t.key).sort();
+
+type Fixture = Awaited<ReturnType<typeof routeFixture>>;
+
+/** Schedules a new Idea of the Destination on a date. */
+async function schedule(f: Fixture, destinationId: string, name: string, date: string) {
+  const idea = (await f.call(OWNER, "POST", `${f.base}/destinations/${destinationId}/ideas`, { name })).body;
+  return (await f.call(OWNER, "POST", `${f.base}/days/${date}/entries`, { kind: "visit", ideaId: idea.id }))
+    .body;
+}
+
+/** The names of a date's Visits and its day notes. */
+async function day(f: Fixture, date: string) {
+  const { items, settings } = (await f.call(OWNER, "GET", `${f.base}/days/${date}`)).body;
+  return {
+    visits: items.filter((i: any) => i.kind === "visit").map((i: any) => i.entry.idea.name),
+    notes: settings.notes,
+  };
+}
 
 describe("route", () => {
   test("a Trip built step by step shows up in its overview", async () => {
@@ -120,7 +139,7 @@ describe("route", () => {
     expect(tooMuch).toEqual({ status: 400, body: { error: "The next Stop would have no nights left" } });
   });
 
-  test("selecting another Leg Option, and deleting a Stop removes its Legs", async () => {
+  test("selecting another Leg Option, and deleting a Stop removes its Legs once nothing is booked", async () => {
     const f = await routeFixture();
     const bus = (
       await f.call(OWNER, "POST", `${f.base}/legs/${f.ktxLeg.id}/options`, { title: "Express bus" })
@@ -134,6 +153,14 @@ describe("route", () => {
     leg = (await f.call(OWNER, "GET", `${f.base}/legs/${f.ktxLeg.id}`)).body;
     expect(leg.selectedOptionId).toBe(bus.id);
 
+    // The KTX is still booked, though no longer selected: deleting Busan would lose that booking.
+    expect(await f.call(OWNER, "DELETE", `${f.base}/stops/${f.busan.id}`)).toEqual({
+      status: 409,
+      body: {
+        error: "Busan has bookings: the Leg Seoul → Busan. Cancel them or move them to another Stop first.",
+      },
+    });
+    await f.call(OWNER, "PATCH", `${f.base}/leg-options/${f.ktx.id}`, { bookingStatus: "cancelled" });
     expect((await f.call(OWNER, "DELETE", `${f.base}/stops/${f.busan.id}`)).status).toBe(204);
     const overview = (await f.call(OWNER, "GET", f.base)).body;
     expect(overview.stops.map((s: any) => [s.number, s.id])).toEqual([
@@ -162,16 +189,18 @@ describe("route", () => {
         name: "Haeundae Guesthouse",
         checkInDate: "2027-04-05",
         checkOutDate: "2027-04-07",
-        bookingStatus: "booked",
+        bookingStatus: "cancelled",
         bookingRef: "HAE-42",
       })
     ).body;
     const segment = (await f.call(OWNER, "GET", `${f.base}/legs/${f.ktxLeg.id}`)).body.options[0].segments[0];
+    // Bookings block the delete, so they are cancelled first; their details are still on the rows.
+    await f.call(OWNER, "PATCH", `${f.base}/leg-options/${f.ktx.id}`, { bookingStatus: "cancelled" });
 
     expect((await f.call(OWNER, "DELETE", `${f.base}/stops/${f.busan.id}`)).status).toBe(204);
     const history = (await f.call(OWNER, "GET", `${f.base}/changes`)).body;
     const deleted = history.filter((c: any) => c.action === "delete");
-    // The KTX Leg arrives with its booked option and Segment; the ferry Leg leaves with its option.
+    // The KTX Leg arrives with its cancelled option and Segment; the ferry Leg leaves with its option.
     expect(deleted.map((c: any) => c.entity).sort()).toEqual([
       "leg",
       "leg",
@@ -201,5 +230,120 @@ describe("route", () => {
       await f.call(OWNER, "POST", "/trips", { name: "Other", startDate: "2027-05-01", endDate: "2027-05-02" })
     ).body;
     expect((await f.call(OWNER, "GET", `/trips/${other.id}/stops/${f.seoul.id}`)).status).toBe(404);
+  });
+
+  test("a Stop's Visits and day settings move with it when a resize moves the Stop", async () => {
+    const f = await routeFixture();
+    await schedule(f, f.seoulD.id, "Gyeongbokgung", "2027-04-03");
+    await schedule(f, f.osakaD.id, "Osaka Castle", "2027-04-08");
+    await f.call(OWNER, "PATCH", `${f.base}/days/2027-04-08`, { notes: "Castle at opening time" });
+
+    await f.call(OWNER, "POST", `${f.base}/stops/${f.seoul.id}/resize`, { nights: 6, mode: "shift" });
+    // Osaka is now Apr 9–12: its day moves along by two days; Seoul's own day stays.
+    expect(await day(f, "2027-04-10")).toEqual({ visits: ["Osaka Castle"], notes: "Castle at opening time" });
+    expect(await day(f, "2027-04-08")).toEqual({ visits: [], notes: "" });
+    expect((await day(f, "2027-04-03")).visits).toEqual(["Gyeongbokgung"]);
+  });
+
+  test("reordering moves each Stop's days, also onto dates another Stop leaves", async () => {
+    const f = await routeFixture();
+    await f.call(OWNER, "PATCH", `${f.base}/days/2027-04-03`, { notes: "Seoul: palace day" });
+    await f.call(OWNER, "PATCH", `${f.base}/days/2027-04-05`, { notes: "Busan: arrive by KTX" });
+    const reorder = await f.call(OWNER, "PUT", `${f.base}/stops/order`, {
+      ids: [f.busan.id, f.seoul.id, f.osaka.id],
+    });
+    expect(reorder.status).toBe(200);
+    // Busan is now Apr 1–3 and Seoul Apr 3–7.
+    expect((await day(f, "2027-04-01")).notes).toBe("Busan: arrive by KTX");
+    expect((await day(f, "2027-04-05")).notes).toBe("Seoul: palace day");
+  });
+
+  test("shortening a Stop never deletes a Visit: one left outside its Stop is a Conflict", async () => {
+    const f = await routeFixture();
+    const visit = await schedule(f, f.seoulD.id, "Gyeongbokgung", "2027-04-04");
+    await f.call(OWNER, "POST", `${f.base}/stops/${f.seoul.id}/resize`, { nights: 2, mode: "shift" });
+    // Seoul is now Apr 1–3 and Busan Apr 3–5: the Visit is still there, on a Busan day.
+    expect((await day(f, "2027-04-04")).visits).toEqual(["Gyeongbokgung"]);
+    const todos = (await f.call(OWNER, "GET", f.base)).body.todos;
+    expect(todos.find((t: any) => t.key === `entry-date:${visit.id}`)).toEqual({
+      key: `entry-date:${visit.id}`,
+      kind: "conflict",
+      title: "Gyeongbokgung is planned on 2027-04-04, but the route isn't in Seoul that day",
+      link: { type: "entry", id: visit.id },
+    });
+  });
+
+  test("Stops stay within the Trip's dates", async () => {
+    const f = await routeFixture();
+    const outside = await f.call(OWNER, "POST", `${f.base}/stops`, {
+      destinationId: f.osakaD.id,
+      arriveDate: "2027-04-12",
+      departDate: "2027-04-20",
+    });
+    expect(outside).toEqual({
+      status: 400,
+      body: {
+        error:
+          "A Stop must be within the Trip's dates (2027-04-01 to 2027-04-10); change the Trip's dates first",
+      },
+    });
+    const longer = { departDate: "2027-04-12" };
+    expect((await f.call(OWNER, "PATCH", `${f.base}/stops/${f.osaka.id}`, longer)).status).toBe(400);
+
+    expect(await f.call(OWNER, "PATCH", f.base, { endDate: "2027-04-08" })).toEqual({
+      status: 400,
+      body: {
+        error:
+          "The Stops run from 2027-04-01 to 2027-04-10, so the Trip must start by 2027-04-01 and end on 2027-04-10 or later. Move or shorten the Stops first.",
+      },
+    });
+    expect((await f.call(OWNER, "PATCH", f.base, { endDate: "2027-04-12" })).status).toBe(200);
+    expect((await f.call(OWNER, "PATCH", `${f.base}/stops/${f.osaka.id}`, longer)).status).toBe(200);
+  });
+
+  test("Legs left off the route by a reorder are flagged, and their Segments stop counting", async () => {
+    const f = await routeFixture({ rates: fakeRates({ KRW: 1500 }) });
+    await f.call(OWNER, "PATCH", `${f.base}/leg-options/${f.ktx.id}`, { price: 59_800, currency: "KRW" });
+    await f.call(OWNER, "PUT", `${f.base}/stops/order`, { ids: [f.seoul.id, f.osaka.id, f.busan.id] });
+
+    const overview = (await f.call(OWNER, "GET", f.base)).body;
+    const offRoute = overview.todos.filter((t: any) => t.key.startsWith("leg-off-route:"));
+    expect(offRoute.map((t: any) => [t.link.id, t.kind])).toEqual([
+      [f.ktxLeg.id, "conflict"],
+      [f.ferryLeg.id, "gap"],
+    ]);
+    // The booked KTX on Apr 5 makes no Travel Day, no calendar event and no part of the total.
+    expect(overview.days[4].isTravelDay).toBe(false);
+    expect(overview.totals.eur).toBe(0);
+    const { icsUrl } = (await f.call(OWNER, "GET", `${f.base}/sharing`)).body;
+    expect(await (await f.app.request(new URL(icsUrl).pathname)).text()).not.toContain("KTX 101");
+  });
+
+  test("a Segment's arrival is checked against its departure as instants, across time zones", async () => {
+    const f = await routeFixture();
+    const segment = (depart: [string, string, string], arrive: [string, string, string]) => ({
+      mode: "flight",
+      fromName: "From",
+      toName: "To",
+      departDate: depart[0],
+      departTime: depart[1],
+      departTz: depart[2],
+      arriveDate: arrive[0],
+      arriveTime: arrive[1],
+      arriveTz: arrive[2],
+    });
+    const option = (s: ReturnType<typeof segment>) =>
+      f.call(OWNER, "POST", `${f.base}/legs/${f.ferryLeg.id}/options`, { title: "Test", segments: [s] });
+    // Haneda after midnight lands in Honolulu the evening before, local time.
+    const dateline = segment(
+      ["2027-04-10", "00:30", "Asia/Tokyo"],
+      ["2027-04-09", "12:40", "Pacific/Honolulu"],
+    );
+    expect((await option(dateline)).status).toBe(201);
+    const backwards = segment(["2027-04-07", "18:00", "Asia/Seoul"], ["2027-04-07", "09:00", "Asia/Seoul"]);
+    expect(await option(backwards)).toEqual({
+      status: 400,
+      body: { error: "A Segment can't arrive before it departs" },
+    });
   });
 });

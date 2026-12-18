@@ -44,6 +44,20 @@ export type RouteSegment = {
   arriveDate: string;
   arriveTime: string;
   arriveTz: string;
+  /** A Destination visited after this Segment, before the next one. */
+  stopoverDestinationId?: string | null;
+};
+
+/**
+ * A Day Plan entry, for checking it still fits the route. A Visit's Destination comes from its Idea
+ * (with the Destination's base for a Day Trip); a note has none.
+ */
+export type RouteEntry = {
+  id: string;
+  date: string;
+  name: string;
+  destinationId: string | null;
+  baseDestinationId: string | null;
 };
 
 export function sortStops<T extends { position: number }>(stops: readonly T[]): T[] {
@@ -54,6 +68,27 @@ export function nightsOf(stop: { arriveDate: string; departDate: string }): stri
   const nights: string[] = [];
   for (let d = stop.arriveDate; d < stop.departDate; d = addDays(d, 1)) nights.push(d);
   return nights;
+}
+
+/**
+ * Whether a Leg still connects two consecutive Stops of the route (Home counts at both ends). A Leg
+ * left behind by a reorder is off the route: it generates a To-do, and its Segments no longer make
+ * Travel Days, Day Plan blocks, calendar events or count in the total.
+ */
+export function onRoute(stops: readonly { id: string; position: number }[]): (leg: RouteLeg) => boolean {
+  const ids: (string | null)[] = [null, ...sortStops(stops).map((s) => s.id), null];
+  const pairs = new Set(ids.slice(1).map((to, i) => `${ids[i]}|${to}`));
+  return (leg) => pairs.has(`${leg.fromStopId}|${leg.toStopId}`);
+}
+
+/** The Segments people actually travel: those of the selected Leg Option of each Leg on the route. */
+export function travelSegments<S extends RouteSegment>(input: {
+  stops: readonly RouteStop[];
+  legs: readonly RouteLeg[];
+  segments: readonly S[];
+}): S[] {
+  const legs = input.legs.filter(onRoute(input.stops));
+  return [...selectedSegmentsByLeg(legs, input.segments).values()].flat();
 }
 
 /** Segments of each Leg's selected Leg Option, in order. */

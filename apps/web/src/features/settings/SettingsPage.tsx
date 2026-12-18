@@ -80,7 +80,11 @@ function TripSection({ tripId, trip }: { tripId: string; trip: Overview["trip"] 
     if (endDate < startDate) return setError("The Trip can't end before it starts.");
     patchTrip.mutate(
       { name: name.trim(), startDate, endDate },
-      { onSuccess: () => toast.show({ message: "Trip saved", icon: "check" }) },
+      {
+        onSuccess: () => toast.show({ message: "Trip saved", icon: "check" }),
+        // The server refuses dates that would leave Stops out, and says which.
+        onError: (e) => setError(e.message),
+      },
     );
   };
   return (

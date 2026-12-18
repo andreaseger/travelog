@@ -1,5 +1,5 @@
 import { schema } from "@travelog/domain/db";
-import { reorderStops, resizeStop, sortStops } from "@travelog/domain/rules";
+import { moveDays, reorderStops, resizeStop, sortStops, zonedToUtc } from "@travelog/domain/rules";
 import { and, asc, eq, inArray, or } from "drizzle-orm";
 import { type Ctx, DomainError, deleteRow, insertRow, must, patchRow, type Q } from "./core.ts";
 import type {
@@ -18,7 +18,7 @@ import type {
   StopPatch,
   StopResize,
 } from "./inputs.ts";
-import { loadRoute, routeDays, routeTodos } from "./trips.ts";
+import { getTrip, loadRoute, type Route, routeDays, routeTodos } from "./trips.ts";
 import { timeZoneAt } from "../integrations/timezone.ts";
 
 // Loaders: each finds a row only inside the given Trip, so an id from another Trip is a 404.
@@ -85,6 +85,16 @@ const invalid = (message: string) => new DomainError("invalid", message);
 
 function checkRange(from: string, to: string, what: string) {
   if (to <= from) throw invalid(`${what} must end after it starts`);
+}
+
+/** Days come from the Trip's dates, so a Stop outside them would have no Days. */
+function checkInTrip(q: Q, tripId: string, arriveDate: string, departDate: string) {
+  const trip = getTrip(q, tripId);
+  if (arriveDate < trip.startDate || departDate > trip.endDate) {
+    throw invalid(
+      `A Stop must be within the Trip's dates (${trip.startDate} to ${trip.endDate}); change the Trip's dates first`,
+    );
+  }
 }
 
 /** The given zone, else the one at the coordinates (looked up offline). */
@@ -226,7 +236,7 @@ export function getStopDetail(ctx: Ctx, tripId: string, id: string) {
     days: routeDays(route)
       .filter((d) => d.stopIds.includes(id))
       .map(({ date, dayNumber, isTravelDay }) => ({ date, dayNumber, isTravelDay })),
-    todos: routeTodos(route).filter((t) => related.has(t.link.id)),
+    todos: routeTodos(ctx.db, route).filter((t) => related.has(t.link.id)),
   };
 }
 
@@ -243,6 +253,7 @@ export function createStop(ctx: Ctx, tripId: string, input: In<typeof StopCreate
   checkRange(input.arriveDate, input.departDate, "A Stop");
   return ctx.db.transaction((tx) => {
     getDestination(tx, tripId, input.destinationId);
+    checkInTrip(tx, tripId, input.arriveDate, input.departDate);
     const stops = stopsOf(tx, tripId);
     const position = Math.min(input.position ?? stops.length, stops.length);
     for (const later of stops.slice(position)) {
@@ -257,15 +268,47 @@ export function updateStop(ctx: Ctx, tripId: string, id: string, patch: In<typeo
   return ctx.db.transaction((tx) => {
     const before = getStop(tx, tripId, id);
     if (patch.destinationId) getDestination(tx, tripId, patch.destinationId);
-    checkRange(patch.arriveDate ?? before.arriveDate, patch.departDate ?? before.departDate, "A Stop");
+    const arriveDate = patch.arriveDate ?? before.arriveDate;
+    const departDate = patch.departDate ?? before.departDate;
+    checkRange(arriveDate, departDate, "A Stop");
+    checkInTrip(tx, tripId, arriveDate, departDate);
     return patchRow(tx, ctx, tripId, "stop", schema.stop, before, patch);
   });
 }
 
-/** Deletes a Stop with its Stays, and the Legs to and from it (they no longer connect anything). */
+/** A Stop with a booked Stay or Leg can't go: the error says which bookings to cancel or move first. */
+function refuseBooked(q: Q, tripId: string, stopId: string) {
+  const route = loadRoute(q, tripId);
+  const name = (id: string | null) =>
+    id === null
+      ? route.trip.homeName
+      : (route.destinations.find((d) => d.id === route.stops.find((s) => s.id === id)?.destinationId)?.name ??
+        "?");
+  const stays = route.stays.filter((s) => s.stopId === stopId && s.bookingStatus === "booked");
+  const legs = route.legs.filter(
+    (l) =>
+      (l.fromStopId === stopId || l.toStopId === stopId) &&
+      route.options.some((o) => o.legId === l.id && o.bookingStatus === "booked"),
+  );
+  const booked = [
+    ...stays.map((s) => `the Stay ${s.name}`),
+    ...legs.map((l) => `the Leg ${name(l.fromStopId)} → ${name(l.toStopId)}`),
+  ];
+  if (booked.length === 0) return;
+  throw new DomainError(
+    "conflict",
+    `${name(stopId)} has bookings: ${booked.join(", ")}. Cancel them or move them to another Stop first.`,
+  );
+}
+
+/**
+ * Deletes a Stop with its Stays, and the Legs to and from it (they no longer connect anything).
+ * Refused while a Stay or Leg of it is booked, so no booking is lost.
+ */
 export function deleteStop(ctx: Ctx, tripId: string, id: string) {
   ctx.db.transaction((tx) => {
     const stop = getStop(tx, tripId, id);
+    refuseBooked(tx, tripId, id);
     const legs = tx
       .select()
       .from(schema.leg)
@@ -327,6 +370,69 @@ function applyStopChanges(
   }
 }
 
+/**
+ * Moves the Visits, notes and day settings of the Stops that moved along with them (see
+ * `moveDays`). Nothing is deleted: entries that land on the same date keep the order of their old
+ * dates, and two days' settings that land on one date are merged.
+ */
+function moveDayPlans(
+  q: Q,
+  ctx: Ctx,
+  tripId: string,
+  before: Route["stops"],
+  moved: { id: string; arriveDate: string; departDate: string }[],
+) {
+  const entries = q.select().from(schema.planEntry).where(eq(schema.planEntry.tripId, tripId)).all();
+  const days = q.select().from(schema.dayPlan).where(eq(schema.dayPlan.tripId, tripId)).all();
+  const moves = moveDays(
+    before,
+    new Map(moved.map((s) => [s.id, s])),
+    [...entries, ...days].map((row) => row.date),
+  );
+  if (moves.size === 0) return;
+  const to = (date: string) => moves.get(date) ?? date;
+  const byOldDate = <T extends { date: string }>(a: T, b: T) => a.date.localeCompare(b.date);
+
+  const landing = new Set(entries.filter((e) => moves.has(e.date)).map((e) => to(e.date)));
+  const positions = new Map<string, number>();
+  const affected = entries
+    .filter((e) => landing.has(to(e.date)))
+    .sort((a, b) => byOldDate(a, b) || a.position - b.position);
+  for (const entry of affected) {
+    const date = to(entry.date);
+    const position = positions.get(date) ?? 0;
+    positions.set(date, position + 1);
+    patchRow(q, ctx, tripId, "planEntry", schema.planEntry, entry, { date, position });
+  }
+
+  // One row per date: the moving rows step aside first, so two days can swap.
+  const moving = days.filter((d) => moves.has(d.date)).sort(byOldDate);
+  for (const day of moving) {
+    q.update(schema.dayPlan)
+      .set({ date: `moving:${day.id}` })
+      .where(eq(schema.dayPlan.id, day.id))
+      .run();
+  }
+  const taken = new Map(days.filter((d) => !moves.has(d.date)).map((d) => [d.date, d]));
+  for (const day of moving) {
+    const date = to(day.date);
+    const there = taken.get(date);
+    if (!there) {
+      taken.set(date, patchRow(q, ctx, tripId, "dayPlan", schema.dayPlan, day, { date }));
+      continue;
+    }
+    taken.set(
+      date,
+      patchRow(q, ctx, tripId, "dayPlan", schema.dayPlan, there, {
+        startTime: there.startTime ?? day.startTime,
+        endTime: there.endTime ?? day.endTime,
+        notes: [there.notes, day.notes].filter(Boolean).join("\n\n"),
+      }),
+    );
+    deleteRow(q, ctx, tripId, "dayPlan", schema.dayPlan, day);
+  }
+}
+
 /** New order of the whole route; each Stop keeps its nights (see `reorderStops`). */
 export function reorderTripStops(ctx: Ctx, tripId: string, ids: string[]) {
   return ctx.db.transaction((tx) => {
@@ -334,6 +440,7 @@ export function reorderTripStops(ctx: Ctx, tripId: string, ids: string[]) {
     const result = reorderStops({ stops: route.stops, stays: route.stays, orderedIds: ids });
     if (!result.ok) throw invalid(result.error);
     applyStopChanges(tx, ctx, tripId, route, result);
+    moveDayPlans(tx, ctx, tripId, route.stops, result.stops);
     return stopsOf(tx, tripId);
   });
 }
@@ -346,6 +453,7 @@ export function resizeTripStop(ctx: Ctx, tripId: string, id: string, input: In<t
     const result = resizeStop({ ...route, stopId: id, nights: input.nights, mode: input.mode });
     if (!result.ok) throw invalid(result.error);
     applyStopChanges(tx, ctx, tripId, route, result);
+    moveDayPlans(tx, ctx, tripId, route.stops, result.stops);
     patchRow(tx, ctx, tripId, "trip", schema.trip, route.trip, { endDate: result.tripEndDate });
     return { stops: stopsOf(tx, tripId), endDate: result.tripEndDate };
   });
@@ -440,9 +548,22 @@ export function deleteLeg(ctx: Ctx, tripId: string, id: string) {
 function checkSegment(
   q: Q,
   tripId: string,
-  s: { departDate: string; arriveDate: string; stopoverDestinationId?: string | null },
+  s: {
+    departDate: string;
+    departTime: string;
+    departTz: string;
+    arriveDate: string;
+    arriveTime: string;
+    arriveTz: string;
+    stopoverDestinationId?: string | null;
+  },
 ) {
-  if (s.arriveDate < s.departDate) throw invalid("A Segment can't arrive before it departs");
+  // Local times in two zones: only the instants tell which comes first.
+  if (
+    zonedToUtc(s.arriveDate, s.arriveTime, s.arriveTz) < zonedToUtc(s.departDate, s.departTime, s.departTz)
+  ) {
+    throw invalid("A Segment can't arrive before it departs");
+  }
   if (s.stopoverDestinationId) getDestination(q, tripId, s.stopoverDestinationId);
 }
 
@@ -457,9 +578,10 @@ export function createLegOption(ctx: Ctx, tripId: string, legId: string, input: 
       position: count,
     });
     segments.forEach((segment, position) => {
-      checkSegment(tx, tripId, segment);
+      const zoned = withZones(segment);
+      checkSegment(tx, tripId, zoned);
       insertRow(tx, ctx, tripId, "segment", schema.segment, {
-        ...withZones(segment),
+        ...zoned,
         legOptionId: option.id,
         position,
       });
@@ -500,14 +622,15 @@ export function deleteLegOption(ctx: Ctx, tripId: string, id: string) {
 export function createSegment(ctx: Ctx, tripId: string, optionId: string, input: In<typeof SegmentCreate>) {
   return ctx.db.transaction((tx) => {
     getOption(tx, tripId, optionId);
-    checkSegment(tx, tripId, input);
+    const zoned = withZones(input);
+    checkSegment(tx, tripId, zoned);
     const count = tx
       .select()
       .from(schema.segment)
       .where(eq(schema.segment.legOptionId, optionId))
       .all().length;
     return insertRow(tx, ctx, tripId, "segment", schema.segment, {
-      ...withZones(input),
+      ...zoned,
       legOptionId: optionId,
       position: input.position ?? count,
     });

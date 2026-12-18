@@ -23,7 +23,12 @@ const Currency = z
   .string()
   .regex(/^[A-Z]{3}$/, "Expected an ISO 4217 code")
   .describe("ISO 4217 code, e.g. EUR");
-const Money = z.number().int().describe("Integer amount in minor units (cents), e.g. 8950 for 89.50");
+const Money = z
+  .number()
+  .int()
+  .describe(
+    "Integer amount in the currency's minor units: cents for EUR, whole yen for JPY (8950 is 89.50 EUR; 1500 is 1500 JPY)",
+  );
 const Lat = z.number().min(-90).max(90);
 const Lng = z.number().min(-180).max(180);
 const TimeZone = z

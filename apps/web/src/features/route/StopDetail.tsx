@@ -263,7 +263,14 @@ export function StopDetail({
               </Button>
             </>
           )}
-          <Button variant="danger" icon="delete" onClick={() => setConfirmDelete(true)}>
+          <Button
+            variant="danger"
+            icon="delete"
+            onClick={() => {
+              mutations.deleteStop.reset();
+              setConfirmDelete(true);
+            }}
+          >
             Delete Stop
           </Button>
         </div>
@@ -299,8 +306,13 @@ export function StopDetail({
       >
         <p>
           The Stop's {plural(stop.stays.length, "Stay")} and the Legs to and from it are deleted too. The
-          Destination and its Ideas stay.
+          Destination and its Ideas stay. Booked Stays and Legs have to be cancelled first.
         </p>
+        {mutations.deleteStop.error && (
+          <p className={styles.error} role="alert">
+            {mutations.deleteStop.error.message}
+          </p>
+        )}
       </Dialog>
     </div>
   );

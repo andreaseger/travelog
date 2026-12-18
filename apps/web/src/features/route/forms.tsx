@@ -11,7 +11,7 @@ import type {
 } from "../../data/route.ts";
 import type { Overview } from "../../data/trip.ts";
 import { Markdown } from "../board/Markdown.tsx";
-import { moneyInput, parseMoney } from "./format.ts";
+import { formatDate, moneyInput, parseMoney } from "./format.ts";
 import { newStopDates } from "./timeline.ts";
 import styles from "./Route.module.css";
 
@@ -106,7 +106,10 @@ function FormShell({
   );
 }
 
-/** A new Stop at `position`: an existing Destination or a new one (name, local name, language, time zone). */
+/**
+ * A new Stop at `position`: an existing Destination or a new one (name, local name, language, time
+ * zone). A Stop has to be within the Trip's dates, so dates past them move the Trip's start or end.
+ */
 export function StopForm({
   overview,
   position,
@@ -128,14 +131,22 @@ export function StopForm({
   const before = overview.stops[position - 1];
   const defaultZone =
     overview.destinations.find((d) => d.id === before?.destinationId)?.timeZone ?? browserTimeZone();
-  const busy = mutations.createDestination.isPending || mutations.createStop.isPending;
+  const busy =
+    mutations.createDestination.isPending || mutations.createStop.isPending || mutations.patchTrip.isPending;
 
   const submit = async (data: FormData) => {
     setError(null);
     const arriveDate = text(data, "arriveDate");
     const departDate = text(data, "departDate");
     if (departDate <= arriveDate) return setError("The Stop must end after it starts.");
+    const { trip } = overview;
     try {
+      if (arriveDate < trip.startDate || departDate > trip.endDate) {
+        await mutations.patchTrip.mutateAsync({
+          startDate: arriveDate < trip.startDate ? arriveDate : trip.startDate,
+          endDate: departDate > trip.endDate ? departDate : trip.endDate,
+        });
+      }
       let destinationId = destination;
       if (destination === "new") {
         destinationId = crypto.randomUUID();
@@ -210,7 +221,14 @@ export function StopForm({
       )}
       <div className={styles.fieldRow}>
         <TextField label="Arrive" name="arriveDate" type="date" required defaultValue={dates.arriveDate} />
-        <TextField label="Depart" name="departDate" type="date" required defaultValue={dates.departDate} />
+        <TextField
+          label="Depart"
+          name="departDate"
+          type="date"
+          required
+          defaultValue={dates.departDate}
+          hint={`The Trip ends ${formatDate(overview.trip.endDate)}; a later date moves it`}
+        />
       </div>
     </FormShell>
   );

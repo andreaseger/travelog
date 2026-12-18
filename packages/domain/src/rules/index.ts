@@ -1,5 +1,6 @@
 export * from "./categories.ts";
 export * from "./dates.ts";
+export * from "./daymoves.ts";
 export * from "./dayplan.ts";
 export * from "./days.ts";
 export * from "./hops.ts";

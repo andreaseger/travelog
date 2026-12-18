@@ -144,6 +144,117 @@ describe("generateTodos", () => {
   });
 });
 
+describe("generateTodos: nights and Stops", () => {
+  test("every night of the Trip needs a Stop, unless it is spent on board", () => {
+    const input = complete();
+    // Seoul ends two nights early, and the Trip comes back a day after Osaka. Apr 7 is still
+    // spent on the ferry.
+    input.stops = [stop("seoul", 0, "2027-04-01", "2027-04-03"), ...stops.slice(1)];
+    input.trip = { ...trip, endDate: "2027-04-11" };
+    const gaps = generateTodos(input).filter((t) => t.key.startsWith("night-gap:"));
+    expect(gaps).toEqual([
+      {
+        key: "night-gap:2027-04-03",
+        kind: "gap",
+        title: "No Stop for 2 nights between Seoul and Busan (2027-04-03, 2027-04-04)",
+        link: { type: "stop", id: "busan" },
+      },
+      {
+        key: "night-gap:2027-04-10",
+        kind: "gap",
+        title: "No Stop for 1 night between Osaka and Vienna (2027-04-10)",
+        link: { type: "stop", id: "osaka" },
+      },
+    ]);
+  });
+
+  test("Stops that overlap", () => {
+    const input = complete();
+    input.stops = [stops[0]!, stop("busan", 1, "2027-04-04", "2027-04-07"), stops[2]!];
+    expect(generateTodos(input).find((t) => t.key === "stop-overlap:seoul:busan")).toEqual({
+      key: "stop-overlap:seoul:busan",
+      kind: "gap",
+      title: "The Stops in Seoul (2027-04-01 to 2027-04-05) and Busan (2027-04-04 to 2027-04-07) overlap",
+      link: { type: "stop", id: "busan" },
+    });
+  });
+
+  test("a Stay not booked that is left outside its Stop is a Conflict too", () => {
+    const input = complete();
+    // A resize couldn't move it without leaving it no night, so it kept its dates.
+    input.stays[1] = stay("s2", "busan", "2027-04-04", "2027-04-05", "planned");
+    expect(generateTodos(input).find((t) => t.key === "stay-dates:s2")).toMatchObject({
+      kind: "conflict",
+      title:
+        "Hotel s2 is planned 2027-04-04 to 2027-04-05, but the Stop in Busan is 2027-04-05 to 2027-04-07",
+    });
+  });
+});
+
+describe("generateTodos: Legs off the route", () => {
+  test("a Leg whose Stops are no longer next to each other is a To-do, or a Conflict when booked", () => {
+    const input = complete();
+    input.legs.push(leg("stale", "seoul", "osaka"), leg("old", "busan", "seoul"));
+    input.options.push(option("stale", "planned"), option("old", "booked"));
+    const todos = generateTodos(input);
+    expect(todos.map((t) => [t.key, t.kind])).toEqual([
+      ["leg-off-route:stale", "gap"],
+      ["leg-off-route:old", "conflict"],
+    ]);
+    expect(todos[1]!.title).toBe(
+      "Busan → Seoul is booked, but these Stops are no longer next to each other on the route",
+    );
+  });
+
+  test("an off-route Leg's overnight Segment covers no night", () => {
+    const input = complete();
+    input.stops = [stops[0]!, stops[1]!, stop("osaka", 2, "2027-04-08", "2027-04-10")];
+    input.legs[2] = leg("ferry", "seoul", "osaka");
+    input.options[2] = option("ferry", "booked");
+    expect(generateTodos(input).map((t) => t.key)).toContain("night-gap:2027-04-07");
+  });
+});
+
+describe("generateTodos: Day Plan entries", () => {
+  const entry = (id: string, date: string, destinationId: string | null, baseDestinationId = null) => ({
+    id,
+    date,
+    name: id,
+    destinationId,
+    baseDestinationId,
+  });
+
+  test("an entry outside the Trip, or a Visit on a day the route isn't at its Destination, is a Conflict", () => {
+    const input = complete();
+    input.segments[2] = { ...input.segments[2]!, stopoverDestinationId: "d-fukuoka" };
+    const todos = generateTodos({
+      ...input,
+      entries: [
+        entry("Gyeongbokgung", "2027-04-03", "d-seoul"),
+        // A Day Trip from Osaka, and a Stopover on the ferry's arrival day.
+        { ...entry("Nara Park", "2027-04-09", "d-nara"), baseDestinationId: "d-osaka" },
+        entry("Hakata ramen", "2027-04-08", "d-fukuoka"),
+        entry("Jagalchi Market", "2027-04-09", "d-busan"),
+        entry("Packing note", "2027-04-12", null),
+      ],
+    });
+    expect(todos).toEqual([
+      {
+        key: "entry-date:Jagalchi Market",
+        kind: "conflict",
+        title: "Jagalchi Market is planned on 2027-04-09, but the route isn't in Busan that day",
+        link: { type: "entry", id: "Jagalchi Market" },
+      },
+      {
+        key: "entry-date:Packing note",
+        kind: "conflict",
+        title: "Packing note is planned on 2027-04-12, outside the Trip (2027-04-01 to 2027-04-10)",
+        link: { type: "entry", id: "Packing note" },
+      },
+    ]);
+  });
+});
+
 describe("resolveDueDate", () => {
   const trip = { startDate: "2027-04-01" };
   test("a fixed date stays fixed", () => {

@@ -69,8 +69,10 @@ Rules worth spelling out:
 - Each Leg sits between rows: the selected Leg Option's Segments as icons plus times, and "+2 options" when alternatives exist.
 - Home is at both ends.
 - Drag a Stop's bottom edge to add or remove nights, or use the − and + buttons. When releasing, choose **shift later Stops** or **shorten the next Stop**. Booked Legs and Stays never move. Any that no longer fit become **Conflicts** (shown in red, each with a generated To-do).
-- Reorder Stops by dragging. Insert a Stop between two others.
-- Problems are shown in the timeline itself: a night without a bed, two Stops with no Leg between them, a Stay that doesn't cover its Stop's nights, a Segment arriving after the next one departs.
+- Visits, notes and day settings move with their Stop. Nothing is deleted when a Stop gets shorter: a Visit left on a day outside its Stop or the Trip stays where it is and becomes a Conflict, to be moved by hand.
+- Reorder Stops by dragging. Insert a Stop between two others. A Leg whose Stops are no longer next to each other is off the route: it no longer counts (no Travel Day, calendar event or cost) and gets a To-do, or a Conflict if it is booked.
+- Stops stay within the Trip's dates: a Stop outside them, or a change of the Trip's dates that would leave Stops out, is refused. A Stop with a booked Stay or Leg can't be deleted until they are cancelled.
+- Problems are shown in the timeline itself: a night without a Stop or a bed, Stops that overlap, two Stops with no Leg between them, a Stay that doesn't cover its Stop's nights, a Segment arriving after the next one departs.
 
 **Leg detail panel:** the Leg Options side by side, with duration, price, Segments and Booking Status, and a "select" button. Add an option by hand, or let the agent fill them in (see §9).
 
@@ -83,7 +85,7 @@ Rules worth spelling out:
 **Layout:** the board on the left, a Google map on the right with every Idea pin, the Stay(s) and the transit hubs.
 
 - **Adding Ideas:** search Google Places; paste a Google Maps link; drop a pin on the map; or turn an Inbox item into an Idea.
-- **Idea card:** name (your own wording, or Google's shown live), category, priority (must / nice / maybe), estimated duration, opening hours (live from Google), your notes and links, Visit badges ("Day 5"), and "open in Google Maps".
+- **Idea card:** name (your own wording, or Google's shown live), category, priority (must / want / maybe), estimated duration, opening hours (live from Google), your notes and links, Visit badges ("Day 5"), and "open in Google Maps".
 - **Filters:** category, priority, unscheduled only, non-place Ideas ("try sannakji").
 - **Map:** pins coloured by category, clustered by area to help group a day by neighbourhood. Hovering a card highlights its pin, and the reverse.
 - **Day Trips and Stopovers** have boards of their own, reached from the base Stop's board ("Also from Osaka: Nara · Uji").
@@ -127,7 +129,7 @@ Rules worth spelling out:
 
 ## 7. To-dos
 
-- **Generated:** a Stop without a Stay; two Stops with no Leg between them; a Leg Option not selected or not booked; a Conflict after a change; a Stay that doesn't cover its Stop's nights. These clear themselves once the gap is fixed.
+- **Generated:** a Stop without a Stay; a night of the Trip without a Stop; Stops that overlap; two Stops with no Leg between them; a Leg Option not selected or not booked; a Leg off the route; a Conflict after a change; a Stay that doesn't cover its Stop's nights. These clear themselves once the gap is fixed.
 - **Manual:** a title, optional notes, an optional link to a Stop, Leg, Stay, Destination or Idea, and an optional due date. A due date can be fixed or relative ("60 days before Day 34", "14 days before Trip start").
 - They are shown on the Route side panel, on the linked item, and as a "due soon" count.
 

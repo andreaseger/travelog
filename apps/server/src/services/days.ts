@@ -7,13 +7,14 @@ import {
   type LatLng,
   placeKey,
   type RouteLookup,
+  travelSegments,
 } from "@travelog/domain/rules";
 import type { HopMode } from "@travelog/domain/schema";
 import { and, asc, eq, gte } from "drizzle-orm";
 import { type Ctx, DomainError, deleteRow, insertRow, must, notFound, patchRow, type Q } from "./core.ts";
 import { getIdea } from "./ideas.ts";
 import type { DaySettings, EntryCreate, EntryPatch, In } from "./inputs.ts";
-import { getTrip, loadRoute, type Route, routeDays } from "./trips.ts";
+import { getTrip, loadRoute, routeDays } from "./trips.ts";
 
 /** Google allows keeping route results for 30 days. */
 export const ROUTE_CACHE_DAYS = 30;
@@ -43,11 +44,6 @@ function entriesOf(q: Q, tripId: string, date: string) {
     .where(and(eq(schema.planEntry.tripId, tripId), eq(schema.planEntry.date, date)))
     .orderBy(asc(schema.planEntry.position))
     .all();
-}
-
-function selectedSegments(route: Route) {
-  const selected = new Set(route.legs.map((l) => l.selectedOptionId).filter(Boolean));
-  return route.segments.filter((s) => selected.has(s.legOptionId));
 }
 
 function cachedRoutes(q: Q, onMiss?: (miss: RouteMiss) => void): RouteLookup {
@@ -113,7 +109,7 @@ export function getDayPlan(
     dayStartOverride: settings?.startTime,
     dayEnd: settings?.endTime,
     stays: route.stays,
-    selectedSegments: selectedSegments(route),
+    selectedSegments: travelSegments(route),
     entries: rows.map(({ entry, idea }) => ({ ...entry, idea })),
     lookupRoute: cachedRoutes(ctx.db, options.onRouteMiss),
   });
@@ -181,7 +177,7 @@ export function reorderDay(ctx: Ctx, tripId: string, date: string, ids: string[]
     checkDate(tx, tripId, date);
     const entries = entriesOf(tx, tripId, date);
     const route = loadRoute(tx, tripId);
-    const blockKeys = new Set(dayBlocks(date, route.stays, selectedSegments(route)).map((b) => b.key));
+    const blockKeys = new Set(dayBlocks(date, route.stays, travelSegments(route)).map((b) => b.key));
     const byId = new Map(entries.map((e) => [e.id, e]));
     const listed = ids.filter((id) => byId.has(id));
     const unknown = ids.filter((id) => !byId.has(id) && !blockKeys.has(id));
