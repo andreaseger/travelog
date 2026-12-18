@@ -150,6 +150,8 @@ export const stay = sqliteTable(
     placeRef: text("place_ref"),
     lat: real("lat"),
     lng: real("lng"),
+    /** When lat/lng were last refreshed from the provider (Google allows 30 days). */
+    coordsFetchedAt: text("coords_fetched_at"),
     checkInDate: text("check_in_date").notNull(),
     checkOutDate: text("check_out_date").notNull(),
     checkInTime: text("check_in_time"),
@@ -340,6 +342,22 @@ export const routeCache = sqliteTable(
     fetchedAt: text("fetched_at").notNull(),
   },
   (t) => [uniqueIndex("route_cache_pk").on(t.fromKey, t.toKey, t.mode)],
+);
+
+/**
+ * Exchange rates for the EUR totals: how many units of `currency` one euro bought on `date`.
+ * `rateDate` is the day the rate was published (the last working day on or before `date`).
+ */
+export const exchangeRate = sqliteTable(
+  "exchange_rate",
+  {
+    date: text("date").notNull(),
+    currency: text("currency").notNull(),
+    rate: real("rate").notNull(),
+    rateDate: text("rate_date").notNull(),
+    fetchedAt: text("fetched_at").notNull(),
+  },
+  (t) => [uniqueIndex("exchange_rate_pk").on(t.date, t.currency)],
 );
 
 /** Manual To-dos. Generated To-dos are computed from the route and never stored. */
