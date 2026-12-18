@@ -15,6 +15,7 @@ import { useRouteMutations } from "../../data/route.ts";
 import { useSharing, useSharingMutations, type Sharing } from "../../data/sharing.ts";
 import { useOverview, type Overview } from "../../data/trip.ts";
 import { useAppConfig } from "../../lib/config.ts";
+import { ServerVersion } from "../ServerVersion.tsx";
 import { TripFrame } from "../TripFrame.tsx";
 import styles from "./Settings.module.css";
 import { separated } from "../../components/Separated.tsx";
@@ -467,6 +468,7 @@ export function SettingsPage({ tripId }: { tripId: string }) {
         {overview && <p className={styles.muted}>{overview.trip.name}</p>}
       </div>
       {content}
+      <ServerVersion className={`${styles.small} ${styles.muted}`} />
     </div>
   );
   return (

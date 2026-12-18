@@ -96,7 +96,9 @@ export function createApp(deps: AppDeps) {
   });
 
   const api = new Hono<AppEnv>()
-    .get("/health", (c) => c.json({ ok: true }))
+    .get("/health", (c) =>
+      c.json({ ok: true, version: deps.config.TRAVELOG_VERSION, revision: deps.config.TRAVELOG_REVISION }),
+    )
     // Public settings the web app needs at runtime. Nothing secret here: the Maps key is a browser key.
     .get("/config", (c) =>
       c.json({

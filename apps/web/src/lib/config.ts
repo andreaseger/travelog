@@ -19,3 +19,21 @@ export const configQuery = queryOptions({
 export function useAppConfig({ enabled = true }: { enabled?: boolean } = {}) {
   return useQuery({ ...configQuery, enabled });
 }
+
+/**
+ * The version the server runs, e.g. 2026.12.3 and its commit. Under "live" so it is never persisted:
+ * after a deploy it must show the new version, and offline it shows nothing rather than an old one.
+ */
+export function useServerVersion() {
+  return useQuery({
+    queryKey: ["live", "version"],
+    queryFn: async () => {
+      const response = await api.api.health.$get();
+      if (!response.ok) throw new Error(`GET /api/health: ${response.status}`);
+      const { version, revision } = await response.json();
+      return { version, revision };
+    },
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
+}

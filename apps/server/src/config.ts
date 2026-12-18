@@ -46,6 +46,9 @@ const Env = z.object({
     .string()
     .optional()
     .transform((v) => v === "1"),
+  /** Release version (YYYY.M.PATCH) and short commit, set by the container build; "dev" when run from a checkout. */
+  TRAVELOG_VERSION: z.string().default("dev"),
+  TRAVELOG_REVISION: z.string().default(""),
   /** Set to 1 by the end-to-end tests: enables POST /api/test/login. Never set it in production. */
   E2E: z
     .string()
