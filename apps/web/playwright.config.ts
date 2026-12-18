@@ -1,6 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
-const PORT = 3100;
+// E2E_PORT lets several checkouts run their own e2e server side by side.
+const PORT = Number(process.env.E2E_PORT ?? 3100);
 
 // Builds the web app, then runs the real server (serving the build) on a fresh database per run.
 export default defineConfig({
