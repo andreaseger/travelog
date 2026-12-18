@@ -1,0 +1,175 @@
+import { describe, expect, test } from "bun:test";
+import { schema } from "@travelog/domain/db";
+import { fakeRoutes } from "../src/integrations/fakes.ts";
+import type { RoutesProvider } from "../src/integrations/types.ts";
+import { refreshDayRoutes, transitDeparture } from "../src/services/hop-routes.ts";
+import { OWNER, routeFixture } from "./route-fixture.ts";
+
+const DATE = "2027-04-02";
+
+async function dayWithVisits(routes: RoutesProvider) {
+  const f = await routeFixture({ routes });
+  const idea = async (name: string, lat: number, lng: number) =>
+    (await f.call(OWNER, "POST", `${f.base}/destinations/${f.seoulD.id}/ideas`, { name, lat, lng })).body;
+  const palace = await idea("Gyeongbokgung", 37.5796, 126.977);
+  const market = await idea("Gwangjang Market", 37.57, 126.9997);
+  for (const i of [palace, market]) {
+    await f.call(OWNER, "POST", `${f.base}/days/${DATE}/entries`, { kind: "visit", ideaId: i.id });
+  }
+  const day = (query = "") => f.call(OWNER, "GET", `${f.base}/days/${DATE}${query}`).then((r) => r.body);
+  return { ...f, palace, market, day };
+}
+
+const hops = (day: any) => day.items.filter((i: any) => i.hop).map((i: any) => i.hop);
+
+describe("Hops from the routes provider", () => {
+  test("?refresh=routes fills the cache, and the Day Plan uses Google's minutes", async () => {
+    const routes = fakeRoutes(() => ({ minutes: 17, meters: 2100 }));
+    const f = await dayWithVisits(routes);
+
+    expect(hops(await f.day()).map((h: any) => h.source)).toEqual(["estimate", "estimate", "estimate"]);
+    expect(routes.calls).toHaveLength(0);
+
+    const day = await f.day("?refresh=routes");
+    expect(hops(day)).toEqual([
+      { mode: "transit", minutes: 17, meters: 2100, source: "google" },
+      { mode: "transit", minutes: 17, meters: 2100, source: "google" },
+      { mode: "transit", minutes: 17, meters: 2100, source: "google" },
+    ]);
+    // Hotel → palace → market → hotel: three pairs, asked once, with a transit departure time.
+    expect(routes.calls).toHaveLength(1);
+    expect(routes.calls[0]!.mode).toBe("transit");
+    expect(routes.calls[0]!.pairs).toHaveLength(3);
+    expect(routes.calls[0]!.pairs[0]!.departAt).toBeInstanceOf(Date);
+    expect(f.db.select().from(schema.routeCache).all()).toHaveLength(3);
+
+    // Cached: a plain request uses them, and another refresh asks nothing.
+    expect(hops(await f.day()).every((h: any) => h.source === "google")).toBe(true);
+    await f.day("?refresh=routes");
+    expect(routes.calls).toHaveLength(1);
+  });
+
+  test("routes older than 30 days are fetched again", async () => {
+    let minutes = 17;
+    const routes = fakeRoutes(() => ({ minutes, meters: null }));
+    const f = await dayWithVisits(routes);
+    await f.day("?refresh=routes");
+
+    const old = new Date(Date.now() - 31 * 86_400_000).toISOString();
+    f.db.update(schema.routeCache).set({ fetchedAt: old }).run();
+    expect(hops(await f.day()).every((h: any) => h.source === "estimate")).toBe(true);
+
+    minutes = 23;
+    const day = await f.day("?refresh=routes");
+    expect(routes.calls).toHaveLength(2);
+    expect(hops(day).map((h: any) => [h.source, h.minutes])).toEqual([
+      ["google", 23],
+      ["google", 23],
+      ["google", 23],
+    ]);
+    expect(f.db.select().from(schema.routeCache).all()).toHaveLength(3);
+  });
+
+  test("where Google has no route, the estimate is cached and not asked again", async () => {
+    const routes = fakeRoutes(() => null);
+    const f = await dayWithVisits(routes);
+    const day = await f.day("?refresh=routes");
+    expect(hops(day).every((h: any) => h.source === "estimate")).toBe(true);
+    expect(
+      f.db
+        .select()
+        .from(schema.routeCache)
+        .all()
+        .map((r) => r.source),
+    ).toEqual(["estimate", "estimate", "estimate"]);
+    await f.day("?refresh=routes");
+    expect(routes.calls).toHaveLength(1);
+  });
+
+  test("a manual mode is fetched in that mode; manual minutes are never asked", async () => {
+    const routes = fakeRoutes((_, mode) => ({ minutes: mode === "walk" ? 31 : 12, meters: null }));
+    const f = await dayWithVisits(routes);
+    const plan = await f.day();
+    const [palaceEntry, marketEntry] = plan.items.filter((i: any) => i.kind === "visit");
+    await f.call(OWNER, "PATCH", `${f.base}/entries/${palaceEntry.entry.id}`, { hopMinutes: 5 });
+    await f.call(OWNER, "PATCH", `${f.base}/entries/${marketEntry.entry.id}`, { hopMode: "walk" });
+
+    const day = await f.day("?refresh=routes");
+    expect(hops(day).map((h: any) => [h.mode, h.minutes, h.source])).toEqual([
+      ["transit", 5, "manual"],
+      ["walk", 31, "google"],
+      ["transit", 12, "google"],
+    ]);
+    expect(
+      routes.calls.map((c) => [c.mode, c.pairs.length]).sort((a, b) => String(a).localeCompare(String(b))),
+    ).toEqual([
+      ["transit", 1],
+      ["walk", 1],
+    ]);
+  });
+
+  test("reordering a day fetches the new pairs", async () => {
+    const routes = fakeRoutes(() => ({ minutes: 9, meters: null }));
+    const f = await dayWithVisits(routes);
+    const visits = (await f.day()).items.filter((i: any) => i.kind === "visit");
+    const res = await f.call(OWNER, "PUT", `${f.base}/days/${DATE}/order`, {
+      ids: [visits[1].entry.id, visits[0].entry.id],
+    });
+    expect(res.status).toBe(200);
+    expect(res.body.items[1].entry.idea.name).toBe("Gwangjang Market");
+    expect(hops(res.body).every((h: any) => h.source === "google")).toBe(true);
+  });
+
+  test("a slow provider never holds the Day Plan for longer than the timeout", async () => {
+    const hanging: RoutesProvider = { durations: () => new Promise(() => {}) };
+    const f = await dayWithVisits(hanging);
+    const ctx = {
+      db: f.db,
+      principal: { kind: "user" as const, userId: OWNER, name: OWNER, canWrite: true, canDelete: true },
+    };
+    const started = performance.now();
+    await refreshDayRoutes(ctx, hanging, f.trip.id, DATE, 20);
+    expect(performance.now() - started).toBeLessThan(500);
+  });
+
+  test("a failing provider leaves the estimates", async () => {
+    const failing: RoutesProvider = {
+      durations: async () => {
+        throw new Error("quota exceeded");
+      },
+    };
+    const f = await dayWithVisits(failing);
+    const errors: unknown[] = [];
+    const original = console.error;
+    console.error = (...args: unknown[]) => void errors.push(args);
+    try {
+      const day = await f.day("?refresh=routes");
+      expect(hops(day).every((h: any) => h.source === "estimate")).toBe(true);
+    } finally {
+      console.error = original;
+    }
+    expect(errors).toHaveLength(1);
+  });
+});
+
+describe("transitDeparture", () => {
+  const seoul = { lat: 37.56, lng: 126.98 };
+  const now = new Date("2026-12-18T03:00:00Z");
+
+  test("a date within the timetable window keeps its own local time", () => {
+    expect(transitDeparture("2027-01-05", "09:00", seoul, now).toISOString()).toBe(
+      "2027-01-05T00:00:00.000Z",
+    );
+  });
+
+  test("a date months ahead moves to the same weekday and time in the coming week", () => {
+    // 2027-06-01 is a Tuesday; the next Tuesday after now is 2026-12-22.
+    expect(transitDeparture("2027-06-01", "09:00", seoul, now).toISOString()).toBe(
+      "2026-12-22T00:00:00.000Z",
+    );
+    // A past date too.
+    expect(transitDeparture("2026-11-03", "09:00", seoul, now).toISOString()).toBe(
+      "2026-12-22T00:00:00.000Z",
+    );
+  });
+});
