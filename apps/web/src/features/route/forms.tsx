@@ -182,6 +182,7 @@ export function StopForm({
           lang: lang || null,
           timeZone: timeZone.trim(),
           countryCode: city?.countryCode ?? null,
+          placeRef: city?.placeRef ?? null,
           lat: city?.lat ?? null,
           lng: city?.lng ?? null,
         });
