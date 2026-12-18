@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { transportIcons } from "../design/tokens.ts";
 import { Icon } from "./Icon.tsx";
 import { Pictogram, type IdeaCategory } from "./Pictogram.tsx";
+import { Separated } from "./Separated.tsx";
 import styles from "./Row.module.css";
 
 /** A place name in local script, tagged with its language so the right Noto face is used. */
@@ -155,15 +156,17 @@ export function VisitRow({
     </span>
   ) : (
     (meta || waiting || skipped) && (
-      <>
-        {skipped ? "Skipped" : meta}
-        {waiting && (
-          <span className={styles.waiting}>
-            {" · "}
-            <Icon name="cloud_sync" size={16} /> waiting
-          </span>
-        )}
-      </>
+      <Separated
+        parts={[
+          skipped ? "Skipped" : meta,
+          waiting && (
+            <span className={styles.waiting}>
+              <Icon name="cloud_sync" size={16} />
+              waiting
+            </span>
+          ),
+        ]}
+      />
     )
   );
   const tick = onToggleDone && (

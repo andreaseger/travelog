@@ -3,7 +3,6 @@ import {
   boardDays,
   filterCounts,
   filterIdeas,
-  formatDuration,
   googleMapsUrl,
   noFilter,
   type BoardIdea,
@@ -127,8 +126,4 @@ describe("boardDays", () => {
     expect(numbers(boardDays(overview, "nara"))).toEqual(numbers(boardDays(overview, "osaka")));
     expect(numbers(boardDays(overview, "himeji"))).toEqual([[12, 4]]);
   });
-});
-
-test("formatDuration", () => {
-  expect([35, 60, 155, 300].map(formatDuration)).toEqual(["35 min", "1 h", "2 h 35", "5 h"]);
 });

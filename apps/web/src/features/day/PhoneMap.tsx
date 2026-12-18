@@ -1,6 +1,12 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { Sheet, VisitRow, type IdeaCategory, type SheetDetent } from "../../components/index.ts";
+import {
+  SHEET_PEEK_HEIGHT,
+  Sheet,
+  VisitRow,
+  type IdeaCategory,
+  type SheetDetent,
+} from "../../components/index.ts";
 import { useDayPlan } from "../../data/day.ts";
 import { TripFrame } from "../TripFrame.tsx";
 import { DayMap } from "./DayMap.tsx";
@@ -8,6 +14,8 @@ import { usePhonePager } from "./PhoneDay.tsx";
 import { categoryLabel, type DayContext } from "./context.ts";
 import { formatDuration, isVisit, nowMinutes, pickNextUp } from "./plan.ts";
 import styles from "./day.module.css";
+import { separated } from "../../components/Separated.tsx";
+import { useWaitingIds } from "../../data/offline.ts";
 
 /**
  * The phone's Map tab: the selected day (today by default) full-bleed, with the day pager and a
@@ -26,7 +34,8 @@ export function PhoneMap({ ctx }: { ctx: DayContext }) {
   const pager = usePhonePager(ctx, go);
   const [selection, setSelection] = useState<{ date: string; id: string } | null>(null);
   const selectedId = selection?.date === date ? selection.id : null;
-  const [detent, setDetent] = useState<SheetDetent>("half");
+  // The map is what this tab is for: the sheet starts low, and the markers are fitted above it.
+  const [detent, setDetent] = useState<SheetDetent>("peek");
   const list = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!selectedId) return;
@@ -35,6 +44,7 @@ export function PhoneMap({ ctx }: { ctx: DayContext }) {
       ?.scrollIntoView({ block: "nearest" });
   }, [selectedId]);
 
+  const waiting = useWaitingIds();
   const visits = plan?.items.filter(isVisit) ?? [];
   const next = plan && date === ctx.today ? pickNextUp(plan.items, nowMinutes()) : null;
   const dayLabel = ctx.dayName(date).split(" · ")[0]!;
@@ -46,6 +56,7 @@ export function PhoneMap({ ctx }: { ctx: DayContext }) {
           plan={plan}
           ctx={ctx}
           nextUpKey={next?.key}
+          fitPadding={{ bottom: SHEET_PEEK_HEIGHT }}
           selectedId={selectedId}
           onSelect={(id) => {
             if (id.startsWith("stay:")) return;
@@ -72,8 +83,12 @@ export function PhoneMap({ ctx }: { ctx: DayContext }) {
                   category={idea.category as IdeaCategory}
                   name={`${i + 1}. ${idea.name}`}
                   local={ctx.localOf(item.entry)}
-                  meta={`${categoryLabel(idea.category)} · ${formatDuration(item.entry.durationMin ?? idea.durationMin)}`}
+                  meta={separated([
+                    categoryLabel(idea.category),
+                    formatDuration(item.entry.durationMin ?? idea.durationMin),
+                  ])}
                   anchor={!!item.anchor}
+                  waiting={waiting.has(item.key)}
                   state={
                     item.entry.status === "done"
                       ? "done"

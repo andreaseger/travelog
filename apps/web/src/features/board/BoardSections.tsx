@@ -11,6 +11,7 @@ import {
 import { Markdown } from "./Markdown.tsx";
 import { shortDate } from "./logic.ts";
 import styles from "./Board.module.css";
+import { separated } from "../../components/Separated.tsx";
 
 /** The Destination's notes: Markdown, shown rendered, edited as text. */
 export function DestinationNotes({
@@ -109,13 +110,11 @@ export function DestinationTodos({
           key={todo.id}
           tone={todo.done ? "muted" : "default"}
           title={todo.title}
-          meta={[
+          meta={separated([
             todo.linkType === "idea" && todo.linkId ? ideaNames.get(todo.linkId) : null,
             todo.due ? `due ${shortDate(todo.due)}` : null,
             todo.done ? "done" : null,
-          ]
-            .filter(Boolean)
-            .join(" · ")}
+          ])}
           trailing={
             <Button
               variant="quiet"

@@ -8,6 +8,9 @@ import {
   ListRow,
   Pictogram,
   PlaceName,
+  SEPARATOR,
+  Separated,
+  separated,
   StopCode,
   VisitRow,
 } from "../../components/index.ts";
@@ -20,9 +23,10 @@ import {
 } from "../../data/share.ts";
 import { useScriptFonts } from "../../design/fonts.ts";
 import { font, transportIcons } from "../../design/tokens.ts";
-import { HopLine } from "../day/DayPlanList.tsx";
+import { HopLine, SegmentTile } from "../day/DayPlanList.tsx";
 import { formatDate, formatDuration, plural } from "../route/format.ts";
 import { legSummary } from "../route/timeline.ts";
+import { SharedDayMap, SharedRouteMap } from "./ShareMap.tsx";
 import styles from "./Share.module.css";
 
 /** Share link pages stay out of search engines, like the API answers behind them. */
@@ -36,8 +40,11 @@ function useNoIndex() {
   }, []);
 }
 
-/** The plain frame of a Share link page: the mark, the Trip name and that it is read-only. */
-function ShareShell({ title, columns, children }: { title: string; columns?: boolean; children: ReactNode }) {
+/**
+ * The plain frame of a Share link page: the mark, the Trip name and that it is read-only. The map
+ * sits beside the list, or above it on the phone.
+ */
+function ShareShell({ title, map, children }: { title: string; map?: ReactNode; children: ReactNode }) {
   useNoIndex();
   useEffect(() => {
     document.title = title ? `${title} · Travelog` : "Travelog";
@@ -49,8 +56,9 @@ function ShareShell({ title, columns, children }: { title: string; columns?: boo
         <span className={styles.shareTitle}>{title}</span>
         <LabelTab>Shared · read-only</LabelTab>
       </header>
-      <main className={styles.shareBody} data-columns={columns ? "" : undefined}>
-        {children}
+      <main className={styles.shareBody}>
+        <div className={styles.content}>{children}</div>
+        {map}
       </main>
     </div>
   );
@@ -131,13 +139,17 @@ function LegRow({
       leading={<Icon name={transportIcons[mode] ?? "train"} size={20} label={mode} />}
       title={leg?.selected?.title || route}
       meta={
-        <>
-          <span className={styles.mono}>
-            {formatDate(summary.departDate)} · {summary.times}
-          </span>{" "}
-          · {formatDuration(summary.minutes)}
-          {names.length > 0 && ` · ${names.join(", ")}`}
-        </>
+        <Separated
+          parts={[
+            <span key="when" className={styles.mono}>
+              {formatDate(summary.departDate)}
+              {SEPARATOR}
+              {summary.times}
+            </span>,
+            formatDuration(summary.minutes),
+            names.join(", "),
+          ]}
+        />
       }
     />
   );
@@ -171,13 +183,15 @@ function RouteList({ trip }: { trip: SharedTrip }) {
           leading={<StopCode stop={stop.number} />}
           title={<DestinationName trip={trip} destinationId={stop.destinationId} />}
           meta={
-            <>
-              <span className={styles.mono}>
-                {formatDate(stop.arriveDate)} – {formatDate(stop.departDate)}
-              </span>{" "}
-              · {plural(stop.nights, "night")}
-              {stays && ` · ${stays}`}
-            </>
+            <Separated
+              parts={[
+                <span key="dates" className={styles.mono}>
+                  {formatDate(stop.arriveDate)} – {formatDate(stop.departDate)}
+                </span>,
+                plural(stop.nights, "night"),
+                stays,
+              ]}
+            />
           }
         />
       </li>,
@@ -222,15 +236,20 @@ export function SharedTripPage({ token }: { token: string }) {
       </ShareShell>
     );
   return (
-    <ShareShell title={trip.trip.name} columns>
+    <ShareShell title={trip.trip.name} map={<SharedRouteMap trip={trip} />}>
       <section className={styles.section} aria-labelledby="share-route">
         <div className={styles.head}>
           <h1 className={styles.h1}>{trip.trip.name}</h1>
           <p className={styles.muted}>
-            <span className={styles.mono}>
-              {formatDate(trip.trip.startDate)} – {formatDate(trip.trip.endDate)}
-            </span>{" "}
-            · {plural(trip.days.length, "day")} · {plural(trip.stops.length, "Stop")}
+            <Separated
+              parts={[
+                <span key="dates" className={styles.mono}>
+                  {formatDate(trip.trip.startDate)} – {formatDate(trip.trip.endDate)}
+                </span>,
+                plural(trip.days.length, "day"),
+                plural(trip.stops.length, "Stop"),
+              ]}
+            />
           </p>
         </div>
         <LabelTab as="h2">
@@ -256,9 +275,10 @@ export function SharedTripPage({ token }: { token: string }) {
                     {formatDate(day.date)}
                   </Link>
                 }
-                meta={[day.isHome ? "Home" : dayStops(trip, day.stopIds), day.isTravelDay && "Travel Day"]
-                  .filter(Boolean)
-                  .join(" · ")}
+                meta={separated([
+                  day.isHome ? "Home" : dayStops(trip, day.stopIds),
+                  day.isTravelDay && "Travel Day",
+                ])}
                 trailing={<Icon name="chevron_right" size={20} />}
               />
             </li>
@@ -294,11 +314,10 @@ function ItemRow({ item, stop, lang }: { item: SharedItem; stop: number | undefi
   }
   if ("segment" in item) {
     const s = item.segment;
-    const mode = s.mode as keyof typeof transportIcons;
     return (
       <ListRow
         leading={<span className={styles.mono}>{s.departTime}</span>}
-        media={<Icon name={transportIcons[mode] ?? "train"} filled size={24} label={s.mode} />}
+        media={<SegmentTile mode={s.mode} />}
         title={[s.carrier, s.number].filter(Boolean).join(" ") || `${s.fromName} → ${s.toName}`}
         meta={
           <span className={styles.mono}>
@@ -332,15 +351,20 @@ function ItemRow({ item, stop, lang }: { item: SharedItem; stop: number | undefi
   );
 }
 
-function DayPlanRows({ trip, plan }: { trip: SharedTrip; plan: SharedDayData }) {
+/** The Stop each item of a day belongs to: on a Travel Day, what follows the Segment or check-in belongs to the Stop arrived at. */
+function stopsOfItems(trip: SharedTrip, plan: SharedDayData) {
   const first = stopOf(trip, plan.stopIds[0]);
   const last = stopOf(trip, plan.stopIds.at(-1));
-  // On a Travel Day, what comes after the Segment or the check-in belongs to the Stop arrived at.
   const arrival = plan.items.findIndex((i) => i.kind === "segment" || i.kind === "checkIn");
+  return (index: number) => (arrival >= 0 && index >= arrival ? last : first);
+}
+
+function DayPlanRows({ trip, plan }: { trip: SharedTrip; plan: SharedDayData }) {
+  const stopAt = stopsOfItems(trip, plan);
   return (
     <ol className={styles.list} aria-label="Day Plan">
       {plan.items.map((item, index) => {
-        const current = arrival >= 0 && index >= arrival ? last : first;
+        const current = stopAt(index);
         const lang = destinationOf(trip, current?.destinationId ?? "")?.lang ?? "und";
         return (
           <li key={item.key}>
@@ -372,8 +396,18 @@ export function SharedDayPage({ token, date }: { token: string; date: string }) 
   const previous = trip.days[index - 1];
   const next = trip.days[index + 1];
   const visits = plan.items.filter((i) => i.kind === "visit").length;
+  const stopAt = stopsOfItems(trip, plan);
   return (
-    <ShareShell title={trip.trip.name}>
+    <ShareShell
+      title={trip.trip.name}
+      map={
+        <SharedDayMap
+          plan={plan}
+          label={`Map of ${plan.dayNumber ? `Day ${plan.dayNumber}, ` : ""}${formatDate(plan.date)}`}
+          stopAt={(index) => stopAt(index)?.number}
+        />
+      }
+    >
       <section className={`${styles.section} ${styles.dayPage}`} aria-labelledby="share-day">
         <Link to="/share/$token" params={{ token }} className={styles.backLink}>
           <Icon name="arrow_back" size={20} />
@@ -385,13 +419,11 @@ export function SharedDayPage({ token, date }: { token: string; date: string }) 
             {formatDate(plan.date)}
           </h1>
           <p className={styles.muted}>
-            {[
+            {separated([
               plan.isHome ? "Home" : dayStops(trip, plan.stopIds),
               plan.isTravelDay && "Travel Day",
               visits > 0 && plural(visits, "Visit"),
-            ]
-              .filter(Boolean)
-              .join(" · ")}
+            ])}
           </p>
         </div>
         {plan.items.length ? (

@@ -31,6 +31,7 @@ import {
   type IdeaFilter,
 } from "./logic.ts";
 import styles from "./Board.module.css";
+import { Separated, separated } from "../../components/Separated.tsx";
 
 /** The Stop number an Idea's Visits belong to (its first Visit), for the pictogram's colour. */
 export function ideaStop(idea: Idea, overview: Overview): number | undefined {
@@ -74,7 +75,11 @@ export function BoardHeader({
       </div>
       {stops.map((s) => (
         <p key={s.id} className={styles.meta}>
-          {`Days ${dayOf(s.arriveDate)}–${dayOf(s.departDate)} · ${shortDate(s.arriveDate)} – ${shortDate(s.departDate)} · ${s.nights} ${s.nights === 1 ? "night" : "nights"}`}
+          {separated([
+            `Days ${dayOf(s.arriveDate)}–${dayOf(s.departDate)}`,
+            `${shortDate(s.arriveDate)} – ${shortDate(s.departDate)}`,
+            `${s.nights} ${s.nights === 1 ? "night" : "nights"}`,
+          ])}
         </p>
       ))}
       {base && (
@@ -88,14 +93,17 @@ export function BoardHeader({
       {destination.dayTrips.length > 0 && (
         <p className={styles.dayTrips}>
           Also from here:{" "}
-          {destination.dayTrips.map((d, i) => (
-            <span key={d.id}>
-              {i > 0 && " · "}
-              <Link to="/trips/$tripId/board/$destinationId" params={{ tripId, destinationId: d.id }}>
+          <Separated
+            parts={destination.dayTrips.map((d) => (
+              <Link
+                key={d.id}
+                to="/trips/$tripId/board/$destinationId"
+                params={{ tripId, destinationId: d.id }}
+              >
                 {d.name}
               </Link>
-            </span>
-          ))}
+            ))}
+          />
         </p>
       )}
     </header>
@@ -238,9 +246,10 @@ export function IdeaRows({
     <div className={styles.section}>
       <div className={styles.filterSummary}>
         <span className={`${styles.muted} ${styles.small}`} aria-live="polite">
-          {isFiltered(filter) ? `${shown.length} of ${ideas.length} Ideas` : `${ideas.length} Ideas`}
-          {" · "}
-          {ideas.filter((i) => i.visits.length).length} scheduled
+          {separated([
+            isFiltered(filter) ? `${shown.length} of ${ideas.length} Ideas` : `${ideas.length} Ideas`,
+            `${ideas.filter((i) => i.visits.length).length} scheduled`,
+          ])}
         </span>
         {isFiltered(filter) && (
           <Button variant="quiet" onClick={() => onFilterChange(noFilter)}>
@@ -262,7 +271,11 @@ export function IdeaRows({
                     local={idea.localName ? { text: idea.localName, lang: lang ?? "" } : undefined}
                   />
                 }
-                meta={`${formatDuration(idea.durationMin)} · ${categoryLabels[idea.category]}${hasPlace(idea) ? "" : " · No place"}`}
+                meta={separated([
+                  formatDuration(idea.durationMin),
+                  categoryLabels[idea.category],
+                  !hasPlace(idea) && "No place",
+                ])}
                 selected={selectedId === idea.id}
                 onSelect={() => onSelect(idea.id)}
                 trailing={

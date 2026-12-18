@@ -16,6 +16,7 @@ import {
   type StopSlot,
 } from "./timeline.ts";
 import styles from "./Route.module.css";
+import { Separated } from "../../components/Separated.tsx";
 
 export type RouteSelection = { type: "stop" | "leg"; id: string } | null;
 
@@ -166,10 +167,14 @@ function StopRow({
             </span>
           </button>
           <span className={styles.meta}>
-            <span className={styles.mono}>
-              {formatShortDate(stop.arriveDate)} → {formatShortDate(stop.departDate)}
-            </span>{" "}
-            · {plural(stop.nights, "night")}
+            <Separated
+              parts={[
+                <span key="dates" className={styles.mono}>
+                  {formatShortDate(stop.arriveDate)} → {formatShortDate(stop.departDate)}
+                </span>,
+                plural(stop.nights, "night"),
+              ]}
+            />
           </span>
           {first && (
             <span className={styles.stayLine}>

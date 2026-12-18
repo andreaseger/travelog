@@ -12,6 +12,7 @@ import {
   type MenuItem,
 } from "../../components/index.ts";
 import type { DayPlan, PlanItem } from "../../data/day.ts";
+import { useWaitingIds } from "../../data/offline.ts";
 import { categoryLabel, type DayContext } from "./context.ts";
 import {
   directionsUrl,
@@ -27,6 +28,7 @@ import {
 } from "./plan.ts";
 import type { DayActions } from "./useDayActions.tsx";
 import styles from "./day.module.css";
+import { Separated, separated } from "../../components/Separated.tsx";
 
 type Hop = NonNullable<PlanItem["hop"]>;
 const hopWords: Record<Hop["mode"], string> = {
@@ -40,14 +42,14 @@ const hopIcons = { walk: "walk", transit: "metro", taxi: "taxi", car: "car" } as
 /** "26 min by transit", "6 min walk · 380 m". */
 export function hopText(hop: Hop): string {
   const text = `${formatDuration(hop.minutes)} ${hopWords[hop.mode]}`;
-  return hop.mode === "walk" && hop.meters ? `${text} · ${formatDistance(hop.meters)}` : text;
+  return separated([text, hop.mode === "walk" && hop.meters ? formatDistance(hop.meters) : null]);
 }
 
 export function HopLine({ hop, action, plain }: { hop: Hop; action?: ReactNode; plain?: boolean }) {
   return (
     <HopRow
       mode={hopIcons[hop.mode]}
-      text={hopText(hop) + (hop.source === "manual" ? " · set by hand" : "")}
+      text={separated([hopText(hop), hop.source === "manual" && "set by hand"])}
       estimate={hop.source === "estimate"}
       action={action}
       plain={plain}
@@ -68,7 +70,8 @@ export function warningFor(plan: DayPlan, item: PlanItem): string | undefined {
 
 export const visitName = (item: VisitItem) => item.entry.idea?.name ?? item.entry.note ?? "Note";
 
-function SegmentTile({ mode }: { mode: string }) {
+/** A Segment's mode on an ink tile, the same size as a pictogram. */
+export function SegmentTile({ mode }: { mode: string }) {
   const icons: Record<string, string> = {
     flight: "flight",
     train: "train",
@@ -184,6 +187,7 @@ export function DayPlanList({
   label,
 }: DayPlanListProps) {
   const [preview, setPreview] = useState<DayPlan | null>(null);
+  const waiting = useWaitingIds();
   const shown = new Map((preview ?? plan).items.map((item) => [item.key, item]));
   const allKeys = plan.items.map((item) => item.key);
   const wanted = keys ? new Set(keys) : null;
@@ -328,9 +332,14 @@ export function DayPlanList({
         category={idea.category as IdeaCategory}
         name={idea.name}
         local={ctx.localOf(entry)}
-        meta={`${categoryLabel(idea.category)} · ${formatDuration(duration)}${item.anchor ? ` · Anchor ${item.anchor}` : ""}`}
+        meta={separated([
+          categoryLabel(idea.category),
+          formatDuration(duration),
+          item.anchor && `Anchor\u00a0${item.anchor}`,
+        ])}
         anchor={!!item.anchor}
         warning={warning}
+        waiting={waiting.has(item.key)}
         state={state}
         selected={selectedId === item.key}
         onSelect={onSelect && (() => onSelect(item.key))}
@@ -404,13 +413,16 @@ export function DayTotals({ plan }: { plan: DayPlan }) {
   ].filter(Boolean);
   return (
     <p className={styles.totals}>
-      {parts.join(" · ")}
-      {[...prices].map(([currency, amount]) => (
-        <span key={currency} className={styles.mono}>
-          {" · "}
-          {formatMoney(amount, currency)}
-        </span>
-      ))}
+      <Separated
+        parts={[
+          ...parts,
+          ...[...prices].map(([currency, amount]) => (
+            <span key={currency} className={styles.mono}>
+              {formatMoney(amount, currency)}
+            </span>
+          )),
+        ]}
+      />
     </p>
   );
 }

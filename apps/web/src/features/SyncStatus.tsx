@@ -1,12 +1,9 @@
-import { onlineManager } from "@tanstack/react-query";
-import { useState, useSyncExternalStore } from "react";
+import { useState } from "react";
 import { Button, Dialog, ListRow, SyncPill, type SyncState } from "../components/index.ts";
+import { useIsOnline } from "../data/connectivity.ts";
 import { discardWrite, retryWrite, useQueuedWrites, type FailedWrite } from "../data/offline.ts";
 import { syncPillState } from "../data/syncState.ts";
 import { useOverview } from "../data/trip.ts";
-
-const subscribeOnline = (onChange: () => void) => onlineManager.subscribe(onChange);
-const isOnline = () => onlineManager.isOnline();
 
 /**
  * The Trip's sync state: online or not (see data/connectivity.ts), the queued writes, and when
@@ -16,7 +13,7 @@ export function useSyncState(
   tripId: string,
   onReview: () => void,
 ): { state: SyncState; failed: FailedWrite[] } {
-  const online = useSyncExternalStore(subscribeOnline, isOnline);
+  const online = useIsOnline();
   const { waiting, failed } = useQueuedWrites();
   const { dataUpdatedAt } = useOverview(tripId);
   // Only tells today's sync time ("08:12") from an earlier day's ("17 Dec").

@@ -33,10 +33,14 @@ test("desktop: the Owner shares the Trip read-only, then revokes the Share link"
   await expect(route).toContainText("Seoul");
   await expect(route).toContainText("Myeongdong Garden Hotel");
   await expect(viewer.locator("body")).not.toContainText("DEMO-");
+  // The map shows the Stops, as the settings page promises.
+  const routeMap = viewer.getByRole("region", { name: "Map of the route of Korea → Japan" });
+  await expect(routeMap.getByRole("button", { name: /Seoul, Stay/ })).toBeVisible();
   // A Travel Day's plan, still without booking references.
   await viewer.getByRole("link", { name: "Fri 11 Dec" }).click();
   await expect(viewer.getByRole("heading", { level: 1, name: /Day 14/ })).toBeVisible();
   await expect(viewer.getByRole("list", { name: "Day Plan" })).toContainText("KTX");
+  await expect(viewer.getByRole("region", { name: /^Map of Day 14/ })).toBeVisible();
   await expect(viewer.locator("body")).not.toContainText("DEMO");
 
   await page.getByRole("button", { name: "Revoke the Share link" }).click();

@@ -187,13 +187,7 @@ export function shortDate(date: string) {
   return `${weekday} ${Number(date.slice(8, 10))} ${months[Number(date.slice(5, 7)) - 1]}`;
 }
 
-/** "2 h 35", "2 h" or "35 min". */
-export function formatDuration(minutes: number) {
-  if (minutes < 60) return `${minutes} min`;
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
-  return m ? `${h} h ${String(m).padStart(2, "0")}` : `${h} h`;
-}
+export { formatDuration } from "../route/format.ts";
 
 export const categoryLabels: Record<IdeaCategory, string> = {
   food: "Food",

@@ -5,6 +5,7 @@ import { HopLine, visitName } from "./DayPlanList.tsx";
 import { directionsUrl, formatDuration, type SegmentItem, type VisitItem } from "./plan.ts";
 import type { DayActions } from "./useDayActions.tsx";
 import styles from "./day.module.css";
+import { Separated } from "../../components/Separated.tsx";
 
 /** Where the Hop to this item starts, in words: "from Umeda Sky Building". */
 function fromName(items: readonly PlanItem[], key: string): string | undefined {
@@ -50,13 +51,14 @@ export function NextUpVisit({
         <PlaceName name={idea.name} />
       </h2>
       <p className={styles.nextMeta}>
-        {local && (
-          <>
-            <span lang={local.lang}>{local.text}</span> ·{" "}
-          </>
-        )}
-        {categoryLabel(idea.category)} · {formatDuration(duration)}
-        {item.anchor && ` · Anchor ${item.anchor}`}
+        <Separated
+          parts={[
+            local && <span lang={local.lang}>{local.text}</span>,
+            categoryLabel(idea.category),
+            formatDuration(duration),
+            item.anchor && `Anchor\u00a0${item.anchor}`,
+          ]}
+        />
       </p>
       {item.hop && (
         <HopLine

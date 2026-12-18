@@ -4,7 +4,7 @@ import { mapStyle } from "../design/tokens.ts";
 import { useColourMode } from "../lib/useMediaQuery.ts";
 import { lineStyle } from "./lineStyle.ts";
 import { MarkerView } from "./MarkerView.tsx";
-import { FIT_PADDING, arcPath, boundsOf, fitProjection, pointsOf, type Point } from "./projection.ts";
+import { arcPath, boundsOf, fitPadding, fitProjection, pointsOf, type Point } from "./projection.ts";
 import type { MapViewProps } from "./types.ts";
 import styles from "./Map.module.css";
 
@@ -29,6 +29,7 @@ export function SchematicMap({
   onMapClick,
   fitTo,
   fitKey,
+  fitPadding: extraPadding,
   className,
 }: MapViewProps) {
   const mode = useColourMode();
@@ -58,7 +59,9 @@ export function SchematicMap({
   const fitPoints = useMemo(() => pointsOf(markers, lines, fitTo), [markers, lines, fitTo]);
   const bounds = boundsOf(fitPoints.length ? fitPoints : pointsOf(markers, lines));
   const projection =
-    bounds && size.width > 0 ? fitProjection(bounds, size.width, size.height, FIT_PADDING) : null;
+    bounds && size.width > 0
+      ? fitProjection(bounds, size.width, size.height, fitPadding(extraPadding))
+      : null;
   const centre = { x: size.width / 2, y: size.height / 2 };
   const toScreen = (p: Point): Point => ({
     x: (p.x - centre.x) * view.zoom + centre.x + view.pan.x,

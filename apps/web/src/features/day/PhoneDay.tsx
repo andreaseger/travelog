@@ -1,6 +1,6 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { EmptyState, LabelTab } from "../../components/index.ts";
+import { LabelTab } from "../../components/index.ts";
 import { useDayPlan, type DayPlan } from "../../data/day.ts";
 import { DayPager } from "../../layouts/DayPager.tsx";
 import { TripFrame } from "../TripFrame.tsx";
@@ -12,6 +12,8 @@ import { NextUpVisit, TicketCard } from "./NextUpCard.tsx";
 import { longDate, nextSegment, nowMinutes, pickNextUp, type SegmentItem } from "./plan.ts";
 import { useDayActions } from "./useDayActions.tsx";
 import styles from "./day.module.css";
+import { separated } from "../../components/Separated.tsx";
+import { DayMissing } from "./DayMissing.tsx";
 
 /** Goes to a day on the phone: Today for today's date, else that day's page. */
 export function usePhoneDayNavigation(ctx: DayContext) {
@@ -84,11 +86,7 @@ export function PhoneDay({ ctx }: { ctx: DayContext }) {
 
   let content;
   if (!plan) {
-    content = query.isError ? (
-      <EmptyState icon="event_busy" title="This day is not part of the Trip" />
-    ) : (
-      <p className={styles.loading}>Loading the day…</p>
-    );
+    content = <DayMissing ctx={ctx} query={query} />;
   } else {
     const now = isToday ? nowMinutes() : undefined;
     const next = isToday ? pickNextUp(plan.items, now) : null;
@@ -116,9 +114,11 @@ export function PhoneDay({ ctx }: { ctx: DayContext }) {
         <header>
           <h1 className={styles.paneTitle}>{longDate(date)}</h1>
           <p className={styles.muted}>
-            {[ctx.destination?.name ?? ctx.overview.trip.homeName, dayLabel, stay && `Tonight: ${stay.name}`]
-              .filter(Boolean)
-              .join(" · ")}
+            {separated([
+              ctx.destination?.name ?? ctx.overview.trip.homeName,
+              dayLabel,
+              stay && `Tonight: ${stay.name}`,
+            ])}
           </p>
         </header>
         {next?.kind === "visit" && <NextUpVisit item={next} items={plan.items} ctx={ctx} actions={actions} />}

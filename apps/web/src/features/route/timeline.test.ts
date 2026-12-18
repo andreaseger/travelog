@@ -38,7 +38,7 @@ describe("legSummary", () => {
     ]);
     expect(summary?.times).toBe("19:25 → 14:15+1");
     // Vienna is UTC+2 in April, Seoul UTC+9: 19:25+2 → 14:15+9 is 11 h 50.
-    expect(formatDuration(summary!.minutes)).toBe("11 h 50");
+    expect(formatDuration(summary!.minutes)).toBe("11\u00a0h\u00a050");
   });
 
   test("several Segments run from the first departure to the last arrival", () => {

@@ -15,6 +15,10 @@
     min-height: var(--row-phone);
   }
 }
+/* Each row is its own stacking context, so a row's open menu would sit under the rows after it. */
+.row:has([aria-haspopup="menu"][aria-expanded="true"]) {
+  z-index: var(--z-dialog);
+}
 .selected::before {
   content: "";
   position: absolute;
@@ -101,10 +105,8 @@
   outline: var(--focus-ring) solid var(--focus);
   outline-offset: var(--focus-offset);
 }
+/* Inline text, not flex: a flex line drops the spaces around separators. */
 .meta {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
   font-size: var(--text-small);
   line-height: var(--leading-small);
   color: var(--muted);
@@ -137,7 +139,8 @@
   gap: 2px;
   color: var(--ink);
   font-weight: 700;
-  white-space: pre;
+  white-space: nowrap;
+  vertical-align: bottom;
 }
 
 .trailing,

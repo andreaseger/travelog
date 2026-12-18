@@ -65,15 +65,49 @@
 }
 .shareBody {
   display: grid;
-  gap: var(--space-8);
-  max-width: 1200px;
+  gap: var(--space-6);
+  max-width: 1440px;
   margin: 0 auto;
   padding: var(--space-6) var(--space-4) var(--space-12);
 }
-@media (min-width: 1024px) {
-  .shareBody[data-columns] {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  min-width: 0;
+}
+
+/* Phone: the map full width under the bar, above the list. */
+.map {
+  order: -1;
+  height: 280px;
+  margin: calc(-1 * var(--space-6)) calc(-1 * var(--space-4)) 0;
+  border-bottom: var(--outline) solid var(--ink);
+}
+/* Wider: the list on the left, the map beside it and staying in view while the list scrolls. */
+@media (min-width: 600px) {
+  .shareBody:has(> .map) {
+    grid-template-columns: minmax(0, 400px) minmax(0, 1fr);
     align-items: start;
+  }
+  .map {
+    order: 0;
+    position: sticky;
+    top: calc(56px + var(--space-6));
+    height: calc(100dvh - 56px - 2 * var(--space-6));
+    min-height: 320px;
+    margin: 0;
+    overflow: hidden;
+    border: var(--outline) solid var(--ink);
+    border-radius: var(--radius-l);
+  }
+  .shareBody:has(> .map) .dayPage {
+    max-width: none;
+  }
+}
+@media (min-width: 1024px) {
+  .shareBody:has(> .map) {
+    grid-template-columns: minmax(0, 480px) minmax(0, 1fr);
   }
 }
 .shareBody p {

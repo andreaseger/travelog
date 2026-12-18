@@ -1,4 +1,5 @@
 import { onlineManager } from "@tanstack/react-query";
+import { useSyncExternalStore } from "react";
 
 // Whether the server can be reached, as TanStack Query's onlineManager sees it. The browser's
 // online flag alone is not enough on a trip: hotel Wi-Fi behind a login page, or a train in a
@@ -9,6 +10,14 @@ const PROBE_MS = 15_000;
 
 let serverReachable = true;
 let probe: ReturnType<typeof setInterval> | undefined;
+
+const subscribeOnline = (onChange: () => void) => onlineManager.subscribe(onChange);
+const isOnline = () => onlineManager.isOnline();
+
+/** Whether the server can be reached right now, re-rendering when that changes. */
+export function useIsOnline(): boolean {
+  return useSyncExternalStore(subscribeOnline, isOnline);
+}
 
 /** A fetch that got no answer at all: no network, or the server or the way to it is down. */
 export function isNetworkError(error: unknown): boolean {

@@ -154,6 +154,23 @@ function knownHops(plan: DayPlan): RouteLookup {
 }
 
 /** Keys whose arrival time differs between two versions of a day. */
+/**
+ * The keys whose place a reorder changed, when one item moved (a drag, Move up or Move down): that
+ * item, or both neighbours of a swap, which reads the same either way. Empty when nothing moved or
+ * the orders differ by more than one move.
+ */
+export function movedKeys(before: readonly string[], after: readonly string[]): string[] {
+  if (before.length !== after.length) return [];
+  let first = 0;
+  while (first < before.length && before[first] === after[first]) first++;
+  if (first === before.length) return [];
+  // Moved down: the first changed place held it before; moved up: it holds it now.
+  const without = (keys: readonly string[], key: string) => keys.filter((k) => k !== key).join("\n");
+  return [...new Set([before[first]!, after[first]!])].filter(
+    (key) => without(before, key) === without(after, key),
+  );
+}
+
 export function changedTimes(before: DayPlan, after: DayPlan): string[] {
   const old = new Map(before.items.map((item) => [item.key, item.arrive]));
   return after.items
@@ -161,13 +178,7 @@ export function changedTimes(before: DayPlan, after: DayPlan): string[] {
     .map((i) => i.key);
 }
 
-/** `2 h 35`, or `35 min` under an hour. */
-export function formatDuration(minutes: number): string {
-  if (minutes < 60) return `${minutes} min`;
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
-  return m === 0 ? `${h} h` : `${h} h ${String(m).padStart(2, "0")}`;
-}
+export { formatDuration } from "../route/format.ts";
 
 /** `1.2 km` or `350 m`. */
 export function formatDistance(meters: number): string {
