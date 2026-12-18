@@ -50,8 +50,13 @@ export type RouteTimelineProps = {
   overview: Overview;
   selected: RouteSelection;
   onSelect: (selection: NonNullable<RouteSelection>) => void;
-  /** Creates the missing Leg between two Stops (null is Home). Left out when read-only. */
+  /**
+   * Re-creates the Leg between two Stops (null is Home) after the user deleted it; the route makes
+   * every other Leg itself. Left out when read-only.
+   */
   onAddLeg?: (fromStopId: string | null, toStopId: string | null) => void;
+  /** Opens the form for a Leg's first Leg Option. Left out when read-only. */
+  onAddOption?: (legId: string) => void;
   /** Phone: 56 px rows and no row menus. */
   compact?: boolean;
 };
@@ -60,7 +65,14 @@ export type RouteTimelineProps = {
  * The route as a metro line: Home, then each Stop as a station on its own coloured stretch (taller
  * with more nights), the Leg between each pair, and Home again. Gaps and Conflicts show in place.
  */
-export function RouteTimeline({ overview, selected, onSelect, onAddLeg, compact }: RouteTimelineProps) {
+export function RouteTimeline({
+  overview,
+  selected,
+  onSelect,
+  onAddLeg,
+  onAddOption,
+  compact,
+}: RouteTimelineProps) {
   const rows = timelineRows(overview);
   const list = useRef<HTMLOListElement>(null);
   // A selection made elsewhere (the map, a To-do's Fix) brings its row into view.
@@ -94,6 +106,7 @@ export function RouteTimeline({ overview, selected, onSelect, onAddLeg, compact 
               selected={selected?.type === "leg" && selected.id === row.leg?.id}
               onSelect={onSelect}
               onAddLeg={onAddLeg}
+              onAddOption={onAddOption}
             />
           );
         return (
@@ -210,12 +223,14 @@ function LegRow({
   selected,
   onSelect,
   onAddLeg,
+  onAddOption,
 }: {
   overview: Overview;
   slot: LegSlot;
   selected: boolean;
   onSelect: RouteTimelineProps["onSelect"];
   onAddLeg?: RouteTimelineProps["onAddLeg"];
+  onAddOption?: RouteTimelineProps["onAddOption"];
 }) {
   const { leg, gapNights, todos } = slot;
   const from = stopName(overview, slot.fromStopId);
@@ -225,6 +240,7 @@ function LegRow({
   const summary = option ? legSummary(option.segments) : null;
   const status = option ? option.bookingStatus : "none";
   const more = leg ? moreOptionsText(leg.optionCount, !!option) : null;
+  const empty = leg?.optionCount === 0;
 
   let content: ReactNode;
   let trailing: ReactNode = null;
@@ -241,7 +257,7 @@ function LegRow({
         type="button"
         className={`${styles.rowButton} ${styles.legMain}`}
         aria-current={selected || undefined}
-        aria-label={`Leg ${from} to ${to}${option ? `: ${option.title}` : ", no Leg Option chosen"}`}
+        aria-label={`Leg ${from} to ${to}${option ? `: ${option.title}` : empty ? ", no Leg Option yet" : ", no Leg Option chosen"}`}
         onClick={() => onSelect({ type: "leg", id: leg.id })}
       >
         {summary ? (
@@ -259,13 +275,19 @@ function LegRow({
             <span className={styles.meta}>{formatDuration(summary.minutes)}</span>
           </>
         ) : (
-          <span className={styles.meta}>{option ? option.title : "No Leg Option chosen"}</span>
+          <span className={styles.meta}>
+            {option ? option.title : empty ? "No Leg Option yet" : "No Leg Option chosen"}
+          </span>
         )}
         {more && <span className={styles.meta}>{more}</span>}
       </button>
     );
     trailing = conflict ? (
       <StatusChip status="conflict" size="s" />
+    ) : empty && onAddOption ? (
+      <Button variant="quiet" icon="add" onClick={() => onAddOption(leg.id)}>
+        Add a Leg Option
+      </Button>
     ) : option ? (
       <StatusChip status={option.bookingStatus as BookingStatus} size="s" />
     ) : (

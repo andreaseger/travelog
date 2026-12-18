@@ -42,6 +42,8 @@ export function LegDetail({
   overview,
   legId,
   mutations,
+  adding = false,
+  onAddingChange,
   editable = true,
   onClose,
   onDeleted,
@@ -50,6 +52,9 @@ export function LegDetail({
   overview: Overview;
   legId: string;
   mutations: RouteMutations;
+  /** Whether the form for a new Leg Option is open (kept in the URL, so the timeline can open it). */
+  adding?: boolean;
+  onAddingChange: (adding: boolean) => void;
   /** The phone keeps to the essentials: Booking Status, Select, and the Segments. */
   editable?: boolean;
   onClose?: () => void;
@@ -58,7 +63,6 @@ export function LegDetail({
   const toast = useToast();
   const leg = useQuery(legQuery(tripId, legId));
   const [focus, setFocus] = useState<string | null>(null);
-  const [adding, setAdding] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const summary = overview.legs.find((l) => l.id === legId);
   if (!summary) return null;
@@ -154,15 +158,15 @@ export function LegDetail({
             busy={mutations.createOption.isPending}
             onSubmit={(values) =>
               mutations.createOption.mutateAsync({ ...values, legId }).then((created) => {
-                setAdding(false);
+                onAddingChange(false);
                 setFocus(created.id);
               })
             }
-            onCancel={() => setAdding(false)}
+            onCancel={() => onAddingChange(false)}
           />
         ) : (
           <div className={styles.actions}>
-            <Button icon="add" onClick={() => setAdding(true)}>
+            <Button icon="add" onClick={() => onAddingChange(true)}>
               Add a Leg Option
             </Button>
             <Button variant="danger" icon="delete" onClick={() => setConfirmDelete(true)}>
