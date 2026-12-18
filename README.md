@@ -42,6 +42,8 @@ Set these as environment variables. The full list, with notes, is in `apps/serve
 | `TRUST_PROXY=1`         | Set this behind a reverse proxy (an ingress or Tailscale serve), so sign-in rate limits apply per person.                                                            |
 | `DATABASE_PATH`         | Where the SQLite database lives. The container default is `/data/travelog.sqlite`.                                                                                   |
 
+How to get both Google keys, restricted and capped: [docs/guides/google-maps-keys.md](docs/guides/google-maps-keys.md).
+
 ## Deploy
 
 ```sh
