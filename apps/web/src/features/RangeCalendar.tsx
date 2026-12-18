@@ -281,7 +281,7 @@ export function RangeCalendar({
                           data-today={date === todayDate ? "" : undefined}
                           data-outside={outsideTrip(date) ? "" : undefined}
                           onClick={() => pick(date)}
-                          onMouseEnter={() => setHover(date)}
+                          onMouseEnter={() => setHover(disabled ? null : date)}
                           onFocus={() => setFocusDate(date)}
                           onKeyDown={(e) => onKeyDown(e, date)}
                         >
