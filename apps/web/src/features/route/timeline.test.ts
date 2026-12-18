@@ -1,0 +1,185 @@
+import { describe, expect, test } from "vite-plus/test";
+import type { Overview } from "../../data/trip.ts";
+import { formatDuration, formatMoney, parseMoney } from "./format.ts";
+import { legSummary, moreOptionsText, offRouteLegs, stopRowHeight, timelineRows } from "./timeline.ts";
+
+const seg = (over: Partial<Parameters<typeof legSummary>[0][number]> = {}) => ({
+  mode: "train",
+  departDate: "2027-04-14",
+  departTime: "10:00",
+  departTz: "Asia/Seoul",
+  arriveDate: "2027-04-14",
+  arriveTime: "12:40",
+  arriveTz: "Asia/Seoul",
+  ...over,
+});
+
+describe("stopRowHeight", () => {
+  test("grows with the nights but stays within bounds", () => {
+    expect(stopRowHeight(1)).toBe(72);
+    expect(stopRowHeight(5)).toBe(90);
+    expect(stopRowHeight(12)).toBe(132);
+    expect(stopRowHeight(40)).toBe(168);
+  });
+});
+
+describe("legSummary", () => {
+  test("an overnight flight across time zones: local times, +1 and the real duration", () => {
+    const summary = legSummary([
+      seg({
+        mode: "flight",
+        departDate: "2027-04-01",
+        departTime: "19:25",
+        departTz: "Europe/Vienna",
+        arriveDate: "2027-04-02",
+        arriveTime: "14:15",
+        arriveTz: "Asia/Seoul",
+      }),
+    ]);
+    expect(summary?.times).toBe("19:25 → 14:15+1");
+    // Vienna is UTC+2 in April, Seoul UTC+9: 19:25+2 → 14:15+9 is 11 h 50.
+    expect(formatDuration(summary!.minutes)).toBe("11 h 50");
+  });
+
+  test("several Segments run from the first departure to the last arrival", () => {
+    const summary = legSummary([
+      seg({ mode: "ferry", departTime: "10:30", arriveTime: "14:10" }),
+      seg({
+        mode: "train",
+        departTime: "15:51",
+        arriveTime: "18:20",
+        departTz: "Asia/Tokyo",
+        arriveTz: "Asia/Tokyo",
+      }),
+    ]);
+    expect(summary).toMatchObject({ modes: ["ferry", "train"], times: "10:30 → 18:20", minutes: 470 });
+    expect(legSummary([])).toBeNull();
+  });
+
+  test("counts the other options", () => {
+    expect(moreOptionsText(3, true)).toBe("+2 options");
+    expect(moreOptionsText(2, true)).toBe("+1 option");
+    expect(moreOptionsText(1, true)).toBeNull();
+    expect(moreOptionsText(2, false)).toBe("+2 options");
+  });
+});
+
+describe("money", () => {
+  test("uses each currency's own minor units", () => {
+    expect(formatMoney(59_800, "KRW")).toBe("₩59,800");
+    expect(formatMoney(91_200, "EUR")).toBe("€912");
+    expect(formatMoney(4150, "EUR")).toBe("€41.50");
+    expect(parseMoney("41.5", "EUR")).toBe(4150);
+    expect(parseMoney("59,800", "KRW")).toBe(59_800);
+    expect(parseMoney("abc", "EUR")).toBeNull();
+  });
+});
+
+function overview(over: Partial<Overview> = {}): Overview {
+  const stop = (id: string, number: number, arriveDate: string, departDate: string) => ({
+    id,
+    number,
+    destinationId: `d-${id}`,
+    arriveDate,
+    departDate,
+    nights: 0,
+    stays: [
+      {
+        id: `stay-${id}`,
+        name: "Hotel",
+        bookingStatus: "booked",
+        checkInDate: arriveDate,
+        checkOutDate: departDate,
+      },
+    ],
+  });
+  return {
+    trip: {
+      id: "t",
+      name: "T",
+      startDate: "2027-04-01",
+      endDate: "2027-04-12",
+      homeName: "Vienna",
+      homeTimeZone: "Europe/Vienna",
+      dayStart: "09:00",
+      currency: "EUR",
+      notes: "",
+    },
+    role: "owner",
+    destinations: [],
+    stops: [stop("a", 1, "2027-04-02", "2027-04-05"), stop("b", 2, "2027-04-07", "2027-04-12")],
+    legs: [
+      {
+        id: "home-a",
+        fromStopId: null,
+        toStopId: "a",
+        optionCount: 1,
+        selected: {
+          id: "o",
+          title: "Fly",
+          bookingStatus: "booked",
+          price: null,
+          currency: null,
+          segments: [
+            {
+              ...seg({ departDate: "2027-04-01", arriveDate: "2027-04-02" }),
+              id: "sg",
+              carrier: null,
+              number: null,
+              fromName: "VIE",
+              fromCode: null,
+              toName: "ICN",
+              toCode: null,
+              stopoverDestinationId: null,
+            },
+          ],
+        },
+      },
+    ],
+    days: [],
+    todos: [
+      { key: "no-leg:a:b", kind: "gap", title: "Add a Leg from A to B", link: { type: "stop", id: "a" } },
+      {
+        key: "stay-dates:stay-b",
+        kind: "conflict",
+        title: "Hotel is booked …",
+        link: { type: "stay", id: "stay-b" },
+      },
+      { key: "leg-unbooked:home-a", kind: "gap", title: "Book", link: { type: "leg", id: "home-a" } },
+    ],
+    openManualTodos: 0,
+    ...over,
+  } as Overview;
+}
+
+describe("timelineRows", () => {
+  test("Home at both ends, a Leg slot before each Stop and one back home", () => {
+    const rows = timelineRows(overview());
+    expect(
+      rows.map((r) =>
+        r.kind === "stop" ? r.stop.id : r.kind === "leg" ? `${r.fromStopId}>${r.toStopId}` : r.kind,
+      ),
+    ).toEqual(["home", "null>a", "a", "a>b", "b", "b>null", "home"]);
+  });
+
+  test("To-dos sit where they belong and gaps are counted in nights", () => {
+    const rows = timelineRows(overview());
+    const [, homeA, a, ab, b, bHome] = rows as any[];
+    // The overnight flight covers the night between leaving home and arriving.
+    expect(homeA.gapNights).toBe(0);
+    expect(homeA.todos.map((t: any) => t.key)).toEqual(["leg-unbooked:home-a"]);
+    expect(a.todos).toEqual([]);
+    expect(ab).toMatchObject({ leg: undefined, gapNights: 2 });
+    expect(ab.todos.map((t: any) => t.key)).toEqual(["no-leg:a:b"]);
+    // A Stay's Conflict shows on its Stop.
+    expect(b.todos.map((t: any) => t.key)).toEqual(["stay-dates:stay-b"]);
+    expect(bHome.gapNights).toBe(0);
+  });
+
+  test("a Leg whose Stops are no longer next to each other is off the route", () => {
+    const o = overview();
+    expect(offRouteLegs(o)).toEqual([]);
+    const swapped = { ...o, stops: [o.stops[1]!, o.stops[0]!] };
+    expect(offRouteLegs(swapped).map((l) => l.id)).toEqual(["home-a"]);
+  });
+});

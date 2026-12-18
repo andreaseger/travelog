@@ -1,6 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
-const PORT = 3100;
+// E2E_PORT lets several checkouts run their own e2e server side by side.
+const PORT = Number(process.env.E2E_PORT ?? 3100);
 
 // Builds the web app, then runs the real server (serving the build) on a fresh database per run.
 export default defineConfig({
@@ -21,7 +22,8 @@ export default defineConfig({
   webServer: {
     command: `vp build && rm -rf ../../.data/e2e && bun ../server/src/main.ts`,
     url: `http://localhost:${PORT}/api/health`,
-    reuseExistingServer: !process.env.CI,
+    // Never reuse: a server already on the port may be another checkout's, built from other code.
+    reuseExistingServer: false,
     env: {
       PORT: String(PORT),
       BASE_URL: `http://localhost:${PORT}`,

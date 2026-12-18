@@ -25,10 +25,15 @@ test("after signing in, /login says so and continues to the redirect", async ({ 
 });
 
 test("add a passkey after signing in, then sign in with it", async ({ page, context }) => {
+  // This test is about the button. Without autofill the virtual authenticator would answer the email
+  // field's passkey autofill on its own and sign in before the click; a person would have to pick it.
+  await page.addInitScript(() => {
+    PublicKeyCredential.isConditionalMediationAvailable = async () => false;
+  });
   // A virtual authenticator that always answers, like a phone's screen lock.
   const cdp = await context.newCDPSession(page);
   await cdp.send("WebAuthn.enable");
-  const { authenticatorId } = await cdp.send("WebAuthn.addVirtualAuthenticator", {
+  await cdp.send("WebAuthn.addVirtualAuthenticator", {
     options: {
       protocol: "ctap2",
       transport: "internal",
@@ -46,12 +51,8 @@ test("add a passkey after signing in, then sign in with it", async ({ page, cont
   await page.getByRole("button", { name: "Add a passkey" }).click();
   await expect(page.getByText("Passkey added")).toBeVisible();
 
-  // Hold the authenticator back while signed out: otherwise it answers the email field's passkey
-  // autofill on its own and signs in before the button is clicked. A person would have to pick it.
-  await cdp.send("WebAuthn.setAutomaticPresenceSimulation", { authenticatorId, enabled: false });
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
   await page.getByRole("button", { name: "Sign in with a passkey" }).click();
-  await cdp.send("WebAuthn.setAutomaticPresenceSimulation", { authenticatorId, enabled: true });
   await expect(page.getByText("Signed in as Pia")).toBeVisible();
 });

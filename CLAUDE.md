@@ -6,17 +6,18 @@ Self-hosted planner for long multi-city trips. Read first: `GLOSSARY.md` (domain
 
 mise pins Bun and Node (`mise.toml`); run `mise install` once. Use `mise exec -- <cmd>` if a tool is not on PATH. Use `podman`, never `docker`.
 
-| Task                                                                         | Command                                                                                                                                       |
-| ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| Install                                                                      | `bun install`                                                                                                                                 |
-| Dev (server :3000 + web :5173 with /api proxy)                               | `bun run dev`                                                                                                                                 |
-| Format, lint, type check                                                     | `bun run check` (`bun run fix` to autofix)                                                                                                    |
-| Server and domain tests                                                      | `bun run test:server` (single file: `bun test apps/server/test/x.test.ts`)                                                                    |
-| Web unit tests                                                               | `bun run test:web`                                                                                                                            |
-| End-to-end (builds web, real server on a fresh DB, Chromium desktop + phone) | `bun run e2e`                                                                                                                                 |
-| Screenshots for a visual check                                               | `bun apps/web/scripts/shot.ts /path [/path…]` → `.data/shots/*.png` (`BASE_URL=http://localhost:3100` for the e2e server, `DARK=1`, `FULL=1`) |
-| Container                                                                    | `podman build -t travelog -f Containerfile .`                                                                                                 |
-| New migration after a schema change                                          | `cd packages/domain && bunx drizzle-kit generate --name <what>`                                                                               |
+| Task                                                                         | Command                                                                                                                                                                                  |
+| ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Install                                                                      | `bun install`                                                                                                                                                                            |
+| Dev (server :3000 + web :5173 with /api proxy)                               | `bun run dev`                                                                                                                                                                            |
+| Format, lint, type check                                                     | `bun run check` (`bun run fix` to autofix)                                                                                                                                               |
+| Server and domain tests                                                      | `bun run test:server` (single file: `bun test apps/server/test/x.test.ts`)                                                                                                               |
+| Web unit tests                                                               | `bun run test:web`                                                                                                                                                                       |
+| End-to-end (builds web, real server on a fresh DB, Chromium desktop + phone) | `bun run e2e` (`E2E_PORT=31xx` when another checkout's e2e server holds 3100)                                                                                                            |
+| Screenshots for a visual check                                               | `bun apps/web/scripts/shot.ts /path [/path…]` → `.data/shots/*.png` (`BASE_URL=http://localhost:3100` for the e2e server, `DARK=1`, `FULL=1`)                                            |
+| Signed-in screenshots of the demo Trip                                       | `BASE_URL=http://localhost:3100 E2E_LOGIN=1 bun apps/web/scripts/shot.ts /trips/:trip/route` (server with `E2E=1`; `:trip` becomes the seeded Trip's id; `WIDTH=800` adds a tablet shot) |
+| Container                                                                    | `podman build -t travelog -f Containerfile .`                                                                                                                                            |
+| New migration after a schema change                                          | `cd packages/domain && bunx drizzle-kit generate --name <what>`                                                                                                                          |
 
 ## Layout
 
