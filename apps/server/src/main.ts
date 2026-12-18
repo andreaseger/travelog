@@ -1,6 +1,7 @@
 import { mkdirSync, existsSync } from "node:fs";
 import { dirname } from "node:path";
 import { serveStatic } from "@hono/bun";
+import type { Context } from "hono";
 import { openDb } from "@travelog/domain/db";
 import { createApp } from "./app.ts";
 import { CLIENT_IP_HEADER, createAuth, sessionPrincipal } from "./auth/auth.ts";
@@ -22,13 +23,17 @@ if (!integrations.places)
 const stopRefresh = integrations.places ? scheduleCoordinateRefresh(db, integrations.places) : () => {};
 
 if (existsSync(config.WEB_DIST)) {
-  app.use("/*", serveStatic({ root: config.WEB_DIST }));
+  // Vite's hashed files never change; everything else (index.html, sw.js, the manifest, icons)
+  // is revalidated on every load, so a new service worker and app shell are found at once.
+  const cacheControl = (path: string, c: Context) =>
+    c.header("Cache-Control", path.includes("/assets/") ? "public, max-age=31536000, immutable" : "no-cache");
+  app.use("/*", serveStatic({ root: config.WEB_DIST, onFound: cacheControl }));
   // Single-page app: unknown paths get index.html so the client router takes over.
-  // (`path` is joined onto `root`.) Unknown /api and /.well-known paths stay 404s, so OAuth
-  // discovery by MCP clients never mistakes the app's HTML for metadata.
-  const index = serveStatic({ root: config.WEB_DIST, path: "index.html" });
+  // (`path` is joined onto `root`.) Unknown /api, /mcp, /ics and /.well-known paths stay 404s,
+  // so OAuth discovery by MCP clients never mistakes the app's HTML for metadata.
+  const index = serveStatic({ root: config.WEB_DIST, path: "index.html", onFound: cacheControl });
   app.get("*", async (c, next) => {
-    if (c.req.path.startsWith("/api/") || c.req.path.startsWith("/.well-known/")) return c.notFound();
+    if (/^\/(api|mcp|ics|\.well-known)(\/|$)/.test(c.req.path)) return c.notFound();
     return (await index(c, next)) ?? c.notFound();
   });
 }

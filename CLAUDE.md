@@ -39,6 +39,13 @@ apps/web          React SPA: TanStack Router (file routes in src/routes), TanSta
 - Tests: `makeApp()` captures mail in `outbox`; the `x-test-user` header stands in for a session. E2E (`E2E=1`): `POST /api/test/login { email, name? }` sets a session cookie.
 - Protect a route with `beforeLoad: requireSession` from `apps/web/src/lib/auth.ts`.
 
+## Offline (installable PWA)
+
+- `vite-plugin-pwa` (config in `apps/web/vite.config.ts`): manifest, share target (`/share-target`), Workbox service worker precaching the app shell and fonts. Production builds only; `bun run dev` has no service worker.
+- The TanStack Query cache is persisted to IndexedDB (`src/data/queryClient.ts`) and restored before the first render. Every query is kept unless excluded there (`shouldDehydrateQuery`): exclude secrets and Google data (ADR 0002). Opening a Trip prefetches what the phone needs offline (`src/data/prefetch.ts`).
+- Writes that must work offline (decision 35) use `defineOfflineMutation` + `useOfflineMutation` from `src/data/offline.ts` (pattern in its header): the request gets its inputs from the variables and passes `init` (the `Idempotency-Key` header) to the Hono client. Import a new defining module from `src/data/offlineWrites.ts`. Everything else stays a plain `useMutation`.
+- Online state is `onlineManager` (`src/data/connectivity.ts`: browser events plus requests that get no answer); the pill is `SyncStatus` in `src/features/SyncStatus.tsx`.
+
 ## Tests
 
 Tests exist to prove the app works, not to raise a number.

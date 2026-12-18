@@ -11,6 +11,14 @@
     "@better-auth/passkey": "1.7.30",
     "@dnd-kit/dom": "0.5.4",
     "@dnd-kit/react": "0.5.4",
+    "@fontsource-variable/material-symbols-sharp": "5.3.13",
+    "@fontsource-variable/noto-sans-jp": "5.3.2",
+    "@fontsource-variable/noto-sans-kr": "5.3.2",
+    "@fontsource-variable/noto-sans-sc": "5.3.2",
+    "@fontsource-variable/overpass": "5.3.1",
+    "@fontsource-variable/overpass-mono": "5.3.1",
+    "@tanstack/query-async-storage-persister": "5.108.8",
+    "@tanstack/query-persist-client-core": "5.108.8",
     "@tanstack/react-query": "5.108.8",
     "@tanstack/react-router": "1.171.0",
     "@travelog/domain": "workspace:*",
@@ -18,8 +26,10 @@
     "@vis.gl/react-google-maps": "1.10.2",
     "better-auth": "1.7.30",
     "hono": "5.0.3",
+    "idb-keyval": "6.3.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "workbox-window": "7.4.1",
     "zod": "4.6.7"
   },
   "devDependencies": {
@@ -29,6 +39,7 @@
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.1",
+    "vite-plugin-pwa": "2.0.0",
     "vite-plus": "1.11.0"
   }
 }
