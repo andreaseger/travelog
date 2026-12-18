@@ -52,8 +52,16 @@ export const queryClient = new QueryClient({
   },
 });
 
-/** Changes to the app's code may change what the API returns, so each build starts a fresh copy. */
-const buster = import.meta.env.VITE_BUILD_ID ?? "dev";
+/**
+ * The shape of the offline copy. A new build keeps the cached queries (they are only marked
+ * stale, see `startOfflineCache`), so a phone that first opens a new build offline still has its
+ * Trip. Bump this by hand only when a change makes old cached data wrong for the new code: a query
+ * key that now holds a different shape, or an API answer the screens can no longer read. Bumping
+ * drops every cached query once (queued writes are kept), so the Trip is gone offline until it
+ * is opened online again.
+ */
+const CACHE_SCHEMA = 1;
+const buster = `schema-${CACHE_SCHEMA}`;
 
 /** Only queued writes (see offline.ts) are kept; they belong to the "offline" scope. */
 const isQueuedWrite = (m: { options: { scope?: { id: string } } }) => m.options.scope?.id === "offline";
@@ -78,7 +86,7 @@ const shouldDehydrateQuery = (query: Query) => {
  * The persisted copy, in IndexedDB. Two adjustments to what TanStack Query stores:
  * - A write that was in flight when the page closed is stored as paused, so it is resumed
  *   (with its Idempotency-Key, so a write that did arrive is not applied twice).
- * - A new build drops the cached queries but keeps the queued writes: they are the user's.
+ * - A new cache schema drops the cached queries but keeps the queued writes: they are the user's.
  */
 function offlinePersister(base: Persister): Persister {
   return {
@@ -141,7 +149,8 @@ export async function startOfflineCache() {
   } catch {
     // A copy that can't be read is discarded; the app starts empty and refetches.
   }
-  // The copy may be a moment older than the server: refetch each query when a screen uses it.
+  // The copy may be older than the server, or come from an earlier build: every query is stale,
+  // so each refetches when a screen uses it and the server can be reached.
   void queryClient.invalidateQueries({ refetchType: "none" });
   persistQueryClientSubscribe(options);
   // A phone may close the app any time after it goes to the background: save right away then.

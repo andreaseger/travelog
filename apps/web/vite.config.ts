@@ -7,7 +7,6 @@ import { defineConfig } from "vite-plus";
 const ink = "#0f1216";
 
 export default defineConfig({
-  define: { "import.meta.env.VITE_BUILD_ID": JSON.stringify(new Date().toISOString()) },
   plugins: [
     tanstackRouter({ target: "react", autoCodeSplitting: true }),
     react(),

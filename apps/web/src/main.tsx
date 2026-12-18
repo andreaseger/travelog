@@ -3,13 +3,19 @@ import { RouterProvider, createRouter } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "./data/offlineWrites.ts";
+import { RouteError } from "./features/RouteError.tsx";
 import { queryClient, startOfflineCache } from "./data/queryClient.ts";
 import { routeTree } from "./routeTree.gen.ts";
 import "./design/fonts.css";
 import "./design/tokens.css";
 import "./design/base.css";
 
-const router = createRouter({ routeTree, context: { queryClient }, defaultPreload: "intent" });
+const router = createRouter({
+  routeTree,
+  context: { queryClient },
+  defaultPreload: "intent",
+  defaultErrorComponent: RouteError,
+});
 
 declare module "@tanstack/react-router" {
   interface Register {
