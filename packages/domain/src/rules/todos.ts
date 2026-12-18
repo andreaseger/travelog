@@ -21,9 +21,9 @@ export type GeneratedTodo = {
 };
 
 /**
- * The To-dos the route generates: gaps (no Stay, nights without a bed, no Leg, a Leg not chosen or
- * not booked, a Leg whose Stops are no longer next to each other) and Conflicts (booked things that
- * no longer match the route).
+ * The To-dos the route generates: gaps (no Stay, nights without a Stop or a bed, Stops that
+ * overlap, no Leg, a Leg not chosen or not booked, a Leg whose Stops are no longer next to each
+ * other) and Conflicts (Stays and booked Legs that no longer match the route).
  * They disappear as soon as the gap is fixed, because they are computed, never stored.
  */
 export function generateTodos(input: {
@@ -54,6 +54,45 @@ export function generateTodos(input: {
     for (let d = s.departDate; d < s.arriveDate; d = addDays(d, 1)) nightsOnBoard.add(d);
   }
 
+  // Every night of the Trip is spent at a Stop or on board.
+  if (stops.length > 0) {
+    let run: string[] = [];
+    const flush = () => {
+      const first = run[0];
+      const last = run.at(-1);
+      if (!first || !last) return;
+      const before = stops.findLast((s) => s.departDate <= first) ?? null;
+      const after = stops.find((s) => s.arriveDate > last) ?? null;
+      todos.push({
+        key: `night-gap:${first}`,
+        kind: "gap",
+        title: `No Stop for ${plural(run.length, "night")} between ${nameOf(before?.id ?? null)} and ${nameOf(after?.id ?? null)} (${run.join(", ")})`,
+        link: stopLink((after ?? before)!),
+      });
+      run = [];
+    };
+    for (let night = trip.startDate; night < trip.endDate; night = addDays(night, 1)) {
+      const covered =
+        nightsOnBoard.has(night) || stops.some((s) => s.arriveDate <= night && night < s.departDate);
+      if (covered) flush();
+      else run.push(night);
+    }
+    flush();
+  }
+
+  for (let i = 0; i + 1 < stops.length; i++) {
+    const a = stops[i]!;
+    const b = stops[i + 1]!;
+    if (b.arriveDate < a.departDate) {
+      todos.push({
+        key: `stop-overlap:${a.id}:${b.id}`,
+        kind: "gap",
+        title: `The Stops in ${nameOf(a.id)} (${a.arriveDate} to ${a.departDate}) and ${nameOf(b.id)} (${b.arriveDate} to ${b.departDate}) overlap`,
+        link: stopLink(b),
+      });
+    }
+  }
+
   for (const stop of stops) {
     const name = nameOf(stop.id);
     const stays = input.stays.filter((s) => s.stopId === stop.id && s.bookingStatus !== "cancelled");
@@ -78,13 +117,15 @@ export function generateTodos(input: {
         });
       }
     }
+    // A booked Stay never moves with its Stop, and one not booked stays put when moving it would
+    // leave it without a night.
     for (const stay of stays) {
-      if (stay.bookingStatus !== "booked") continue;
       if (stay.checkInDate < stop.arriveDate || stay.checkOutDate > stop.departDate) {
+        const verb = stay.bookingStatus === "booked" ? "booked" : "planned";
         todos.push({
           key: `stay-dates:${stay.id}`,
           kind: "conflict",
-          title: `${stay.name} is booked ${stay.checkInDate} to ${stay.checkOutDate}, but the Stop in ${name} is ${stop.arriveDate} to ${stop.departDate}`,
+          title: `${stay.name} is ${verb} ${stay.checkInDate} to ${stay.checkOutDate}, but the Stop in ${name} is ${stop.arriveDate} to ${stop.departDate}`,
           link: { type: "stay", id: stay.id },
         });
       }

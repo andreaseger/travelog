@@ -20,8 +20,15 @@ import { Separated } from "../../components/Separated.tsx";
 
 export type RouteSelection = { type: "stop" | "leg"; id: string } | null;
 
-/** To-dos a row already says in its own words (the "No Stay" chip, the Leg's status). */
-const implied = ["no-leg:", "stop-no-stay:", "leg-unselected:", "leg-unbooked:"];
+/** To-dos a row already says in its own words (the "No Stay" chip, the Leg's status, the gap between Stops). */
+const implied = [
+  "no-leg:",
+  "stop-no-stay:",
+  "leg-unselected:",
+  "leg-unbooked:",
+  "night-gap:",
+  "stop-overlap:",
+];
 const shownTodos = (todos: OverviewTodo[]) => todos.filter((t) => !implied.some((p) => t.key.startsWith(p)));
 
 export function destinationName(overview: Overview, destinationId: string) {
