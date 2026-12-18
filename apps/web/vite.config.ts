@@ -1,13 +1,42 @@
 import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
-import { defineConfig } from "vite-plus";
+import { defineConfig, type Plugin } from "vite-plus";
 
 /** The ink of the design tokens: the logo's tile, the splash screen and the status bar. */
 const ink = "#0f1216";
 
+/** Where `vp dev` sends server requests. */
+const apiUrl = process.env.API_URL ?? "http://localhost:3000";
+/**
+ * The https address the dev server is reached at through a proxy (e.g. Tailscale serve), if any:
+ * Vite then accepts that host and runs hot reload over the proxy's port.
+ */
+const publicUrl = process.env.DEV_PUBLIC_URL ? new URL(process.env.DEV_PUBLIC_URL) : undefined;
+
+/**
+ * In `vp dev`, /sw.js is a worker that removes itself and reloads its pages. A browser that ran a
+ * production build on the same address otherwise keeps serving that build's cached app shell.
+ */
+const retireServiceWorker: Plugin = {
+  name: "travelog:retire-service-worker",
+  apply: "serve",
+  configureServer(server) {
+    server.middlewares.use("/sw.js", (_req, res) => {
+      res.setHeader("content-type", "text/javascript");
+      res.setHeader("cache-control", "no-cache");
+      res.end(`self.addEventListener("install", () => self.skipWaiting());
+self.addEventListener("activate", (event) => event.waitUntil((async () => {
+  await self.registration.unregister();
+  for (const client of await self.clients.matchAll({ type: "window" })) client.navigate(client.url);
+})()));`);
+    });
+  },
+};
+
 export default defineConfig({
   plugins: [
+    retireServiceWorker,
     tanstackRouter({ target: "react", autoCodeSplitting: true }),
     react(),
     // Installable app with an offline app shell. The service worker only runs in production
@@ -62,8 +91,13 @@ export default defineConfig({
     }),
   ],
   server: {
-    port: 5173,
-    proxy: { "/api": "http://localhost:3000" },
+    port: Number(process.env.WEB_PORT ?? 5173),
+    strictPort: true,
+    proxy: Object.fromEntries(["/api", "/mcp", "/ics", "/.well-known"].map((path) => [path, apiUrl])),
+    ...(publicUrl && {
+      allowedHosts: [publicUrl.hostname],
+      hmr: { protocol: "wss", host: publicUrl.hostname, clientPort: Number(publicUrl.port || 443) },
+    }),
   },
   test: {
     include: ["src/**/*.test.{ts,tsx}"],
