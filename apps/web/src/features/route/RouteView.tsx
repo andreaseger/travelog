@@ -12,7 +12,7 @@ import { useOverview, type Overview } from "../../data/trip.ts";
 import { useIsPhone } from "../../lib/useMediaQuery.ts";
 import { TripFrame } from "../TripFrame.tsx";
 import { NotesEditor, StopForm } from "./forms.tsx";
-import { formatDate, plural } from "./format.ts";
+import { formatDate, formatMoney, plural } from "./format.ts";
 import { LegDetail } from "./LegDetail.tsx";
 import { RouteMap } from "./RouteMap.tsx";
 import { RouteTimeline, destinationName, stopName, type RouteSelection } from "./RouteTimeline.tsx";
@@ -345,10 +345,12 @@ function RouteList({
         <div className={styles.footer}>
           <div className={styles.totalLine}>
             <strong>Trip total</strong>
-            <span className={styles.mono}>–</span>
+            <span className={styles.mono}>{formatMoney(overview.totals.eur, "EUR")}</span>
           </div>
           <span className={`${styles.small} ${styles.muted}`}>
-            In EUR, once exchange rates are in. Prices are on each Stay and Leg Option.
+            {overview.totals.missingRates.length > 0
+              ? `Without ${plural(overview.totals.missingRates.length, "price")} that have no exchange rate yet (${[...new Set(overview.totals.missingRates.map((m) => m.currency))].join(", ")}).`
+              : "Stays, selected Leg Options and Visits, in EUR at each date's rate."}
           </span>
         </div>
       )}

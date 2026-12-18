@@ -10,6 +10,7 @@ import type {
   StayInput,
 } from "../../data/route.ts";
 import type { Overview } from "../../data/trip.ts";
+import { Markdown } from "../board/Markdown.tsx";
 import { moneyInput, parseMoney } from "./format.ts";
 import { newStopDates } from "./timeline.ts";
 import styles from "./Route.module.css";
@@ -523,7 +524,7 @@ export function NotesEditor({
   if (!editing)
     return (
       <div className={styles.section}>
-        {value.trim() ? <Markdown text={value} /> : <p className={styles.muted}>No notes yet.</p>}
+        {value.trim() ? <Markdown source={value} /> : <p className={styles.muted}>No notes yet.</p>}
         <div className={styles.actions}>
           <Button
             icon="edit"
@@ -562,48 +563,4 @@ export function NotesEditor({
       </div>
     </form>
   );
-}
-
-/**
- * Just enough Markdown for notes: "#" headings, "-" or "*" lists and paragraphs, as plain text
- * (nothing is interpreted as HTML).
- */
-export function Markdown({ text: source }: { text: string }) {
-  const blocks: ReactNode[] = [];
-  let list: string[] = [];
-  let paragraph: string[] = [];
-  const flush = () => {
-    if (paragraph.length) blocks.push(<p key={blocks.length}>{paragraph.join("\n")}</p>);
-    if (list.length)
-      blocks.push(
-        <ul key={blocks.length}>
-          {list.map((item, i) => (
-            <li key={i}>{item}</li>
-          ))}
-        </ul>,
-      );
-    paragraph = [];
-    list = [];
-  };
-  for (const line of source.split("\n")) {
-    const heading = /^#{1,6}\s+(.*)$/.exec(line);
-    const item = /^\s*[-*]\s+(.*)$/.exec(line);
-    if (heading) {
-      flush();
-      blocks.push(
-        <h4 key={blocks.length} className={styles.h3}>
-          {heading[1]}
-        </h4>,
-      );
-    } else if (item) {
-      if (paragraph.length) flush();
-      list.push(item[1]!);
-    } else if (line.trim() === "") flush();
-    else {
-      if (list.length) flush();
-      paragraph.push(line);
-    }
-  }
-  flush();
-  return <div className={styles.notes}>{blocks}</div>;
 }
