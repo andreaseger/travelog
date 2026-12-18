@@ -91,6 +91,26 @@ export const tripMember = sqliteTable(
   (t) => [uniqueIndex("trip_member_pk").on(t.tripId, t.userId), index("trip_member_user").on(t.userId)],
 );
 
+/**
+ * A Co-editor invited by email who hasn't signed in yet. When someone signs in with that email the
+ * invite turns into a `coeditor` membership. With ALLOWED_EMAILS set, an invite also lets that email
+ * sign in.
+ */
+export const tripInvite = sqliteTable(
+  "trip_invite",
+  {
+    id: id(),
+    tripId: text("trip_id")
+      .notNull()
+      .references(() => trip.id, { onDelete: "cascade" }),
+    /** Lower case. */
+    email: text("email").notNull(),
+    invitedBy: text("invited_by").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("trip_invite_email").on(t.tripId, t.email), index("trip_invite_by_email").on(t.email)],
+);
+
 /** A city or area. Holds the idea board. A Destination without a Stop is a Day Trip or Stopover. */
 export const destination = sqliteTable(
   "destination",
