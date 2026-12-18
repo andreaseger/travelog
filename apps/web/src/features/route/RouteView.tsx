@@ -74,7 +74,8 @@ export function RouteView({
     setSearch({ tab: search.tab, [s.type]: s.id } as RouteSearch);
   const close = () => setSearch({ tab: search.tab });
   const insertStop = (position: number) => setSearch({ tab: search.tab, add: position });
-  const addOption = (legId: string) => setSearch({ tab: search.tab, leg: legId, newOption: true });
+  // Opens the Leg, where one tap on a mode adds a Leg Option; the full form is one more tap.
+  const addOption = (legId: string) => setSearch({ tab: search.tab, leg: legId });
   /** Re-creates a Leg the user deleted; the route makes every other Leg itself. */
   const addLeg = (fromStopId: string | null, toStopId: string | null) => {
     const id = crypto.randomUUID();
