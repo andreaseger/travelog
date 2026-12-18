@@ -1,0 +1,106 @@
+.shell {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  background: var(--ground);
+  color: var(--ink);
+}
+.embedded {
+  height: 100%;
+}
+.topBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-shrink: 0;
+  min-height: 56px;
+  padding: calc(var(--space-2) + env(safe-area-inset-top)) var(--space-4) var(--space-2);
+  border-bottom: var(--outline) solid var(--ink);
+}
+.title {
+  min-width: 0;
+  overflow: hidden;
+  padding: 3px 8px 2px;
+  border-radius: var(--radius-s);
+  background: var(--ink);
+  color: var(--ground);
+  font-size: var(--text-label);
+  line-height: var(--leading-label);
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.content {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--space-4);
+  overscroll-behavior: contain;
+}
+.fullBleed {
+  position: relative;
+  overflow: hidden;
+  padding: 0;
+}
+
+.tabBar {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  flex-shrink: 0;
+  padding-bottom: env(safe-area-inset-bottom);
+  border-top: var(--outline) solid var(--ink);
+  background: var(--ground);
+}
+.tab {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 64px;
+  padding: var(--space-2) 0 var(--space-1);
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  line-height: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+/* The active tab: a 4 px ink bar and a filled icon; no colour. */
+.tab[aria-current="page"] {
+  color: var(--ink);
+  font-weight: 800;
+}
+.tab[aria-current="page"]::before {
+  content: "";
+  position: absolute;
+  top: -2px;
+  left: 12%;
+  right: 12%;
+  height: 4px;
+  background: var(--ink);
+}
+.tab:focus-visible {
+  outline-offset: -4px;
+}
+.badge {
+  position: absolute;
+  top: 6px;
+  left: calc(50% + 6px);
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: var(--radius-s);
+  background: var(--ink);
+  color: var(--ground);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 18px;
+  font-weight: 700;
+}
