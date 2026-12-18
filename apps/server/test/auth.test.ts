@@ -94,9 +94,26 @@ test("POST /api/test/login signs in when E2E=1, reusing the user on the next log
   expect((await second.json()).id).toBe((await first.clone().json()).id);
 });
 
+test("POST /api/test/seed gives the signed-in user the demo Trip, under way today", async () => {
+  const { app } = makeApp({ E2E: "1" });
+  const login = await app.request("/api/test/login", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ email: "ana@example.com" }),
+  });
+  const cookie = cookiesOf(login);
+  const seeded = await app.request("/api/test/seed", { method: "POST", headers: { cookie } });
+  expect(seeded.status).toBe(201);
+  const { tripId, startDate, endDate, today } = await seeded.json();
+  expect(startDate < today && today < endDate).toBe(true);
+  const overview = await app.request(`/api/trips/${tripId}`, { headers: { cookie } });
+  expect(overview.status).toBe(200);
+  expect((await overview.json()).stops.length).toBeGreaterThan(3);
+});
+
 test("the test login does not exist without E2E=1", async () => {
   const { app } = makeApp();
-  for (const path of ["/api/test/login", "/api/auth/e2e/login"]) {
+  for (const path of ["/api/test/login", "/api/test/seed", "/api/auth/e2e/login"]) {
     const res = await app.request(path, {
       method: "POST",
       headers: { "content-type": "application/json", origin: ORIGIN },
