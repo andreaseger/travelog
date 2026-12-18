@@ -10,6 +10,7 @@ Working list while the MVP is cleaned up in PR #1 (`dev` → `main`). Andreas dr
 
 - [ ] **Mode of transport on Leg Options**: tag an Option flight, train, bus… before anything is booked; the Leg shows it ("ideally train"), new Segments default to it. Agent running.
 - [ ] **New Stop: one typing field.** Start typing: the Trip's existing Destinations match first, then cities (bundled list, then Google); picking a new place turns the panel into the New Destination form, prefilled. Enter on text with no match starts a New Destination with that name. Replaces the "Choose a Destination" select. Agent running.
+- [ ] **Delete a Destination**: only the API could; adds "Delete Destination" on its board page (says which Ideas go with it), "Also delete Pingyao" when deleting its last Stop, and an MCP `delete_destination`. Agent running.
 
 ## Next
 
