@@ -1,0 +1,184 @@
+import { useQuery } from "@tanstack/react-query";
+import { createFileRoute } from "@tanstack/react-router";
+import { useEffect, useState, type FormEvent } from "react";
+import { useSession } from "../../lib/auth.ts";
+import l from "../-login.module.css";
+import s from "./-consent.module.css";
+
+// Where the server's OAuth provider sends an MCP client's user (Claude, for example), both to sign in
+// and to consent. The page grants reading always, writing unless the user picks read-only, and
+// deleting only when ticked. The provider's signed query must reach /oauth2/consent byte for byte,
+// so it is kept as raw text in localStorage across the sign-in detour (a magic link may open in
+// another tab), never re-serialised by the router.
+
+export const Route = createFileRoute("/oauth/consent")({ component: Consent });
+
+const STORE_KEY = "travelog.oauth-query";
+const SCOPE = { read: "trips:read", write: "trips:write", delete: "trips:delete" };
+
+/** The signed query of this authorization request: from the URL, or saved before signing in. */
+function oauthQuery(): string | null {
+  const fromUrl = window.location.search.slice(1);
+  if (new URLSearchParams(fromUrl).has("sig")) {
+    try {
+      localStorage.setItem(STORE_KEY, fromUrl);
+    } catch {
+      // Private mode: the URL still has it.
+    }
+    return fromUrl;
+  }
+  try {
+    const saved = localStorage.getItem(STORE_KEY);
+    const exp = Number(new URLSearchParams(saved ?? "").get("exp"));
+    return saved && exp * 1000 > Date.now() ? saved : null;
+  } catch {
+    return null;
+  }
+}
+
+function forget() {
+  try {
+    localStorage.removeItem(STORE_KEY);
+  } catch {
+    // Nothing saved.
+  }
+}
+
+function Consent() {
+  const session = useSession();
+  const [query] = useState(oauthQuery);
+
+  useEffect(() => {
+    if (session.isSuccess && !session.data && query) {
+      window.location.assign(`/login?redirect=${encodeURIComponent("/oauth/consent")}`);
+    }
+  }, [session.isSuccess, session.data, query]);
+
+  return (
+    <main className={l.page}>
+      <section className={l.card} aria-labelledby="consent-title">
+        <div className={l.brand}>
+          <img src="/favicon.svg" alt="" width={30} height={30} />
+          <span>Travelog</span>
+        </div>
+        {!query ? (
+          <>
+            <h1 id="consent-title">Request expired</h1>
+            <p>This connection request is no longer valid. Start connecting again from your AI app.</p>
+          </>
+        ) : session.data ? (
+          <ConsentForm query={query} />
+        ) : (
+          <p className="muted">Checking…</p>
+        )}
+      </section>
+    </main>
+  );
+}
+
+function ConsentForm({ query }: { query: string }) {
+  const params = new URLSearchParams(query);
+  const requested = new Set((params.get("scope") ?? Object.values(SCOPE).join(" ")).split(" "));
+  const clientId = params.get("client_id") ?? "";
+  const client = useQuery({
+    queryKey: ["oauth-client", clientId],
+    queryFn: async () => {
+      const res = await fetch(`/api/auth/oauth2/public-client?client_id=${encodeURIComponent(clientId)}`);
+      if (!res.ok) throw new Error("Unknown app");
+      return (await res.json()) as { client_name?: string; client_uri?: string };
+    },
+  });
+  const canAskWrite = requested.has(SCOPE.write);
+  const canAskDelete = requested.has(SCOPE.delete);
+  const [write, setWrite] = useState(canAskWrite);
+  const [remove, setRemove] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const name = client.data?.client_name || "An app";
+
+  async function answer(accept: boolean, e?: FormEvent) {
+    e?.preventDefault();
+    setBusy(true);
+    setError(null);
+    const granted = [...requested].filter(
+      (scope) =>
+        (scope !== SCOPE.write || write) &&
+        (scope !== SCOPE.delete || (write && remove)) &&
+        Object.values(SCOPE).concat("offline_access").includes(scope),
+    );
+    const res = await fetch("/api/auth/oauth2/consent", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      // Denying sends no scope: the provider checks a sent scope against the request.
+      body: JSON.stringify(
+        accept ? { accept, scope: granted.join(" "), oauth_query: query } : { accept, oauth_query: query },
+      ),
+    });
+    const body = (await res.json().catch(() => null)) as { url?: string; error_description?: string } | null;
+    if (!res.ok || !body?.url) {
+      setBusy(false);
+      setError(body?.error_description ?? "That didn't work. Start connecting again from your AI app.");
+      return;
+    }
+    forget();
+    window.location.assign(body.url);
+  }
+
+  return (
+    <form className={l.form} onSubmit={(e) => void answer(true, e)}>
+      <h1 id="consent-title">Connect {name}</h1>
+      <p>
+        <strong>{name}</strong> wants to use your Trips as an agent. Everything it changes is recorded in each
+        Trip's history under its name.
+      </p>
+      {error && (
+        <p className={l.error} role="alert">
+          {error}
+        </p>
+      )}
+      <fieldset className={s.choices}>
+        <legend>What may it do?</legend>
+        <label className={s.choice}>
+          <input type="radio" name="access" checked={!write} onChange={() => setWrite(false)} />
+          <span>
+            Read only
+            <small>See Trips, Stops, Ideas, Day Plans, To-dos and the Inbox.</small>
+          </span>
+        </label>
+        <label className={s.choice}>
+          <input
+            type="radio"
+            name="access"
+            checked={write}
+            disabled={!canAskWrite}
+            onChange={() => setWrite(true)}
+          />
+          <span>
+            Read and change
+            <small>Also add and edit Legs, bookings, Stays, Ideas, Day Plans, To-dos and Inbox items.</small>
+          </span>
+        </label>
+        <label className={s.choice}>
+          <input
+            type="checkbox"
+            checked={write && remove}
+            disabled={!write || !canAskDelete}
+            onChange={(e) => setRemove(e.target.checked)}
+          />
+          <span>
+            Also allow deleting
+            <small>Off unless you need it. Without it, the app can't delete anything.</small>
+          </span>
+        </label>
+      </fieldset>
+      <div className={s.actions}>
+        <button type="button" className={l.secondary} disabled={busy} onClick={() => void answer(false)}>
+          Deny
+        </button>
+        <button type="submit" className={l.primary} disabled={busy}>
+          {busy ? "Connecting…" : "Allow"}
+        </button>
+      </div>
+    </form>
+  );
+}

@@ -3,6 +3,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import type { AppEnv } from "../app.ts";
 import * as days from "../services/days.ts";
+import { refreshDayRoutes } from "../services/hop-routes.ts";
 import * as ideas from "../services/ideas.ts";
 import {
   DateString,
@@ -23,6 +24,8 @@ import * as todos from "../services/todos.ts";
 import { ctxOf } from "./middleware.ts";
 
 const DateParam = zValidator("param", z.object({ date: DateString }));
+/** How long a Day Plan response waits for travel times from Google before using estimates. */
+const ROUTES_WAIT_MS = 1500;
 
 /** Ideas, Day Plans, To-dos and the Inbox of one Trip (mounted at /trips/:tripId). */
 export const planRoutes = new Hono<AppEnv>()
@@ -38,8 +41,18 @@ export const planRoutes = new Hono<AppEnv>()
     return c.body(null, 204);
   })
 
-  .get("/days/:date", DateParam, (c) =>
-    c.json(days.getDayPlan(ctxOf(c), c.var.tripId, c.req.valid("param").date)),
+  // ?refresh=routes fetches missing or expired travel times first (waiting at most a moment).
+  .get(
+    "/days/:date",
+    DateParam,
+    zValidator("query", z.object({ refresh: z.literal("routes").optional() })),
+    async (c) => {
+      const { date } = c.req.valid("param");
+      if (c.req.valid("query").refresh) {
+        await refreshDayRoutes(ctxOf(c), c.var.integrations.routes, c.var.tripId, date, ROUTES_WAIT_MS);
+      }
+      return c.json(days.getDayPlan(ctxOf(c), c.var.tripId, date));
+    },
   )
   .patch("/days/:date", DateParam, zValidator("json", DaySettings), (c) =>
     c.json(days.updateDaySettings(ctxOf(c), c.var.tripId, c.req.valid("param").date, c.req.valid("json"))),
@@ -47,9 +60,14 @@ export const planRoutes = new Hono<AppEnv>()
   .post("/days/:date/entries", DateParam, zValidator("json", EntryCreate), (c) =>
     c.json(days.addEntry(ctxOf(c), c.var.tripId, c.req.valid("param").date, c.req.valid("json")), 201),
   )
-  .put("/days/:date/order", DateParam, zValidator("json", DayOrder), (c) =>
-    c.json(days.reorderDay(ctxOf(c), c.var.tripId, c.req.valid("param").date, c.req.valid("json").ids)),
-  )
+  // A new order makes new pairs of places: their travel times are fetched like ?refresh=routes.
+  .put("/days/:date/order", DateParam, zValidator("json", DayOrder), async (c) => {
+    const { date } = c.req.valid("param");
+    const plan = days.reorderDay(ctxOf(c), c.var.tripId, date, c.req.valid("json").ids);
+    if (!c.var.integrations.routes) return c.json(plan);
+    await refreshDayRoutes(ctxOf(c), c.var.integrations.routes, c.var.tripId, date, ROUTES_WAIT_MS);
+    return c.json(days.getDayPlan(ctxOf(c), c.var.tripId, date));
+  })
   .patch("/entries/:id", zValidator("json", EntryPatch), (c) =>
     c.json(days.updateEntry(ctxOf(c), c.var.tripId, c.req.param("id"), c.req.valid("json"))),
   )

@@ -1,5 +1,13 @@
 import { schema } from "@travelog/domain/db";
-import { buildDayPlan, dayBlocks, estimateHop, placeKey, type RouteLookup } from "@travelog/domain/rules";
+import {
+  buildDayPlan,
+  dayBlocks,
+  estimateHop,
+  type LatLng,
+  placeKey,
+  type RouteLookup,
+} from "@travelog/domain/rules";
+import type { HopMode } from "@travelog/domain/schema";
 import { and, asc, eq, gte } from "drizzle-orm";
 import { type Ctx, DomainError, deleteRow, insertRow, must, notFound, patchRow, type Q } from "./core.ts";
 import { getIdea } from "./ideas.ts";
@@ -7,7 +15,10 @@ import type { DaySettings, EntryCreate, EntryPatch, In } from "./inputs.ts";
 import { getTrip, loadRoute, type Route, routeDays } from "./trips.ts";
 
 /** Google allows keeping route results for 30 days. */
-const ROUTE_CACHE_DAYS = 30;
+export const ROUTE_CACHE_DAYS = 30;
+
+/** A Hop with no fresh cached route: what to ask the routes provider for. */
+export type RouteMiss = { fromKey: string; toKey: string; from: LatLng; to: LatLng; mode: HopMode };
 
 function checkDate(q: Q, tripId: string, date: string) {
   const trip = getTrip(q, tripId);
@@ -38,7 +49,7 @@ function selectedSegments(route: Route) {
   return route.segments.filter((s) => selected.has(s.legOptionId));
 }
 
-function cachedRoutes(q: Q): RouteLookup {
+function cachedRoutes(q: Q, onMiss?: (miss: RouteMiss) => void): RouteLookup {
   const since = new Date(Date.now() - ROUTE_CACHE_DAYS * 86_400_000).toISOString();
   return (from, to, mode) => {
     const fromKey = placeKey(from);
@@ -59,7 +70,15 @@ function cachedRoutes(q: Q): RouteLookup {
         ),
       )
       .get();
-    return row ? { mode: row.mode, minutes: row.minutes, meters: row.meters, source: row.source } : null;
+    if (row) return { mode: row.mode, minutes: row.minutes, meters: row.meters, source: row.source };
+    onMiss?.({
+      fromKey,
+      toKey,
+      from: { lat: from.lat, lng: from.lng },
+      to: { lat: to.lat, lng: to.lng },
+      mode: wanted,
+    });
+    return null;
   };
 }
 
@@ -67,7 +86,12 @@ function cachedRoutes(q: Q): RouteLookup {
  * One Day Plan: the derived blocks and the entries (with their Ideas) in order, each with its Hop
  * and estimated times, plus warnings and the day's travel totals.
  */
-export function getDayPlan(ctx: Ctx, tripId: string, date: string) {
+export function getDayPlan(
+  ctx: Ctx,
+  tripId: string,
+  date: string,
+  options: { onRouteMiss?: (miss: RouteMiss) => void } = {},
+) {
   checkDate(ctx.db, tripId, date);
   const route = loadRoute(ctx.db, tripId);
   const day = routeDays(route).find((d) => d.date === date)!;
@@ -90,7 +114,7 @@ export function getDayPlan(ctx: Ctx, tripId: string, date: string) {
     stays: route.stays,
     selectedSegments: selectedSegments(route),
     entries: rows.map(({ entry, idea }) => ({ ...entry, idea })),
-    lookupRoute: cachedRoutes(ctx.db),
+    lookupRoute: cachedRoutes(ctx.db, options.onRouteMiss),
   });
   return {
     ...day,

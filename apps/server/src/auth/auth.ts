@@ -1,12 +1,16 @@
+import { mcp } from "@better-auth/mcp";
 import { passkey } from "@better-auth/passkey";
 import { schema, type Db } from "@travelog/domain/db";
 import { APIError, betterAuth, type BetterAuthPlugin } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { createAuthEndpoint } from "better-auth/api";
 import { setSessionCookie } from "better-auth/cookies";
+import { jwt } from "better-auth/plugins/jwt";
 import { magicLink } from "better-auth/plugins/magic-link";
+import { eq } from "drizzle-orm";
 import { z } from "zod";
 import type { Config } from "../config.ts";
+import { acceptInvites, isInvitedEmail } from "../services/sharing.ts";
 import type { SendMail } from "./mail.ts";
 import type { ResolvePrincipal } from "./principal.ts";
 
@@ -15,10 +19,34 @@ const DEV_WEB_ORIGIN = "http://localhost:5173";
 
 export type AuthDeps = { db: Db; config: Config; sendMail: SendMail };
 
-/** better-auth with passkeys and email magic links, mounted at /api/auth. */
+/**
+ * OAuth scopes of an MCP grant. Every grant can read; the consent page lets the user add writing and,
+ * separately, deleting (off by default). `offline_access` gives the client a refresh token.
+ */
+export const SCOPE = { read: "trips:read", write: "trips:write", delete: "trips:delete" } as const;
+export const MCP_SCOPES = ["offline_access", SCOPE.read, SCOPE.write, SCOPE.delete];
+
+/** The MCP endpoint's URL, which is also the resource its access tokens are bound to. */
+export const mcpResource = (config: Pick<Config, "BASE_URL">) => `${new URL(config.BASE_URL).origin}/mcp`;
+
+/**
+ * OAuth for MCP needs https, or http on localhost. On a plain-http LAN address the app still runs,
+ * but without MCP.
+ */
+export function mcpAvailable(config: Pick<Config, "BASE_URL">) {
+  const { protocol, hostname } = new URL(config.BASE_URL);
+  return protocol === "https:" || ["localhost", "127.0.0.1", "[::1]"].includes(hostname);
+}
+
+/**
+ * better-auth with passkeys and email magic links, mounted at /api/auth. It is also the OAuth 2.1
+ * authorization server for MCP clients (dynamic client registration, PKCE, JWT access tokens bound
+ * to /mcp); the web app's /oauth/consent page handles sign-in and consent for them.
+ */
 export function createAuth({ db, config, sendMail }: AuthDeps) {
   const base = new URL(config.BASE_URL);
   const origins = base.hostname === "localhost" ? [base.origin, DEV_WEB_ORIGIN] : [base.origin];
+  const allowed = (email: string) => isAllowed(config, email) || isInvitedEmail(db, email);
 
   return betterAuth({
     appName: "Travelog",
@@ -34,6 +62,14 @@ export function createAuth({ db, config, sendMail }: AuthDeps) {
         account: schema.account,
         verification: schema.verification,
         passkey: schema.passkey,
+        oauthClient: schema.oauthClient,
+        oauthResource: schema.oauthResource,
+        oauthClientResource: schema.oauthClientResource,
+        oauthRefreshToken: schema.oauthRefreshToken,
+        oauthAccessToken: schema.oauthAccessToken,
+        oauthConsent: schema.oauthConsent,
+        oauthClientAssertion: schema.oauthClientAssertion,
+        jwks: schema.jwks,
       },
     }),
     session: { expiresIn: 60 * 60 * 24 * 60, updateAge: 60 * 60 * 24 },
@@ -45,15 +81,30 @@ export function createAuth({ db, config, sendMail }: AuthDeps) {
     user: {
       // Every way of creating a user passes here (magic link, test login); passkeys need a user first.
       validateUserInfo: ({ user }) =>
-        isAllowed(config, String(user.email ?? ""))
+        allowed(String(user.email ?? ""))
           ? undefined
           : { error: "EMAIL_NOT_ALLOWED", errorDescription: NOT_ALLOWED },
+    },
+    databaseHooks: {
+      session: {
+        create: {
+          // Pending Co-editor invites for this email become memberships on every sign-in.
+          after: async (session) => {
+            const row = db
+              .select({ email: schema.user.email })
+              .from(schema.user)
+              .where(eq(schema.user.id, session.userId))
+              .get();
+            if (row) acceptInvites(db, session.userId, row.email);
+          },
+        },
+      },
     },
     plugins: [
       magicLink({
         expiresIn: 15 * 60,
         sendMagicLink: async ({ email, url }) => {
-          if (!isAllowed(config, email)) {
+          if (!allowed(email)) {
             throw new APIError("FORBIDDEN", { code: "EMAIL_NOT_ALLOWED", message: NOT_ALLOWED });
           }
           await sendMail({
@@ -64,6 +115,21 @@ export function createAuth({ db, config, sendMail }: AuthDeps) {
         },
       }),
       passkey({ rpID: base.hostname, rpName: "Travelog", origin: origins }),
+      // Signs the MCP access tokens; the session JWT header is not needed.
+      jwt({ disableSettingJwtHeader: true }),
+      mcp({
+        // Without MCP (see mcpAvailable) the provider still needs a valid resource; /mcp isn't served.
+        resource: mcpAvailable(config) ? mcpResource(config) : "http://localhost/mcp",
+        loginPage: "/oauth/consent",
+        consentPage: "/oauth/consent",
+        scopes: MCP_SCOPES,
+        clientRegistrationDefaultScopes: MCP_SCOPES,
+        clientRegistrationAllowedScopes: MCP_SCOPES,
+        // Claude and other MCP clients register themselves (RFC 7591); the user still has to consent.
+        allowDynamicClientRegistration: true,
+        allowUnauthenticatedClientRegistration: true,
+        refreshTokenExpiresIn: 90 * 24 * 60 * 60,
+      }),
       e2eLogin(),
     ],
   });

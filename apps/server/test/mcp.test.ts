@@ -1,0 +1,292 @@
+import { expect, test } from "bun:test";
+import { makeApp } from "./helpers.ts";
+import { ALL_SCOPES, connectAgent, mcpClient, signIn } from "./oauth.ts";
+
+// MCP through the real /mcp endpoint, with tokens from the real OAuth flow (dynamic registration,
+// authorize + PKCE, the consent POST the web consent page makes, code exchange).
+
+const READ = "offline_access trips:read";
+const WRITE = "offline_access trips:read trips:write";
+
+async function setup() {
+  const t = makeApp({ E2E: "1" });
+  const ana = await signIn(t, "ana@example.com", "Ana");
+  const trip = (
+    await t.call(ana.userId, "POST", "/trips", {
+      name: "Korea",
+      startDate: "2027-04-01",
+      endDate: "2027-04-06",
+    })
+  ).body;
+  const base = `/trips/${trip.id}`;
+  const seoulD = (
+    await t.call(ana.userId, "POST", `${base}/destinations`, { name: "Seoul", timeZone: "Asia/Seoul" })
+  ).body;
+  const busanD = (
+    await t.call(ana.userId, "POST", `${base}/destinations`, { name: "Busan", timeZone: "Asia/Seoul" })
+  ).body;
+  const seoul = (
+    await t.call(ana.userId, "POST", `${base}/stops`, {
+      destinationId: seoulD.id,
+      arriveDate: "2027-04-01",
+      departDate: "2027-04-04",
+    })
+  ).body;
+  const busan = (
+    await t.call(ana.userId, "POST", `${base}/stops`, {
+      destinationId: busanD.id,
+      arriveDate: "2027-04-04",
+      departDate: "2027-04-06",
+    })
+  ).body;
+  const leg = (await t.call(ana.userId, "POST", `${base}/legs`, { fromStopId: seoul.id, toStopId: busan.id }))
+    .body;
+  return { t, ana, trip, base, seoulD, seoul, busan, leg };
+}
+
+/** A tool's JSON result; fails the test on a tool error. */
+async function call(
+  client: Awaited<ReturnType<typeof mcpClient>>,
+  name: string,
+  args: Record<string, unknown>,
+) {
+  const res = (await client.callTool({ name, arguments: args })) as {
+    isError?: boolean;
+    content: { type: string; text: string }[];
+  };
+  if (res.isError) throw new Error(`${name}: ${res.content[0]?.text}`);
+  return JSON.parse(res.content[0]!.text);
+}
+
+const ktx = {
+  mode: "train",
+  carrier: "Korail",
+  number: "KTX 105",
+  fromName: "Seoul Station",
+  toName: "Busan Station",
+  departDate: "2027-04-04",
+  departTime: "09:00",
+  departTz: "Asia/Seoul",
+  arriveDate: "2027-04-04",
+  arriveTime: "11:40",
+  arriveTz: "Asia/Seoul",
+  seat: "12A",
+  bookingRef: "KR-555",
+};
+
+test("discovery: an unauthenticated /mcp call points to the resource and authorization server metadata", async () => {
+  const { app } = makeApp();
+  const res = await app.request("/mcp", {
+    method: "POST",
+    headers: { "content-type": "application/json", accept: "application/json, text/event-stream" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
+  });
+  expect(res.status).toBe(401);
+  const challenge = res.headers.get("www-authenticate")!;
+  expect(challenge).toContain(
+    'resource_metadata="http://localhost:3000/.well-known/oauth-protected-resource/mcp"',
+  );
+  expect(challenge).toContain(`scope="${ALL_SCOPES}"`);
+
+  // Clients may also look at the root document.
+  expect((await app.request("/.well-known/oauth-protected-resource")).status).toBe(200);
+  const resource = await (await app.request("/.well-known/oauth-protected-resource/mcp")).json();
+  expect(resource).toMatchObject({
+    resource: "http://localhost:3000/mcp",
+    authorization_servers: ["http://localhost:3000/api/auth"],
+  });
+  const server = await (await app.request("/.well-known/oauth-authorization-server/api/auth")).json();
+  expect(server).toMatchObject({
+    issuer: "http://localhost:3000/api/auth",
+    authorization_endpoint: "http://localhost:3000/api/auth/oauth2/authorize",
+    token_endpoint: "http://localhost:3000/api/auth/oauth2/token",
+    registration_endpoint: "http://localhost:3000/api/auth/oauth2/register",
+    code_challenge_methods_supported: ["S256"],
+  });
+});
+
+test("a signed-out authorize request goes to the consent page, which handles sign-in first", async () => {
+  const t = makeApp({ E2E: "1" });
+  const reg = await t.app.request("/api/auth/oauth2/register", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      client_name: "Claude",
+      redirect_uris: ["https://claude.ai/api/mcp/auth_callback"],
+      token_endpoint_auth_method: "none",
+    }),
+  });
+  const { client_id } = await reg.json();
+  const query = new URLSearchParams({
+    response_type: "code",
+    client_id,
+    redirect_uri: "https://claude.ai/api/mcp/auth_callback",
+    scope: ALL_SCOPES,
+    code_challenge: "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+    code_challenge_method: "S256",
+    resource: "http://localhost:3000/mcp",
+  });
+  const res = await t.app.request(`/api/auth/oauth2/authorize?${query}`);
+  expect(res.status).toBe(302);
+  expect(new URL(res.headers.get("location")!, "http://x").pathname).toBe("/oauth/consent");
+});
+
+test("an agent reads and writes a Trip through MCP, and every change is recorded as made by it", async () => {
+  const { t, ana, trip, base, seoul, leg } = await setup();
+  const token = await connectAgent(t, ana.cookie, WRITE);
+  expect(token.scope).toBe(WRITE);
+  expect(token.refresh_token).toBeTruthy();
+  const client = await mcpClient(t, token.access_token);
+
+  expect(await call(client, "list_trips", {})).toEqual([
+    { id: trip.id, name: "Korea", startDate: "2027-04-01", endDate: "2027-04-06", role: "owner" },
+  ]);
+  const overview = await call(client, "get_trip_overview", { tripId: trip.id });
+  expect(overview.stops.map((s: any) => s.id)).toEqual([seoul.id, expect.any(String)]);
+
+  // Bookings in: a confirmed train with its Segment, selected right away, and the hotel.
+  const option = await call(client, "create_leg_option", {
+    tripId: trip.id,
+    legId: leg.id,
+    title: "KTX 09:00",
+    bookingStatus: "booked",
+    price: 59800,
+    currency: "KRW",
+    select: true,
+    segments: [ktx],
+    idempotencyKey: "opt-1",
+  });
+  await call(client, "create_stay", {
+    tripId: trip.id,
+    stopId: seoul.id,
+    name: "Hotel Myeongdong",
+    checkInDate: "2027-04-01",
+    checkOutDate: "2027-04-04",
+    bookingStatus: "booked",
+    idempotencyKey: "stay-1",
+  });
+  const detail = await call(client, "get_leg", { tripId: trip.id, legId: leg.id });
+  expect(detail.selectedOptionId).toBe(option.id);
+  expect(detail.options[0].segments[0]).toMatchObject({ number: "KTX 105", seat: "12A" });
+
+  const stop = await call(client, "get_stop", { tripId: trip.id, stopId: seoul.id });
+  expect(stop.stays.map((s: any) => s.name)).toEqual(["Hotel Myeongdong"]);
+  expect(stop.departingLeg.id).toBe(leg.id);
+
+  // The same data through REST, and the history names the agent.
+  const changes = (await t.call(ana.userId, "GET", `${base}/changes`)).body;
+  const byAgent = changes.filter((c: any) => c.actorType === "agent");
+  expect(byAgent.map((c: any) => c.entity).sort()).toEqual(["leg", "legOption", "segment", "stay"]);
+  expect(
+    byAgent.every((c: any) => c.actorName === "Claude" && c.actorId === ana.userId && c.device === "mcp"),
+  ).toBe(true);
+});
+
+test("a write tool with the same idempotencyKey runs once and returns the first result", async () => {
+  const { t, ana, trip, seoulD } = await setup();
+  const client = await mcpClient(t, (await connectAgent(t, ana.cookie, WRITE)).access_token);
+  const args = { tripId: trip.id, destinationId: seoulD.id, name: "Gyeongbokgung", idempotencyKey: "idea-1" };
+  const first = await call(client, "create_idea", args);
+  const again = await call(client, "create_idea", args);
+  expect(again).toEqual(first);
+  const board = await call(client, "get_destination", { tripId: trip.id, destinationId: seoulD.id });
+  expect(board.ideas.map((i: any) => i.name)).toEqual(["Gyeongbokgung"]);
+  // A new key is a new write.
+  await call(client, "create_idea", { ...args, idempotencyKey: "idea-2" });
+  expect(
+    (await call(client, "get_destination", { tripId: trip.id, destinationId: seoulD.id })).ideas,
+  ).toHaveLength(2);
+});
+
+test("a read-only grant has no write tools, and writing is refused", async () => {
+  const { t, ana, trip } = await setup();
+  const token = await connectAgent(t, ana.cookie, READ);
+  const client = await mcpClient(t, token.access_token);
+  const names = (await client.listTools()).tools.map((tool) => tool.name);
+  expect(names).toContain("get_day_plan");
+  expect(names).not.toContain("create_todo");
+  const res = await client.callTool({
+    name: "create_todo",
+    arguments: { tripId: trip.id, title: "Buy T-money", idempotencyKey: "todo-1" },
+  });
+  expect(res.isError).toBe(true);
+  expect((await t.call(ana.userId, "GET", `/trips/${trip.id}/todos`)).body.manual).toEqual([]);
+});
+
+test("deleting is off unless the grant allows it", async () => {
+  const { t, ana, trip } = await setup();
+  const todo = (await t.call(ana.userId, "POST", `/trips/${trip.id}/todos`, { title: "Buy T-money" })).body;
+
+  const writer = await mcpClient(t, (await connectAgent(t, ana.cookie, WRITE)).access_token);
+  expect((await writer.listTools()).tools.map((tool) => tool.name)).not.toContain("delete_todo");
+  const refused = await writer.callTool({
+    name: "delete_todo",
+    arguments: { tripId: trip.id, id: todo.id, idempotencyKey: "del-1" },
+  });
+  expect(refused.isError).toBe(true);
+  expect((await t.call(ana.userId, "GET", `/trips/${trip.id}/todos`)).body.manual).toHaveLength(1);
+
+  const deleter = await mcpClient(
+    t,
+    (await connectAgent(t, ana.cookie, ALL_SCOPES, "Claude Desktop")).access_token,
+  );
+  expect(
+    await call(deleter, "delete_todo", { tripId: trip.id, id: todo.id, idempotencyKey: "del-1" }),
+  ).toEqual({
+    deleted: todo.id,
+  });
+  expect((await t.call(ana.userId, "GET", `/trips/${trip.id}/todos`)).body.manual).toEqual([]);
+  const [last] = (await t.call(ana.userId, "GET", `/trips/${trip.id}/changes`)).body;
+  expect(last).toMatchObject({
+    entity: "todo",
+    action: "delete",
+    actorType: "agent",
+    actorName: "Claude Desktop",
+  });
+});
+
+test("an agent only sees the Trips of the user who granted it", async () => {
+  const { t, trip } = await setup();
+  const bob = await signIn(t, "bob@example.com");
+  const client = await mcpClient(t, (await connectAgent(t, bob.cookie, WRITE)).access_token);
+  expect(await call(client, "list_trips", {})).toEqual([]);
+  const res = await client.callTool({ name: "get_trip_overview", arguments: { tripId: trip.id } });
+  expect(res.isError).toBe(true);
+  expect((res.content as { text: string }[])[0]!.text).toBe("Trip not found");
+});
+
+test("Day Plans and the Inbox through MCP: triage an item into an Idea and schedule it", async () => {
+  const { t, ana, trip, seoulD } = await setup();
+  const client = await mcpClient(t, (await connectAgent(t, ana.cookie, WRITE)).access_token);
+  const item = await call(client, "create_inbox_item", {
+    tripId: trip.id,
+    url: "https://example.com/gwangjang-market",
+    title: "Gwangjang Market",
+    destinationHintId: seoulD.id,
+    idempotencyKey: "in-1",
+  });
+  const { idea } = await call(client, "convert_inbox_item", {
+    tripId: trip.id,
+    inboxItemId: item.id,
+    category: "food",
+    lat: 37.57,
+    lng: 126.9996,
+    idempotencyKey: "conv-1",
+  });
+  const visit = await call(client, "add_visit", {
+    tripId: trip.id,
+    date: "2027-04-02",
+    ideaId: idea.id,
+    anchorTime: "12:00",
+    idempotencyKey: "visit-1",
+  });
+  const plan = await call(client, "get_day_plan", { tripId: trip.id, date: "2027-04-02" });
+  expect(plan.items.find((i: any) => i.kind === "visit")).toMatchObject({ key: visit.id, anchor: "12:00" });
+  expect((await call(client, "list_inbox", { tripId: trip.id }))[0].convertedIdeaId).toBe(idea.id);
+});
+
+test("on a plain-http LAN address the app runs without MCP", async () => {
+  const { app } = makeApp({ BASE_URL: "http://192.168.1.20:3000" });
+  expect((await app.request("/api/health")).status).toBe(200);
+  expect((await app.request("/mcp", { method: "POST" })).status).toBe(404);
+});
