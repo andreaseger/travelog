@@ -194,3 +194,22 @@ export function formatDuration(minutes: number) {
   const m = minutes % 60;
   return m ? `${h} h ${String(m).padStart(2, "0")}` : `${h} h`;
 }
+
+export const categoryLabels: Record<IdeaCategory, string> = {
+  food: "Food",
+  cafe: "Café",
+  bar: "Bar",
+  temple: "Temple",
+  museum: "Museum",
+  park: "Park",
+  hike: "Hike",
+  diving: "Diving",
+  beach: "Beach",
+  viewpoint: "Viewpoint",
+  shopping: "Shopping",
+  activity: "Activity",
+  photoSpot: "Photo spot",
+  stay: "Stay",
+};
+
+export const priorityLabels: Record<Priority, string> = { must: "Must do", want: "Want", maybe: "Maybe" };

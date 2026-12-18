@@ -89,12 +89,14 @@ function refreshAfterVisitChange(client: QueryClient, tripId: string) {
   return client.invalidateQueries({ queryKey: ["trip", tripId] });
 }
 
-export type AddVisit = { idea: Idea; date: string; dayNumber: number; entryId: string };
+export type AddVisit = { idea: Idea; date: string; dayNumber: number | null; entryId: string };
 
 /** Adds a Visit at the end of a day, with its badge shown at once. */
 export function useAddVisit(tripId: string, destinationId: string) {
   const client = useQueryClient();
   return useMutation({
+    // Visits run one after another, so an Undo never overtakes the add it undoes.
+    scope: { id: `visits:${tripId}` },
     mutationFn: async ({ idea, date, entryId }: AddVisit) =>
       okBody(
         await tripApi.days[":date"].entries.$post({
@@ -129,6 +131,7 @@ export function useAddVisit(tripId: string, destinationId: string) {
 export function useRemoveVisit(tripId: string, destinationId: string) {
   const client = useQueryClient();
   return useMutation({
+    scope: { id: `visits:${tripId}` },
     mutationFn: async ({ entryId }: { entryId: string }) => {
       const res = await tripApi.entries[":id"].$delete({ param: { tripId, id: entryId } });
       if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
