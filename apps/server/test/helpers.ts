@@ -20,7 +20,7 @@ export function makeApp(
   const config = loadConfig({ BASE_URL: "http://localhost:3000", ...env });
   const outbox: Mail[] = [];
   const auth = createAuth({ db, config, sendMail: async (mail) => void outbox.push(mail) });
-  const fromSession = sessionPrincipal(auth);
+  const fromSession = sessionPrincipal(auth, { db, config });
   const app = createApp({
     db,
     config,

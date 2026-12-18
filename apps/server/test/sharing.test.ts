@@ -55,10 +55,10 @@ test("invite → sign-in → Co-editor: the invited email becomes a member and c
     ["carol@example.com", "coeditor"],
   ]);
 
-  // Removed: the Trip is gone for them, and (with ALLOWED_EMAILS) so is signing in.
+  // Removed, and not on ALLOWED_EMAILS: their session stops working and they can't sign in again.
   const carol = sharing.members.find((m: any) => m.role === "coeditor");
   expect((await t.call(OWNER, "DELETE", `${base}/sharing/members/${carol.userId}`)).status).toBe(204);
-  expect(await (await t.app.request("/api/trips", { headers: { cookie } })).json()).toEqual([]);
+  expect((await t.app.request("/api/trips", { headers: { cookie } })).status).toBe(401);
   expect((await requestLink(t, "carol@example.com")).status).toBe(403);
 });
 

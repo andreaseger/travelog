@@ -16,7 +16,13 @@ mkdirSync(config.ATTACHMENTS_DIR, { recursive: true });
 const db = openDb(config.DATABASE_PATH, config.MIGRATIONS_DIR);
 const auth = createAuth({ db, config, sendMail: createSendMail(config) });
 const integrations = createIntegrations(config);
-const app = createApp({ db, config, auth, resolvePrincipal: sessionPrincipal(auth), integrations });
+const app = createApp({
+  db,
+  config,
+  auth,
+  resolvePrincipal: sessionPrincipal(auth, { db, config }),
+  integrations,
+});
 if (!integrations.places)
   console.log("GOOGLE_SERVER_API_KEY not set: place search and Google travel times are off");
 // Google allows keeping coordinates for 30 days: refresh them at startup and daily.

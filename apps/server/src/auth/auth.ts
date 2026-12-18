@@ -10,7 +10,8 @@ import { magicLink } from "better-auth/plugins/magic-link";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import type { Config } from "../config.ts";
-import { acceptInvites, isInvitedEmail } from "../services/sharing.ts";
+import type { Q } from "../services/core.ts";
+import { acceptInvites, hasCoeditorAccess } from "../services/sharing.ts";
 import type { SendMail } from "./mail.ts";
 import type { ResolvePrincipal } from "./principal.ts";
 
@@ -49,7 +50,7 @@ export function mcpAvailable(config: Pick<Config, "BASE_URL">) {
 export function createAuth({ db, config, sendMail }: AuthDeps) {
   const base = new URL(config.BASE_URL);
   const origins = base.hostname === "localhost" ? [base.origin, DEV_WEB_ORIGIN] : [base.origin];
-  const allowed = (email: string) => isAllowed(config, email) || isInvitedEmail(db, email);
+  const allowed = (email: string) => emailAllowed(db, config, email);
 
   return betterAuth({
     appName: "Travelog",
@@ -95,6 +96,12 @@ export function createAuth({ db, config, sendMail }: AuthDeps) {
     databaseHooks: {
       session: {
         create: {
+          // Every sign-in (magic link, passkey, test login) checks the email again.
+          before: async (session) => {
+            if (!userAllowed(db, config, session.userId)) {
+              throw new APIError("FORBIDDEN", { code: "EMAIL_NOT_ALLOWED", message: NOT_ALLOWED });
+            }
+          },
           // Pending Co-editor invites for this email become memberships on every sign-in.
           after: async (session) => {
             const row = db
@@ -136,6 +143,13 @@ export function createAuth({ db, config, sendMail }: AuthDeps) {
         allowDynamicClientRegistration: true,
         allowUnauthenticatedClientRegistration: true,
         refreshTokenExpiresIn: 90 * 24 * 60 * 60,
+        // Runs before every token is issued, refresh included: a user who lost access gets none.
+        customTokenResponseFields: ({ user }) => {
+          if (user && !allowed(user.email)) {
+            throw new APIError("BAD_REQUEST", { error: "invalid_grant", error_description: NOT_ALLOWED });
+          }
+          return {};
+        },
       }),
       e2eLogin(),
     ],
@@ -146,9 +160,25 @@ export type Auth = ReturnType<typeof createAuth>;
 
 const NOT_ALLOWED = "This email can't sign in here.";
 
-/** With ALLOWED_EMAILS set, only those addresses may sign up or get a sign-in link. */
-function isAllowed(config: Config, email: string) {
-  return config.ALLOWED_EMAILS.length === 0 || config.ALLOWED_EMAILS.includes(email.trim().toLowerCase());
+/**
+ * May this email use Travelog? Anyone may while ALLOWED_EMAILS is empty (dev). Otherwise it must be
+ * listed, have a pending Co-editor invite or be a Co-editor of some Trip. Checked when signing up or
+ * in, on every request with a session, and when an MCP token is issued or used.
+ */
+export function emailAllowed(q: Q, config: Pick<Config, "ALLOWED_EMAILS">, email: string) {
+  if (config.ALLOWED_EMAILS.length === 0) return true;
+  return config.ALLOWED_EMAILS.includes(email.trim().toLowerCase()) || hasCoeditorAccess(q, email);
+}
+
+/** `emailAllowed` for a user id; false for an unknown user. */
+export function userAllowed(q: Q, config: Pick<Config, "ALLOWED_EMAILS">, userId: string) {
+  if (config.ALLOWED_EMAILS.length === 0) return true;
+  const row = q
+    .select({ email: schema.user.email })
+    .from(schema.user)
+    .where(eq(schema.user.id, userId))
+    .get();
+  return row !== undefined && emailAllowed(q, config, row.email);
 }
 
 const E2E_LOGIN_PATH = "/e2e/login";
@@ -182,11 +212,19 @@ function e2eLogin() {
   } satisfies BetterAuthPlugin;
 }
 
-/** A signed-in person from the better-auth session cookie; null without a valid session. */
-export function sessionPrincipal(auth: Auth): ResolvePrincipal {
+/**
+ * A signed-in person from the better-auth session cookie; null without a valid session, or once the
+ * email may no longer use Travelog (taken off ALLOWED_EMAILS, no Co-editor access left).
+ */
+export function sessionPrincipal(auth: Auth, deps: { db: Db; config: Config }): ResolvePrincipal {
   return async (req) => {
     const found = await auth.api.getSession({ headers: req.headers });
     if (!found) return null;
+    if (!emailAllowed(deps.db, deps.config, found.user.email)) {
+      // Signed out everywhere, so better-auth's own endpoints stop taking the session too.
+      deps.db.delete(schema.session).where(eq(schema.session.userId, found.user.id)).run();
+      return null;
+    }
     return {
       kind: "user",
       userId: found.user.id,

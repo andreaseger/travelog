@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { sessionPrincipal } from "../src/auth/auth.ts";
 import { loadConfig } from "../src/config.ts";
 import { makeApp } from "./helpers.ts";
+import { ALL_SCOPES, connectAgent, signIn } from "./oauth.ts";
 
 const ORIGIN = "http://localhost:3000";
 
@@ -52,8 +53,8 @@ test("/api/me is 401 without a session", async () => {
 });
 
 test("the session principal is null without a cookie or with a bad one", async () => {
-  const { auth } = makeApp();
-  const resolve = sessionPrincipal(auth);
+  const { auth, db, config } = makeApp();
+  const resolve = sessionPrincipal(auth, { db, config });
   expect(await resolve(new Request(`${ORIGIN}/api/me`))).toBeNull();
   const forged = new Request(`${ORIGIN}/api/me`, { headers: { cookie: "better-auth.session_token=nope.x" } });
   expect(await resolve(forged)).toBeNull();
@@ -76,6 +77,62 @@ test("ALLOWED_EMAILS also blocks creating other users (test login included)", as
     body: JSON.stringify({ email: "eve@example.com" }),
   });
   expect(res.status).toBe(403);
+});
+
+test("ALLOWED_EMAILS: taken off the list, an Owner loses sessions, sign-in and MCP; a Co-editor keeps access", async () => {
+  const t = makeApp({ ALLOWED_EMAILS: "ana@example.com, ben@example.com", E2E: "1" });
+  const ana = await signIn(t, "ana@example.com");
+  const ben = await signIn(t, "ben@example.com");
+  const trip = (
+    await t.call(ana.userId, "POST", "/trips", {
+      name: "Japan",
+      startDate: "2027-04-01",
+      endDate: "2027-04-03",
+    })
+  ).body;
+  await t.call(ana.userId, "POST", `/trips/${trip.id}/sharing/members`, { email: "ben@example.com" });
+  const agent = await connectAgent(t, ana.cookie, ALL_SCOPES);
+
+  // The operator takes both off the list (what a restart with a new ALLOWED_EMAILS does).
+  t.config.ALLOWED_EMAILS.splice(0, Infinity, "someone@example.com");
+
+  const me = (cookie: string) => t.app.request("/api/me", { headers: { cookie } });
+  expect((await me(ana.cookie)).status).toBe(401);
+  const session = await t.app.request("/api/auth/get-session", { headers: { cookie: ana.cookie } });
+  expect(await session.json()).toBeNull();
+  expect((await requestLink(t.app, "ana@example.com")).status).toBe(403);
+  const again = await t.app.request("/api/test/login", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ email: "ana@example.com" }),
+  });
+  expect(again.status).toBe(403);
+  const mcp = await t.app.request("/mcp", {
+    method: "POST",
+    headers: {
+      authorization: `Bearer ${agent.access_token}`,
+      "content-type": "application/json",
+      accept: "application/json, text/event-stream",
+    },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
+  });
+  expect(mcp.status).toBe(403);
+  const refresh = await t.app.request("/api/auth/oauth2/token", {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      grant_type: "refresh_token",
+      refresh_token: agent.refresh_token!,
+      client_id: agent.clientId,
+      resource: `${ORIGIN}/mcp`,
+    }),
+  });
+  expect(refresh.status).toBe(400);
+  expect(await refresh.json()).toMatchObject({ error: "invalid_grant" });
+
+  // Ben is a Co-editor of Ana's Trip: that alone keeps him in.
+  expect((await me(ben.cookie)).status).toBe(200);
+  expect((await requestLink(t.app, "ben@example.com")).status).toBe(200);
 });
 
 test("POST /api/test/login signs in when E2E=1, reusing the user on the next login", async () => {
