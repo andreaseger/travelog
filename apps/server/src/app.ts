@@ -98,7 +98,15 @@ export function createApp(deps: AppDeps) {
   const api = new Hono<AppEnv>()
     .get("/health", (c) => c.json({ ok: true }))
     // Public settings the web app needs at runtime. Nothing secret here: the Maps key is a browser key.
-    .get("/config", (c) => c.json({ googleMapsApiKey: deps.config.GOOGLE_MAPS_API_KEY ?? null }))
+    .get("/config", (c) =>
+      c.json({
+        googleMapsApiKey: deps.config.GOOGLE_MAPS_API_KEY ?? null,
+        /** Place search and live place details (GOOGLE_SERVER_API_KEY); pasted map links work without. */
+        placesEnabled: integrations.places !== null,
+        /** Where an agent connects, or null when MCP is off (BASE_URL isn't https or localhost). */
+        mcpUrl: mcpAvailable(deps.config) ? `${new URL(deps.config.BASE_URL).origin}/mcp` : null,
+      }),
+    )
     .route("/", meRoutes)
     .use("/places/*", requireAuth)
     .route("/places", placeRoutes)

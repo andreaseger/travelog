@@ -1,5 +1,5 @@
 import { schema } from "@travelog/domain/db";
-import { guessCategory } from "../integrations/categories.ts";
+import { guessCategory } from "@travelog/domain/rules";
 import { resolveMapsLink } from "../integrations/maps-link.ts";
 import {
   type Integrations,

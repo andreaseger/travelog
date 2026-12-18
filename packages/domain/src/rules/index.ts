@@ -1,3 +1,4 @@
+export * from "./categories.ts";
 export * from "./dates.ts";
 export * from "./dayplan.ts";
 export * from "./days.ts";
