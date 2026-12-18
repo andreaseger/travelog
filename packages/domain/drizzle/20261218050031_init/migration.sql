@@ -54,6 +54,14 @@ CREATE TABLE `destination` (
 	CONSTRAINT `fk_destination_trip_id_trip_id_fk` FOREIGN KEY (`trip_id`) REFERENCES `trip`(`id`) ON DELETE CASCADE
 );
 --> statement-breakpoint
+CREATE TABLE `exchange_rate` (
+	`date` text NOT NULL,
+	`currency` text NOT NULL,
+	`rate` real NOT NULL,
+	`rate_date` text NOT NULL,
+	`fetched_at` text NOT NULL
+);
+--> statement-breakpoint
 CREATE TABLE `idea` (
 	`id` text PRIMARY KEY,
 	`destination_id` text NOT NULL,
@@ -194,6 +202,7 @@ CREATE TABLE `stay` (
 	`place_ref` text,
 	`lat` real,
 	`lng` real,
+	`coords_fetched_at` text,
 	`check_in_date` text NOT NULL,
 	`check_out_date` text NOT NULL,
 	`check_in_time` text,
@@ -327,6 +336,7 @@ CREATE INDEX `attachment_owner` ON `attachment` (`owner_type`,`owner_id`);--> st
 CREATE INDEX `change_trip` ON `change` (`trip_id`,`created_at`);--> statement-breakpoint
 CREATE UNIQUE INDEX `day_plan_trip_date` ON `day_plan` (`trip_id`,`date`);--> statement-breakpoint
 CREATE INDEX `destination_trip` ON `destination` (`trip_id`);--> statement-breakpoint
+CREATE UNIQUE INDEX `exchange_rate_pk` ON `exchange_rate` (`date`,`currency`);--> statement-breakpoint
 CREATE INDEX `idea_destination` ON `idea` (`destination_id`);--> statement-breakpoint
 CREATE INDEX `inbox_trip` ON `inbox_item` (`trip_id`);--> statement-breakpoint
 CREATE INDEX `leg_trip` ON `leg` (`trip_id`);--> statement-breakpoint

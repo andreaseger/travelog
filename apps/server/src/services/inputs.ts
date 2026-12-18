@@ -49,7 +49,8 @@ const DestinationFields = z.object({
   countryCode: z.string().length(2).nullable().optional(),
   lat: Lat.nullable().optional(),
   lng: Lng.nullable().optional(),
-  timeZone: TimeZone,
+  /** Looked up from lat/lng when left out. */
+  timeZone: TimeZone.optional(),
   baseDestinationId: Id.nullable().optional(),
   notes: Text.optional(),
 });
@@ -113,10 +114,12 @@ const SegmentFields = z.object({
   toLng: Lng.nullable().optional(),
   departDate: DateString,
   departTime: TimeString,
-  departTz: TimeZone,
+  /** Looked up from fromLat/fromLng when left out. */
+  departTz: TimeZone.optional(),
   arriveDate: DateString,
   arriveTime: TimeString,
-  arriveTz: TimeZone,
+  /** Looked up from toLat/toLng when left out. */
+  arriveTz: TimeZone.optional(),
   seat: z.string().max(50).nullable().optional(),
   coach: z.string().max(50).nullable().optional(),
   platform: z.string().max(50).nullable().optional(),
@@ -166,6 +169,20 @@ const IdeaFields = z.object({
 });
 export const IdeaCreate = IdeaFields.extend({ id: Id.optional() });
 export const IdeaPatch = IdeaFields.extend({ destinationId: Id }).partial();
+/**
+ * An Idea from a place search result (`ref`, e.g. "google:ChIJ…") or a pasted map link (`url`).
+ * Name, category and the rest default to what the place says; anything sent wins.
+ */
+export const IdeaFromPlace = IdeaFields.omit({ placeRef: true, lat: true, lng: true, address: true })
+  .partial()
+  .extend({
+    id: Id.optional(),
+    ref: z.string().min(3).max(300).optional(),
+    url: z.url().max(2000).optional(),
+    /** The Autocomplete session token, so the lookup closes that session. */
+    session: z.string().max(200).optional(),
+  })
+  .refine((v) => (v.ref === undefined) !== (v.url === undefined), "Send either ref or url");
 
 const EntryFields = z.object({
   anchorTime: TimeString.nullable().optional(),

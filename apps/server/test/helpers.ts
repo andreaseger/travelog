@@ -4,6 +4,7 @@ import { createAuth, sessionPrincipal } from "../src/auth/auth.ts";
 import type { Mail } from "../src/auth/mail.ts";
 import type { Principal } from "../src/auth/principal.ts";
 import { loadConfig } from "../src/config.ts";
+import type { Integrations } from "../src/integrations/types.ts";
 
 /**
  * A fresh app on an in-memory database: one per test keeps tests independent and fast.
@@ -13,6 +14,7 @@ import { loadConfig } from "../src/config.ts";
 export function makeApp(
   env: Record<string, string> = {},
   principals: Record<string, Partial<Principal>> = {},
+  integrations: Partial<Integrations> = {},
 ) {
   const db = openDb(":memory:");
   const config = loadConfig({ BASE_URL: "http://localhost:3000", ...env });
@@ -23,6 +25,8 @@ export function makeApp(
     db,
     config,
     auth,
+    // No outside service unless a test passes a fake; fetching anything else fails the test.
+    integrations: { fetch: noNetwork, ...integrations },
     resolvePrincipal: async (req) => {
       const userId = req.headers.get("x-test-user");
       if (!userId) return fromSession(req);
@@ -53,3 +57,7 @@ export function makeApp(
   };
   return { app, db, config, auth, outbox, as, call };
 }
+
+const noNetwork = (async (input: RequestInfo | URL) => {
+  throw new Error(`Tests must not use the network: ${input instanceof Request ? input.url : input}`);
+}) as unknown as typeof fetch;
