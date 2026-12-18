@@ -9,11 +9,9 @@ Working list while the MVP is cleaned up in PR #1 (`dev` → `main`). Andreas dr
 ## In progress
 
 - [ ] **Mode of transport on Leg Options**: tag an Option flight, train, bus… before anything is booked; the Leg shows it ("ideally train"), new Segments default to it. Agent running.
-
 - [ ] **New Stop: one typing field.** Start typing: the Trip's existing Destinations match first, then cities (bundled list, then Google); picking a new place turns the panel into the New Destination form, prefilled. Enter on text with no match starts a New Destination with that name. Replaces the "Choose a Destination" select. Agent running.
 
 ## Next
-
 
 ## Open questions (Andreas)
 
