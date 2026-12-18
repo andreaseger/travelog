@@ -162,11 +162,23 @@ function checkBase(q: Q, tripId: string, id: string | undefined, baseId: string 
   getDestination(q, tripId, baseId);
 }
 
+/**
+ * When a Destination's coordinates came from its place provider: now, for a place ref with
+ * coordinates, so the 30-day refresh (services/coordinates.ts) keeps them (ADR 0002).
+ */
+const fetchedAt = (d: { placeRef?: string | null; lat?: number | null; lng?: number | null }) =>
+  d.placeRef && d.lat != null && d.lng != null ? new Date().toISOString() : null;
+
 export function createDestination(ctx: Ctx, tripId: string, input: In<typeof DestinationCreate>) {
   return ctx.db.transaction((tx) => {
     checkBase(tx, tripId, input.id, input.baseDestinationId);
     const timeZone = zoneOf(input.timeZone, input.lat, input.lng, "A Destination");
-    return insertRow(tx, ctx, tripId, "destination", schema.destination, { ...input, timeZone, tripId });
+    return insertRow(tx, ctx, tripId, "destination", schema.destination, {
+      ...input,
+      timeZone,
+      tripId,
+      coordsFetchedAt: fetchedAt(input),
+    });
   });
 }
 
@@ -174,7 +186,9 @@ export function updateDestination(ctx: Ctx, tripId: string, id: string, patch: I
   return ctx.db.transaction((tx) => {
     const before = getDestination(tx, tripId, id);
     checkBase(tx, tripId, id, patch.baseDestinationId);
-    return patchRow(tx, ctx, tripId, "destination", schema.destination, before, patch);
+    const located = "placeRef" in patch || "lat" in patch || "lng" in patch;
+    const changes = located ? { ...patch, coordsFetchedAt: fetchedAt({ ...before, ...patch }) } : patch;
+    return patchRow(tx, ctx, tripId, "destination", schema.destination, before, changes);
   });
 }
 

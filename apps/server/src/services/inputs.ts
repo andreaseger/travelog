@@ -61,6 +61,8 @@ const DestinationFields = z.object({
   localName: z.string().max(200).nullable().optional(),
   lang: z.string().max(35).nullable().optional(),
   countryCode: z.string().length(2).nullable().optional(),
+  /** Set when picked from Google's city suggestions: its coordinates are then refreshed. */
+  placeRef: z.string().max(300).nullable().optional(),
   lat: Lat.nullable().optional(),
   lng: Lng.nullable().optional(),
   /** Looked up from lat/lng when left out. */

@@ -125,8 +125,12 @@ export const destination = sqliteTable(
     /** BCP 47 tag of the local script, e.g. "ja", "ko", "zh-Hans". */
     lang: text("lang"),
     countryCode: text("country_code"),
+    /** Place reference "provider:id" when the Destination was picked from Google's suggestions. */
+    placeRef: text("place_ref"),
     lat: real("lat"),
     lng: real("lng"),
+    /** When lat/lng were last refreshed from the provider (Google allows 30 days). */
+    coordsFetchedAt: text("coords_fetched_at"),
     timeZone: text("time_zone").notNull(),
     /** For Day Trips and Stopovers: the Destination they are planned from. */
     baseDestinationId: text("base_destination_id"),
