@@ -1,0 +1,148 @@
+import { expect, test, type Page } from "@playwright/test";
+import { signInWithDemoTrip } from "./fixtures.ts";
+
+// The installed app offline: the service worker serves the app shell, the Trip comes from the
+// offline copy in IndexedDB, and writes made offline wait in a queue until the server is back.
+
+const phoneOnly = (name: string) => test.skip(name !== "phone", "phone screen");
+
+/** The service worker is active, so a reload without a network is served from its cache. */
+async function serviceWorkerReady(page: Page) {
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+  });
+}
+
+type OfflineCopy = {
+  clientState: {
+    queries: { queryKey: string[]; state: { data: unknown } }[];
+    mutations: { mutationKey: string[] }[];
+  };
+};
+
+/** The offline copy in IndexedDB, which is written shortly after each change. */
+async function offlineCopy(page: Page): Promise<OfflineCopy | undefined> {
+  const text = await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const open = indexedDB.open("keyval-store");
+      open.onsuccess = () => resolve(open.result);
+      open.onerror = () => reject(open.error);
+    });
+    const value = await new Promise<unknown>((resolve) => {
+      const get = db.transaction("keyval").objectStore("keyval").get("travelog-offline");
+      get.onsuccess = () => resolve(get.result);
+      get.onerror = () => resolve(undefined);
+    });
+    db.close();
+    return typeof value === "string" ? value : undefined;
+  });
+  return text ? (JSON.parse(text) as OfflineCopy) : undefined;
+}
+
+const cached = (copy: OfflineCopy | undefined, ...key: string[]) =>
+  copy?.clientState.queries.find((q) => key.every((part, i) => q.queryKey[i] === part))?.state.data;
+
+type DayPlan = { items: { entry?: { status: string; idea?: { name: string } | null } }[] };
+const statusOf = (plan: DayPlan | undefined, name: string) =>
+  plan?.items.find((i) => i.entry?.idea?.name === name)?.entry?.status;
+
+const syncPill = (page: Page) =>
+  page.getByRole("status").filter({ hasText: /Synced|Syncing|Offline|Sync failed/ });
+
+test("a Trip opened once still shows after a reload without a network", async ({ page, context }, info) => {
+  const { tripId } = await signInWithDemoTrip(page);
+  await page.goto(`/trips/${tripId}`);
+  const shown = info.project.name === "phone" ? "Shinsekai kushikatsu" : "Osaka";
+  await expect(page.getByText(shown).first()).toBeVisible();
+  await expect(syncPill(page)).toContainText("Synced");
+  await serviceWorkerReady(page);
+  await expect.poll(async () => !!cached(await offlineCopy(page), "trip", tripId, "overview")).toBe(true);
+
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.getByText(shown).first()).toBeVisible();
+  await expect(syncPill(page)).toContainText(/Offline · \d{2}:\d{2}/);
+});
+
+test("an Inbox item saved offline is sent once when back online", async ({ page, context }) => {
+  const { tripId } = await signInWithDemoTrip(page);
+  await page.goto(`/trips/${tripId}/inbox`);
+  await expect(syncPill(page)).toContainText("Synced");
+
+  await context.setOffline(true);
+  await expect(syncPill(page)).toContainText("Offline");
+  const link = `https://example.com/ramen-${crypto.randomUUID()}`;
+  await page.getByLabel("Paste a link or type a note").fill(link);
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("link", { name: link })).toBeVisible();
+  await expect(syncPill(page)).toContainText("Offline · 1 waiting");
+
+  // The first attempt reaches the server but its answer is lost: the retry carries the same
+  // Idempotency-Key, so the server answers again without saving a second item.
+  let lost = false;
+  await page.route(`**/api/trips/${tripId}/inbox`, async (route) => {
+    if (route.request().method() !== "POST" || lost) return route.continue();
+    lost = true;
+    await route.fetch();
+    await route.abort("internetdisconnected");
+  });
+  await context.setOffline(false);
+  await expect(syncPill(page)).toContainText("Synced");
+  expect(lost).toBe(true);
+
+  const items = (await (await page.request.get(`/api/trips/${tripId}/inbox`)).json()) as { url: string }[];
+  expect(items.filter((i) => i.url === link)).toHaveLength(1);
+});
+
+test("sharing a link to the app saves it to the Inbox", async ({ page }) => {
+  const { tripId } = await signInWithDemoTrip(page);
+  const link = `https://maps.app.goo.gl/${crypto.randomUUID()}`;
+  await page.goto(
+    `/share-target?${new URLSearchParams({ title: "Ramen", text: `Great ramen ${link}` }).toString()}`,
+  );
+  await expect(page.getByText("Saved to the Inbox")).toBeVisible();
+  await expect(page).toHaveURL(/\/share-target$/);
+
+  await page.getByRole("button", { name: "Open Inbox" }).click();
+  await expect(page).toHaveURL(`/trips/${tripId}/inbox`);
+  await expect(page.getByRole("link", { name: link })).toBeVisible();
+  const items = (await (await page.request.get(`/api/trips/${tripId}/inbox`)).json()) as {
+    url: string;
+    title: string;
+    text: string;
+    destinationHintId: string | null;
+  }[];
+  const item = items.find((i) => i.url === link);
+  expect(item).toMatchObject({ title: "Ramen", text: "Great ramen" });
+  // Today is in Osaka: the item is hinted there.
+  expect(item?.destinationHintId).toBeTruthy();
+});
+
+test("phone: Next up marked done offline stays done after a reload, then syncs", async ({
+  page,
+  context,
+}, info) => {
+  phoneOnly(info.project.name);
+  const { tripId, today } = await signInWithDemoTrip(page);
+  await page.goto(`/trips/${tripId}/today`);
+  const nextUp = page.getByRole("article", { name: "Next up" });
+  await expect(nextUp).toContainText("Shinsekai kushikatsu");
+  await serviceWorkerReady(page);
+  const dayCopy = async () => cached(await offlineCopy(page), "trip", tripId, "day", today) as DayPlan;
+  await expect.poll(async () => statusOf(await dayCopy(), "Shinsekai kushikatsu")).toBe("planned");
+
+  await context.setOffline(true);
+  await nextUp.getByRole("button", { name: "Mark done" }).click();
+  await expect(nextUp).toContainText("Teamwork okonomiyaki dinner");
+  await expect(syncPill(page)).toContainText("Offline · 1 waiting");
+  await expect.poll(async () => statusOf(await dayCopy(), "Shinsekai kushikatsu")).toBe("done");
+
+  await page.reload();
+  await expect(page.getByRole("article", { name: "Next up" })).toContainText("Teamwork okonomiyaki dinner");
+  await expect(syncPill(page)).toContainText("Offline · 1 waiting");
+
+  await context.setOffline(false);
+  await expect(syncPill(page)).toContainText("Synced");
+  const plan = (await (await page.request.get(`/api/trips/${tripId}/days/${today}`)).json()) as DayPlan;
+  expect(statusOf(plan, "Shinsekai kushikatsu")).toBe("done");
+});
