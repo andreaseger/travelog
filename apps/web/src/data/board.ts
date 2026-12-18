@@ -1,6 +1,7 @@
 import { queryOptions, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import type { ClientResponse, InferRequestType, InferResponseType } from "hono/client";
 import { api } from "../lib/api.ts";
+import { defineOfflineMutation, useOfflineMutation } from "./offline.ts";
 import { ok } from "./trip.ts";
 
 const tripApi = api.api.trips[":tripId"];
@@ -233,13 +234,43 @@ export function useCreateTodo(tripId: string) {
   });
 }
 
+/** Saving to the Inbox works offline (decision 35): queued, and shown in the list at once. */
+const createInboxItem = defineOfflineMutation("inbox.create", {
+  mutationFn: async ({ tripId, ...json }: { tripId: string } & InboxInput, init) =>
+    okBody(await tripApi.inbox.$post({ param: { tripId }, json }, init)),
+  describe: (item) => `Save “${item.url ?? item.title ?? item.text ?? "an item"}” to the Inbox`,
+  onSettled: (client, { tripId }) => client.invalidateQueries({ queryKey: keys.inbox(tripId) }),
+});
+
 export function useCreateInboxItem(tripId: string) {
   const client = useQueryClient();
-  return useMutation({
-    mutationFn: async (input: InboxInput) =>
-      okBody(await tripApi.inbox.$post({ param: { tripId }, json: input })),
-    onSettled: () => client.invalidateQueries({ queryKey: keys.inbox(tripId) }),
-  });
+  return useOfflineMutation(
+    createInboxItem,
+    { tripId },
+    {
+      onMutate: async (input) => {
+        await client.cancelQueries({ queryKey: keys.inbox(tripId) });
+        const before = client.getQueryData<InboxItem[]>(keys.inbox(tripId));
+        if (before && input.id && !before.some((i) => i.id === input.id)) {
+          const item = {
+            url: null,
+            title: null,
+            text: null,
+            destinationHintId: null,
+            convertedIdeaId: null,
+            createdAt: new Date().toISOString(),
+            ...input,
+            id: input.id,
+          } satisfies InboxItem;
+          client.setQueryData<InboxItem[]>(keys.inbox(tripId), [item, ...before]);
+        }
+        return { before };
+      },
+      onError: (_error, _vars, context) => {
+        if (context?.before) client.setQueryData(keys.inbox(tripId), context.before);
+      },
+    },
+  );
 }
 
 export function useDeleteInboxItem(tripId: string) {

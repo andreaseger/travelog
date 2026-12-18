@@ -174,13 +174,12 @@ function AddToInbox({ tripId, hintId }: { tripId: string; hintId: string | null 
     event.preventDefault();
     const text = value.trim();
     if (!text) return;
+    // Shown in the list at once; offline it waits and is sent later.
     create.mutate(
       { id: crypto.randomUUID(), destinationHintId: hintId, ...(isLink(text) ? { url: text } : { text }) },
-      {
-        onSuccess: () => setValue(""),
-        onError: () => toast.show({ message: "That wasn't saved to the Inbox. Try again.", icon: "error" }),
-      },
+      { onError: () => toast.show({ message: "That wasn't saved to the Inbox. Try again.", icon: "error" }) },
     );
+    setValue("");
   };
   return (
     <form className={styles.addLine} onSubmit={submit}>
@@ -191,7 +190,7 @@ function AddToInbox({ tripId, hintId }: { tripId: string; hintId: string | null 
         onChange={(e) => setValue(e.target.value)}
         placeholder="https://… or “Takoyaki stand by the bridge”"
       />
-      <Button type="submit" icon="add" busy={create.isPending}>
+      <Button type="submit" icon="add">
         Save
       </Button>
     </form>

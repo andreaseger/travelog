@@ -2,11 +2,11 @@ import { useNavigate } from "@tanstack/react-router";
 import { useScriptFonts } from "../design/fonts.ts";
 import { font } from "../design/tokens.ts";
 import type { ReactNode } from "react";
-import { SyncPill } from "../components/SyncPill.tsx";
 import { useOverview, type Overview } from "../data/trip.ts";
 import { DesktopShell, type Crumb, type ZoomLevel } from "../layouts/DesktopShell.tsx";
 import { PhoneShell, type PhoneTab } from "../layouts/PhoneShell.tsx";
 import { RouteStrip } from "../layouts/RouteStrip.tsx";
+import { SyncStatus } from "./SyncStatus.tsx";
 import { useIsPhone } from "../lib/useMediaQuery.ts";
 
 /** Today's date in the Trip's current time zone is close enough to the device's local date. */
@@ -85,7 +85,7 @@ export function TripFrame(props: TripFrameProps) {
     return (
       <PhoneShell
         title={phone.title}
-        status={<SyncPill state={{ kind: "synced", at: "now" }} />}
+        status={<SyncStatus tripId={tripId} />}
         pager={phone.pager}
         banner={props.banner}
         activeTab={phone.tab}
@@ -126,7 +126,7 @@ export function TripFrame(props: TripFrameProps) {
           />
         )
       }
-      status={<SyncPill state={{ kind: "synced", at: "now" }} />}
+      status={<SyncStatus tripId={tripId} />}
       subBar={props.subBar}
       banner={props.banner}
       list={props.list}

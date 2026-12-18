@@ -2,11 +2,13 @@ import { queryOptions, useMutation, useQuery, useQueryClient, type QueryClient }
 import type { InferResponseType } from "hono/client";
 import { recomputePlan, type EntryPatch } from "../features/day/plan.ts";
 import { api } from "../lib/api.ts";
+import { defineOfflineMutation, useOfflineMutation } from "./offline.ts";
 import { ok } from "./trip.ts";
 
 // Day Plans: the query per date and one small hook per change. Each change updates the cache
 // right away (times recomputed on the client) and settles with the server's answer, so the
-// screens never wait. Offline queueing will slot in here without touching the screens.
+// screens never wait. Marking done or skipped, reordering and moving a Visit also work offline
+// (decision 35): they are queued and sent later, see data/offline.ts.
 
 const tripApi = api.api.trips[":tripId"];
 const dayApi = tripApi.days[":date"];
@@ -69,24 +71,33 @@ const refreshDay = (client: QueryClient, tripId: string, date: string) =>
 const refreshIdeas = (client: QueryClient, tripId: string) =>
   client.invalidateQueries({ queryKey: ["trip", tripId, "ideas"] });
 
-async function patchEntry(tripId: string, id: string, patch: EntryPatch) {
-  return send(await tripApi.entries[":id"].$patch({ param: { tripId, id }, json: patch }));
-}
+type Init = { headers: Record<string, string> };
+
+const updateEntry = defineOfflineMutation("day.updateEntry", {
+  mutationFn: async (
+    { tripId, id, patch }: { tripId: string; id: string; date: string; patch: EntryPatch },
+    init: Init,
+  ) => send(await tripApi.entries[":id"].$patch({ param: { tripId, id }, json: patch }, init)),
+  describe: ({ date, patch }) =>
+    patch.status ? `Mark a Visit ${patch.status} on ${date}` : `Change a Visit on ${date}`,
+  onSettled: (client, { tripId, date, patch }) => {
+    void refreshDay(client, tripId, date);
+    if (patch.status) void refreshIdeas(client, tripId);
+  },
+});
 
 /** Changes an entry of a day: done, skipped or planned again, its Anchor, duration or Hop. */
 export function useUpdateEntry(tripId: string) {
   const client = useQueryClient();
-  return useMutation({
-    mutationFn: ({ id, patch }: { id: string; date: string; patch: EntryPatch }) =>
-      patchEntry(tripId, id, patch),
-    onMutate: ({ id, date, patch }) =>
-      optimistic(client, tripId, date, (plan) => recomputePlan(plan, { patch: { [id]: patch } })),
-    onError: (_error, _vars, rollback) => rollback?.(),
-    onSettled: (_data, _error, { date, patch }) => {
-      void refreshDay(client, tripId, date);
-      if (patch.status) void refreshIdeas(client, tripId);
+  return useOfflineMutation(
+    updateEntry,
+    { tripId },
+    {
+      onMutate: ({ id, date, patch }) =>
+        optimistic(client, tripId, date, (plan) => recomputePlan(plan, { patch: { [id]: patch } })),
+      onError: (_error, _vars, rollback) => rollback?.(),
     },
-  });
+  );
 }
 
 /** Marks a Visit done, skipped or planned again. */
@@ -96,39 +107,63 @@ export function useSetStatus(tripId: string) {
     update.mutate({ id, date, patch: { status } });
 }
 
-async function putOrder(tripId: string, date: string, ids: string[]) {
-  return send<DayPlan>(await dayApi.order.$put({ param: { tripId, date }, json: { ids } }));
+async function putOrder(tripId: string, date: string, ids: string[], init?: Init) {
+  return send<DayPlan>(await dayApi.order.$put({ param: { tripId, date }, json: { ids } }, init));
 }
+
+const reorderDay = defineOfflineMutation("day.reorder", {
+  mutationFn: ({ tripId, date, ids }: { tripId: string; date: string; ids: string[] }, init) =>
+    putOrder(tripId, date, ids, init),
+  describe: ({ date }) => `New order for ${date}`,
+  onSettled: (client, { tripId, date }) => refreshDay(client, tripId, date),
+});
 
 /** A new order for a day: every key of the day, derived blocks included. */
 export function useReorderDay(tripId: string) {
   const client = useQueryClient();
-  return useMutation({
-    mutationFn: ({ date, ids }: { date: string; ids: string[] }) => putOrder(tripId, date, ids),
-    onMutate: ({ date, ids }) =>
-      optimistic(client, tripId, date, (plan) => recomputePlan(plan, { keys: ids })),
-    onError: (_error, _vars, rollback) => rollback?.(),
-    onSuccess: (plan, { date }) => client.setQueryData(dayKey(tripId, date), plan),
-  });
+  return useOfflineMutation(
+    reorderDay,
+    { tripId },
+    {
+      onMutate: ({ date, ids }) =>
+        optimistic(client, tripId, date, (plan) => recomputePlan(plan, { keys: ids })),
+      onError: (_error, _vars, rollback) => rollback?.(),
+      onSuccess: (plan, { date }) => client.setQueryData(dayKey(tripId, date), plan),
+    },
+  );
 }
+
+type Move = { tripId: string; id: string; from: string; to: string; restore?: string[] };
+
+const moveVisit = defineOfflineMutation("day.moveVisit", {
+  mutationFn: async ({ tripId, id, to, restore }: Move, init) => {
+    await send(await tripApi.entries[":id"].move.$post({ param: { tripId, id }, json: { date: to } }, init));
+    // The order is a second request: its own key, derived from the move's, so a retry repeats neither.
+    if (restore)
+      await putOrder(tripId, to, restore, {
+        headers: { "Idempotency-Key": `${init.headers["Idempotency-Key"]}:order` },
+      });
+  },
+  describe: ({ from, to }) => `Move a Visit from ${from} to ${to}`,
+  onSettled: (client, { tripId, from, to }) => {
+    void refreshDay(client, tripId, from);
+    void refreshDay(client, tripId, to);
+    void refreshIdeas(client, tripId);
+  },
+});
 
 /** Moves a Visit to the end of another day. `restore` puts a day back in an earlier order (Undo). */
 export function useMoveVisit(tripId: string) {
   const client = useQueryClient();
-  return useMutation({
-    mutationFn: async ({ id, to, restore }: { id: string; from: string; to: string; restore?: string[] }) => {
-      await send(await tripApi.entries[":id"].move.$post({ param: { tripId, id }, json: { date: to } }));
-      if (restore) await putOrder(tripId, to, restore);
+  return useOfflineMutation(
+    moveVisit,
+    { tripId },
+    {
+      onMutate: ({ id, from }) =>
+        optimistic(client, tripId, from, (plan) => recomputePlan(plan, { remove: id })),
+      onError: (_error, _vars, rollback) => rollback?.(),
     },
-    onMutate: ({ id, from }) =>
-      optimistic(client, tripId, from, (plan) => recomputePlan(plan, { remove: id })),
-    onError: (_error, _vars, rollback) => rollback?.(),
-    onSettled: (_data, _error, { from, to }) => {
-      void refreshDay(client, tripId, from);
-      void refreshDay(client, tripId, to);
-      void refreshIdeas(client, tripId);
-    },
-  });
+  );
 }
 
 /** Takes a Visit off its day; the Idea stays on its board. */

@@ -1,0 +1,213 @@
+import {
+  useMutation,
+  useMutationState,
+  type MutateOptions,
+  type Mutation,
+  type QueryClient,
+  type UseMutationOptions,
+  type UseMutationResult,
+} from "@tanstack/react-query";
+import { isNetworkError, statusOf } from "./connectivity.ts";
+import { queryClient } from "./queryClient.ts";
+
+// Writes that work offline (decision 35: done/skipped, saving to the Inbox, reordering today).
+//
+// A write made offline waits in TanStack Query's mutation cache, which is persisted with the
+// query cache, and is sent once the server can be reached, in the order the user acted (one
+// scope for all of them). Each carries an Idempotency-Key made when the user acted, so a retry
+// of a write that did arrive is never applied twice.
+//
+// Pattern:
+//   1. Define the request once, at module level, with everything it needs in its variables:
+//        const reorder = defineOfflineMutation("day.reorder", {
+//          mutationFn: ({ tripId, date, ids }: Reorder, init) =>
+//            send(await dayApi.order.$put({ param: { tripId, date }, json: { ids } }, init)),
+//          describe: ({ date }) => `New order for ${date}`,
+//          onSettled: (client, { tripId, date }) => client.invalidateQueries({ queryKey: [...] }),
+//        });
+//      `init` carries the Idempotency-Key header: pass it as the Hono client's second argument.
+//      `onSettled` also runs for writes resumed after a reload, when no screen is listening.
+//   2. In the hook, `useMutation({ mutationFn, ...callbacks })` becomes
+//        useOfflineMutation(reorder, { tripId }, { ...callbacks })
+//      The second argument binds variables, so screens keep calling `mutate({ date, ids })`.
+//      Callbacks (optimistic onMutate, rollback onError) receive the full variables.
+//   3. The module must be imported before the cache is restored: see `data/offlineWrites.ts`.
+
+const SCOPE = "offline";
+
+type Init = { headers: { "Idempotency-Key": string } };
+
+/** What the mutation cache holds: the user's input and the key made when they acted. */
+export type Queued<V> = { input: V; idempotencyKey: string };
+
+export type OfflineMutation<V, D> = {
+  mutationKey: readonly [typeof SCOPE, string];
+  /** @internal Only for types. */
+  _types?: { variables: V; data: D };
+};
+
+const descriptions = new Map<string, (vars: never) => string>();
+
+/** Network failures retry until they get through (paused while offline); server errors three times. */
+function retryPolicy(failureCount: number, error: unknown) {
+  if (isNetworkError(error)) return true;
+  const status = statusOf(error);
+  if (status !== undefined && status < 500) return false;
+  return failureCount < 3;
+}
+
+/** Registers a write that can be queued offline. Call at module level. */
+export function defineOfflineMutation<V, D>(
+  name: string,
+  options: {
+    mutationFn: (vars: V, init: Init) => Promise<D>;
+    /** What the write was, for the list of writes the server refused: "Save … to the Inbox". */
+    describe: (vars: V) => string;
+    /** Refreshes what the write touched, once the server has answered (or refused). */
+    onSettled?: (client: QueryClient, vars: V) => unknown;
+  },
+): OfflineMutation<V, D> {
+  const mutationKey = [SCOPE, name] as const;
+  descriptions.set(name, options.describe as (vars: never) => string);
+  queryClient.setMutationDefaults(mutationKey, {
+    mutationFn: ({ input, idempotencyKey }: Queued<V>) =>
+      options.mutationFn(input, { headers: { "Idempotency-Key": idempotencyKey } }),
+    scope: { id: SCOPE },
+    retry: retryPolicy,
+    retryDelay: (failures) => Math.min(1000 * 2 ** (failures - 1), 30_000),
+    // Kept until sent or discarded, also when no screen shows it any more.
+    gcTime: Infinity,
+    onSettled: (_data, _error, queued: Queued<V>) => options.onSettled?.(queryClient, queued.input),
+  });
+  return { mutationKey };
+}
+
+type Callbacks<V, D, C> = Pick<
+  UseMutationOptions<D, Error, V, C>,
+  "onMutate" | "onError" | "onSuccess" | "onSettled"
+>;
+
+export type OfflineMutationResult<I, V, D, C> = Omit<
+  UseMutationResult<D, Error, Queued<V>, C>,
+  "mutate" | "mutateAsync" | "variables"
+> & {
+  mutate: (input: I, options?: MutateOptions<D, Error, V, C>) => void;
+  mutateAsync: (input: I, options?: MutateOptions<D, Error, V, C>) => Promise<D>;
+  variables: V | undefined;
+};
+
+/**
+ * `useMutation` for a write defined with `defineOfflineMutation`. `bound` fills in variables the
+ * hook knows (usually `{ tripId }`); callers pass the rest.
+ */
+export function useOfflineMutation<V extends object, D, C = unknown, B extends Partial<V> = Partial<V>>(
+  def: OfflineMutation<V, D>,
+  bound: B,
+  callbacks: Callbacks<V, D, C> = {},
+): OfflineMutationResult<Omit<V, keyof B>, V, D, C> {
+  const { onMutate, onError, onSuccess, onSettled } = callbacks;
+  const defaults = queryClient.getMutationDefaults(def.mutationKey);
+  const mutation = useMutation<D, Error, Queued<V>, C>({
+    mutationKey: def.mutationKey,
+    onMutate: onMutate && ((q, context) => onMutate(q.input, context)),
+    onError: onError && ((error, q, result, context) => onError(error, q.input, result, context)),
+    onSuccess: onSuccess && ((data, q, result, context) => onSuccess(data, q.input, result, context)),
+    onSettled: async (data, error, q, result, context) => {
+      await defaults.onSettled?.(data, error, q, result, context);
+      await onSettled?.(data, error, q.input, result, context);
+    },
+  });
+  const queue = (input: Omit<V, keyof B>): Queued<V> => ({
+    input: { ...bound, ...input } as unknown as V,
+    idempotencyKey: crypto.randomUUID(),
+  });
+  return {
+    ...mutation,
+    mutate: (input, options) => mutation.mutate(queue(input), unwrap(options)),
+    mutateAsync: (input, options) => mutation.mutateAsync(queue(input), unwrap(options)),
+    variables: mutation.variables?.input,
+  };
+}
+
+/** Per-call callbacks see the user's input, like the hook's. */
+function unwrap<V, D, C>(options?: MutateOptions<D, Error, V, C>): MutateOptions<D, Error, Queued<V>, C> {
+  if (!options) return {};
+  const { onError, onSuccess, onSettled } = options;
+  return {
+    onError: onError && ((error, q, result, context) => onError(error, q.input, result, context)),
+    onSuccess: onSuccess && ((data, q, result, context) => onSuccess(data, q.input, result, context)),
+    onSettled:
+      onSettled && ((data, error, q, result, context) => onSettled(data, error, q.input, result, context)),
+  };
+}
+
+/** One write the server refused, or that kept failing; it stays until retried or discarded. */
+export type FailedWrite = {
+  id: number;
+  description: string;
+  /** The HTTP status, or undefined when the server never answered. */
+  status: number | undefined;
+  /** Refused writes (4xx) would be refused again; only server errors are worth retrying. */
+  retryable: boolean;
+};
+
+export type QueuedWrites = { waiting: number; failed: FailedWrite[] };
+
+function describe(mutation: Mutation) {
+  const name = (mutation.options.mutationKey?.[1] as string | undefined) ?? "";
+  const input = (mutation.state.variables as Queued<never> | undefined)?.input;
+  return input === undefined ? name : (descriptions.get(name)?.(input) ?? name);
+}
+
+/** The queued writes: how many wait to be sent, and which failed for good. */
+export function useQueuedWrites(): QueuedWrites {
+  const states = useMutationState({
+    filters: { mutationKey: [SCOPE] },
+    select: (m) => ({
+      id: m.mutationId,
+      status: m.state.status,
+      error: m.state.error,
+      description: m.state.status === "error" ? describe(m) : "",
+    }),
+  });
+  const failed = states
+    .filter((s) => s.status === "error")
+    .map((s): FailedWrite => {
+      const status = statusOf(s.error);
+      return {
+        id: s.id,
+        description: s.description,
+        status,
+        retryable: status === undefined || status >= 500,
+      };
+    });
+  return { waiting: states.filter((s) => s.status === "pending").length, failed };
+}
+
+function findMutation(id: number) {
+  return queryClient
+    .getMutationCache()
+    .getAll()
+    .find((m) => m.mutationId === id);
+}
+
+/** Drops a failed write, and refreshes the Trip so changes shown ahead of the server go away. */
+export function discardWrite(id: number) {
+  const mutation = findMutation(id);
+  if (!mutation) return;
+  queryClient.getMutationCache().remove(mutation);
+  void queryClient.invalidateQueries({ queryKey: ["trip"] });
+}
+
+/** Sends a failed write again with the same Idempotency-Key, at the end of the queue. */
+export function retryWrite(id: number) {
+  const mutation = findMutation(id);
+  if (!mutation?.state.variables) return;
+  const variables = mutation.state.variables;
+  queryClient.getMutationCache().remove(mutation);
+  void queryClient
+    .getMutationCache()
+    .build(queryClient, { mutationKey: mutation.options.mutationKey })
+    .execute(variables)
+    .catch(() => {});
+}
