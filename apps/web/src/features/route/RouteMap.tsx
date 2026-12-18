@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import type { Overview } from "../../data/trip.ts";
+import { legFlies } from "../../map/lineStyle.ts";
 import { MapView } from "../../map/MapView.tsx";
 import type { LegLine, MapMarker } from "../../map/types.ts";
 import type { RouteSelection } from "./RouteTimeline.tsx";
@@ -39,7 +40,7 @@ export function routeMapData(overview: Overview) {
         id: leg.id,
         kind: "leg" as const,
         status: status === "booked" ? "booked" : status === "planned" ? "planned" : "idea",
-        flight: leg.selected?.segments.some((s) => s.mode === "flight") ?? false,
+        flight: legFlies(leg),
         path: [a, b],
       },
     ];

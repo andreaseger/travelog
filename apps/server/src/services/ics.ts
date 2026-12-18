@@ -1,5 +1,5 @@
 import { schema } from "@travelog/domain/db";
-import { addDays, onRoute } from "@travelog/domain/rules";
+import { addDays, onRoute, SEGMENT_MODE_LABEL } from "@travelog/domain/rules";
 import { eq } from "drizzle-orm";
 import { type Ctx, notFound } from "./core.ts";
 import { loadRoute } from "./trips.ts";
@@ -19,8 +19,6 @@ export function tripIdForIcsToken(ctx: Pick<Ctx, "db">, token: string) {
   if (!row) throw notFound("Calendar");
   return row.id;
 }
-
-const MODE_LABEL = { flight: "Flight", train: "Train", bus: "Bus", ferry: "Ferry", car: "Car" } as const;
 
 type Event = {
   uid: string;
@@ -53,7 +51,7 @@ export function tripCalendar(ctx: Pick<Ctx, "db">, tripId: string, baseUrl: stri
       events.push({
         uid: `segment-${s.id}@${host}`,
         stamp: s.updatedAt,
-        summary: `${MODE_LABEL[s.mode]}${service ? ` ${service}` : ""}: ${s.fromName} → ${s.toName}`,
+        summary: `${SEGMENT_MODE_LABEL[s.mode]}${service ? ` ${service}` : ""}: ${s.fromName} → ${s.toName}`,
         start: { date: s.departDate, time: s.departTime, tz: s.departTz },
         end: { date: s.arriveDate, time: s.arriveTime, tz: s.arriveTz },
         location: from,

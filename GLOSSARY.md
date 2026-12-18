@@ -27,7 +27,7 @@ Long-distance transport between two Stops, such as a flight, train, bus, ferry o
 _Avoid_: Transfer, transport, connection, segment
 
 **Leg Option**:
-One possible way to travel a Leg, such as the 09:00 KTX or the express bus. A Leg has one or more Leg Options, and one of them is selected.
+One possible way to travel a Leg, such as the 09:00 KTX or the express bus. A Leg has one or more Leg Options, and one of them is selected. It can be tagged with a mode (flight, train, bus, ferry, car) before it has any Segments.
 _Avoid_: Alternative, candidate, connection
 
 **Segment**:

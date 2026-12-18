@@ -182,6 +182,31 @@ test("an agent reads and writes a Trip through MCP, and every change is recorded
   ).toBe(true);
 });
 
+test("an agent tags a Leg Option with a mode before anything is booked", async () => {
+  const { t, ana, trip, leg } = await setup();
+  const client = await mcpClient(t, (await connectAgent(t, ana.cookie, WRITE)).access_token);
+  const option = await call(client, "create_leg_option", {
+    tripId: trip.id,
+    legId: leg.id,
+    mode: "bus",
+    idempotencyKey: "tag-1",
+  });
+  expect(option).toMatchObject({ title: "Bus", mode: "bus" });
+  await call(client, "update_leg_option", {
+    tripId: trip.id,
+    legOptionId: option.id,
+    mode: "train",
+    idempotencyKey: "tag-2",
+  });
+  const overview = await call(client, "get_trip_overview", { tripId: trip.id });
+  expect(overview.legs.find((l: any) => l.id === leg.id)).toMatchObject({
+    modes: ["train"],
+    selected: { mode: "train" },
+  });
+  const detail = await call(client, "get_leg", { tripId: trip.id, legId: leg.id });
+  expect(detail.options[0]).toMatchObject({ title: "Bus", mode: "train" });
+});
+
 test("a write tool with the same idempotencyKey runs once and returns the first result", async () => {
   const { t, ana, trip, seoulD } = await setup();
   const client = await mcpClient(t, (await connectAgent(t, ana.cookie, WRITE)).access_token);

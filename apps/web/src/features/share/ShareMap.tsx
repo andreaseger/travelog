@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import type { SharedDay, SharedTrip } from "../../data/share.ts";
 import { MapView, type LatLng, type LegLine, type MapMarker } from "../../map/index.ts";
+import { legFlies } from "../../map/lineStyle.ts";
 import { planMapData } from "../day/DayMap.tsx";
 import styles from "./Share.module.css";
 
@@ -37,7 +38,7 @@ export function sharedRouteMapData(trip: SharedTrip) {
         id: leg.id,
         kind: "leg" as const,
         status: status === "booked" ? "booked" : status === "planned" ? "planned" : "idea",
-        flight: leg.selected?.segments.some((s) => s.mode === "flight") ?? false,
+        flight: legFlies(leg),
         path: [a, b],
       },
     ];

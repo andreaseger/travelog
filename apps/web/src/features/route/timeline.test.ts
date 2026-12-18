@@ -4,7 +4,6 @@ import { formatDuration, formatMoney, parseMoney } from "./format.ts";
 import { legSummary, moreOptionsText, offRouteLegs, stopRowHeight, timelineRows } from "./timeline.ts";
 
 const seg = (over: Partial<Parameters<typeof legSummary>[0][number]> = {}) => ({
-  mode: "train",
   departDate: "2027-04-14",
   departTime: "10:00",
   departTz: "Asia/Seoul",
@@ -27,7 +26,6 @@ describe("legSummary", () => {
   test("an overnight flight across time zones: local times, +1 and the real duration", () => {
     const summary = legSummary([
       seg({
-        mode: "flight",
         departDate: "2027-04-01",
         departTime: "19:25",
         departTz: "Europe/Vienna",
@@ -43,16 +41,15 @@ describe("legSummary", () => {
 
   test("several Segments run from the first departure to the last arrival", () => {
     const summary = legSummary([
-      seg({ mode: "ferry", departTime: "10:30", arriveTime: "14:10" }),
+      seg({ departTime: "10:30", arriveTime: "14:10" }),
       seg({
-        mode: "train",
         departTime: "15:51",
         arriveTime: "18:20",
         departTz: "Asia/Tokyo",
         arriveTz: "Asia/Tokyo",
       }),
     ]);
-    expect(summary).toMatchObject({ modes: ["ferry", "train"], times: "10:30 → 18:20", minutes: 470 });
+    expect(summary).toMatchObject({ times: "10:30 → 18:20", minutes: 470 });
     expect(legSummary([])).toBeNull();
   });
 

@@ -1,0 +1,1 @@
+ALTER TABLE `leg_option` ADD `mode` text;

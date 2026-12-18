@@ -1,12 +1,15 @@
 import { schema } from "@travelog/domain/db";
 import {
   legChanges,
+  legOptionModes,
   moveDays,
   reorderStops,
   resizeStop,
+  SEGMENT_MODE_LABEL,
   sortStops,
   zonedToUtc,
 } from "@travelog/domain/rules";
+import type { SegmentMode } from "@travelog/domain/schema";
 import { and, asc, eq, inArray, or } from "drizzle-orm";
 import { type Ctx, DomainError, deleteRow, insertRow, must, patchRow, type Q } from "./core.ts";
 import type {
@@ -123,6 +126,13 @@ function withZones<T extends In<typeof SegmentPatch>>(s: T) {
     departTz: zoneOf(s.departTz, s.fromLat, s.fromLng, "The departure"),
     arriveTz: zoneOf(s.arriveTz, s.toLat, s.toLng, "The arrival"),
   };
+}
+
+/** A new Segment of a Leg Option: zones filled in, and the Leg Option's mode unless it has its own. */
+function newSegment<T extends In<typeof SegmentPatch>>(s: T, optionMode: SegmentMode | null | undefined) {
+  const mode = s.mode ?? optionMode;
+  if (!mode) throw invalid("A Segment needs a mode (its Leg Option has none to take)");
+  return { ...withZones(s), mode };
 }
 
 // Deletes that would cascade in the database first delete and record every child row, so the
@@ -664,18 +674,21 @@ function checkSegment(
 export function createLegOption(ctx: Ctx, tripId: string, legId: string, input: In<typeof LegOptionCreate>) {
   return ctx.db.transaction((tx) => {
     const leg = getLeg(tx, tripId, legId);
-    const { segments = [], select, ...values } = input;
+    const { segments: inputSegments = [], select, title, ...values } = input;
+    const segments = inputSegments.map((s) => newSegment(s, values.mode));
+    const modes = legOptionModes({ mode: values.mode ?? null, segments });
+    if (!title && modes.length === 0) throw invalid("A Leg Option needs a title or a mode");
     const count = tx.select().from(schema.legOption).where(eq(schema.legOption.legId, legId)).all().length;
     const option = insertRow(tx, ctx, tripId, "legOption", schema.legOption, {
       ...values,
+      title: title ?? [...new Set(modes)].map((m) => SEGMENT_MODE_LABEL[m]).join(" + "),
       legId,
       position: count,
     });
     segments.forEach((segment, position) => {
-      const zoned = withZones(segment);
-      checkSegment(tx, tripId, zoned);
+      checkSegment(tx, tripId, segment);
       insertRow(tx, ctx, tripId, "segment", schema.segment, {
-        ...zoned,
+        ...segment,
         legOptionId: option.id,
         position,
       });
@@ -715,8 +728,8 @@ export function deleteLegOption(ctx: Ctx, tripId: string, id: string) {
 
 export function createSegment(ctx: Ctx, tripId: string, optionId: string, input: In<typeof SegmentCreate>) {
   return ctx.db.transaction((tx) => {
-    getOption(tx, tripId, optionId);
-    const zoned = withZones(input);
+    const option = getOption(tx, tripId, optionId);
+    const zoned = newSegment(input, option.mode);
     checkSegment(tx, tripId, zoned);
     const count = tx
       .select()

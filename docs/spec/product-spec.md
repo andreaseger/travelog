@@ -66,7 +66,7 @@ Rules worth spelling out:
 
 **Timeline:**
 - Each Stop is a row whose height is proportional to its nights, showing the Destination name, dates, night count and the Stay chip with its Booking Status (dashed until booked).
-- Each Leg sits between rows: the selected Leg Option's Segments as icons plus times, and "+2 options" when alternatives exist.
+- Each Leg sits between rows: the selected Leg Option's modes as icons plus its Segments' times, and "+2 options" when alternatives exist. A Leg Option can be tagged with a mode (flight, train, bus, ferry, car) before anything is booked; the tag wins over its Segments' modes. With no Leg Option selected, the row shows its Leg Options' modes muted ("train or bus").
 - Every pair of neighbours has a Leg as soon as the Stop is added (Home → first Stop, each Stop → the next, last Stop → Home). It starts empty, with "Add a Leg Option" in its row. When Stops are inserted, reordered or deleted, the new pairs get an empty Leg and an empty Leg whose Stops are no longer neighbours goes (recorded in the history); a Leg that holds a Leg Option or notes stays.
 - Home is at both ends.
 - Drag a Stop's bottom edge to add or remove nights, or use the − and + buttons. When releasing, choose **shift later Stops** or **shorten the next Stop**. Booked Legs and Stays never move. Any that no longer fit become **Conflicts** (shown in red, each with a generated To-do).
@@ -75,7 +75,7 @@ Rules worth spelling out:
 - Stops stay within the Trip's dates: a Stop outside them, or a change of the Trip's dates that would leave Stops out, is refused. A Stop with a booked Stay or Leg can't be deleted until they are cancelled.
 - Problems are shown in the timeline itself: a night without a Stop or a bed, Stops that overlap, two Stops with no Leg between them, a Stay that doesn't cover its Stop's nights, a Segment arriving after the next one departs.
 
-**Leg detail panel:** the Leg Options side by side, with duration, price, Segments and Booking Status, and a "select" button. Add an option by hand, or let the agent fill them in (see §9).
+**Leg detail panel:** the Leg Options side by side, with mode, duration, price, Segments and Booking Status, and a "select" button. Add an option by hand (picking a mode is enough: its title defaults to the mode's name, and its new Segments take the mode), or let the agent fill them in (see §9).
 
 **Side panel:** To-dos due soon, the trip total, and the Trip notes.
 

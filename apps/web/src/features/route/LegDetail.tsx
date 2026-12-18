@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { legOptionModes } from "@travelog/domain/rules";
 import { useState } from "react";
 import { Button } from "../../components/Button.tsx";
 import { LabelTab, StatusChip, type BookingStatus } from "../../components/Chip.tsx";
@@ -11,6 +12,7 @@ import { legQuery, type LegOption, type RouteMutations, type Segment } from "../
 import type { Overview } from "../../data/trip.ts";
 import { bookingStatuses, OptionForm } from "./forms.tsx";
 import { formatDate, formatDuration, formatMoney } from "./format.ts";
+import { ModePicker } from "./ModePicker.tsx";
 import { stopName } from "./RouteTimeline.tsx";
 import { DetailHead } from "./StopDetail.tsx";
 import { legSummary, todoOwner } from "./timeline.ts";
@@ -86,6 +88,7 @@ export function LegDetail({
             legId,
             id: option.id,
             title: option.title,
+            mode: option.mode,
             bookingStatus: option.bookingStatus,
             price: option.price,
             currency: option.currency,
@@ -142,6 +145,13 @@ export function LegDetail({
       {shown && (
         <section className={styles.section} aria-label={`Segments of ${shown.title}`}>
           <LabelTab as="h3">Segments · {shown.title}</LabelTab>
+          {editable && (
+            <ModePicker
+              label={`Mode of ${shown.title}`}
+              value={shown.mode}
+              onChange={(mode) => mutations.updateOption.mutate({ id: shown.id, mode })}
+            />
+          )}
           {shown.segments.length === 0 && <p className={styles.muted}>No Segments yet.</p>}
           {shown.segments.map((s) => (
             <SegmentRow key={s.id} segment={s} />
@@ -234,6 +244,7 @@ function OptionCard({
   onDelete?: () => void;
 }) {
   const summary = legSummary(option.segments);
+  const modes = legOptionModes(option);
   return (
     <article
       className={styles.card}
@@ -279,13 +290,15 @@ function OptionCard({
       <span>
         <StatusChip status={(conflict ? "conflict" : option.bookingStatus) as BookingStatus} size="s" />
       </span>
+      {modes.length > 0 && (
+        <span className={styles.modes}>
+          {modes.map((mode, i) => (
+            <Icon key={`${mode}-${i}`} name={modeIcon(mode)} size={18} label={mode} />
+          ))}
+        </span>
+      )}
       {summary ? (
         <>
-          <span className={styles.modes}>
-            {summary.modes.map((mode, i) => (
-              <Icon key={`${mode}-${i}`} name={modeIcon(mode)} size={18} />
-            ))}
-          </span>
           <span className={styles.mono}>{summary.times}</span>
           <span className={`${styles.small} ${styles.muted}`}>
             {separated([

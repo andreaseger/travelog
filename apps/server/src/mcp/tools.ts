@@ -184,14 +184,14 @@ export const TOOLS: Tool[] = [
   write(
     "create_leg_option",
     "Create a Leg Option",
-    'Adds one way to travel a Leg (the Legs between neighbouring Stops already exist; their ids are in get_trip_overview), optionally with all its Segments in order and select: true to make it the chosen option. Use bookingStatus "booked" when entering a confirmed booking.',
+    `Adds one way to travel a Leg (the Legs between neighbouring Stops already exist; their ids are in get_trip_overview), optionally with all its Segments in order and select: true to make it the chosen option. Use bookingStatus "booked" when entering a confirmed booking. mode (flight, train, bus, ferry, car) says how you mean to travel even without Segments; the title then defaults to the mode's name, and Segments without a mode take it.`,
     { tripId, legId: id("Leg"), ...LegOptionCreate.shape },
     (ctx, { tripId: t, legId, ...input }) => (member(ctx, t), route.createLegOption(ctx, t, legId, input)),
   ),
   write(
     "update_leg_option",
     "Update a Leg Option",
-    "Changes a Leg Option's title, Booking Status, price or notes.",
+    "Changes a Leg Option's title, mode (null clears it), Booking Status, price or notes.",
     { tripId, legOptionId: id("Leg Option"), ...LegOptionPatch.shape },
     (ctx, { tripId: t, legOptionId, ...patch }) => (
       member(ctx, t),
@@ -208,7 +208,7 @@ export const TOOLS: Tool[] = [
   write(
     "create_segment",
     "Create a Segment",
-    "Adds a vehicle ride to a Leg Option. Times are local at each end with that end's IANA zone. position is 0-based (the end when left out).",
+    "Adds a vehicle ride to a Leg Option. Times are local at each end with that end's IANA zone. position is 0-based (the end when left out). mode defaults to the Leg Option's mode.",
     { tripId, legOptionId: id("Leg Option"), ...SegmentCreate.shape },
     (ctx, { tripId: t, legOptionId, ...input }) => (
       member(ctx, t),

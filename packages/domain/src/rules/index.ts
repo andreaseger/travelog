@@ -4,6 +4,7 @@ export * from "./daymoves.ts";
 export * from "./dayplan.ts";
 export * from "./days.ts";
 export * from "./hops.ts";
+export * from "./modes.ts";
 export * from "./reorder.ts";
 export * from "./resize.ts";
 export * from "./route.ts";

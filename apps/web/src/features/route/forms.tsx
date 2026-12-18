@@ -11,11 +11,12 @@ import type {
 } from "../../data/route.ts";
 import type { Overview } from "../../data/trip.ts";
 import { Markdown } from "../board/Markdown.tsx";
-import { addDays } from "@travelog/domain/rules";
+import { addDays, SEGMENT_MODE_LABEL } from "@travelog/domain/rules";
 import { type City, CityField } from "../CityField.tsx";
 import type { DateRange } from "../dateRange.ts";
 import { type CalendarBand, RangeCalendar } from "../RangeCalendar.tsx";
 import { formatDate, moneyInput, parseMoney } from "./format.ts";
+import { ModePicker } from "./ModePicker.tsx";
 import { destinationName } from "./RouteTimeline.tsx";
 import { newStopDates } from "./timeline.ts";
 import styles from "./Route.module.css";
@@ -27,13 +28,10 @@ export const bookingStatuses: { value: BookingStatusValue; label: string }[] = [
   { value: "cancelled", label: "Cancelled" },
 ];
 
-const segmentModes: { value: SegmentMode; label: string }[] = [
-  { value: "flight", label: "Flight" },
-  { value: "train", label: "Train" },
-  { value: "bus", label: "Bus" },
-  { value: "ferry", label: "Ferry" },
-  { value: "car", label: "Car" },
-];
+const segmentModes = Object.entries(SEGMENT_MODE_LABEL).map(([value, label]) => ({
+  value: value as SegmentMode,
+  label,
+}));
 
 const languages = [
   { value: "", label: "None" },
@@ -434,7 +432,11 @@ export function StayForm({
 
 type Place = { name: string; timeZone: string; date: string };
 
-/** A Leg Option entered by hand: title, Booking Status, price and its Segments in order. */
+/**
+ * A Leg Option entered by hand: its mode, title, Booking Status, price and its Segments in order.
+ * Picking a mode is enough ("ideally the train"): the title then defaults to the mode's name, and
+ * Segments are added only once there is something booked or looked up.
+ */
 export function OptionForm({
   from,
   to,
@@ -451,7 +453,8 @@ export function OptionForm({
   onSubmit: (values: OptionInput) => Promise<unknown>;
   onCancel: () => void;
 }) {
-  const [segmentKeys, setSegmentKeys] = useState([crypto.randomUUID()]);
+  const [mode, setMode] = useState<SegmentMode | null>(null);
+  const [segmentKeys, setSegmentKeys] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const zonesId = useId();
 
@@ -486,10 +489,13 @@ export function OptionForm({
     });
     if (segments.some((s) => s.arriveDate < s.departDate))
       return setError("A Segment can't arrive before it departs.");
+    const title = text(data, "title");
+    if (!title && !mode && segments.length === 0) return setError("Pick a mode or give it a title.");
     try {
       await onSubmit({
         id: crypto.randomUUID(),
-        title: text(data, "title"),
+        ...(title ? { title } : {}),
+        mode,
         bookingStatus: text(data, "bookingStatus") as BookingStatusValue,
         price,
         currency: price === null ? null : cur,
@@ -509,7 +515,13 @@ export function OptionForm({
       busy={busy}
       error={error}
     >
-      <TextField label="Title" name="title" required autoComplete="off" />
+      <ModePicker value={mode} onChange={setMode} />
+      <TextField
+        label="Title"
+        name="title"
+        autoComplete="off"
+        placeholder={mode ? SEGMENT_MODE_LABEL[mode] : "e.g. KTX 09:00"}
+      />
       <div className={styles.fieldRow3}>
         <Select label="Booking Status" name="bookingStatus" defaultValue="idea">
           {bookingStatuses.map((s) => (
@@ -526,7 +538,7 @@ export function OptionForm({
         <fieldset key={key} className={styles.fieldset}>
           <legend>Segment {index + 1}</legend>
           <div className={styles.fieldRow3}>
-            <Select label="Mode" name={`${key}.mode`} defaultValue="train">
+            <Select label="Mode" name={`${key}.mode`} defaultValue={mode ?? "train"}>
               {segmentModes.map((m) => (
                 <option key={m.value} value={m.value}>
                   {m.label}
