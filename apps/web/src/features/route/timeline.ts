@@ -147,7 +147,7 @@ export function offRouteLegs(overview: Overview): OverviewLeg[] {
   return overview.legs.filter((l) => !onRoute(l));
 }
 
-/** Sensible dates for a new Stop at `position`: right after the Stop before it, for 3 nights. */
+/** Sensible dates for a new Stop at `position`: right after the Stop before it, for 2 nights (or the gap to the next Stop). */
 export function newStopDates(
   overview: Overview,
   position: number,
@@ -156,6 +156,6 @@ export function newStopDates(
   const after = overview.stops[position];
   const arriveDate = before?.departDate ?? overview.trip.startDate;
   const room = after ? daysBetween(arriveDate, after.arriveDate) : 0;
-  const nights = room >= 1 ? room : 3;
+  const nights = room >= 1 ? room : 2;
   return { arriveDate, departDate: addDays(arriveDate, nights) };
 }

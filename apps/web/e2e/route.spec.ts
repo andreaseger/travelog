@@ -128,11 +128,11 @@ test("picking suggested cities fills in Home's time zone and the new Destination
   await expect(stop.getByRole("listbox")).toBeHidden();
   await expect(stop.getByLabel("Local name")).toHaveValue("부산");
   await expect(stop.getByLabel("Time zone")).toHaveValue("Asia/Seoul");
-  // The calendar suggests the Trip's first 3 nights.
-  await expect(stop.getByText("Sat 1 May → Tue 4 May · 3\u00a0nights")).toBeVisible();
+  // The calendar suggests the Trip's first 2 nights.
+  await expect(stop.getByText("Sat 1 May → Mon 3 May · 2\u00a0nights")).toBeVisible();
   await stop.getByRole("button", { name: "Add Stop" }).click();
 
-  await expect(page.getByRole("button", { name: "Stop 1: Busan, 3 nights" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Stop 1: Busan, 2 nights" })).toBeVisible();
   const tripId = new URL(page.url()).pathname.split("/")[2]!;
   const overview = await (await page.request.get(`/api/trips/${tripId}`)).json();
   expect(overview.trip.homeTimeZone).toBe("Asia/Seoul");
