@@ -55,6 +55,11 @@ export default function GoogleMap({ apiKey, ...props }: MapViewProps & { apiKey:
           disableDefaultUI
           clickableIcons={false}
           gestureHandling="greedy"
+          draggableCursor={props.onMapClick ? "crosshair" : undefined}
+          onClick={(event) => {
+            const at = event.detail.latLng;
+            if (at && props.onMapClick) props.onMapClick(at);
+          }}
         >
           <Lines lines={props.lines ?? []} selectedId={props.selectedId} mode={mode} />
           <HtmlMarkers {...props} />

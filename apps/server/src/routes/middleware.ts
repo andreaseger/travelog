@@ -1,10 +1,9 @@
-import { schema } from "@travelog/domain/db";
-import { eq } from "drizzle-orm";
 import type { Context } from "hono";
 import { createMiddleware } from "hono/factory";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import type { AppEnv } from "../app.ts";
 import { type Ctx, DomainError } from "../services/core.ts";
+import { findIdempotent, storeIdempotent } from "../services/idempotency.ts";
 import { requireMember } from "../services/trips.ts";
 
 /** The service context for a request. */
@@ -40,7 +39,7 @@ export const idempotency = createMiddleware<AppEnv>(async (c, next) => {
   const principal = `${c.var.principal.kind}:${c.var.principal.userId}`;
   const key = `${principal}:${header}`;
   const { db } = c.var;
-  const stored = db.select().from(schema.idempotencyKey).where(eq(schema.idempotencyKey.key, key)).get();
+  const stored = findIdempotent(db, key);
   if (stored) {
     c.header("idempotent-replayed", "true");
     if (stored.body === null) return c.body(null, stored.status as 204);
@@ -49,8 +48,5 @@ export const idempotency = createMiddleware<AppEnv>(async (c, next) => {
   await next();
   if (c.res.status >= 500) return;
   const text = await c.res.clone().text();
-  db.insert(schema.idempotencyKey)
-    .values({ key, principal, status: c.res.status, body: text ? JSON.parse(text) : null })
-    .onConflictDoNothing()
-    .run();
+  storeIdempotent(db, { key, principal, status: c.res.status, body: text ? JSON.parse(text) : null });
 });

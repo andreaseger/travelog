@@ -1,0 +1,105 @@
+import { describe, expect, test } from "bun:test";
+import { fakeFetch } from "../src/integrations/fakes.ts";
+import { parseMapsLink, resolveMapsLink } from "../src/integrations/maps-link.ts";
+
+const target = (url: string) => {
+  const parsed = parseMapsLink(url);
+  if (parsed?.kind !== "target") throw new Error(`not a target: ${url}`);
+  return parsed.target;
+};
+
+describe("parseMapsLink", () => {
+  test("a place page gives the place id, its own pin (not the viewport) and its name", () => {
+    expect(
+      target(
+        "https://www.google.com/maps/place/Tsukiji+Outer+Market/@35.6654,139.7680,17z/data=!3m1!4b1!4m6!3m5!1s0x60188be1c4e0f1a5:0x1d4f6d7f3f2b3d1c!8m2!3d35.6654861!4d139.7706668!16s%2Fm%2F0b6ld0!19sChIJ3Xm9yeKLGGARLJ0ZAOB9x9o?entry=ttu",
+      ),
+    ).toEqual({
+      ref: "google:ChIJ3Xm9yeKLGGARLJ0ZAOB9x9o",
+      location: { lat: 35.6654861, lng: 139.7706668 },
+      name: "Tsukiji Outer Market",
+    });
+  });
+
+  test("an older place page without an id keeps the name and pin for a search", () => {
+    expect(
+      target(
+        "https://www.google.co.jp/maps/place/%E6%B8%85%E6%B0%B4%E5%AF%BA/@34.9948561,135.7850463,17z/data=!4m6!3m5!1s0x600108d0d0f0e3b7:0x9b5dc4e7b2c5c6b0!8m2!3d34.9948561!4d135.7850463",
+      ),
+    ).toEqual({ location: { lat: 34.9948561, lng: 135.7850463 }, name: "清水寺" });
+  });
+
+  test("search links with query_place_id, and ?q=place_id:", () => {
+    expect(
+      target(
+        "https://www.google.com/maps/search/?api=1&query=Gyeongbokgung%20Palace&query_place_id=ChIJod7tSseifDUR9hXHLFNGMIs",
+      ),
+    ).toEqual({ ref: "google:ChIJod7tSseifDUR9hXHLFNGMIs", name: "Gyeongbokgung Palace" });
+    expect(target("https://maps.google.com/?q=place_id:ChIJod7tSseifDUR9hXHLFNGMIs")).toEqual({
+      ref: "google:ChIJod7tSseifDUR9hXHLFNGMIs",
+    });
+  });
+
+  test("plain coordinates: ?q=lat,lng, ll= and a bare map view", () => {
+    expect(target("https://maps.google.com/?q=35.6586,139.7454")).toEqual({
+      location: { lat: 35.6586, lng: 139.7454 },
+    });
+    expect(target("https://maps.google.com/maps?ll=37.5512,126.9882&z=15")).toEqual({
+      location: { lat: 37.5512, lng: 126.9882 },
+    });
+    expect(target("https://www.google.com/maps/@37.5796,126.977,15z")).toEqual({
+      location: { lat: 37.5796, lng: 126.977 },
+    });
+  });
+
+  test("a coordinate-only place name is not taken as a name", () => {
+    expect(
+      target(
+        "https://www.google.com/maps/place/35%C2%B039'31.0%22N+139%C2%B044'43.4%22E/@35.6586,139.7454,17z/data=!3m1!4b1!4m4!3m3!8m2!3d35.6586!4d139.7454",
+      ),
+    ).toEqual({ location: { lat: 35.6586, lng: 139.7454 } });
+  });
+
+  test("a search text is a name", () => {
+    expect(target("https://maps.google.com/?q=Tokyo+Tower")).toEqual({ name: "Tokyo Tower" });
+    expect(target("https://www.google.com/maps/search/ramen+near+Namba/@34.66,135.50,15z")).toEqual({
+      name: "ramen near Namba",
+      location: { lat: 34.66, lng: 135.5 },
+    });
+  });
+
+  test("short links need their redirect followed; the consent page is unwrapped", () => {
+    expect(parseMapsLink("https://maps.app.goo.gl/x7bQ2nKz9pWcA1Ff8")).toEqual({
+      kind: "short",
+      url: "https://maps.app.goo.gl/x7bQ2nKz9pWcA1Ff8",
+    });
+    expect(parseMapsLink("https://goo.gl/maps/Ab12Cd34")?.kind).toBe("short");
+    expect(
+      target(
+        "https://consent.google.com/ml?continue=https://www.google.com/maps/place/Namsan/@37.55,126.99,15z&gl=AT",
+      ),
+    ).toEqual({ name: "Namsan", location: { lat: 37.55, lng: 126.99 } });
+  });
+
+  test("links that point at no place are null", () => {
+    expect(parseMapsLink("https://www.google.com/maps/dir/Seoul/Busan")).toBeNull();
+    expect(parseMapsLink("https://www.example.com/maps/place/x/@1,2,3z")).toBeNull();
+    expect(parseMapsLink("https://www.google.com/search?q=ramen")).toBeNull();
+    expect(parseMapsLink("https://goo.gl/abc")).toBeNull();
+    expect(parseMapsLink("not a url")).toBeNull();
+  });
+});
+
+describe("resolveMapsLink", () => {
+  test("follows a short link's redirects with the given fetch", async () => {
+    const fetchFn = fakeFetch({
+      "https://maps.app.goo.gl/abc": "https://maps.app.goo.gl/def",
+      "https://maps.app.goo.gl/def": "https://www.google.com/maps/place/Namsan/@37.55,126.99,15z",
+    });
+    expect(await resolveMapsLink("https://maps.app.goo.gl/abc", fetchFn)).toEqual({
+      name: "Namsan",
+      location: { lat: 37.55, lng: 126.99 },
+    });
+    expect(await resolveMapsLink("https://maps.app.goo.gl/unknown", fetchFn)).toBeNull();
+  });
+});

@@ -1,0 +1,101 @@
+import { schema } from "@travelog/domain/db";
+import { guessCategory } from "../integrations/categories.ts";
+import { resolveMapsLink } from "../integrations/maps-link.ts";
+import {
+  type Integrations,
+  IntegrationError,
+  type LatLng,
+  type PlaceProvider,
+} from "../integrations/types.ts";
+import { type Ctx, DomainError, insertRow } from "./core.ts";
+import type { IdeaFromPlace, In } from "./inputs.ts";
+import { getDestination } from "./route.ts";
+
+// Ideas from places (ADR 0002): an Idea keeps the place ref ("google:ChIJ…") and coordinates
+// stamped with `coordsFetchedAt` (refreshed within 30 days). Google's address, opening hours,
+// ratings and links are never stored; clients fetch them live from GET /api/places/:ref.
+
+export const placesOff = () =>
+  new IntegrationError("Place search is not configured: set GOOGLE_SERVER_API_KEY", 503);
+
+export function requirePlaces(places: PlaceProvider | null): PlaceProvider {
+  if (!places) throw placesOff();
+  return places;
+}
+
+/** Checks that a ref belongs to the configured provider ("google:…"). */
+export function checkRef(places: PlaceProvider, ref: string) {
+  if (!ref.startsWith(`${places.id}:`) || ref.length <= places.id.length + 1) {
+    throw new DomainError("invalid", `Expected a place ref like "${places.id}:<id>"`);
+  }
+}
+
+/**
+ * Creates an Idea on a Destination's board from a place ref or a pasted map link. A link with
+ * only a pin (or no key configured) still makes an Idea at that spot.
+ */
+export async function createIdeaFromPlace(
+  ctx: Ctx,
+  integrations: Integrations,
+  tripId: string,
+  destinationId: string,
+  input: In<typeof IdeaFromPlace>,
+) {
+  const destination = getDestination(ctx.db, tripId, destinationId);
+  const { places } = integrations;
+  const { ref: givenRef, url, session, ...fields } = input;
+
+  let ref = givenRef;
+  let pin: LatLng | undefined;
+  let linkName: string | undefined;
+  if (url) {
+    const target = places ? await places.resolveLink(url) : await resolveMapsLink(url, integrations.fetch);
+    if (!target) throw new DomainError("invalid", "No place or location found in this link");
+    ref = target.ref;
+    pin = target.location;
+    linkName = target.name;
+  }
+  const links = url ? [url, ...(fields.links ?? []).filter((l) => l !== url)] : fields.links;
+
+  let values: Omit<typeof schema.idea.$inferInsert, "destinationId">;
+  if (ref && places) {
+    checkRef(places, ref);
+    const place = await places.basics(ref, { session });
+    const lang = destination.lang?.toLowerCase();
+    const local = lang && !lang.startsWith("en") ? (await places.basics(ref, { language: lang })).name : null;
+    const location = place.location ?? pin ?? null;
+    values = {
+      ...fields,
+      name: fields.name ?? (place.name || linkName || "Place"),
+      localName: fields.localName ?? (local && local !== place.name ? local : null),
+      category: fields.category ?? guessCategory(place.primaryType, place.types),
+      placeRef: place.ref,
+      lat: location?.lat ?? null,
+      lng: location?.lng ?? null,
+      coordsFetchedAt: location ? new Date().toISOString() : null,
+      links,
+    };
+  } else if (ref && !pin) {
+    throw placesOff();
+  } else if (pin) {
+    // A link without a place provider, or one that only marks a spot: an Idea at the pin. With a
+    // place id from the link, the coordinates refresh picks it up once a key is configured.
+    values = {
+      ...fields,
+      name: fields.name ?? linkName ?? "Pinned place",
+      placeRef: ref ?? null,
+      lat: pin.lat,
+      lng: pin.lng,
+      coordsFetchedAt: ref ? new Date().toISOString() : null,
+      links,
+    };
+  } else if (linkName) {
+    throw places ? new DomainError("invalid", `No place found for "${linkName}"`) : placesOff();
+  } else {
+    throw new DomainError("invalid", "No place or location found in this link");
+  }
+
+  return ctx.db.transaction((tx) =>
+    insertRow(tx, ctx, tripId, "idea", schema.idea, { ...values, destinationId }),
+  );
+}

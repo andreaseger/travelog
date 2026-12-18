@@ -35,6 +35,15 @@ describe("fitProjection", () => {
     expect(single).toEqual({ x: 260, y: 190 });
   });
 
+  test("unproject finds the coordinates under a point, so a click can drop a pin", () => {
+    const { project, unproject } = fitProjection(boundsOf([seoul, busan, tokyo])!, 800, 600, 40);
+    for (const place of [seoul, busan, tokyo, { lat: 36, lng: 133 }]) {
+      const back = unproject(project(place));
+      expect(back.lat).toBeCloseTo(place.lat, 9);
+      expect(back.lng).toBeCloseTo(place.lng, 9);
+    }
+  });
+
   test("a single point lands in the middle instead of dividing by zero", () => {
     const { project, scale } = fitProjection(boundsOf([tokyo])!, 400, 300);
     expect(Number.isFinite(scale)).toBe(true);

@@ -190,6 +190,8 @@ export function tripOverview(ctx: Ctx, tripId: string, role: MemberRole) {
           bookingStatus: st.bookingStatus,
           checkInDate: st.checkInDate,
           checkOutDate: st.checkOutDate,
+          lat: st.lat,
+          lng: st.lng,
         })),
     })),
     legs: route.legs.map((leg) => {
