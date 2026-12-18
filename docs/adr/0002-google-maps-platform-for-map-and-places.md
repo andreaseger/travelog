@@ -6,6 +6,7 @@ We use Google Maps Platform both for the map inside the app (Maps JavaScript API
 
 - **Google place data may only be shown on a Google map.** That is why the map is Google too; mixing in another map library would break the terms.
 - **Only the Google place ID may be stored permanently.** Coordinates may be kept for at most 30 days, so the app refreshes them. Google's names, addresses, opening hours and ratings are fetched live and not stored. Anything the user types (their own name for the place, notes, category, priority, duration) belongs to us and is stored normally.
+- **An Idea's name is the user's, even when Google suggested it** (amended 2026-12-18). Adding an Idea from a place fills in Google's name and local name as a starting point; the user can change both, and they are stored as the Idea's own names. Without that, the phone would have no names to show offline. Address, opening hours and ratings stay live-only.
 - **How we stay within the 30 days:** the server refreshes stored coordinates every two weeks or so. The phone's offline copy, including the Google names and opening hours it shows, is refreshed on every sync, and the phone isn't expected to be offline for more than a few days. That keeps cached Google data well under 30 days old, so the offline copy needs no special handling.
 
 ## Considered options
