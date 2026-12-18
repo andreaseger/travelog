@@ -130,7 +130,22 @@ export function loadRoute(q: Q, tripId: string) {
 
 export type Route = ReturnType<typeof loadRoute>;
 
-export function routeTodos(route: Route) {
+/** The route's To-dos, including Day Plan entries the route no longer fits. */
+export function routeTodos(q: Q, route: Route) {
+  const entries = q
+    .select({
+      id: schema.planEntry.id,
+      date: schema.planEntry.date,
+      note: schema.planEntry.note,
+      ideaName: schema.idea.name,
+      destinationId: schema.idea.destinationId,
+      baseDestinationId: schema.destination.baseDestinationId,
+    })
+    .from(schema.planEntry)
+    .leftJoin(schema.idea, eq(schema.idea.id, schema.planEntry.ideaId))
+    .leftJoin(schema.destination, eq(schema.destination.id, schema.idea.destinationId))
+    .where(eq(schema.planEntry.tripId, route.trip.id))
+    .all();
   return generateTodos({
     trip: route.trip,
     stops: route.stops,
@@ -139,6 +154,13 @@ export function routeTodos(route: Route) {
     legs: route.legs,
     options: route.options,
     segments: route.segments,
+    entries: entries.map((e) => ({
+      id: e.id,
+      date: e.date,
+      name: e.ideaName ?? `The note "${(e.note ?? "").slice(0, 40)}"`,
+      destinationId: e.destinationId,
+      baseDestinationId: e.baseDestinationId,
+    })),
   });
 }
 
@@ -253,7 +275,7 @@ export function tripOverview(ctx: Ctx, tripId: string, role: MemberRole) {
       isTravelDay,
       isHome,
     })),
-    todos: routeTodos(route),
+    todos: routeTodos(ctx.db, route),
     openManualTodos: Number(openTodos?.n ?? 0),
   };
 }

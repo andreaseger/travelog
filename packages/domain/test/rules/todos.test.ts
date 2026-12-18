@@ -215,6 +215,46 @@ describe("generateTodos: Legs off the route", () => {
   });
 });
 
+describe("generateTodos: Day Plan entries", () => {
+  const entry = (id: string, date: string, destinationId: string | null, baseDestinationId = null) => ({
+    id,
+    date,
+    name: id,
+    destinationId,
+    baseDestinationId,
+  });
+
+  test("an entry outside the Trip, or a Visit on a day the route isn't at its Destination, is a Conflict", () => {
+    const input = complete();
+    input.segments[2] = { ...input.segments[2]!, stopoverDestinationId: "d-fukuoka" };
+    const todos = generateTodos({
+      ...input,
+      entries: [
+        entry("Gyeongbokgung", "2027-04-03", "d-seoul"),
+        // A Day Trip from Osaka, and a Stopover on the ferry's arrival day.
+        { ...entry("Nara Park", "2027-04-09", "d-nara"), baseDestinationId: "d-osaka" },
+        entry("Hakata ramen", "2027-04-08", "d-fukuoka"),
+        entry("Jagalchi Market", "2027-04-09", "d-busan"),
+        entry("Packing note", "2027-04-12", null),
+      ],
+    });
+    expect(todos).toEqual([
+      {
+        key: "entry-date:Jagalchi Market",
+        kind: "conflict",
+        title: "Jagalchi Market is planned on 2027-04-09, but the route isn't in Busan that day",
+        link: { type: "entry", id: "Jagalchi Market" },
+      },
+      {
+        key: "entry-date:Packing note",
+        kind: "conflict",
+        title: "Packing note is planned on 2027-04-12, outside the Trip (2027-04-01 to 2027-04-10)",
+        link: { type: "entry", id: "Packing note" },
+      },
+    ]);
+  });
+});
+
 describe("resolveDueDate", () => {
   const trip = { startDate: "2027-04-01" };
   test("a fixed date stays fixed", () => {

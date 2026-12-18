@@ -205,7 +205,7 @@ export function getStopDetail(ctx: Ctx, tripId: string, id: string) {
     days: routeDays(route)
       .filter((d) => d.stopIds.includes(id))
       .map(({ date, dayNumber, isTravelDay }) => ({ date, dayNumber, isTravelDay })),
-    todos: routeTodos(route).filter((t) => related.has(t.link.id)),
+    todos: routeTodos(ctx.db, route).filter((t) => related.has(t.link.id)),
   };
 }
 

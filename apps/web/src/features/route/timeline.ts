@@ -75,13 +75,17 @@ export type StopSlot = { kind: "stop"; stop: OverviewStop; todos: OverviewTodo[]
 export type HomeSlot = { kind: "home"; end: "start" | "end"; date: string };
 export type TimelineRow = HomeSlot | LegSlot | StopSlot;
 
-/** Which Stop or Leg each generated To-do belongs to (a Stay's goes to its Stop, a Segment's to its Leg). */
+/**
+ * Which Stop or Leg each generated To-do belongs to (a Stay's goes to its Stop, a Segment's to its
+ * Leg). A Day Plan entry's belongs to no row of the route.
+ */
 export function todoOwner(
   overview: Overview,
   todo: OverviewTodo,
 ): { type: "stop" | "leg"; id: string } | null {
   const { type, id } = todo.link;
   if (type === "stop" || type === "leg") return { type, id };
+  if (type === "entry") return null;
   if (type === "stay") {
     const stop = overview.stops.find((s) => s.stays.some((st) => st.id === id));
     return stop ? { type: "stop", id: stop.id } : null;

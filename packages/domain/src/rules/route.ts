@@ -44,6 +44,20 @@ export type RouteSegment = {
   arriveDate: string;
   arriveTime: string;
   arriveTz: string;
+  /** A Destination visited after this Segment, before the next one. */
+  stopoverDestinationId?: string | null;
+};
+
+/**
+ * A Day Plan entry, for checking it still fits the route. A Visit's Destination comes from its Idea
+ * (with the Destination's base for a Day Trip); a note has none.
+ */
+export type RouteEntry = {
+  id: string;
+  date: string;
+  name: string;
+  destinationId: string | null;
+  baseDestinationId: string | null;
 };
 
 export function sortStops<T extends { position: number }>(stops: readonly T[]): T[] {

@@ -2,6 +2,7 @@ import { addDays, zonedToUtc } from "./dates.ts";
 import {
   nightsOf,
   onRoute,
+  type RouteEntry,
   type RouteLeg,
   type RouteLegOption,
   type RouteSegment,
@@ -17,13 +18,13 @@ export type GeneratedTodo = {
   key: string;
   kind: "gap" | "conflict";
   title: string;
-  link: { type: "stop" | "stay" | "leg" | "segment"; id: string };
+  link: { type: "stop" | "stay" | "leg" | "segment" | "entry"; id: string };
 };
 
 /**
  * The To-dos the route generates: gaps (no Stay, nights without a Stop or a bed, Stops that
  * overlap, no Leg, a Leg not chosen or not booked, a Leg whose Stops are no longer next to each
- * other) and Conflicts (Stays and booked Legs that no longer match the route).
+ * other) and Conflicts (Stays, booked Legs and Day Plan entries that no longer match the route).
  * They disappear as soon as the gap is fixed, because they are computed, never stored.
  */
 export function generateTodos(input: {
@@ -34,6 +35,8 @@ export function generateTodos(input: {
   legs: readonly RouteLeg[];
   options: readonly RouteLegOption[];
   segments: readonly RouteSegment[];
+  /** Day Plan entries; left out, they aren't checked. */
+  entries?: readonly RouteEntry[];
 }): GeneratedTodo[] {
   const { trip } = input;
   const stops = sortStops(input.stops);
@@ -205,6 +208,33 @@ export function generateTodos(input: {
     }
   }
 
+  // Entries are never deleted when the route changes; one left on a day outside the Trip, or a
+  // Visit on a day the route no longer passes its Destination, is a Conflict to move by hand.
+  for (const entry of input.entries ?? []) {
+    const { date } = entry;
+    let problem: string | null = null;
+    if (date < trip.startDate || date > trip.endDate) {
+      problem = `outside the Trip (${trip.startDate} to ${trip.endDate})`;
+    } else if (entry.destinationId) {
+      const places = [entry.destinationId, entry.baseDestinationId];
+      const there =
+        stops.some((s) => places.includes(s.destinationId) && s.arriveDate <= date && date <= s.departDate) ||
+        travelled.some(
+          (s) =>
+            s.stopoverDestinationId === entry.destinationId &&
+            (s.departDate === date || s.arriveDate === date),
+        );
+      if (!there) problem = `but the route isn't in ${destinationName(entry.destinationId)} that day`;
+    }
+    if (problem) {
+      todos.push({
+        key: `entry-date:${entry.id}`,
+        kind: "conflict",
+        title: `${entry.name} is planned on ${date}, ${problem}`,
+        link: { type: "entry", id: entry.id },
+      });
+    }
+  }
   return todos;
 }
 

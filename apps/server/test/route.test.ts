@@ -222,6 +222,21 @@ describe("route", () => {
     expect((await day(f, "2027-04-05")).notes).toBe("Seoul: palace day");
   });
 
+  test("shortening a Stop never deletes a Visit: one left outside its Stop is a Conflict", async () => {
+    const f = await routeFixture();
+    const visit = await schedule(f, f.seoulD.id, "Gyeongbokgung", "2027-04-04");
+    await f.call(OWNER, "POST", `${f.base}/stops/${f.seoul.id}/resize`, { nights: 2, mode: "shift" });
+    // Seoul is now Apr 1–3 and Busan Apr 3–5: the Visit is still there, on a Busan day.
+    expect((await day(f, "2027-04-04")).visits).toEqual(["Gyeongbokgung"]);
+    const todos = (await f.call(OWNER, "GET", f.base)).body.todos;
+    expect(todos.find((t: any) => t.key === `entry-date:${visit.id}`)).toEqual({
+      key: `entry-date:${visit.id}`,
+      kind: "conflict",
+      title: "Gyeongbokgung is planned on 2027-04-04, but the route isn't in Seoul that day",
+      link: { type: "entry", id: visit.id },
+    });
+  });
+
   test("Stops stay within the Trip's dates", async () => {
     const f = await routeFixture();
     const outside = await f.call(OWNER, "POST", `${f.base}/stops`, {
