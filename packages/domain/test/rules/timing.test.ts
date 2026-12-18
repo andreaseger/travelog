@@ -41,6 +41,22 @@ describe("computeTimes", () => {
     ]);
   });
 
+  test("an Anchor and an end time after midnight belong to the next day", () => {
+    const { items, warnings } = computeTimes({
+      start: "18:00",
+      end: "01:00",
+      items: [
+        { key: "dinner", hopMinutes: 0, durationMinutes: 180, anchor: "21:00" },
+        { key: "bar", hopMinutes: 20, durationMinutes: 60, anchor: "00:30" },
+      ],
+    });
+    expect(items.map((i) => `${i.key} ${i.arrive}-${i.leave}`)).toEqual([
+      "dinner 21:00-00:00+1",
+      "bar 00:30+1-01:30+1",
+    ]);
+    expect(warnings).toEqual([{ kind: "pastDayEnd", minutes: 30 }]);
+  });
+
   test("warns when the day runs past its end time, and shows times past midnight as +1", () => {
     const { items, warnings } = computeTimes({
       start: "20:00",

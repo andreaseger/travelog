@@ -26,6 +26,13 @@ export type TimingWarning =
   | { kind: "pastDeadline"; key: string; minutes: number }
   | { kind: "pastDayEnd"; minutes: number };
 
+/** A clock time read near `clock`: more than 12 hours earlier means the next day ("00:30" after 23:00). */
+function minutesNear(time: string, clock: number): number {
+  let minutes = timeToMinutes(time);
+  while (minutes < clock - 720) minutes += 1440;
+  return minutes;
+}
+
 /**
  * Estimated arrival and leave times along a Day Plan. Anchors are fixed: they push everything after
  * them. Arriving after one is a warning; the Anchor still shows its own time, but the day goes on
@@ -36,18 +43,19 @@ export function computeTimes(input: { start: string; end?: string | null; items:
   warnings: TimingWarning[];
 } {
   const warnings: TimingWarning[] = [];
-  let clock = timeToMinutes(input.start);
+  const start = timeToMinutes(input.start);
+  let clock = start;
   const items = input.items.map((item, i) => {
     let arrive = i === 0 ? clock : clock + item.hopMinutes;
     let ready = arrive;
     if (item.anchor) {
-      const anchor = timeToMinutes(item.anchor);
+      const anchor = minutesNear(item.anchor, arrive);
       if (arrive > anchor) warnings.push({ kind: "lateForAnchor", key: item.key, minutes: arrive - anchor });
       ready = Math.max(arrive, anchor);
       arrive = anchor;
     }
     if (item.deadline) {
-      const deadline = timeToMinutes(item.deadline);
+      const deadline = minutesNear(item.deadline, arrive);
       if (arrive > deadline)
         warnings.push({ kind: "pastDeadline", key: item.key, minutes: arrive - deadline });
     }
@@ -63,7 +71,8 @@ export function computeTimes(input: { start: string; end?: string | null; items:
   });
   const last = items.at(-1);
   if (input.end && last) {
-    const end = timeToMinutes(input.end);
+    // An end before the start ("01:00" for a 09:00 start) is past midnight.
+    const end = timeToMinutes(input.end) + (timeToMinutes(input.end) < start ? 1440 : 0);
     if (last.leaveMinutes > end) warnings.push({ kind: "pastDayEnd", minutes: last.leaveMinutes - end });
   }
   return { items, warnings };
