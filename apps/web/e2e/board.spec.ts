@@ -64,6 +64,30 @@ test("desktop: add an Idea by hand with a pin, and see it in the list and on the
   ).toBeVisible();
 });
 
+test("desktop: paste a Google Maps link and the Idea appears at its pin", async ({ page }, info) => {
+  desktopOnly(info.project.name);
+  const { tripId } = await signInWithDemoTrip(page);
+  await openTokyoBoard(page, tripId);
+
+  await page.getByRole("button", { name: "Add an Idea", exact: true }).click();
+  const form = page.getByRole("form", { name: "New Idea" });
+  // The e2e server has no Google key: search is off, a pasted link still works.
+  await form
+    .getByLabel("Paste a Google Maps link")
+    .fill("https://www.google.com/maps/place/Kiyomizu-dera/@34.9948561,135.7850463,17z");
+  await form.getByLabel("Priority").selectOption({ label: "Must do" });
+  await form.getByRole("button", { name: "Add from this link" }).click();
+
+  await expect(page.getByRole("status").filter({ hasText: "Kiyomizu-dera added to Tokyo" })).toBeVisible();
+  await expect(
+    page.getByRole("list", { name: "Ideas" }).getByRole("button", { name: /^Kiyomizu-dera/ }),
+  ).toBeVisible();
+  const detail = page.getByRole("region", { name: "Details" });
+  await expect(detail.getByRole("heading", { name: "Kiyomizu-dera" })).toBeVisible();
+  await expect(detail).toContainText("34.9949, 135.7850");
+  await expect(detail).toContainText("Must do");
+});
+
 test("phone: an Inbox item becomes an Idea on its Destination's board", async ({ page }, info) => {
   phoneOnly(info.project.name);
   const { tripId } = await signInWithDemoTrip(page);

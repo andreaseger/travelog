@@ -150,6 +150,26 @@ a.button {
   background: var(--ground);
 }
 
+.badge {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: var(--radius-s);
+  background: var(--ink);
+  color: var(--ground);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 18px;
+  font-weight: 700;
+}
+.iconButton:active .badge,
+.iconButton[aria-pressed="true"] .badge {
+  outline: var(--outline) solid var(--ground);
+}
+
 .tip {
   position: absolute;
   top: calc(100% + var(--space-2));

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import {
   Button,
   Icon,
@@ -9,30 +9,127 @@ import {
   type Priority,
 } from "../../components/index.ts";
 import type { Idea, IdeaInput } from "../../data/board.ts";
-import { useMapsKey, type LatLng } from "../../map/index.ts";
+import {
+  pickPlace,
+  useAutocomplete,
+  usePlacesEnabled,
+  type IdeaFromPlaceInput,
+  type PickedPlace,
+  type PlaceSuggestion,
+} from "../../data/places.ts";
+import type { LatLng } from "../../map/index.ts";
 import { categoryLabels, priorityLabels } from "./logic.ts";
 import styles from "./Board.module.css";
 
+/** The Destination the Idea is for: search is biased to its spot, the local name is in its language. */
+export type PlaceContext = { near: LatLng | null; lang: string | null };
+
 /**
- * Reserved for adding an Idea from Google: search Google Places or paste a Google Maps link. The
- * server endpoints for it come later, so it is shown disabled with the reason.
+ * Adding an Idea from Google: search Google Places (when the server has a key) or paste a Google
+ * Maps link (always). A picked place fills the form below so it can be adjusted before adding.
  */
-function PlacesSlot() {
-  const key = useMapsKey();
-  const reason = key.isPending
-    ? "Checking for a Google Maps key…"
-    : key.data
-      ? "Coming soon: Google Places search isn't connected yet."
-      : "Needs a Google Maps key on the server. Add the Idea by hand or drop a pin.";
+function PlaceSearch({
+  context,
+  picked,
+  busy,
+  onPick,
+  onClear,
+  onLink,
+}: {
+  context: PlaceContext;
+  picked: boolean;
+  busy?: boolean;
+  onPick: (place: PickedPlace) => void;
+  onClear: () => void;
+  onLink: (url: string) => void;
+}) {
+  const places = usePlacesEnabled();
+  const [text, setText] = useState("");
+  const [typed, setTyped] = useState("");
+  // One Autocomplete session per search: from the first keystroke to the pick.
+  const [session, setSession] = useState(() => crypto.randomUUID());
+  const [picking, setPicking] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const link = isWebLink(text.trim()) ? text.trim() : null;
+
+  useEffect(() => {
+    const timer = setTimeout(() => setTyped(text.trim()), 250);
+    return () => clearTimeout(timer);
+  }, [text]);
+  const suggestions = useAutocomplete(typed, session, context.near, places.enabled && !link && !picked);
+
+  const pick = async (suggestion: PlaceSuggestion) => {
+    setPicking(suggestion.ref);
+    setError(null);
+    try {
+      onPick(await pickPlace(suggestion.ref, session, context.lang));
+      setText(suggestion.mainText);
+      setSession(crypto.randomUUID());
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "The place didn't load. Try again.");
+    } finally {
+      setPicking(null);
+    }
+  };
+
+  const hint = places.pending
+    ? "Checking for place search…"
+    : places.enabled
+      ? "Pick a place to fill in the form, or paste a link."
+      : "Place search needs a Google server key (GOOGLE_SERVER_API_KEY). Pasting a Google Maps link works without one.";
+  const list = suggestions.data ?? [];
   return (
     <div className={styles.slot} data-slot="google-places">
       <TextField
-        label="Search Google Places or paste a Google Maps link"
-        icon="search"
-        disabled
-        placeholder="Sensō-ji, or https://maps.app.goo.gl/…"
-        hint={reason}
+        label={
+          places.enabled ? "Search Google Places or paste a Google Maps link" : "Paste a Google Maps link"
+        }
+        icon={places.enabled ? "search" : "link"}
+        autoComplete="off"
+        enterKeyHint="search"
+        placeholder={places.enabled ? "Sensō-ji, or https://maps.app.goo.gl/…" : "https://maps.app.goo.gl/…"}
+        value={text}
+        onChange={(e) => {
+          setText(e.target.value);
+          if (picked) onClear();
+        }}
+        hint={picked ? "Filled in from Google: change anything before adding." : hint}
+        error={error ?? (suggestions.isError ? suggestions.error.message : undefined)}
       />
+      {link && (
+        <Button icon="add_location_alt" busy={busy} onClick={() => onLink(link)}>
+          Add from this link
+        </Button>
+      )}
+      {!link && !picked && list.length > 0 && (
+        <ul className={styles.suggestions} aria-label="Places found">
+          {list.map((s) => (
+            <li key={s.ref}>
+              <button
+                type="button"
+                className={styles.suggestion}
+                aria-busy={picking === s.ref || undefined}
+                disabled={!!picking}
+                onClick={() => void pick(s)}
+              >
+                <Icon name={picking === s.ref ? "progress_activity" : "location_on"} size={20} />
+                <span>
+                  <strong>{s.mainText}</strong>
+                  {s.secondaryText && <span className={styles.muted}> {s.secondaryText}</span>}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {!link &&
+        !picked &&
+        places.enabled &&
+        typed.length >= 2 &&
+        suggestions.isSuccess &&
+        list.length === 0 && (
+          <p className={`${styles.small} ${styles.muted}`}>No places found for “{typed}”.</p>
+        )}
     </div>
   );
 }
@@ -65,6 +162,12 @@ export type IdeaFormProps = {
   /** Shown above the actions when saving failed. */
   error?: string;
   onSave: (input: IdeaInput) => void;
+  /** New Ideas: where place search looks and which language the local name is in. */
+  placeContext?: PlaceContext;
+  /** Saves a new Idea from a picked place or a pasted link. */
+  onSaveFromPlace?: (input: IdeaFromPlaceInput) => void;
+  /** A picked place moves the pin to it. */
+  onPin?: (at: LatLng | null) => void;
   onCancel: () => void;
 };
 
@@ -78,6 +181,9 @@ export function IdeaForm({
   busy,
   error,
   onSave,
+  placeContext,
+  onSaveFromPlace,
+  onPin,
   onCancel,
 }: IdeaFormProps) {
   const [name, setName] = useState(idea?.name ?? "");
@@ -88,6 +194,8 @@ export function IdeaForm({
   const [notes, setNotes] = useState(idea?.notes ?? "");
   const [links, setLinks] = useState((idea?.links ?? []).join("\n"));
   const [tried, setTried] = useState(false);
+  const [categoryTouched, setCategoryTouched] = useState(false);
+  const [placeRef, setPlaceRef] = useState<string | null>(null);
 
   const minutes = Number(duration);
   const linkList = fromLines(links);
@@ -104,6 +212,17 @@ export function IdeaForm({
     event.preventDefault();
     setTried(true);
     if (errors.name || errors.duration || errors.links) return;
+    if (placeRef && onSaveFromPlace)
+      return onSaveFromPlace({
+        ref: placeRef,
+        name: name.trim(),
+        localName: localName.trim() || null,
+        category,
+        priority,
+        durationMin: minutes,
+        notes,
+        links: linkList,
+      });
     onSave({
       name: name.trim(),
       localName: localName.trim() || null,
@@ -124,7 +243,36 @@ export function IdeaForm({
       noValidate
       aria-label={idea ? `Edit ${idea.name}` : "New Idea"}
     >
-      {!idea && <PlacesSlot />}
+      {!idea && placeContext && onSaveFromPlace && (
+        <PlaceSearch
+          context={placeContext}
+          picked={!!placeRef}
+          busy={busy}
+          onPick={(place) => {
+            setPlaceRef(place.ref);
+            setName(place.name);
+            setLocalName(place.localName ?? "");
+            setCategory(place.category);
+            onPin?.(place.location);
+          }}
+          onClear={() => setPlaceRef(null)}
+          onLink={(url) => {
+            setTried(true);
+            if (errors.duration || errors.links) return;
+            // The server names the Idea from the link unless one was typed.
+            onSaveFromPlace({
+              url,
+              name: name.trim() || undefined,
+              localName: localName.trim() || undefined,
+              category: categoryTouched ? category : undefined,
+              priority,
+              durationMin: minutes,
+              notes,
+              links: linkList,
+            });
+          }}
+        />
+      )}
       <TextField
         label="Name"
         value={name}
@@ -142,7 +290,10 @@ export function IdeaForm({
         <Select
           label="Category"
           value={category}
-          onChange={(e) => setCategory(e.target.value as IdeaCategory)}
+          onChange={(e) => {
+            setCategory(e.target.value as IdeaCategory);
+            setCategoryTouched(true);
+          }}
         >
           {Object.entries(categoryLabels).map(([value, label]) => (
             <option key={value} value={value}>

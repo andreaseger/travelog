@@ -14,12 +14,15 @@ import { Route as KitRouteImport } from './routes/kit'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as OauthConsentRouteImport } from './routes/oauth/consent'
 import { Route as TripsTripIdRouteImport } from './routes/trips/$tripId'
+import { Route as ShareTokenIndexRouteImport } from './routes/share/$token.index'
 import { Route as TripsTripIdIndexRouteImport } from './routes/trips/$tripId/index'
 import { Route as TripsTripIdInboxRouteImport } from './routes/trips/$tripId/inbox'
 import { Route as TripsTripIdMapRouteImport } from './routes/trips/$tripId/map'
 import { Route as TripsTripIdMoreRouteImport } from './routes/trips/$tripId/more'
 import { Route as TripsTripIdChar91routeChar93RouteImport } from './routes/trips/$tripId/[route]'
+import { Route as TripsTripIdSettingsRouteImport } from './routes/trips/$tripId/settings'
 import { Route as TripsTripIdTodayRouteImport } from './routes/trips/$tripId/today'
+import { Route as ShareTokenDaysDateRouteImport } from './routes/share/$token.days.$date'
 import { Route as TripsTripIdBoardIndexRouteImport } from './routes/trips/$tripId/board.index'
 import { Route as TripsTripIdBoardDestinationIdRouteImport } from './routes/trips/$tripId/board.$destinationId'
 import { Route as TripsTripIdDaysIndexRouteImport } from './routes/trips/$tripId/days.index'
@@ -50,6 +53,11 @@ const TripsTripIdRoute = TripsTripIdRouteImport.update({
   path: '/trips/$tripId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ShareTokenIndexRoute = ShareTokenIndexRouteImport.update({
+  id: '/share/$token/',
+  path: '/share/$token/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TripsTripIdIndexRoute = TripsTripIdIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -76,10 +84,20 @@ const TripsTripIdChar91routeChar93Route =
     path: '/route',
     getParentRoute: () => TripsTripIdRoute,
   } as any)
+const TripsTripIdSettingsRoute = TripsTripIdSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => TripsTripIdRoute,
+} as any)
 const TripsTripIdTodayRoute = TripsTripIdTodayRouteImport.update({
   id: '/today',
   path: '/today',
   getParentRoute: () => TripsTripIdRoute,
+} as any)
+const ShareTokenDaysDateRoute = ShareTokenDaysDateRouteImport.update({
+  id: '/share/$token/days/$date',
+  path: '/share/$token/days/$date',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const TripsTripIdBoardIndexRoute = TripsTripIdBoardIndexRouteImport.update({
   id: '/board/',
@@ -113,8 +131,11 @@ export interface FileRoutesByFullPath {
   '/trips/$tripId/map': typeof TripsTripIdMapRoute
   '/trips/$tripId/more': typeof TripsTripIdMoreRoute
   '/trips/$tripId/route': typeof TripsTripIdChar91routeChar93Route
+  '/trips/$tripId/settings': typeof TripsTripIdSettingsRoute
   '/trips/$tripId/today': typeof TripsTripIdTodayRoute
+  '/share/$token/': typeof ShareTokenIndexRoute
   '/trips/$tripId/': typeof TripsTripIdIndexRoute
+  '/share/$token/days/$date': typeof ShareTokenDaysDateRoute
   '/trips/$tripId/board/$destinationId': typeof TripsTripIdBoardDestinationIdRoute
   '/trips/$tripId/days/$date': typeof TripsTripIdDaysDateRoute
   '/trips/$tripId/board/': typeof TripsTripIdBoardIndexRoute
@@ -129,8 +150,11 @@ export interface FileRoutesByTo {
   '/trips/$tripId/map': typeof TripsTripIdMapRoute
   '/trips/$tripId/more': typeof TripsTripIdMoreRoute
   '/trips/$tripId/route': typeof TripsTripIdChar91routeChar93Route
+  '/trips/$tripId/settings': typeof TripsTripIdSettingsRoute
   '/trips/$tripId/today': typeof TripsTripIdTodayRoute
+  '/share/$token': typeof ShareTokenIndexRoute
   '/trips/$tripId': typeof TripsTripIdIndexRoute
+  '/share/$token/days/$date': typeof ShareTokenDaysDateRoute
   '/trips/$tripId/board/$destinationId': typeof TripsTripIdBoardDestinationIdRoute
   '/trips/$tripId/days/$date': typeof TripsTripIdDaysDateRoute
   '/trips/$tripId/board': typeof TripsTripIdBoardIndexRoute
@@ -147,8 +171,11 @@ export interface FileRoutesById {
   '/trips/$tripId/map': typeof TripsTripIdMapRoute
   '/trips/$tripId/more': typeof TripsTripIdMoreRoute
   '/trips/$tripId/route': typeof TripsTripIdChar91routeChar93Route
+  '/trips/$tripId/settings': typeof TripsTripIdSettingsRoute
   '/trips/$tripId/today': typeof TripsTripIdTodayRoute
+  '/share/$token/': typeof ShareTokenIndexRoute
   '/trips/$tripId/': typeof TripsTripIdIndexRoute
+  '/share/$token/days/$date': typeof ShareTokenDaysDateRoute
   '/trips/$tripId/board/$destinationId': typeof TripsTripIdBoardDestinationIdRoute
   '/trips/$tripId/days/$date': typeof TripsTripIdDaysDateRoute
   '/trips/$tripId/board/': typeof TripsTripIdBoardIndexRoute
@@ -166,8 +193,11 @@ export interface FileRouteTypes {
     | '/trips/$tripId/map'
     | '/trips/$tripId/more'
     | '/trips/$tripId/route'
+    | '/trips/$tripId/settings'
     | '/trips/$tripId/today'
+    | '/share/$token/'
     | '/trips/$tripId/'
+    | '/share/$token/days/$date'
     | '/trips/$tripId/board/$destinationId'
     | '/trips/$tripId/days/$date'
     | '/trips/$tripId/board/'
@@ -182,8 +212,11 @@ export interface FileRouteTypes {
     | '/trips/$tripId/map'
     | '/trips/$tripId/more'
     | '/trips/$tripId/route'
+    | '/trips/$tripId/settings'
     | '/trips/$tripId/today'
+    | '/share/$token'
     | '/trips/$tripId'
+    | '/share/$token/days/$date'
     | '/trips/$tripId/board/$destinationId'
     | '/trips/$tripId/days/$date'
     | '/trips/$tripId/board'
@@ -199,8 +232,11 @@ export interface FileRouteTypes {
     | '/trips/$tripId/map'
     | '/trips/$tripId/more'
     | '/trips/$tripId/route'
+    | '/trips/$tripId/settings'
     | '/trips/$tripId/today'
+    | '/share/$token/'
     | '/trips/$tripId/'
+    | '/share/$token/days/$date'
     | '/trips/$tripId/board/$destinationId'
     | '/trips/$tripId/days/$date'
     | '/trips/$tripId/board/'
@@ -213,6 +249,8 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   OauthConsentRoute: typeof OauthConsentRoute
   TripsTripIdRoute: typeof TripsTripIdRouteWithChildren
+  ShareTokenIndexRoute: typeof ShareTokenIndexRoute
+  ShareTokenDaysDateRoute: typeof ShareTokenDaysDateRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -252,6 +290,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TripsTripIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/share/$token/': {
+      id: '/share/$token/'
+      path: '/share/$token'
+      fullPath: '/share/$token/'
+      preLoaderRoute: typeof ShareTokenIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/trips/$tripId/': {
       id: '/trips/$tripId/'
       path: '/'
@@ -287,12 +332,26 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TripsTripIdChar91routeChar93RouteImport
       parentRoute: typeof TripsTripIdRoute
     }
+    '/trips/$tripId/settings': {
+      id: '/trips/$tripId/settings'
+      path: '/settings'
+      fullPath: '/trips/$tripId/settings'
+      preLoaderRoute: typeof TripsTripIdSettingsRouteImport
+      parentRoute: typeof TripsTripIdRoute
+    }
     '/trips/$tripId/today': {
       id: '/trips/$tripId/today'
       path: '/today'
       fullPath: '/trips/$tripId/today'
       preLoaderRoute: typeof TripsTripIdTodayRouteImport
       parentRoute: typeof TripsTripIdRoute
+    }
+    '/share/$token/days/$date': {
+      id: '/share/$token/days/$date'
+      path: '/share/$token/days/$date'
+      fullPath: '/share/$token/days/$date'
+      preLoaderRoute: typeof ShareTokenDaysDateRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/trips/$tripId/board/': {
       id: '/trips/$tripId/board/'
@@ -330,6 +389,7 @@ interface TripsTripIdRouteChildren {
   TripsTripIdMapRoute: typeof TripsTripIdMapRoute
   TripsTripIdMoreRoute: typeof TripsTripIdMoreRoute
   TripsTripIdChar91routeChar93Route: typeof TripsTripIdChar91routeChar93Route
+  TripsTripIdSettingsRoute: typeof TripsTripIdSettingsRoute
   TripsTripIdTodayRoute: typeof TripsTripIdTodayRoute
   TripsTripIdIndexRoute: typeof TripsTripIdIndexRoute
   TripsTripIdBoardDestinationIdRoute: typeof TripsTripIdBoardDestinationIdRoute
@@ -343,6 +403,7 @@ const TripsTripIdRouteChildren: TripsTripIdRouteChildren = {
   TripsTripIdMapRoute: TripsTripIdMapRoute,
   TripsTripIdMoreRoute: TripsTripIdMoreRoute,
   TripsTripIdChar91routeChar93Route: TripsTripIdChar91routeChar93Route,
+  TripsTripIdSettingsRoute: TripsTripIdSettingsRoute,
   TripsTripIdTodayRoute: TripsTripIdTodayRoute,
   TripsTripIdIndexRoute: TripsTripIdIndexRoute,
   TripsTripIdBoardDestinationIdRoute: TripsTripIdBoardDestinationIdRoute,
@@ -361,6 +422,8 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   OauthConsentRoute: OauthConsentRoute,
   TripsTripIdRoute: TripsTripIdRouteWithChildren,
+  ShareTokenIndexRoute: ShareTokenIndexRoute,
+  ShareTokenDaysDateRoute: ShareTokenDaysDateRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
