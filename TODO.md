@@ -8,11 +8,11 @@ Working list while the MVP is cleaned up in PR #1 (`dev` → `main`). Andreas dr
 
 ## In progress
 
-- [ ] **New Stop: one typing field.** Start typing: the Trip's existing Destinations match first, then cities (bundled list, then Google); picking a new place turns the panel into the New Destination form, prefilled. Enter on text with no match starts a New Destination with that name. Replaces the "Choose a Destination" select. Shows a preview pin on the map before saving (small map in the phone sheet). Agent running.
-
 ## Next
 
 ## Open questions (Andreas)
+
+- [ ] **New Stop quick picks** open with the panel and cover the top of the calendar until you type or press Escape. Keep, or open only on click/typing?
 
 - [ ] **Routes quota**: raise "ComputeRouteMatrix per-element per day" from 300 to ~1,000? The first load of a long Trip needs ~250–300 elements (see Known issues).
 - [ ] **Share link shows Booking Status** per Leg (booked solid, planned dashed on the map). Not on the spec's hidden list; fine?
@@ -40,6 +40,8 @@ From the logs, reviews and our own notes. "Idea" lines are a first thought, not 
 - [ ] Opening hours "today" (`IdeaDetail`) uses the device clock, not the Trip's zone.
 
 ### Web and offline
+
+- [ ] New Stop preview pin can't be dragged to adjust the spot; Google suggestions show no pin until picked.
 
 - [ ] Day Trips and Stopovers have no form in the web app (API and MCP only).
 - [ ] Stops can't be resized by dragging; no marker clustering; no ticket attachments ("Show ticket" is disabled).
@@ -92,6 +94,8 @@ From the logs, reviews and our own notes. "Idea" lines are a first thought, not 
 - Delete a Destination (board page, with its last Stop, MCP `delete_destination`).
 - Google city suggestions find Chinese counties (Pingyao) and named areas (Cinque Terre).
 - Route crash after the Leg modes change: offline cache version bumped; CLAUDE.md says when to bump it.
+- New Stop: one Destination field (this Trip's Destinations first, then cities, then Google) with a preview pin.
+- One tap on a mode adds a Leg Option (Leg detail).
 - Mode of transport on Leg Options (flight, train, bus, ferry, car), shown on the Route, Share link and maps.
 - Google keys guide; e2e never uses Google keys.
 - Dev server on Tailscale with hot reload (`travelog-dev`, `travelog-dev-web` user services).
