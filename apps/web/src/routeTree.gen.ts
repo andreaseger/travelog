@@ -12,6 +12,17 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as KitRouteImport } from './routes/kit'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as TripsTripIdRouteImport } from './routes/trips/$tripId'
+import { Route as TripsTripIdIndexRouteImport } from './routes/trips/$tripId/index'
+import { Route as TripsTripIdInboxRouteImport } from './routes/trips/$tripId/inbox'
+import { Route as TripsTripIdMapRouteImport } from './routes/trips/$tripId/map'
+import { Route as TripsTripIdMoreRouteImport } from './routes/trips/$tripId/more'
+import { Route as TripsTripIdChar91routeChar93RouteImport } from './routes/trips/$tripId/[route]'
+import { Route as TripsTripIdTodayRouteImport } from './routes/trips/$tripId/today'
+import { Route as TripsTripIdBoardIndexRouteImport } from './routes/trips/$tripId/board.index'
+import { Route as TripsTripIdBoardDestinationIdRouteImport } from './routes/trips/$tripId/board.$destinationId'
+import { Route as TripsTripIdDaysIndexRouteImport } from './routes/trips/$tripId/days.index'
+import { Route as TripsTripIdDaysDateRouteImport } from './routes/trips/$tripId/days.$date'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -28,35 +39,167 @@ const LoginRoute = LoginRouteImport.update({
   path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TripsTripIdRoute = TripsTripIdRouteImport.update({
+  id: '/trips/$tripId',
+  path: '/trips/$tripId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TripsTripIdIndexRoute = TripsTripIdIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => TripsTripIdRoute,
+} as any)
+const TripsTripIdInboxRoute = TripsTripIdInboxRouteImport.update({
+  id: '/inbox',
+  path: '/inbox',
+  getParentRoute: () => TripsTripIdRoute,
+} as any)
+const TripsTripIdMapRoute = TripsTripIdMapRouteImport.update({
+  id: '/map',
+  path: '/map',
+  getParentRoute: () => TripsTripIdRoute,
+} as any)
+const TripsTripIdMoreRoute = TripsTripIdMoreRouteImport.update({
+  id: '/more',
+  path: '/more',
+  getParentRoute: () => TripsTripIdRoute,
+} as any)
+const TripsTripIdChar91routeChar93Route =
+  TripsTripIdChar91routeChar93RouteImport.update({
+    id: '/route',
+    path: '/route',
+    getParentRoute: () => TripsTripIdRoute,
+  } as any)
+const TripsTripIdTodayRoute = TripsTripIdTodayRouteImport.update({
+  id: '/today',
+  path: '/today',
+  getParentRoute: () => TripsTripIdRoute,
+} as any)
+const TripsTripIdBoardIndexRoute = TripsTripIdBoardIndexRouteImport.update({
+  id: '/board/',
+  path: '/board/',
+  getParentRoute: () => TripsTripIdRoute,
+} as any)
+const TripsTripIdBoardDestinationIdRoute =
+  TripsTripIdBoardDestinationIdRouteImport.update({
+    id: '/board/$destinationId',
+    path: '/board/$destinationId',
+    getParentRoute: () => TripsTripIdRoute,
+  } as any)
+const TripsTripIdDaysIndexRoute = TripsTripIdDaysIndexRouteImport.update({
+  id: '/days/',
+  path: '/days/',
+  getParentRoute: () => TripsTripIdRoute,
+} as any)
+const TripsTripIdDaysDateRoute = TripsTripIdDaysDateRouteImport.update({
+  id: '/days/$date',
+  path: '/days/$date',
+  getParentRoute: () => TripsTripIdRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/kit': typeof KitRoute
   '/login': typeof LoginRoute
+  '/trips/$tripId': typeof TripsTripIdRouteWithChildren
+  '/trips/$tripId/inbox': typeof TripsTripIdInboxRoute
+  '/trips/$tripId/map': typeof TripsTripIdMapRoute
+  '/trips/$tripId/more': typeof TripsTripIdMoreRoute
+  '/trips/$tripId/route': typeof TripsTripIdChar91routeChar93Route
+  '/trips/$tripId/today': typeof TripsTripIdTodayRoute
+  '/trips/$tripId/': typeof TripsTripIdIndexRoute
+  '/trips/$tripId/board/$destinationId': typeof TripsTripIdBoardDestinationIdRoute
+  '/trips/$tripId/days/$date': typeof TripsTripIdDaysDateRoute
+  '/trips/$tripId/board/': typeof TripsTripIdBoardIndexRoute
+  '/trips/$tripId/days/': typeof TripsTripIdDaysIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/kit': typeof KitRoute
   '/login': typeof LoginRoute
+  '/trips/$tripId/inbox': typeof TripsTripIdInboxRoute
+  '/trips/$tripId/map': typeof TripsTripIdMapRoute
+  '/trips/$tripId/more': typeof TripsTripIdMoreRoute
+  '/trips/$tripId/route': typeof TripsTripIdChar91routeChar93Route
+  '/trips/$tripId/today': typeof TripsTripIdTodayRoute
+  '/trips/$tripId': typeof TripsTripIdIndexRoute
+  '/trips/$tripId/board/$destinationId': typeof TripsTripIdBoardDestinationIdRoute
+  '/trips/$tripId/days/$date': typeof TripsTripIdDaysDateRoute
+  '/trips/$tripId/board': typeof TripsTripIdBoardIndexRoute
+  '/trips/$tripId/days': typeof TripsTripIdDaysIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/kit': typeof KitRoute
   '/login': typeof LoginRoute
+  '/trips/$tripId': typeof TripsTripIdRouteWithChildren
+  '/trips/$tripId/inbox': typeof TripsTripIdInboxRoute
+  '/trips/$tripId/map': typeof TripsTripIdMapRoute
+  '/trips/$tripId/more': typeof TripsTripIdMoreRoute
+  '/trips/$tripId/route': typeof TripsTripIdChar91routeChar93Route
+  '/trips/$tripId/today': typeof TripsTripIdTodayRoute
+  '/trips/$tripId/': typeof TripsTripIdIndexRoute
+  '/trips/$tripId/board/$destinationId': typeof TripsTripIdBoardDestinationIdRoute
+  '/trips/$tripId/days/$date': typeof TripsTripIdDaysDateRoute
+  '/trips/$tripId/board/': typeof TripsTripIdBoardIndexRoute
+  '/trips/$tripId/days/': typeof TripsTripIdDaysIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/kit' | '/login'
+  fullPaths:
+    | '/'
+    | '/kit'
+    | '/login'
+    | '/trips/$tripId'
+    | '/trips/$tripId/inbox'
+    | '/trips/$tripId/map'
+    | '/trips/$tripId/more'
+    | '/trips/$tripId/route'
+    | '/trips/$tripId/today'
+    | '/trips/$tripId/'
+    | '/trips/$tripId/board/$destinationId'
+    | '/trips/$tripId/days/$date'
+    | '/trips/$tripId/board/'
+    | '/trips/$tripId/days/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/kit' | '/login'
-  id: '__root__' | '/' | '/kit' | '/login'
+  to:
+    | '/'
+    | '/kit'
+    | '/login'
+    | '/trips/$tripId/inbox'
+    | '/trips/$tripId/map'
+    | '/trips/$tripId/more'
+    | '/trips/$tripId/route'
+    | '/trips/$tripId/today'
+    | '/trips/$tripId'
+    | '/trips/$tripId/board/$destinationId'
+    | '/trips/$tripId/days/$date'
+    | '/trips/$tripId/board'
+    | '/trips/$tripId/days'
+  id:
+    | '__root__'
+    | '/'
+    | '/kit'
+    | '/login'
+    | '/trips/$tripId'
+    | '/trips/$tripId/inbox'
+    | '/trips/$tripId/map'
+    | '/trips/$tripId/more'
+    | '/trips/$tripId/route'
+    | '/trips/$tripId/today'
+    | '/trips/$tripId/'
+    | '/trips/$tripId/board/$destinationId'
+    | '/trips/$tripId/days/$date'
+    | '/trips/$tripId/board/'
+    | '/trips/$tripId/days/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   KitRoute: typeof KitRoute
   LoginRoute: typeof LoginRoute
+  TripsTripIdRoute: typeof TripsTripIdRouteWithChildren
 }
 
 declare module '@tanstack/react-router' {
@@ -82,13 +225,121 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/trips/$tripId': {
+      id: '/trips/$tripId'
+      path: '/trips/$tripId'
+      fullPath: '/trips/$tripId'
+      preLoaderRoute: typeof TripsTripIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/trips/$tripId/': {
+      id: '/trips/$tripId/'
+      path: '/'
+      fullPath: '/trips/$tripId/'
+      preLoaderRoute: typeof TripsTripIdIndexRouteImport
+      parentRoute: typeof TripsTripIdRoute
+    }
+    '/trips/$tripId/inbox': {
+      id: '/trips/$tripId/inbox'
+      path: '/inbox'
+      fullPath: '/trips/$tripId/inbox'
+      preLoaderRoute: typeof TripsTripIdInboxRouteImport
+      parentRoute: typeof TripsTripIdRoute
+    }
+    '/trips/$tripId/map': {
+      id: '/trips/$tripId/map'
+      path: '/map'
+      fullPath: '/trips/$tripId/map'
+      preLoaderRoute: typeof TripsTripIdMapRouteImport
+      parentRoute: typeof TripsTripIdRoute
+    }
+    '/trips/$tripId/more': {
+      id: '/trips/$tripId/more'
+      path: '/more'
+      fullPath: '/trips/$tripId/more'
+      preLoaderRoute: typeof TripsTripIdMoreRouteImport
+      parentRoute: typeof TripsTripIdRoute
+    }
+    '/trips/$tripId/route': {
+      id: '/trips/$tripId/route'
+      path: '/route'
+      fullPath: '/trips/$tripId/route'
+      preLoaderRoute: typeof TripsTripIdChar91routeChar93RouteImport
+      parentRoute: typeof TripsTripIdRoute
+    }
+    '/trips/$tripId/today': {
+      id: '/trips/$tripId/today'
+      path: '/today'
+      fullPath: '/trips/$tripId/today'
+      preLoaderRoute: typeof TripsTripIdTodayRouteImport
+      parentRoute: typeof TripsTripIdRoute
+    }
+    '/trips/$tripId/board/': {
+      id: '/trips/$tripId/board/'
+      path: '/board'
+      fullPath: '/trips/$tripId/board/'
+      preLoaderRoute: typeof TripsTripIdBoardIndexRouteImport
+      parentRoute: typeof TripsTripIdRoute
+    }
+    '/trips/$tripId/board/$destinationId': {
+      id: '/trips/$tripId/board/$destinationId'
+      path: '/board/$destinationId'
+      fullPath: '/trips/$tripId/board/$destinationId'
+      preLoaderRoute: typeof TripsTripIdBoardDestinationIdRouteImport
+      parentRoute: typeof TripsTripIdRoute
+    }
+    '/trips/$tripId/days/': {
+      id: '/trips/$tripId/days/'
+      path: '/days'
+      fullPath: '/trips/$tripId/days/'
+      preLoaderRoute: typeof TripsTripIdDaysIndexRouteImport
+      parentRoute: typeof TripsTripIdRoute
+    }
+    '/trips/$tripId/days/$date': {
+      id: '/trips/$tripId/days/$date'
+      path: '/days/$date'
+      fullPath: '/trips/$tripId/days/$date'
+      preLoaderRoute: typeof TripsTripIdDaysDateRouteImport
+      parentRoute: typeof TripsTripIdRoute
+    }
   }
 }
+
+interface TripsTripIdRouteChildren {
+  TripsTripIdInboxRoute: typeof TripsTripIdInboxRoute
+  TripsTripIdMapRoute: typeof TripsTripIdMapRoute
+  TripsTripIdMoreRoute: typeof TripsTripIdMoreRoute
+  TripsTripIdChar91routeChar93Route: typeof TripsTripIdChar91routeChar93Route
+  TripsTripIdTodayRoute: typeof TripsTripIdTodayRoute
+  TripsTripIdIndexRoute: typeof TripsTripIdIndexRoute
+  TripsTripIdBoardDestinationIdRoute: typeof TripsTripIdBoardDestinationIdRoute
+  TripsTripIdDaysDateRoute: typeof TripsTripIdDaysDateRoute
+  TripsTripIdBoardIndexRoute: typeof TripsTripIdBoardIndexRoute
+  TripsTripIdDaysIndexRoute: typeof TripsTripIdDaysIndexRoute
+}
+
+const TripsTripIdRouteChildren: TripsTripIdRouteChildren = {
+  TripsTripIdInboxRoute: TripsTripIdInboxRoute,
+  TripsTripIdMapRoute: TripsTripIdMapRoute,
+  TripsTripIdMoreRoute: TripsTripIdMoreRoute,
+  TripsTripIdChar91routeChar93Route: TripsTripIdChar91routeChar93Route,
+  TripsTripIdTodayRoute: TripsTripIdTodayRoute,
+  TripsTripIdIndexRoute: TripsTripIdIndexRoute,
+  TripsTripIdBoardDestinationIdRoute: TripsTripIdBoardDestinationIdRoute,
+  TripsTripIdDaysDateRoute: TripsTripIdDaysDateRoute,
+  TripsTripIdBoardIndexRoute: TripsTripIdBoardIndexRoute,
+  TripsTripIdDaysIndexRoute: TripsTripIdDaysIndexRoute,
+}
+
+const TripsTripIdRouteWithChildren = TripsTripIdRoute._addFileChildren(
+  TripsTripIdRouteChildren,
+)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   KitRoute: KitRoute,
   LoginRoute: LoginRoute,
+  TripsTripIdRoute: TripsTripIdRouteWithChildren,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
