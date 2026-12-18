@@ -18,7 +18,7 @@ export type ToastInput = {
   icon?: string;
   /** Usually Undo. Running it dismisses the toast. */
   action?: { label: string; onAction: () => void };
-  /** Milliseconds before it goes; 6 s by default. Hover and focus pause it. */
+  /** Milliseconds before it goes; 6 s by default, `Infinity` to stay. Hover and focus pause it. */
   duration?: number;
 };
 
@@ -77,7 +77,7 @@ function ToastView({ toast, onDismiss }: { toast: ToastEntry; onDismiss: () => v
   const element = useRef<HTMLOutputElement>(null);
   const expire = useEffectEvent(onDismiss);
   useEffect(() => {
-    if (paused) return;
+    if (paused || toast.duration === Infinity) return;
     const timer = setTimeout(() => expire(), toast.duration ?? 6000);
     return () => clearTimeout(timer);
   }, [paused, toast.duration]);
