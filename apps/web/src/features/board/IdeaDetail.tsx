@@ -10,6 +10,7 @@ import {
   PriorityChip,
 } from "../../components/index.ts";
 import type { Idea, Visit } from "../../data/board.ts";
+import { usePlaceDetails, usePlacesEnabled } from "../../data/places.ts";
 import { ideaCategoryIcons } from "../../design/tokens.ts";
 import { AddToDayGrid, dayName } from "./AddToDay.tsx";
 import { categoryLabels, formatDuration, googleMapsUrl, type BoardDay } from "./logic.ts";
@@ -28,6 +29,35 @@ export type IdeaDetailProps = {
   onClose?: () => void;
 };
 
+/** Google lists opening hours from Monday. */
+const todayIndex = () => (new Date().getDay() + 6) % 7;
+
+/** Opening hours, fetched live from Google for an Idea with a place; never stored. */
+function LiveHours({ idea }: { idea: Idea }) {
+  const places = usePlacesEnabled();
+  const details = usePlaceDetails(idea.placeRef);
+  if (!idea.placeRef) return <dd className={styles.muted}>Not a Google place, so no hours</dd>;
+  if (!places.enabled)
+    return <dd className={styles.muted}>Shown live from Google when the server has a place key</dd>;
+  if (details.isPending) return <dd className={styles.muted}>Loading from Google…</dd>;
+  if (details.isError)
+    return <dd className={styles.muted}>Couldn't load from Google: {details.error.message}</dd>;
+  const lines = details.data.openingHours?.weekdayDescriptions ?? [];
+  if (!lines.length) return <dd className={styles.muted}>Google has no opening hours for this place</dd>;
+  const today = todayIndex();
+  return (
+    <dd>
+      <ul className={styles.hours} aria-label="Opening hours from Google">
+        {lines.map((line, i) => (
+          <li key={line} aria-current={i === today ? "date" : undefined}>
+            {line}
+          </li>
+        ))}
+      </ul>
+    </dd>
+  );
+}
+
 /** Everything about one Idea, with "Add to a day" and "Open in Google Maps". */
 export function IdeaDetail({
   idea,
@@ -42,6 +72,8 @@ export function IdeaDetail({
 }: IdeaDetailProps) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const mapsUrl = googleMapsUrl(idea);
+  const live = usePlaceDetails(idea.placeRef);
+  const address = idea.address ?? live.data?.address;
   return (
     <div className={onClose ? styles.pane : styles.form}>
       {onClose && (
@@ -59,7 +91,7 @@ export function IdeaDetail({
               local={idea.localName ? { text: idea.localName, lang: lang ?? "" } : undefined}
             />
           </h2>
-          {idea.address && <p className={`${styles.meta}`}>{idea.address}</p>}
+          {address && <p className={`${styles.meta}`}>{address}</p>}
         </div>
       </div>
       <div className={styles.chipLine}>
@@ -77,7 +109,7 @@ export function IdeaDetail({
         <dt>
           <Icon name="schedule" size={16} /> Opening hours
         </dt>
-        <dd className={styles.muted}>Live from Google later</dd>
+        <LiveHours idea={idea} />
         <dt>
           <Icon name="location_on" size={16} /> Place
         </dt>
