@@ -1,7 +1,9 @@
-import { useNavigate } from "@tanstack/react-router";
+import { useLocation, useNavigate } from "@tanstack/react-router";
 import { useScriptFonts } from "../design/fonts.ts";
 import { font } from "../design/tokens.ts";
 import type { ReactNode } from "react";
+import { IconButton } from "../components/Button.tsx";
+import { useInbox } from "../data/board.ts";
 import { useOverview, type Overview } from "../data/trip.ts";
 import { DesktopShell, type Crumb, type ZoomLevel } from "../layouts/DesktopShell.tsx";
 import { PhoneShell, type PhoneTab } from "../layouts/PhoneShell.tsx";
@@ -54,7 +56,9 @@ export type TripFrameProps = {
 export function TripFrame(props: TripFrameProps) {
   const { tripId } = props;
   const overview = useOverview(tripId).data;
+  const inboxCount = useInbox(tripId).data?.filter((i) => !i.convertedIdeaId).length ?? 0;
   const navigate = useNavigate();
+  const pathname = useLocation({ select: (l) => l.pathname });
   const isPhone = useIsPhone();
   const today = todayIso();
   // Place names in local script need their Noto face; load the ones this Trip uses.
@@ -90,6 +94,7 @@ export function TripFrame(props: TripFrameProps) {
         banner={props.banner}
         activeTab={phone.tab}
         onTabChange={goTab}
+        inboxCount={inboxCount}
         fullBleed={phone.fullBleed}
         onSwipe={phone.onSwipe}
       >
@@ -99,6 +104,26 @@ export function TripFrame(props: TripFrameProps) {
   }
 
   const current = overview ? stopOn(overview, today) : undefined;
+  const here = (page: string) => (pathname.endsWith(`/${page}`) ? ("page" as const) : undefined);
+  const actions = (
+    <>
+      <IconButton
+        icon="inbox"
+        label="Inbox"
+        badge={inboxCount}
+        aria-current={here("inbox")}
+        onClick={() => void navigate({ to: "/trips/$tripId/inbox", params: { tripId } })}
+      />
+      {overview?.role === "owner" && (
+        <IconButton
+          icon="share"
+          label="Sharing and settings"
+          aria-current={here("settings")}
+          onClick={() => void navigate({ to: "/trips/$tripId/settings", params: { tripId } })}
+        />
+      )}
+    </>
+  );
   return (
     <DesktopShell
       breadcrumb={[
@@ -127,6 +152,7 @@ export function TripFrame(props: TripFrameProps) {
         )
       }
       status={<SyncStatus tripId={tripId} />}
+      actions={actions}
       subBar={props.subBar}
       banner={props.banner}
       list={props.list}

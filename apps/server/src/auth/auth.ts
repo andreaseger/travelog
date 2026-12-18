@@ -33,6 +33,9 @@ export const mcpResource = (config: Pick<Config, "BASE_URL">) => `${new URL(conf
  * OAuth for MCP needs https, or http on localhost. On a plain-http LAN address the app still runs,
  * but without MCP.
  */
+/** The client's address as main.ts saw it; anything a client sends under this name is replaced. */
+export const CLIENT_IP_HEADER = "x-travelog-client-ip";
+
 export function mcpAvailable(config: Pick<Config, "BASE_URL">) {
   const { protocol, hostname } = new URL(config.BASE_URL);
   return protocol === "https:" || ["localhost", "127.0.0.1", "[::1]"].includes(hostname);
@@ -74,7 +77,11 @@ export function createAuth({ db, config, sendMail }: AuthDeps) {
     }),
     session: { expiresIn: 60 * 60 * 24 * 60, updateAge: 60 * 60 * 24 },
     // Behind a reverse proxy the app only sees http; BASE_URL says what the browser uses.
-    advanced: { useSecureCookies: base.protocol === "https:" },
+    advanced: {
+      useSecureCookies: base.protocol === "https:",
+      // main.ts sets this header from the socket (or the proxy's X-Forwarded-For); rate limits key on it.
+      ipAddress: { ipAddressHeaders: [CLIENT_IP_HEADER] },
+    },
     telemetry: { enabled: false },
     // The E2E sign-in shortcut only exists in end-to-end test runs.
     disabledPaths: config.E2E ? [] : [E2E_LOGIN_PATH],

@@ -1,25 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
 import { lazy, Suspense } from "react";
-import { api } from "../lib/api.ts";
+import { configQuery } from "../lib/config.ts";
 import { SchematicMap } from "./SchematicMap.tsx";
 import type { MapViewProps } from "./types.ts";
 import styles from "./Map.module.css";
 
 const GoogleMap = lazy(() => import("./GoogleMap.tsx"));
 
-/** The public runtime config: the browser Maps key, or null when the server has none. */
+/** The browser Maps key from the public runtime config, or null when the server has none. */
 export function useMapsKey({ enabled = true }: { enabled?: boolean } = {}) {
-  return useQuery({
-    enabled,
-    queryKey: ["config"],
-    queryFn: async () => {
-      const response = await api.api.config.$get();
-      if (!response.ok) throw new Error(`GET /api/config: ${response.status}`);
-      return (await response.json()).googleMapsApiKey;
-    },
-    staleTime: Infinity,
-    retry: false,
-  });
+  return useQuery({ ...configQuery, enabled, select: (config) => config.googleMapsApiKey });
 }
 
 /**

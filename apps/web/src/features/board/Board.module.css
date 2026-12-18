@@ -381,6 +381,43 @@
   border: var(--outline) dashed var(--muted);
   border-radius: var(--radius-l);
 }
+.suggestions {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: var(--hairline) solid var(--line);
+}
+.suggestion {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--target-min);
+  padding: var(--space-2) 0;
+  border: 0;
+  border-bottom: var(--hairline) solid var(--line);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.suggestion:hover {
+  background: var(--panel);
+}
+.suggestion:focus-visible {
+  outline: var(--focus-ring) solid var(--focus);
+  outline-offset: var(--focus-offset);
+}
+.suggestion[aria-busy] svg,
+.suggestion[aria-busy] > :first-child {
+  animation: spin 900ms linear infinite;
+}
+@keyframes spin {
+  to {
+    rotate: 1turn;
+  }
+}
 .pinLine {
   display: flex;
   flex-wrap: wrap;
@@ -442,4 +479,14 @@
 }
 .converted {
   color: var(--muted);
+}
+
+/* Opening hours from Google, today's line in bold. */
+.hours {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.hours li[aria-current] {
+  font-weight: 700;
 }

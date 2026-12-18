@@ -9,6 +9,7 @@ import {
   type Idea,
   type IdeaInput,
 } from "../../data/board.ts";
+import { useIdeaFromPlace, type IdeaFromPlaceInput } from "../../data/places.ts";
 import { useOverview, type Overview } from "../../data/trip.ts";
 import { ideaCategoryIcons } from "../../design/tokens.ts";
 import { useIsPhone } from "../../lib/useMediaQuery.ts";
@@ -78,6 +79,7 @@ export function BoardPage({ tripId, destinationId }: { tripId: string; destinati
   const visits = useVisitActions(tripId, destinationId);
   const saveIdea = useSaveIdea(tripId, destinationId);
   const deleteIdea = useDeleteIdea(tripId, destinationId);
+  const fromPlace = useIdeaFromPlace(tripId, destinationId);
 
   const [filter, setFilter] = useState<IdeaFilter>(noFilter);
   const [panel, setPanel] = useState<Panel>(null);
@@ -120,6 +122,7 @@ export function BoardPage({ tripId, destinationId }: { tripId: string; destinati
     setPicking(false);
   };
   const openNew = (at: LatLng | null = null) => {
+    fromPlace.reset();
     setPin(at);
     setPanel({ kind: "new" });
   };
@@ -153,6 +156,21 @@ export function BoardPage({ tripId, destinationId }: { tripId: string; destinati
     );
   };
 
+  const saveFromPlace = (input: IdeaFromPlaceInput) => {
+    const id = crypto.randomUUID();
+    fromPlace.mutate(
+      { ...input, id },
+      {
+        onSuccess: (idea) => {
+          setPin(null);
+          setPicking(false);
+          setPanel({ kind: "idea", id });
+          toast.show({ message: `${idea.name} added to ${dest.name}`, icon: "check" });
+        },
+      },
+    );
+  };
+
   const form = editing && (
     <IdeaForm
       key={panel.kind === "edit" ? panel.id : "new"}
@@ -161,13 +179,21 @@ export function BoardPage({ tripId, destinationId }: { tripId: string; destinati
       onClearPin={() => setPin(null)}
       onPickOnMap={isPhone ? undefined : () => setPicking((p) => !p)}
       picking={picking}
-      busy={saveIdea.isPending}
+      busy={saveIdea.isPending || fromPlace.isPending}
       error={
-        saveIdea.isError
-          ? "The Idea didn't save. Check the fields and the connection, then try again."
-          : undefined
+        fromPlace.isError
+          ? `The Idea wasn't added: ${fromPlace.error.message}`
+          : saveIdea.isError
+            ? "The Idea didn't save. Check the fields and the connection, then try again."
+            : undefined
       }
       onSave={save}
+      placeContext={{
+        near: dest.lat !== null && dest.lng !== null ? { lat: dest.lat, lng: dest.lng } : null,
+        lang: dest.lang,
+      }}
+      onSaveFromPlace={saveFromPlace}
+      onPin={setPin}
       onCancel={() => (panel.kind === "edit" ? openIdea(panel.id) : close())}
     />
   );

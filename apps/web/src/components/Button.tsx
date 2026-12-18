@@ -118,6 +118,8 @@ export type IconButtonProps = CommonProps & {
   /** Pressed state for toggles such as the map layers switch. */
   pressed?: boolean;
   tooltip?: boolean;
+  /** A count in the corner, such as open Inbox items; hidden at 0. */
+  badge?: number;
 };
 
 /** A 44 px square ink-outlined button with one icon. */
@@ -127,6 +129,7 @@ export function IconButton({
   filled,
   pressed,
   tooltip = true,
+  badge,
   busy,
   disabled,
   disabledReason,
@@ -135,6 +138,7 @@ export function IconButton({
   type = "button",
   ...rest
 }: IconButtonProps) {
+  const counted = badge ? `${label}, ${badge} new` : label;
   const inactive = disabled || !!disabledReason || busy;
   const classes = [styles.iconButton, tooltip && styles.hasTip].filter(Boolean).join(" ");
   return (
@@ -142,7 +146,7 @@ export function IconButton({
       {...rest}
       type={type}
       className={className ? `${classes} ${className}` : classes}
-      aria-label={disabledReason ? `${label} (${disabledReason})` : label}
+      aria-label={disabledReason ? `${counted} (${disabledReason})` : counted}
       aria-pressed={pressed}
       aria-disabled={inactive || undefined}
       onClick={(event) => {
@@ -156,6 +160,11 @@ export function IconButton({
         size={20}
         className={busy ? styles.spinner : undefined}
       />
+      {!!badge && (
+        <span className={styles.badge} aria-hidden="true">
+          {badge}
+        </span>
+      )}
       {tooltip && (
         <span className={styles.tip} aria-hidden="true">
           {disabledReason ? `${label}: ${disabledReason}` : label}

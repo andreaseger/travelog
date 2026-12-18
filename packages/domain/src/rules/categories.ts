@@ -1,4 +1,4 @@
-import type { IdeaCategory } from "@travelog/domain/schema";
+import type { IdeaCategory } from "../schema/index.ts";
 
 // Google place types (Table A) → our Idea categories. The first type that maps wins, starting with
 // the primary type, so a temple with a gift shop stays a temple.

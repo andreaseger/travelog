@@ -35,7 +35,7 @@ apps/web          React SPA: TanStack Router (file routes in src/routes), TanSta
 ## Signing in
 
 - Dev: open http://localhost:5173/login, enter any email; without `SMTP_URL` the sign-in link is printed in the server console. Passkeys work on `localhost`.
-- Env (see `apps/server/src/config.ts`): `BASE_URL` (passkey rpID and origin; https means Secure cookies and a required `AUTH_SECRET`), `AUTH_SECRET`, `SMTP_URL`, `MAIL_FROM`, `ALLOWED_EMAILS`.
+- Env (see `apps/server/src/config.ts`): `BASE_URL` (passkey rpID and origin; https means Secure cookies and a required `AUTH_SECRET`), `AUTH_SECRET`, `SMTP_URL`, `MAIL_FROM`, `ALLOWED_EMAILS`, `TRUST_PROXY=1` behind a reverse proxy (client IPs for sign-in rate limits from X-Forwarded-For).
 - Tests: `makeApp()` captures mail in `outbox`; the `x-test-user` header stands in for a session. E2E (`E2E=1`): `POST /api/test/login { email, name? }` sets a session cookie.
 - Protect a route with `beforeLoad: requireSession` from `apps/web/src/lib/auth.ts`.
 

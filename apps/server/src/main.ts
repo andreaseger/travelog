@@ -4,7 +4,7 @@ import { serveStatic } from "@hono/bun";
 import type { Context } from "hono";
 import { openDb } from "@travelog/domain/db";
 import { createApp } from "./app.ts";
-import { createAuth, sessionPrincipal } from "./auth/auth.ts";
+import { CLIENT_IP_HEADER, createAuth, sessionPrincipal } from "./auth/auth.ts";
 import { createSendMail } from "./auth/mail.ts";
 import { loadConfig } from "./config.ts";
 import { createIntegrations } from "./integrations/index.ts";
@@ -38,7 +38,19 @@ if (existsSync(config.WEB_DIST)) {
   });
 }
 
-const server = Bun.serve({ port: config.PORT, fetch: app.fetch });
+const server = Bun.serve({
+  port: config.PORT,
+  fetch(req, srv) {
+    const forwarded = config.TRUST_PROXY
+      ? req.headers.get("x-forwarded-for")?.split(",")[0]?.trim()
+      : undefined;
+    const ip = forwarded || srv.requestIP(req)?.address;
+    const headers = new Headers(req.headers);
+    if (ip) headers.set(CLIENT_IP_HEADER, ip);
+    else headers.delete(CLIENT_IP_HEADER);
+    return app.fetch(new Request(req, { headers }));
+  },
+});
 console.log(`travelog listening on ${server.url}`);
 
 // k8s stops the pod with SIGTERM: finish open requests, close the database, exit.
