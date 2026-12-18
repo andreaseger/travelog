@@ -28,7 +28,8 @@ export type TimingWarning =
 
 /**
  * Estimated arrival and leave times along a Day Plan. Anchors are fixed: they push everything after
- * them, and arriving after one is a warning (the Anchor still keeps its time).
+ * them. Arriving after one is a warning; the Anchor still shows its own time, but the day goes on
+ * from the late arrival, so a later miss shows too.
  */
 export function computeTimes(input: { start: string; end?: string | null; items: readonly TimingItem[] }): {
   items: TimedItem[];
@@ -38,9 +39,11 @@ export function computeTimes(input: { start: string; end?: string | null; items:
   let clock = timeToMinutes(input.start);
   const items = input.items.map((item, i) => {
     let arrive = i === 0 ? clock : clock + item.hopMinutes;
+    let ready = arrive;
     if (item.anchor) {
       const anchor = timeToMinutes(item.anchor);
       if (arrive > anchor) warnings.push({ kind: "lateForAnchor", key: item.key, minutes: arrive - anchor });
+      ready = Math.max(arrive, anchor);
       arrive = anchor;
     }
     if (item.deadline) {
@@ -48,7 +51,7 @@ export function computeTimes(input: { start: string; end?: string | null; items:
       if (arrive > deadline)
         warnings.push({ kind: "pastDeadline", key: item.key, minutes: arrive - deadline });
     }
-    const leave = arrive + item.durationMinutes;
+    const leave = ready + item.durationMinutes;
     clock = leave;
     return {
       key: item.key,

@@ -23,18 +23,22 @@ describe("computeTimes", () => {
     expect(warnings).toEqual([]);
   });
 
-  test("arriving late at an Anchor is a warning, and the Anchor keeps its time", () => {
+  test("after a missed Anchor the day goes on from the late arrival, so a later miss shows too", () => {
     const { items, warnings } = computeTimes({
-      start: "09:00",
+      start: "16:00",
       items: [
-        { key: "hike", hopMinutes: 0, durationMinutes: 240 },
-        { key: "dinner", hopMinutes: 30, durationMinutes: 90, anchor: "13:00" },
-        { key: "bar", hopMinutes: 5, durationMinutes: 60 },
+        { key: "hike", hopMinutes: 0, durationMinutes: 210 },
+        { key: "dinner", hopMinutes: 30, durationMinutes: 90, anchor: "19:00" },
+        { key: "show", hopMinutes: 15, durationMinutes: 120, anchor: "21:00" },
       ],
     });
-    expect(warnings).toEqual([{ kind: "lateForAnchor", key: "dinner", minutes: 30 }]);
-    expect(items[1]!.arrive).toBe("13:00");
-    expect(items[2]!.arrive).toBe("14:35");
+    // Dinner keeps its own time on the row, but you only sit down at 20:00 and leave at 21:30.
+    expect(items[1]!.arrive).toBe("19:00");
+    expect(items[1]!.leave).toBe("21:30");
+    expect(warnings).toEqual([
+      { kind: "lateForAnchor", key: "dinner", minutes: 60 },
+      { kind: "lateForAnchor", key: "show", minutes: 45 },
+    ]);
   });
 
   test("warns when the day runs past its end time, and shows times past midnight as +1", () => {
