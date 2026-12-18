@@ -54,6 +54,8 @@
   gap: var(--space-3);
   padding: var(--space-4);
   min-height: 100%;
+  /* The row menus' tooltips reach past the pane; don't let them make it scroll sideways. */
+  overflow-x: clip;
 }
 .pane[data-dropping] {
   outline: var(--outline) dashed var(--sign-blue);

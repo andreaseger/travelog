@@ -12,6 +12,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react";
+import { createPortal } from "react-dom";
 import { Icon } from "./Icon.tsx";
 import { dropLineIndex, moveId } from "./reorder.ts";
 import styles from "./SortableList.module.css";
@@ -249,21 +250,25 @@ export function SortableList<T>({
           );
         })}
       </ul>
-      <DragOverlay dropAnimation={null}>
-        {active ? (
-          <div className={styles.overlay} data-dnd-overlay="">
-            {renderItem(active, {
-              handle: (
-                <span className={styles.handle} aria-hidden="true">
-                  <Icon name="drag_indicator" size={22} />
-                </span>
-              ),
-              lifted: true,
-              overlay: true,
-            })}
-          </div>
-        ) : null}
-      </DragOverlay>
+      {/* In <body>, so the row can follow the pointer out of a scrolling or contained pane (onto a day strip). */}
+      {createPortal(
+        <DragOverlay dropAnimation={null}>
+          {active ? (
+            <div className={styles.overlay} data-sortable-overlay="">
+              {renderItem(active, {
+                handle: (
+                  <span className={styles.handle} aria-hidden="true">
+                    <Icon name="drag_indicator" size={22} />
+                  </span>
+                ),
+                lifted: true,
+                overlay: true,
+              })}
+            </div>
+          ) : null}
+        </DragOverlay>,
+        document.body,
+      )}
       <p id={instructionsId} hidden>
         Press Space to lift, arrow keys to move, Space to drop, Escape to cancel.
       </p>
@@ -278,7 +283,7 @@ export function SortableList<T>({
 function pointTarget(point: { x: number; y: number }): Element | null {
   const under = document
     .elementsFromPoint(point.x, point.y)
-    .find((el) => !el.closest("[data-dnd-overlay]") && !el.querySelector("[data-dnd-overlay]"));
+    .find((el) => !el.closest("[data-sortable-overlay]") && !el.querySelector("[data-sortable-overlay]"));
   return under ?? null;
 }
 
