@@ -30,8 +30,8 @@ export type SortableListProps<T> = {
   getId: (item: T) => string;
   /** The item's name, for the handle's label and screen-reader announcements. */
   getLabel: (item: T) => string;
-  /** Called once on drop with the new order. The list is controlled: pass the reordered items back. */
-  onReorder: (ids: string[]) => void;
+  /** Called once on drop with the new order and the moved id. The list is controlled: pass the items back reordered. */
+  onReorder: (ids: string[], movedId: string) => void;
   /** Called while dragging with the order a drop would give (or null when the drag ends), to preview times. */
   onPreview?: (ids: string[] | null) => void;
   renderItem: (item: T, context: SortableItemContext) => ReactNode;
@@ -104,7 +104,7 @@ export function SortableList<T>({
     }
     setAnnouncement(`${name} dropped, ${position(state.to)}.`);
     refocus.current = state.via === "keyboard" ? state.id : null;
-    onReorder(moveId(ids, state.id, state.to));
+    onReorder(moveId(ids, state.id, state.to), state.id);
   };
 
   const onHandleKeyDown = (id: string, index: number) => (event: KeyboardEvent<HTMLButtonElement>) => {

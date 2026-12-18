@@ -48,20 +48,33 @@ const MIN_SPAN = 0.004 / 360;
  * A projection that fits `bounds` into a `width` × `height` box with `padding` on each side,
  * keeping the aspect ratio and centring the shorter side.
  */
-export function fitProjection(bounds: Bounds, width: number, height: number, padding = 48) {
+export type Padding = number | { top: number; right: number; bottom: number; left: number };
+
+/**
+ * Room kept free around the fitted markers: more on the right, where the number badges, labels
+ * and the zoom buttons sit.
+ */
+export const FIT_PADDING = { top: 48, right: 104, bottom: 56, left: 48 } as const;
+
+export function fitProjection(bounds: Bounds, width: number, height: number, padding: Padding = 48) {
+  const pad =
+    typeof padding === "number" ? { top: padding, right: padding, bottom: padding, left: padding } : padding;
   const nw = mercator({ lat: bounds.north, lng: bounds.west });
   const se = mercator({ lat: bounds.south, lng: bounds.east });
   const spanX = Math.max(se.x - nw.x, MIN_SPAN);
   const spanY = Math.max(se.y - nw.y, MIN_SPAN);
-  const innerW = Math.max(1, width - 2 * padding);
-  const innerH = Math.max(1, height - 2 * padding);
+  const innerW = Math.max(1, width - pad.left - pad.right);
+  const innerH = Math.max(1, height - pad.top - pad.bottom);
   const scale = Math.min(innerW / spanX, innerH / spanY);
   const centre = { x: (nw.x + se.x) / 2, y: (nw.y + se.y) / 2 };
+  // The middle of the padded box, not of the whole map.
+  const midX = pad.left + innerW / 2;
+  const midY = pad.top + innerH / 2;
   return {
     scale,
     project: (position: LatLng): Point => {
       const p = mercator(position);
-      return { x: width / 2 + (p.x - centre.x) * scale, y: height / 2 + (p.y - centre.y) * scale };
+      return { x: midX + (p.x - centre.x) * scale, y: midY + (p.y - centre.y) * scale };
     },
   };
 }

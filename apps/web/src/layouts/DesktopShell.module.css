@@ -117,7 +117,7 @@
 
 /* Below desktop width the route strip gives its room to the breadcrumb. */
 @container shell (max-width: 1023.98px) {
-  .strip > * {
+  .topBar .strip > * {
     display: none;
   }
 }

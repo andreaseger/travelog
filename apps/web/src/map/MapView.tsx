@@ -8,8 +8,9 @@ import styles from "./Map.module.css";
 const GoogleMap = lazy(() => import("./GoogleMap.tsx"));
 
 /** The public runtime config: the browser Maps key, or null when the server has none. */
-export function useMapsKey() {
+export function useMapsKey({ enabled = true }: { enabled?: boolean } = {}) {
   return useQuery({
+    enabled,
     queryKey: ["config"],
     queryFn: async () => {
       const response = await api.api.config.$get();
@@ -27,7 +28,7 @@ export function useMapsKey() {
  * same information, so layouts treat the map as optional.
  */
 export function MapView({ renderer = "auto", ...props }: MapViewProps & { renderer?: "auto" | "schematic" }) {
-  const key = useMapsKey();
+  const key = useMapsKey({ enabled: renderer !== "schematic" });
   if (renderer === "schematic" || key.isError || (key.isSuccess && !key.data))
     return <SchematicMap {...props} />;
   const loading = (

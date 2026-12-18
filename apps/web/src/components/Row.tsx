@@ -207,14 +207,17 @@ export function HopRow({
   text,
   estimate,
   action,
+  plain,
 }: {
   mode: HopMode;
   text: string;
   estimate?: boolean;
   action?: ReactNode;
+  /** Without the indent and hairline of a Day Plan, e.g. inside the Next up card. */
+  plain?: boolean;
 }) {
   return (
-    <div className={styles.hop}>
+    <div className={plain ? `${styles.hop} ${styles.plainHop}` : styles.hop}>
       <Icon name={transportIcons[mode]} size={16} />
       <span className={styles.hopText}>
         {estimate && <span title="Estimate">≈ </span>}

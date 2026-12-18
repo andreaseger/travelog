@@ -25,6 +25,16 @@ describe("fitProjection", () => {
     expect(project(tokyo).x).toBeGreaterThan(project(seoul).x);
   });
 
+  test("uneven padding keeps the route inside the box it leaves free", () => {
+    const padding = { top: 10, right: 100, bottom: 30, left: 20 };
+    const { project } = fitProjection(boundsOf([seoul, busan, tokyo])!, 600, 400, padding);
+    const xs = [seoul, busan, tokyo].map((p) => project(p).x);
+    expect(Math.min(...xs)).toBeCloseTo(20);
+    expect(Math.max(...xs)).toBeCloseTo(500);
+    const single = fitProjection(boundsOf([tokyo])!, 600, 400, padding).project(tokyo);
+    expect(single).toEqual({ x: 260, y: 190 });
+  });
+
   test("a single point lands in the middle instead of dividing by zero", () => {
     const { project, scale } = fitProjection(boundsOf([tokyo])!, 400, 300);
     expect(Number.isFinite(scale)).toBe(true);

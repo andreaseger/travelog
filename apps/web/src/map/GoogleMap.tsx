@@ -7,7 +7,7 @@ import { mapStyle, type ColourMode } from "../design/tokens.ts";
 import { useColourMode } from "../lib/useMediaQuery.ts";
 import { lineStyle } from "./lineStyle.ts";
 import { MarkerView } from "./MarkerView.tsx";
-import { arcLatLngs, boundsOf, pointsOf, type Point } from "./projection.ts";
+import { FIT_PADDING, arcLatLngs, boundsOf, pointsOf, type Point } from "./projection.ts";
 import type { MapLine, MapMarker, MapViewProps } from "./types.ts";
 import styles from "./Map.module.css";
 
@@ -30,8 +30,6 @@ function greyStyle(mode: ColourMode): google.maps.MapTypeStyle[] {
     { featureType: "water", elementType: "geometry", stylers: [{ color: c.water }] },
   ];
 }
-
-const FIT_PADDING = 56;
 
 /** The Google renderer behind `MapView`: loaded lazily, only when the server has a Maps key. */
 export default function GoogleMap({ apiKey, ...props }: MapViewProps & { apiKey: string }) {
