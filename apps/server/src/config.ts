@@ -50,16 +50,23 @@ const Env = z.object({
   /** Release version (YYYY.M.PATCH) and short commit, set by the container build; "dev" when run from a checkout. */
   TRAVELOG_VERSION: z.string().default("dev"),
   TRAVELOG_REVISION: z.string().default(""),
-  /** Set to 1 by the end-to-end tests: enables POST /api/test/login. Never set it in production. */
+  /**
+   * Set to 1 by the end-to-end tests: enables POST /api/test/login. Refused with NODE_ENV=production
+   * or an https BASE_URL.
+   */
   E2E: z
     .string()
     .optional()
     .transform((v) => v === "1"),
+  NODE_ENV: z.string().optional(),
 });
 
 const Checked = Env.refine((c) => !(c.BASE_URL.startsWith("https://") && c.AUTH_SECRET === DEV_SECRET), {
   message: "Set AUTH_SECRET: the dev default must not sign sessions on a public BASE_URL",
   path: ["AUTH_SECRET"],
+}).refine((c) => !(c.E2E && (c.NODE_ENV === "production" || c.BASE_URL.startsWith("https://"))), {
+  message: "E2E=1 lets anyone sign in as anyone: never with NODE_ENV=production or an https BASE_URL",
+  path: ["E2E"],
 });
 
 export type Config = z.infer<typeof Env>;

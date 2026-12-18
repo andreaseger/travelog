@@ -181,23 +181,34 @@ test("the test login does not exist without E2E=1", async () => {
 });
 
 test("behind a TLS proxy (https BASE_URL) the session cookie is Secure and still works over plain http", async () => {
-  const { app } = makeApp({
+  const { app, outbox } = makeApp({
     BASE_URL: "https://travelog.example.com",
     AUTH_SECRET: "a-real-secret-for-this-test-0123456789",
-    E2E: "1",
   });
-  const login = await app.request("http://travelog:3000/api/test/login", {
+  // The proxy forwards to the app over plain http; the browser's origin is the public one.
+  await app.request("http://travelog:3000/api/auth/sign-in/magic-link", {
     method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ email: "ana@example.com" }),
+    headers: { "content-type": "application/json", origin: "https://travelog.example.com" },
+    body: JSON.stringify({ email: "ana@example.com", callbackURL: "/" }),
   });
-  const setCookie = login.headers.getSetCookie().join("\n");
+  const link = new URL(outbox[0]!.text.match(/https?:\/\/\S+/)![0]);
+  const opened = await app.request(`http://travelog:3000${link.pathname}${link.search}`);
+  const setCookie = opened.headers.getSetCookie().join("\n");
   expect(setCookie).toContain("__Secure-better-auth.session_token=");
   expect(setCookie).toContain("Secure");
-  const me = await app.request("http://travelog:3000/api/me", { headers: { cookie: cookiesOf(login) } });
+  const me = await app.request("http://travelog:3000/api/me", { headers: { cookie: cookiesOf(opened) } });
   expect(me.status).toBe(200);
 });
 
 test("an https BASE_URL refuses to start with the dev AUTH_SECRET", () => {
   expect(() => loadConfig({ BASE_URL: "https://travelog.example.com" })).toThrow(/AUTH_SECRET/);
+});
+
+test("E2E=1 refuses to start in production or on an https BASE_URL", () => {
+  const secret = "a-real-secret-for-this-test-0123456789";
+  expect(() => loadConfig({ E2E: "1", NODE_ENV: "production" })).toThrow(/E2E/);
+  expect(() =>
+    loadConfig({ E2E: "1", BASE_URL: "https://travelog.example.com", AUTH_SECRET: secret }),
+  ).toThrow(/E2E/);
+  expect(loadConfig({ E2E: "1" }).E2E).toBe(true);
 });
