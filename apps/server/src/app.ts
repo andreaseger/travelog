@@ -8,6 +8,7 @@ import type { Config } from "./config.ts";
 import { idempotency, permission, tripMember } from "./routes/middleware.ts";
 import { planRoutes } from "./routes/plan.ts";
 import { routeRoutes } from "./routes/route.ts";
+import { shareRoutes, sharingRoutes } from "./routes/sharing.ts";
 import { tripRoutes } from "./routes/trips.ts";
 import { DomainError } from "./services/core.ts";
 
@@ -21,7 +22,7 @@ export type AppEnv = {
   };
 };
 
-const STATUS = { notFound: 404, invalid: 400, conflict: 409 } as const;
+const STATUS = { notFound: 404, invalid: 400, conflict: 409, forbidden: 403 } as const;
 
 /** Builds the whole HTTP app. Tests call this with an in-memory database and use `app.request()`. */
 export function createApp(deps: AppDeps) {
@@ -50,13 +51,15 @@ export function createApp(deps: AppDeps) {
     // Public settings the web app needs at runtime. Nothing secret here: the Maps key is a browser key.
     .get("/config", (c) => c.json({ googleMapsApiKey: deps.config.GOOGLE_MAPS_API_KEY ?? null }))
     .route("/", meRoutes)
+    .route("/share", shareRoutes)
     // "/x/*" also matches "/x". Order matters: unknown Trips are a 404 before any 403.
     .use("/trips/*", requireAuth)
     .use("/trips/:tripId/*", tripMember)
     .use("/trips/*", permission, idempotency)
     .route("/trips", tripRoutes)
     .route("/trips/:tripId", routeRoutes)
-    .route("/trips/:tripId", planRoutes);
+    .route("/trips/:tripId", planRoutes)
+    .route("/trips/:tripId", sharingRoutes);
 
   const routes = app.route("/api", api);
   return routes;

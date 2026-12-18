@@ -5,8 +5,10 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { createAuthEndpoint } from "better-auth/api";
 import { setSessionCookie } from "better-auth/cookies";
 import { magicLink } from "better-auth/plugins/magic-link";
+import { eq } from "drizzle-orm";
 import { z } from "zod";
 import type { Config } from "../config.ts";
+import { acceptInvites, isInvitedEmail } from "../services/sharing.ts";
 import type { SendMail } from "./mail.ts";
 import type { ResolvePrincipal } from "./principal.ts";
 
@@ -19,6 +21,7 @@ export type AuthDeps = { db: Db; config: Config; sendMail: SendMail };
 export function createAuth({ db, config, sendMail }: AuthDeps) {
   const base = new URL(config.BASE_URL);
   const origins = base.hostname === "localhost" ? [base.origin, DEV_WEB_ORIGIN] : [base.origin];
+  const allowed = (email: string) => isAllowed(config, email) || isInvitedEmail(db, email);
 
   return betterAuth({
     appName: "Travelog",
@@ -45,15 +48,30 @@ export function createAuth({ db, config, sendMail }: AuthDeps) {
     user: {
       // Every way of creating a user passes here (magic link, test login); passkeys need a user first.
       validateUserInfo: ({ user }) =>
-        isAllowed(config, String(user.email ?? ""))
+        allowed(String(user.email ?? ""))
           ? undefined
           : { error: "EMAIL_NOT_ALLOWED", errorDescription: NOT_ALLOWED },
+    },
+    databaseHooks: {
+      session: {
+        create: {
+          // Pending Co-editor invites for this email become memberships on every sign-in.
+          after: async (session) => {
+            const row = db
+              .select({ email: schema.user.email })
+              .from(schema.user)
+              .where(eq(schema.user.id, session.userId))
+              .get();
+            if (row) acceptInvites(db, session.userId, row.email);
+          },
+        },
+      },
     },
     plugins: [
       magicLink({
         expiresIn: 15 * 60,
         sendMagicLink: async ({ email, url }) => {
-          if (!isAllowed(config, email)) {
+          if (!allowed(email)) {
             throw new APIError("FORBIDDEN", { code: "EMAIL_NOT_ALLOWED", message: NOT_ALLOWED });
           }
           await sendMail({
