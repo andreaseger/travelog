@@ -4,7 +4,8 @@ import { eq } from "drizzle-orm";
 import { type FakePlaces, fakePlaces } from "../src/integrations/fakes.ts";
 import { IntegrationError } from "../src/integrations/types.ts";
 import { refreshCoordinates } from "../src/services/coordinates.ts";
-import { type City, type CitySearch, cityIndex, fold } from "../src/services/cities.ts";
+import { fold } from "@travelog/domain/rules";
+import { type City, type CitySearch, cityIndex } from "../src/services/cities.ts";
 import { makeApp } from "./helpers.ts";
 
 describe("GET /places/cities, on the bundled GeoNames list", () => {
