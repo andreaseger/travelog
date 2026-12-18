@@ -388,7 +388,7 @@ export function SharedDayPage({ token, date }: { token: string; date: string }) 
             {[
               plan.isHome ? "Home" : dayStops(trip, plan.stopIds),
               plan.isTravelDay && "Travel Day",
-              plural(visits, "Visit"),
+              visits > 0 && plural(visits, "Visit"),
             ]
               .filter(Boolean)
               .join(" · ")}

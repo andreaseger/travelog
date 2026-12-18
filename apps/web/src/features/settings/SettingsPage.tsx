@@ -32,19 +32,22 @@ function useCopy() {
 }
 
 /** A secret or long URL in a read-only field, with a Copy button next to it. */
-function CopyField({ label, value, hint }: { label: string; value: string; hint?: ReactNode }) {
+function CopyField({ label, value, hint }: { label: string; value: string; hint?: string }) {
   const copy = useCopy();
   return (
-    <div className={styles.inline}>
-      <TextField
-        label={label}
-        value={value}
-        readOnly
-        mono
-        hint={hint}
-        onFocus={(e) => e.currentTarget.select()}
-      />
-      <IconButton icon="content_copy" label={`Copy the ${label}`} onClick={() => copy(value, label)} />
+    <div className={styles.section}>
+      <div className={styles.inline}>
+        <TextField
+          label={label}
+          value={value}
+          readOnly
+          mono
+          aria-description={hint}
+          onFocus={(e) => e.currentTarget.select()}
+        />
+        <IconButton icon="content_copy" label={`Copy the ${label}`} onClick={() => copy(value, label)} />
+      </div>
+      {hint && <p className={`${styles.small} ${styles.muted}`}>{hint}</p>}
     </div>
   );
 }
