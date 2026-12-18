@@ -64,6 +64,25 @@ test("a Trip opened once still shows after a reload without a network", async ({
   await expect(syncPill(page)).toContainText(/Offline · \d{2}:\d{2}/);
 });
 
+test("offline, a day that was never loaded says so rather than that it isn't in the Trip", async ({
+  page,
+  context,
+}) => {
+  const { tripId, startDate } = await signInWithDemoTrip(page);
+  await page.goto(`/trips/${tripId}`);
+  await expect(syncPill(page)).toContainText("Synced");
+  await serviceWorkerReady(page);
+  await expect.poll(async () => !!cached(await offlineCopy(page), "trip", tripId, "overview")).toBe(true);
+
+  // Day 2 is far from today, so opening the Trip didn't keep it for offline use.
+  const day2 = new Date(Date.parse(`${startDate}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+  await context.setOffline(true);
+  await page.goto(`/trips/${tripId}/days/${day2}`);
+  await expect(page.getByText("This day wasn't saved for offline use")).toBeVisible();
+  await expect(page.getByText("It loads when you're back online.")).toBeVisible();
+  await expect(page.getByText("This day is not part of the Trip")).toHaveCount(0);
+});
+
 test("an Inbox item saved offline is sent once when back online", async ({ page, context }) => {
   const { tripId } = await signInWithDemoTrip(page);
   await page.goto(`/trips/${tripId}/inbox`);

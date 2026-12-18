@@ -1,7 +1,7 @@
 import { useQueries } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useState, type DragEvent } from "react";
-import { Banner, EmptyState, LabelTab, TextField } from "../../components/index.ts";
+import { Banner, LabelTab, TextField } from "../../components/index.ts";
 import { ideasQuery, useDayPlan, useDaySettings, type DayPlan } from "../../data/day.ts";
 import { TripFrame } from "../TripFrame.tsx";
 import { type DayContext } from "./context.ts";
@@ -12,6 +12,7 @@ import { formatDuration, isEntry, longDate, nowMinutes, pickNextUp } from "./pla
 import { useDayActions } from "./useDayActions.tsx";
 import { IdeaDetail, IdeaDrawer, VisitDetail } from "./VisitDetail.tsx";
 import styles from "./day.module.css";
+import { DayMissing } from "./DayMissing.tsx";
 
 const IDEA_TYPE = "application/x-travelog-idea";
 
@@ -117,11 +118,7 @@ export function DesktopDay({ ctx }: { ctx: DayContext }) {
 
   const pastEnd = plan?.warnings.find((w) => w.kind === "pastDayEnd");
   const list = !plan ? (
-    query.isError ? (
-      <EmptyState icon="event_busy" title="This day is not part of the Trip" />
-    ) : (
-      <p className={styles.loading}>Loading the day…</p>
-    )
+    <DayMissing ctx={ctx} query={query} />
   ) : (
     <div
       className={styles.pane}
