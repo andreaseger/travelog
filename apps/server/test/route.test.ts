@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { fakeRates } from "../src/integrations/fakes.ts";
+import { makeApp } from "./helpers.ts";
 import { OWNER, routeFixture } from "./route-fixture.ts";
 
 const keys = (todos: { key: string }[]) => todos.map((t) => t.key).sort();
@@ -49,8 +50,8 @@ describe("route", () => {
     expect(keys(body.todos)).toEqual(
       keys([
         { key: `stop-no-stay:${f.busan.id}` },
-        { key: `no-leg:home:${f.seoul.id}` },
-        { key: `no-leg:${f.osaka.id}:home` },
+        { key: `leg-unselected:${f.homeLeg.id}` },
+        { key: `leg-unselected:${f.backLeg.id}` },
         { key: `leg-unbooked:${f.ferryLeg.id}` },
       ]),
     );
@@ -69,14 +70,13 @@ describe("route", () => {
 
     const stayId = (await f.call(OWNER, "GET", f.base)).body.stops[1].stays[0].id;
     await f.call(OWNER, "PATCH", `${f.base}/stays/${stayId}`, { checkOutDate: "2027-04-07" });
-    await f.call(OWNER, "POST", `${f.base}/legs`, { fromStopId: null, toStopId: f.seoul.id });
-    await f.call(OWNER, "POST", `${f.base}/legs`, { fromStopId: f.osaka.id, toStopId: null });
+    await f.call(OWNER, "POST", `${f.base}/legs/${f.homeLeg.id}/options`, { title: "Fly VIE → ICN" });
     todos = (await f.call(OWNER, "GET", f.base)).body.todos;
+    expect(todos.map((t: any) => t.key).filter((k: string) => k.includes("stay"))).toEqual([]);
+    // The Leg home still has no Leg Option; the one from Home has one now, to book.
     expect(
-      todos.map((t: any) => t.key).filter((k: string) => k.includes("stay") || k.startsWith("no-leg")),
-    ).toEqual([]);
-    // The new Legs have no Leg Option yet: that is the next thing to do.
-    expect(todos.filter((t: any) => t.key.startsWith("leg-unselected")).length).toBe(2);
+      keys(todos.filter((t: any) => t.key.includes(f.homeLeg.id) || t.key.includes(f.backLeg.id))),
+    ).toEqual(keys([{ key: `leg-unbooked:${f.homeLeg.id}` }, { key: `leg-unselected:${f.backLeg.id}` }]));
   });
 
   test("reordering Stops keeps their nights and lays the route out again", async () => {
@@ -167,7 +167,11 @@ describe("route", () => {
       [1, f.seoul.id],
       [2, f.osaka.id],
     ]);
-    expect(overview.legs).toEqual([]);
+    // Its Legs went with it, and its neighbours are connected by a new, empty Leg.
+    expect(overview.legs.map((l: any) => [l.fromStopId, l.toStopId, l.optionCount])).toEqual(
+      expect.arrayContaining([[f.seoul.id, f.osaka.id, 0]]),
+    );
+    expect(overview.legs.some((l: any) => l.id === f.ktxLeg.id || l.id === f.ferryLeg.id)).toBe(false);
     // A Destination with a Stop can't go; a Day Trip Destination can.
     const nara = (
       await f.call(OWNER, "POST", `${f.base}/destinations`, {
@@ -197,9 +201,10 @@ describe("route", () => {
     // Bookings block the delete, so they are cancelled first; their details are still on the rows.
     await f.call(OWNER, "PATCH", `${f.base}/leg-options/${f.ktx.id}`, { bookingStatus: "cancelled" });
 
+    const earlier = new Set((await f.call(OWNER, "GET", `${f.base}/changes`)).body.map((c: any) => c.id));
     expect((await f.call(OWNER, "DELETE", `${f.base}/stops/${f.busan.id}`)).status).toBe(204);
     const history = (await f.call(OWNER, "GET", `${f.base}/changes`)).body;
-    const deleted = history.filter((c: any) => c.action === "delete");
+    const deleted = history.filter((c: any) => c.action === "delete" && !earlier.has(c.id));
     // The KTX Leg arrives with its cancelled option and Segment; the ferry Leg leaves with its option.
     expect(deleted.map((c: any) => c.entity).sort()).toEqual([
       "leg",
@@ -345,5 +350,138 @@ describe("route", () => {
       status: 400,
       body: { error: "A Segment can't arrive before it departs" },
     });
+  });
+});
+
+describe("a Leg between every pair of neighbours", () => {
+  /** A Trip Apr 1–13 with Destinations A–D (no Stops yet) and helpers to read its Legs by name. */
+  async function emptyTrip() {
+    const t = makeApp();
+    const trip = (
+      await t.call(OWNER, "POST", "/trips", {
+        name: "Legs",
+        startDate: "2027-04-01",
+        endDate: "2027-04-13",
+        homeName: "Vienna",
+      })
+    ).body;
+    const base = `/trips/${trip.id}`;
+    const names = new Map<string | null, string>([[null, "Home"]]);
+    const dest: Record<string, string> = {};
+    for (const name of ["A", "B", "C", "D"]) {
+      dest[name] = (
+        await t.call(OWNER, "POST", `${base}/destinations`, { name, timeZone: "Asia/Seoul" })
+      ).body.id;
+    }
+    const stop = async (name: string, arriveDate: string, departDate: string, position?: number) => {
+      const s = (
+        await t.call(OWNER, "POST", `${base}/stops`, {
+          destinationId: dest[name],
+          arriveDate,
+          departDate,
+          position,
+        })
+      ).body;
+      names.set(s.id, name);
+      return s;
+    };
+    const overview = async () => (await t.call(OWNER, "GET", base)).body;
+    /** "A→B" for each Leg, in the order of the route where possible. */
+    const legs = async () =>
+      ((await overview()).legs as any[])
+        .map((l) => `${names.get(l.fromStopId)}→${names.get(l.toStopId)}`)
+        .sort();
+    const legBetween = async (from: { id: string } | null, to: { id: string } | null) =>
+      ((await overview()).legs as any[]).find(
+        (l) => l.fromStopId === (from?.id ?? null) && l.toStopId === (to?.id ?? null),
+      );
+    return { ...t, base, stop, overview, legs, legBetween };
+  }
+
+  test("adding Stops one by one leaves exactly the Legs Home→1, 1→2, 2→3 and 3→Home", async () => {
+    const t = await emptyTrip();
+    await t.stop("A", "2027-04-01", "2027-04-04");
+    expect(await t.legs()).toEqual(["A→Home", "Home→A"]);
+    await t.stop("B", "2027-04-04", "2027-04-07");
+    expect(await t.legs()).toEqual(["A→B", "B→Home", "Home→A"]);
+    await t.stop("C", "2027-04-07", "2027-04-10");
+    expect(await t.legs()).toEqual(["A→B", "B→C", "C→Home", "Home→A"]);
+    // Each is waiting for a Leg Option, and no pair asks for a Leg.
+    const todos = (await t.overview()).todos.map((x: any) => x.key);
+    expect(todos.filter((k: string) => k.startsWith("leg-unselected"))).toHaveLength(4);
+    expect(todos.filter((k: string) => k.startsWith("no-leg") || k.startsWith("leg-off-route"))).toEqual([]);
+  });
+
+  test("inserting a Stop in the middle replaces the empty Leg it splits with two, and the history has all three", async () => {
+    const t = await emptyTrip();
+    const a = await t.stop("A", "2027-04-01", "2027-04-04");
+    const c = await t.stop("C", "2027-04-07", "2027-04-10");
+    const old = await t.legBetween(a, c);
+    await t.stop("B", "2027-04-04", "2027-04-07", 1);
+    expect(await t.legs()).toEqual(["A→B", "B→C", "C→Home", "Home→A"]);
+    const history = (await t.call(OWNER, "GET", `${t.base}/changes`)).body;
+    expect(
+      history.some((x: any) => x.entity === "leg" && x.entityId === old.id && x.action === "delete"),
+    ).toBe(true);
+  });
+
+  test("reordering keeps a Leg with a Leg Option off the route, and replaces the empty ones", async () => {
+    const t = await emptyTrip();
+    const a = await t.stop("A", "2027-04-01", "2027-04-04");
+    const b = await t.stop("B", "2027-04-04", "2027-04-07");
+    const c = await t.stop("C", "2027-04-07", "2027-04-10");
+    const ab = await t.legBetween(a, b);
+    await t.call(OWNER, "POST", `${t.base}/legs/${ab.id}/options`, { title: "KTX" });
+    const bc = await t.legBetween(b, c);
+    await t.call(OWNER, "PATCH", `${t.base}/legs/${bc.id}`, { notes: "Ask about the night bus" });
+
+    expect((await t.call(OWNER, "PUT", `${t.base}/stops/order`, { ids: [b.id, a.id, c.id] })).status).toBe(
+      200,
+    );
+    // A→B has a Leg Option and B→C a note: both stay, off the route. The empty ones went.
+    expect(await t.legs()).toEqual(["A→B", "A→C", "B→A", "B→C", "C→Home", "Home→B"]);
+    const todos = (await t.overview()).todos.map((x: any) => x.key);
+    expect(todos).toEqual(expect.arrayContaining([`leg-off-route:${ab.id}`, `leg-off-route:${bc.id}`]));
+
+    // Back in the old order, the kept Legs are on the route again and nothing is doubled.
+    await t.call(OWNER, "PUT", `${t.base}/stops/order`, { ids: [a.id, b.id, c.id] });
+    expect(await t.legs()).toEqual(["A→B", "B→C", "C→Home", "Home→A"]);
+    expect((await t.legBetween(a, b)).id).toBe(ab.id);
+  });
+
+  test("deleting a middle Stop connects its neighbours with a new Leg", async () => {
+    const t = await emptyTrip();
+    const a = await t.stop("A", "2027-04-01", "2027-04-04");
+    const b = await t.stop("B", "2027-04-04", "2027-04-07");
+    await t.stop("C", "2027-04-07", "2027-04-10");
+    const ab = await t.legBetween(a, b);
+    await t.call(OWNER, "POST", `${t.base}/legs/${ab.id}/options`, { title: "Bus", bookingStatus: "booked" });
+    // A booked Leg still blocks the delete.
+    expect((await t.call(OWNER, "DELETE", `${t.base}/stops/${b.id}`)).status).toBe(409);
+    await t.call(OWNER, "DELETE", `${t.base}/legs/${ab.id}`);
+    expect((await t.call(OWNER, "DELETE", `${t.base}/stops/${b.id}`)).status).toBe(204);
+    expect(await t.legs()).toEqual(["A→C", "C→Home", "Home→A"]);
+  });
+
+  test("a Leg deleted by hand stays deleted until the route changes; creating one takes the empty Leg's place", async () => {
+    const t = await emptyTrip();
+    const a = await t.stop("A", "2027-04-01", "2027-04-04");
+    const b = await t.stop("B", "2027-04-04", "2027-04-07");
+    const ab = await t.legBetween(a, b);
+    await t.call(OWNER, "DELETE", `${t.base}/legs/${ab.id}`);
+    expect(await t.legs()).toEqual(["B→Home", "Home→A"]);
+    expect((await t.overview()).todos.map((x: any) => x.title)).toContain("Add a Leg from A to B");
+
+    const made = await t.call(OWNER, "POST", `${t.base}/legs`, { fromStopId: a.id, toStopId: b.id });
+    expect(made.status).toBe(201);
+    // An agent that still creates the Leg first gets a fresh one in place of the empty one.
+    const again = await t.call(OWNER, "POST", `${t.base}/legs`, { fromStopId: a.id, toStopId: b.id });
+    expect(again.status).toBe(201);
+    expect(await t.legs()).toEqual(["A→B", "B→Home", "Home→A"]);
+    // One with a Leg Option is never replaced.
+    await t.call(OWNER, "POST", `${t.base}/legs/${again.body.id}/options`, { title: "Train" });
+    const refused = await t.call(OWNER, "POST", `${t.base}/legs`, { fromStopId: a.id, toStopId: b.id });
+    expect(refused.status).toBe(409);
+    expect(refused.body.error).toContain("add Leg Options to it");
   });
 });

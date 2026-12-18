@@ -67,6 +67,7 @@ Rules worth spelling out:
 **Timeline:**
 - Each Stop is a row whose height is proportional to its nights, showing the Destination name, dates, night count and the Stay chip with its Booking Status (dashed until booked).
 - Each Leg sits between rows: the selected Leg Option's Segments as icons plus times, and "+2 options" when alternatives exist.
+- Every pair of neighbours has a Leg as soon as the Stop is added (Home → first Stop, each Stop → the next, last Stop → Home). It starts empty, with "Add a Leg Option" in its row. When Stops are inserted, reordered or deleted, the new pairs get an empty Leg and an empty Leg whose Stops are no longer neighbours goes (recorded in the history); a Leg that holds a Leg Option or notes stays.
 - Home is at both ends.
 - Drag a Stop's bottom edge to add or remove nights, or use the − and + buttons. When releasing, choose **shift later Stops** or **shorten the next Stop**. Booked Legs and Stays never move. Any that no longer fit become **Conflicts** (shown in red, each with a generated To-do).
 - Visits, notes and day settings move with their Stop. Nothing is deleted when a Stop gets shorter: a Visit left on a day outside its Stop or the Trip stays where it is and becomes a Conflict, to be moved by hand.
