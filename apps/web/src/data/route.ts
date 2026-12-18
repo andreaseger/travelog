@@ -152,6 +152,20 @@ export function useRouteMutations(tripId: string) {
 
 export type RouteMutations = ReturnType<typeof useRouteMutations>;
 
+/**
+ * Deletes a Destination with its Ideas and their Visits; the server refuses while a Stop is there.
+ * The Trip is refetched without waiting, so the page can leave the deleted board first.
+ */
+export function useDeleteDestination(tripId: string) {
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  return useMutation({
+    mutationFn: (id: string) => send(tripApi.destinations[":id"].$delete({ param: { tripId, id } })),
+    onError: (error: Error) => toast.show({ message: error.message, icon: "error" }),
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: ["trip", tripId] }),
+  });
+}
+
 /** The overview with its Stops in a new order and renumbered, for the optimistic reorder. */
 function reorderOverview(overview: Overview, ids: string[]): Overview {
   const byId = new Map(overview.stops.map((s) => [s.id, s]));

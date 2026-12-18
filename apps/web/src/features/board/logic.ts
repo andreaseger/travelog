@@ -178,6 +178,34 @@ export function boardDays(overview: BoardOverview, destinationId: string): Board
     });
 }
 
+/**
+ * What deleting a Destination takes with it, for the confirm dialog: "Its 4 Ideas go too, 2 of them
+ * planned on days." Counts that are zero are left out; null when there is nothing to lose.
+ */
+export function destinationLosses(ideas: readonly Pick<BoardIdea, "visits">[], hasNotes: boolean) {
+  const count = ideas.length;
+  const planned = ideas.filter((i) => i.visits.length > 0).length;
+  const what = [hasNotes && "notes", count === 1 ? "1 Idea" : count > 1 && `${count} Ideas`].filter(Boolean);
+  if (!what.length) return null;
+  const verb = count === 1 && !hasNotes ? "goes" : "go";
+  const schedule =
+    planned === 0
+      ? ""
+      : count === 1
+        ? ", and it is planned on a day"
+        : planned === count
+          ? ", all of them planned on days"
+          : `, ${planned} of them planned on ${planned === 1 ? "a day" : "days"}`;
+  return `Its ${what.join(" and ")} ${verb} too${schedule}.`;
+}
+
+/** The Day Trips based at a Destination outlive it: they are kept and become standalone. */
+export function dayTripsKept(names: readonly string[]) {
+  if (!names.length) return null;
+  if (names.length === 1) return `${names[0]}, a Day Trip from here, stays and becomes standalone.`;
+  return `The Day Trips from here (${names.join(", ")}) stay and become standalone.`;
+}
+
 const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
 const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] as const;
 
