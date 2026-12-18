@@ -8,6 +8,7 @@ import { usePhonePager } from "./PhoneDay.tsx";
 import { categoryLabel, type DayContext } from "./context.ts";
 import { formatDuration, isVisit, nowMinutes, pickNextUp } from "./plan.ts";
 import styles from "./day.module.css";
+import { separated } from "../../components/Separated.tsx";
 
 /**
  * The phone's Map tab: the selected day (today by default) full-bleed, with the day pager and a
@@ -72,7 +73,10 @@ export function PhoneMap({ ctx }: { ctx: DayContext }) {
                   category={idea.category as IdeaCategory}
                   name={`${i + 1}. ${idea.name}`}
                   local={ctx.localOf(item.entry)}
-                  meta={`${categoryLabel(idea.category)} · ${formatDuration(item.entry.durationMin ?? idea.durationMin)}`}
+                  meta={separated([
+                    categoryLabel(idea.category),
+                    formatDuration(item.entry.durationMin ?? idea.durationMin),
+                  ])}
                   anchor={!!item.anchor}
                   state={
                     item.entry.status === "done"

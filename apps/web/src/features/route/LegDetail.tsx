@@ -16,6 +16,7 @@ import { DetailHead } from "./StopDetail.tsx";
 import { legSummary, todoOwner } from "./timeline.ts";
 import { LinkedTodos } from "./TodoPanel.tsx";
 import styles from "./Route.module.css";
+import { separated } from "../../components/Separated.tsx";
 
 const modeIcon = (mode: string) => transportIcons[mode as keyof typeof transportIcons] ?? "commute";
 
@@ -283,9 +284,11 @@ function OptionCard({
           </span>
           <span className={styles.mono}>{summary.times}</span>
           <span className={`${styles.small} ${styles.muted}`}>
-            {formatDuration(summary.minutes)}
-            {option.segments.length > 1 &&
-              ` · ${option.segments.length - 1} change${option.segments.length > 2 ? "s" : ""}`}
+            {separated([
+              formatDuration(summary.minutes),
+              option.segments.length > 1 &&
+                `${option.segments.length - 1} change${option.segments.length > 2 ? "s" : ""}`,
+            ])}
           </span>
         </>
       ) : (

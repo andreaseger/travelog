@@ -8,6 +8,9 @@ import {
   ListRow,
   Pictogram,
   PlaceName,
+  SEPARATOR,
+  Separated,
+  separated,
   StopCode,
   VisitRow,
 } from "../../components/index.ts";
@@ -136,13 +139,17 @@ function LegRow({
       leading={<Icon name={transportIcons[mode] ?? "train"} size={20} label={mode} />}
       title={leg?.selected?.title || route}
       meta={
-        <>
-          <span className={styles.mono}>
-            {formatDate(summary.departDate)} · {summary.times}
-          </span>{" "}
-          · {formatDuration(summary.minutes)}
-          {names.length > 0 && ` · ${names.join(", ")}`}
-        </>
+        <Separated
+          parts={[
+            <span key="when" className={styles.mono}>
+              {formatDate(summary.departDate)}
+              {SEPARATOR}
+              {summary.times}
+            </span>,
+            formatDuration(summary.minutes),
+            names.join(", "),
+          ]}
+        />
       }
     />
   );
@@ -176,13 +183,15 @@ function RouteList({ trip }: { trip: SharedTrip }) {
           leading={<StopCode stop={stop.number} />}
           title={<DestinationName trip={trip} destinationId={stop.destinationId} />}
           meta={
-            <>
-              <span className={styles.mono}>
-                {formatDate(stop.arriveDate)} – {formatDate(stop.departDate)}
-              </span>{" "}
-              · {plural(stop.nights, "night")}
-              {stays && ` · ${stays}`}
-            </>
+            <Separated
+              parts={[
+                <span key="dates" className={styles.mono}>
+                  {formatDate(stop.arriveDate)} – {formatDate(stop.departDate)}
+                </span>,
+                plural(stop.nights, "night"),
+                stays,
+              ]}
+            />
           }
         />
       </li>,
@@ -232,10 +241,15 @@ export function SharedTripPage({ token }: { token: string }) {
         <div className={styles.head}>
           <h1 className={styles.h1}>{trip.trip.name}</h1>
           <p className={styles.muted}>
-            <span className={styles.mono}>
-              {formatDate(trip.trip.startDate)} – {formatDate(trip.trip.endDate)}
-            </span>{" "}
-            · {plural(trip.days.length, "day")} · {plural(trip.stops.length, "Stop")}
+            <Separated
+              parts={[
+                <span key="dates" className={styles.mono}>
+                  {formatDate(trip.trip.startDate)} – {formatDate(trip.trip.endDate)}
+                </span>,
+                plural(trip.days.length, "day"),
+                plural(trip.stops.length, "Stop"),
+              ]}
+            />
           </p>
         </div>
         <LabelTab as="h2">
@@ -261,9 +275,10 @@ export function SharedTripPage({ token }: { token: string }) {
                     {formatDate(day.date)}
                   </Link>
                 }
-                meta={[day.isHome ? "Home" : dayStops(trip, day.stopIds), day.isTravelDay && "Travel Day"]
-                  .filter(Boolean)
-                  .join(" · ")}
+                meta={separated([
+                  day.isHome ? "Home" : dayStops(trip, day.stopIds),
+                  day.isTravelDay && "Travel Day",
+                ])}
                 trailing={<Icon name="chevron_right" size={20} />}
               />
             </li>
@@ -405,13 +420,11 @@ export function SharedDayPage({ token, date }: { token: string; date: string }) 
             {formatDate(plan.date)}
           </h1>
           <p className={styles.muted}>
-            {[
+            {separated([
               plan.isHome ? "Home" : dayStops(trip, plan.stopIds),
               plan.isTravelDay && "Travel Day",
               visits > 0 && plural(visits, "Visit"),
-            ]
-              .filter(Boolean)
-              .join(" · ")}
+            ])}
           </p>
         </div>
         {plan.items.length ? (

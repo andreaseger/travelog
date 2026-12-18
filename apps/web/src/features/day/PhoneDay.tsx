@@ -12,6 +12,7 @@ import { NextUpVisit, TicketCard } from "./NextUpCard.tsx";
 import { longDate, nextSegment, nowMinutes, pickNextUp, type SegmentItem } from "./plan.ts";
 import { useDayActions } from "./useDayActions.tsx";
 import styles from "./day.module.css";
+import { separated } from "../../components/Separated.tsx";
 
 /** Goes to a day on the phone: Today for today's date, else that day's page. */
 export function usePhoneDayNavigation(ctx: DayContext) {
@@ -116,9 +117,11 @@ export function PhoneDay({ ctx }: { ctx: DayContext }) {
         <header>
           <h1 className={styles.paneTitle}>{longDate(date)}</h1>
           <p className={styles.muted}>
-            {[ctx.destination?.name ?? ctx.overview.trip.homeName, dayLabel, stay && `Tonight: ${stay.name}`]
-              .filter(Boolean)
-              .join(" · ")}
+            {separated([
+              ctx.destination?.name ?? ctx.overview.trip.homeName,
+              dayLabel,
+              stay && `Tonight: ${stay.name}`,
+            ])}
           </p>
         </header>
         {next?.kind === "visit" && <NextUpVisit item={next} items={plan.items} ctx={ctx} actions={actions} />}

@@ -24,13 +24,13 @@ export function formatLongDate(date: string): string {
   return `${formatShortDate(date)} ${date.slice(0, 4)}`;
 }
 
-/** "2 h 35", "2 h", or "35 min" under an hour. */
+/** "2 h 35", "2 h", or "35 min" under an hour, with no-break spaces so it never wraps apart. */
 export function formatDuration(minutes: number): string {
   const m = Math.max(0, Math.round(minutes));
-  if (m < 60) return `${m} min`;
+  if (m < 60) return `${m}\u00a0min`;
   const h = Math.floor(m / 60);
   const rest = m % 60;
-  return rest ? `${h} h ${String(rest).padStart(2, "0")}` : `${h} h`;
+  return rest ? `${h}\u00a0h\u00a0${String(rest).padStart(2, "0")}` : `${h}\u00a0h`;
 }
 
 export const plural = (n: number, word: string, many = `${word}s`) => `${n} ${n === 1 ? word : many}`;

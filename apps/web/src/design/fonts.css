@@ -16,3 +16,14 @@
   src: url("@fontsource-variable/material-symbols-sharp/files/material-symbols-sharp-latin-fill-normal.woff2")
     format("woff2");
 }
+
+/* Overpass draws the middle dot with almost no width, so "a · b" reads "a ·b". The separator
+   takes Overpass Mono's dot instead: this face is declared last, so it wins for U+00B7. */
+@font-face {
+  font-family: "Overpass Variable";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("@fontsource-variable/overpass-mono/files/overpass-mono-latin-wght-normal.woff2") format("woff2");
+  unicode-range: U+00B7;
+}

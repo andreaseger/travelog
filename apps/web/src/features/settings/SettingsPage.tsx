@@ -17,6 +17,7 @@ import { useOverview, type Overview } from "../../data/trip.ts";
 import { useAppConfig } from "../../lib/config.ts";
 import { TripFrame } from "../TripFrame.tsx";
 import styles from "./Settings.module.css";
+import { separated } from "../../components/Separated.tsx";
 
 /** Copies to the clipboard and says so. */
 function useCopy() {
@@ -160,9 +161,7 @@ function PeopleSection({ tripId, sharing }: { tripId: string; sharing: Sharing }
               <ListRow
                 media={<Icon name={member.role === "owner" ? "shield_person" : "person"} size={24} />}
                 title={who}
-                meta={[member.email !== who && member.email, roleText[member.role]]
-                  .filter(Boolean)
-                  .join(" · ")}
+                meta={separated([member.email !== who && member.email, roleText[member.role]])}
                 trailing={
                   member.role !== "owner" && (
                     <IconButton
@@ -181,7 +180,7 @@ function PeopleSection({ tripId, sharing }: { tripId: string; sharing: Sharing }
             <ListRow
               media={<Icon name="schedule_send" size={24} />}
               title={invite.email}
-              meta="Invited · gets access on first sign-in"
+              meta={separated(["Invited", "gets access on first sign-in"])}
               trailing={
                 <IconButton
                   icon="cancel"

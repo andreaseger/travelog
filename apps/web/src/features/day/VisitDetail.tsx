@@ -21,6 +21,7 @@ import { DayGrid } from "./MoveSheet.tsx";
 import { formatDuration, placeUrl, type EntryPatch, type VisitItem } from "./plan.ts";
 import type { DayActions } from "./useDayActions.tsx";
 import styles from "./day.module.css";
+import { Separated, separated } from "../../components/Separated.tsx";
 
 const statusOptions = [
   { value: "planned", label: "Planned" },
@@ -95,9 +96,15 @@ export function VisitDetail({
             <PlaceName name={idea.name} local={ctx.localOf(entry)} />
           </h2>
           <p className={styles.muted}>
-            {categoryLabel(idea.category)} · <span className={styles.mono}>{item.arrive}</span>–
-            <span className={styles.mono}>{item.leave}</span> ·{" "}
-            {formatDuration(entry.durationMin ?? idea.durationMin)}
+            <Separated
+              parts={[
+                categoryLabel(idea.category),
+                <span key="time" className={styles.mono}>
+                  {item.arrive}–{item.leave}
+                </span>,
+                formatDuration(entry.durationMin ?? idea.durationMin),
+              ]}
+            />
           </p>
         </div>
       </div>
@@ -253,7 +260,7 @@ export function IdeaDetail({
             />
           </h2>
           <p className={styles.muted}>
-            {categoryLabel(idea.category)} · {formatDuration(idea.durationMin)}
+            {separated([categoryLabel(idea.category), formatDuration(idea.durationMin)])}
           </p>
         </div>
       </div>
@@ -328,7 +335,7 @@ export function IdeaDrawer({
                       }
                     />
                   }
-                  meta={`${categoryLabel(idea.category)} · ${formatDuration(idea.durationMin)}`}
+                  meta={separated([categoryLabel(idea.category), formatDuration(idea.durationMin)])}
                   selected={selectedId === `idea:${idea.id}`}
                   onSelect={() => onSelect(`idea:${idea.id}`)}
                   trailing={

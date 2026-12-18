@@ -20,6 +20,7 @@ import { DetailHead, StopDetail } from "./StopDetail.tsx";
 import { offRouteLegs } from "./timeline.ts";
 import { openTodoCount, TodoPanel } from "./TodoPanel.tsx";
 import styles from "./Route.module.css";
+import { SEPARATOR, Separated } from "../../components/Separated.tsx";
 
 export type RouteTab = "route" | "todos" | "notes";
 
@@ -259,10 +260,16 @@ function RouteList({
     <>
       <div className={styles.pane}>
         <p className={styles.summary}>
-          <span className={styles.mono}>
-            {formatDate(trip.startDate)} – {formatDate(trip.endDate)}
-          </span>{" "}
-          · {plural(overview.days.length, "day")} · {plural(stops.length, "Stop")} · {plural(nights, "night")}
+          <Separated
+            parts={[
+              <span key="dates" className={styles.mono}>
+                {formatDate(trip.startDate)} – {formatDate(trip.endDate)}
+              </span>,
+              plural(overview.days.length, "day"),
+              plural(stops.length, "Stop"),
+              plural(nights, "night"),
+            ]}
+          />
         </p>
         {!compact && (
           <div className={styles.actions}>
@@ -336,7 +343,7 @@ function RouteList({
               onClick={() => onSelect({ type: "leg", id: leg.id })}
             >
               {stopName(overview, leg.fromStopId)} → {stopName(overview, leg.toStopId)}
-              {leg.selected && ` · ${leg.selected.title}`}
+              {leg.selected && `${SEPARATOR}${leg.selected.title}`}
             </button>
           ))}
         </section>

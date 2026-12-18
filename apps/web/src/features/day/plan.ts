@@ -161,13 +161,7 @@ export function changedTimes(before: DayPlan, after: DayPlan): string[] {
     .map((i) => i.key);
 }
 
-/** `2 h 35`, or `35 min` under an hour. */
-export function formatDuration(minutes: number): string {
-  if (minutes < 60) return `${minutes} min`;
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
-  return m === 0 ? `${h} h` : `${h} h ${String(m).padStart(2, "0")}`;
-}
+export { formatDuration } from "../route/format.ts";
 
 /** `1.2 km` or `350 m`. */
 export function formatDistance(meters: number): string {

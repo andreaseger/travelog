@@ -13,6 +13,7 @@ import { formatLongDate } from "../features/route/format.ts";
 import styles from "../features/route/Route.module.css";
 import { api } from "../lib/api.ts";
 import { requireSession } from "../lib/auth.ts";
+import { Separated } from "../components/Separated.tsx";
 
 export const Route = createFileRoute("/")({
   beforeLoad: requireSession,
@@ -63,10 +64,14 @@ function Trips() {
               <span className={styles.tripCardText}>
                 <strong className={styles.h3}>{trip.name}</strong>
                 <span className={`${styles.small} ${styles.muted}`}>
-                  <span className={styles.mono}>
-                    {formatLongDate(trip.startDate)} – {formatLongDate(trip.endDate)}
-                  </span>{" "}
-                  · {roleText[trip.role] ?? trip.role}
+                  <Separated
+                    parts={[
+                      <span key="dates" className={styles.mono}>
+                        {formatLongDate(trip.startDate)} – {formatLongDate(trip.endDate)}
+                      </span>,
+                      roleText[trip.role] ?? trip.role,
+                    ]}
+                  />
                 </span>
               </span>
               <Icon name="chevron_right" size={24} />
