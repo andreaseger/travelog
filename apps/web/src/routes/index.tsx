@@ -46,7 +46,7 @@ function Trips() {
       {trips.isSuccess && list.length === 0 && !creating && (
         <EmptyState
           icon="luggage"
-          title="No Trips yet"
+          title="Plan your first Trip"
           actions={
             <Button variant="primary" icon="add" onClick={() => setCreating(true)}>
               New Trip
