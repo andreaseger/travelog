@@ -15,6 +15,10 @@ import { useRouteMutations } from "../../data/route.ts";
 import { useSharing, useSharingMutations, type Sharing } from "../../data/sharing.ts";
 import { useOverview, type Overview } from "../../data/trip.ts";
 import { useAppConfig } from "../../lib/config.ts";
+import type { DateRange } from "../dateRange.ts";
+import { RangeCalendar } from "../RangeCalendar.tsx";
+import { destinationName } from "../route/RouteTimeline.tsx";
+import { stopBand } from "../route/forms.tsx";
 import { DataCredits, ServerVersion } from "../ServerVersion.tsx";
 import { TripFrame } from "../TripFrame.tsx";
 import styles from "./Settings.module.css";
@@ -64,19 +68,21 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 }
 
 /** Name and dates. Moving the dates keeps the Stops where they are; the server says when they don't fit. */
-function TripSection({ tripId, trip }: { tripId: string; trip: Overview["trip"] }) {
+function TripSection({ tripId, overview }: { tripId: string; overview: Overview }) {
+  const { trip } = overview;
   const { patchTrip } = useRouteMutations(tripId);
   const toast = useToast();
   const [name, setName] = useState(trip.name);
-  const [startDate, setStartDate] = useState(trip.startDate);
-  const [endDate, setEndDate] = useState(trip.endDate);
+  const [dates, setDates] = useState<DateRange>({ start: trip.startDate, end: trip.endDate });
   const [error, setError] = useState<string | null>(null);
-  const changed = name.trim() !== trip.name || startDate !== trip.startDate || endDate !== trip.endDate;
+  const changed = name.trim() !== trip.name || dates.start !== trip.startDate || dates.end !== trip.endDate;
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
     setError(null);
     if (!name.trim()) return setError("Give the Trip a name.");
+    const { start: startDate, end: endDate } = dates;
+    if (!startDate || !endDate) return setError("Pick the day you're back home on the calendar.");
     if (endDate < startDate) return setError("The Trip can't end before it starts.");
     patchTrip.mutate(
       { name: name.trim(), startDate, endDate },
@@ -91,20 +97,16 @@ function TripSection({ tripId, trip }: { tripId: string; trip: Overview["trip"] 
     <Section title="Trip">
       <form className={styles.form} aria-label="Trip name and dates" onSubmit={submit} noValidate>
         <TextField label="Name" value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" />
-        <div className={styles.fieldRow}>
-          <TextField
-            label="Leave home"
-            type="date"
-            value={startDate}
-            onChange={(e) => setStartDate(e.target.value)}
-          />
-          <TextField
-            label="Back home"
-            type="date"
-            value={endDate}
-            onChange={(e) => setEndDate(e.target.value)}
-          />
-        </div>
+        <RangeCalendar
+          label="Leave home and Back home"
+          unit="days"
+          value={dates}
+          onChange={setDates}
+          ends={{ start: "Leave home", end: "Back home" }}
+          prompts={{ start: "Pick the day you leave home", end: "pick the day you're back home" }}
+          bands={overview.stops.map((s) => stopBand(s, destinationName(overview, s.destinationId).name))}
+          bandsLabel="Nights at the Stops"
+        />
         {error && (
           <p className={styles.error} role="alert">
             {error}
@@ -448,7 +450,7 @@ export function SettingsPage({ tripId }: { tripId: string }) {
         <TripSection
           key={`${overview.trip.name}|${overview.trip.startDate}|${overview.trip.endDate}`}
           tripId={tripId}
-          trip={overview.trip}
+          overview={overview}
         />
         {sharing.isError && (
           <p className={styles.error}>Couldn't load the sharing settings: {sharing.error.message}</p>

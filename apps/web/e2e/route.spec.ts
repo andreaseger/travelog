@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { signInWithDemoTrip } from "./fixtures.ts";
+import { calendarDay, pickDates, signInWithDemoTrip } from "./fixtures.ts";
 
 const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 /** "16 Dec" for Day n of a Trip starting on `start`. */
@@ -83,8 +83,8 @@ test("a new Trip from the list gets its first Stop", async ({ page }) => {
   await page.getByRole("button", { name: "New Trip" }).click();
   const form = page.getByRole("form", { name: "New Trip" });
   await form.getByLabel("Name", { exact: true }).fill("Portugal");
-  await form.getByLabel("Leave home").fill("2027-05-01");
-  await form.getByLabel("Back home").fill("2027-05-10");
+  await pickDates(form, "2027-05-01", "2027-05-10");
+  await expect(form.getByText("Sat 1 May → Mon 10 May · 10\u00a0days")).toBeVisible();
   await form.getByLabel("Home", { exact: true }).fill("Vienna");
   await form.getByRole("button", { name: "Create Trip" }).click();
 
@@ -92,8 +92,7 @@ test("a new Trip from the list gets its first Stop", async ({ page }) => {
   await stop.getByLabel("Name", { exact: true }).fill("Lisbon");
   await stop.getByLabel("Local name").fill("Lisboa");
   await stop.getByLabel("Time zone").fill("Europe/Lisbon");
-  await stop.getByLabel("Arrive").fill("2027-05-01");
-  await stop.getByLabel("Depart").fill("2027-05-05");
+  await pickDates(stop, "2027-05-01", "2027-05-05");
   await stop.getByRole("button", { name: "Add Stop" }).click();
 
   await expect(page.getByRole("button", { name: "Stop 1: Lisbon, 4 nights" })).toBeVisible();
@@ -108,8 +107,8 @@ test("picking suggested cities fills in Home's time zone and the new Destination
   await page.getByRole("button", { name: "New Trip" }).click();
   const form = page.getByRole("form", { name: "New Trip" });
   await form.getByLabel("Name", { exact: true }).fill("Korea");
-  await form.getByLabel("Leave home").fill("2027-05-01");
-  await form.getByLabel("Back home").fill("2027-05-10");
+  await pickDates(form, "2027-05-01", "2027-05-10");
+  await expect(form.getByText("Sat 1 May → Mon 10 May · 10\u00a0days")).toBeVisible();
   const home = form.getByRole("combobox", { name: "Home" });
   await home.fill("Seoul");
   await form.getByRole("option", { name: /^Seoul 서울/ }).click();
@@ -129,8 +128,8 @@ test("picking suggested cities fills in Home's time zone and the new Destination
   await expect(stop.getByRole("listbox")).toBeHidden();
   await expect(stop.getByLabel("Local name")).toHaveValue("부산");
   await expect(stop.getByLabel("Time zone")).toHaveValue("Asia/Seoul");
-  await stop.getByLabel("Arrive").fill("2027-05-01");
-  await stop.getByLabel("Depart").fill("2027-05-04");
+  // The calendar suggests the Trip's first 3 nights.
+  await expect(stop.getByText("Sat 1 May → Tue 4 May · 3\u00a0nights")).toBeVisible();
   await stop.getByRole("button", { name: "Add Stop" }).click();
 
   await expect(page.getByRole("button", { name: "Stop 1: Busan, 3 nights" })).toBeVisible();
@@ -147,3 +146,71 @@ test("picking suggested cities fills in Home's time zone and the new Destination
     }),
   ]);
 });
+
+const addDays = (date: string, days: number) =>
+  new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+
+test("a new Stop's dates are picked on one calendar that shows the other Stops and the Trip end", async ({
+  page,
+}) => {
+  const { tripId, endDate } = await signInWithDemoTrip(page);
+  await page.goto(`/trips/${tripId}/route?add=5`);
+  const form = page.getByRole("form", { name: "New Stop" });
+  await form.getByLabel("Destination").selectOption({ label: "Busan 부산" });
+  const calendar = form.getByRole("group", { name: "Arrive and Depart" });
+  // Tokyo's last night is marked, and the day after the Trip says picking it moves the Trip.
+  await expect(calendarDay(calendar, addDays(endDate, -1))).toHaveAttribute(
+    "aria-label",
+    /Stop 05 Tokyo night/,
+  );
+  await expect(calendarDay(calendar, addDays(endDate, 1))).toHaveAttribute("aria-label", /Outside the Trip/);
+
+  const arrive = addDays(endDate, 1);
+  const depart = addDays(endDate, 3);
+  await calendarDay(calendar, arrive).click();
+  await expect(calendarDay(calendar, arrive)).toHaveAttribute("aria-label", /Arrive/);
+  // Hovering a later day previews the range up to it.
+  await calendarDay(calendar, depart).hover();
+  await expect(calendarDay(calendar, addDays(endDate, 2))).toHaveAttribute("data-range", "");
+  await calendarDay(calendar, depart).click();
+  await expect(calendar.getByText(/ · 2\u00a0nights$/)).toBeVisible();
+  await expect(form.getByText(/moves the Trip end/)).toBeVisible();
+  await form.getByRole("button", { name: "Add Stop" }).click();
+
+  await expect(page.getByRole("button", { name: "Stop 6: Busan, 2 nights" })).toBeVisible();
+  const overview = await (await page.request.get(`/api/trips/${tripId}`)).json();
+  expect(overview.trip.endDate).toBe(depart);
+  expect(overview.stops.at(-1)).toMatchObject({ arriveDate: arrive, departDate: depart });
+});
+
+test("desktop: the calendar restarts on an earlier day and picks with the keyboard", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, "keyboard");
+  const { tripId, endDate } = await signInWithDemoTrip(page);
+  await page.goto(`/trips/${tripId}/route?add=5`);
+  const calendar = page.getByRole("group", { name: "Arrive and Depart" });
+  const start = addDays(endDate, 2);
+  await calendarDay(calendar, start).click();
+  // An earlier day starts again from there.
+  await calendarDay(calendar, addDays(start, -1)).click();
+  await expect(calendarDay(calendar, addDays(start, -1))).toHaveAttribute("aria-label", /Arrive/);
+  await expect(calendarDay(calendar, addDays(start, -1))).toBeFocused();
+  // Arrow keys move by day and preview the range; Enter picks.
+  await page.keyboard.press("ArrowDown");
+  await expect(calendarDay(calendar, addDays(start, 6))).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(calendarDay(calendar, addDays(start, 6))).toHaveAttribute("aria-selected", "true");
+  await expect(calendar.getByText(/ · 7\u00a0nights$/)).toBeVisible();
+  // Page Down moves to the same day a month on, paging the calendar along.
+  await page.keyboard.press("PageDown");
+  await expect(calendarDay(calendar, nextMonth(addDays(start, 6)))).toBeFocused();
+});
+
+/** The same day a month later, kept inside that month. */
+function nextMonth(date: string) {
+  const [y, m, d] = date.split("-").map(Number) as [number, number, number];
+  const last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(y, m, Math.min(d, last))).toISOString().slice(0, 10);
+}

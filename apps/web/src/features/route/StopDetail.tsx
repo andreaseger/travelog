@@ -197,7 +197,7 @@ export function StopDetail({
           stayForm === stay.id ? (
             <StayForm
               key={stay.id}
-              stop={stop}
+              stop={{ ...stop, name }}
               stay={stay}
               currency={overview.trip.currency}
               busy={mutations.updateStay.isPending}
@@ -221,7 +221,7 @@ export function StopDetail({
         {editable &&
           (stayForm === "new" ? (
             <StayForm
-              stop={stop}
+              stop={{ ...stop, name }}
               currency={overview.trip.currency}
               busy={mutations.createStay.isPending}
               onSubmit={(values) =>
