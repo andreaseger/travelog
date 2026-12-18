@@ -9,6 +9,7 @@ Working list while the MVP is cleaned up in PR #1 (`dev` → `main`). Andreas dr
 ## In progress
 
 - [ ] **City search finds small places (Pingyao, Hallstatt)**: Google Places as a fallback when the bundled GeoNames list has no good match; Destinations from Google keep a place ref and get their coordinates refreshed (ADR 0002). Agent running.
+- [ ] **Mode of transport on Leg Options**: tag an Option flight, train, bus… before anything is booked; the Leg shows it ("ideally train"), new Segments default to it. Agent running.
 
 ## Next
 
