@@ -19,6 +19,16 @@ test("a repeated write with the same Idempotency-Key returns the first response 
   // Keys are scoped to the principal: the same key from someone else is a new write.
   await t.call("bob", "POST", "/trips", newTrip, headers);
   expect((await t.call("bob", "GET", "/trips")).body).toHaveLength(1);
+
+  // And to the endpoint: the same key on another one doesn't replay the Trip.
+  const dest = await t.call(
+    "alice",
+    "POST",
+    `/trips/${first.body.id}/destinations`,
+    { name: "Seoul", timeZone: "Asia/Seoul" },
+    headers,
+  );
+  expect(dest).toMatchObject({ status: 201, body: { name: "Seoul" } });
 });
 
 test("PATCH changes only the fields sent, and every write is in the history with its actor", async () => {
