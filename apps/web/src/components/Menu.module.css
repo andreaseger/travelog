@@ -10,6 +10,9 @@
   display: flex;
   flex-direction: column;
   min-width: 240px;
+  /* Long lists, such as every day of a Stop, scroll inside the menu. */
+  max-height: min(60vh, 480px);
+  overflow-y: auto;
   padding: var(--space-1) 0;
   border: var(--outline) solid var(--ink);
   border-radius: var(--radius-l);

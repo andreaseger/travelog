@@ -14,6 +14,8 @@ describe("route", () => {
       [2, 2, 0],
       [3, 3, 1],
     ]);
+    // Stays carry their position, so every map can draw them.
+    expect(body.stops[0].stays[0]).toMatchObject({ name: "Hotel Myeongdong", lat: 37.5609, lng: 126.9862 });
     const ktx = body.legs.find((l: any) => l.id === f.ktxLeg.id);
     expect(ktx).toMatchObject({ optionCount: 1, selected: { title: "KTX 09:00", bookingStatus: "booked" } });
     expect(ktx.selected.segments[0]).toMatchObject({ number: "KTX 101", departTime: "13:00" });

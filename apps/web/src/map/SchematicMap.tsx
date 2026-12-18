@@ -26,6 +26,7 @@ export function SchematicMap({
   hoveredId,
   onMarkerClick,
   onMarkerHover,
+  onMapClick,
   fitTo,
   fitKey,
   className,
@@ -35,7 +36,7 @@ export function SchematicMap({
   const frame = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [view, setView] = useState({ zoom: 1, pan: { x: 0, y: 0 } });
-  const drag = useRef<{ x: number; y: number; pan: Point } | null>(null);
+  const drag = useRef<{ x: number; y: number; pan: Point; moved: boolean } | null>(null);
 
   useLayoutEffect(() => {
     const element = frame.current;
@@ -83,15 +84,30 @@ export function SchematicMap({
 
   const onPointerDown = (event: PointerEvent<SVGSVGElement>) => {
     event.currentTarget.setPointerCapture(event.pointerId);
-    drag.current = { x: event.clientX, y: event.clientY, pan: view.pan };
+    drag.current = { x: event.clientX, y: event.clientY, pan: view.pan, moved: false };
   };
   const onPointerMove = (event: PointerEvent<SVGSVGElement>) => {
     const start = drag.current;
     if (!start) return;
+    if (Math.hypot(event.clientX - start.x, event.clientY - start.y) > 4) start.moved = true;
     setView((v) => ({
       ...v,
       pan: { x: start.pan.x + event.clientX - start.x, y: start.pan.y + event.clientY - start.y },
     }));
+  };
+  const onPointerUp = (event: PointerEvent<SVGSVGElement>) => {
+    const start = drag.current;
+    drag.current = null;
+    if (!start || start.moved || !onMapClick || !projection) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    const p = { x: event.clientX - rect.left, y: event.clientY - rect.top };
+    // Undo the zoom and pan, then the fit.
+    onMapClick(
+      projection.unproject({
+        x: (p.x - centre.x - view.pan.x) / view.zoom + centre.x,
+        y: (p.y - centre.y - view.pan.y) / view.zoom + centre.y,
+      }),
+    );
   };
   const onWheel = (event: WheelEvent<SVGSVGElement>) => {
     const rect = event.currentTarget.getBoundingClientRect();
@@ -113,12 +129,13 @@ export function SchematicMap({
     >
       <svg
         className={styles.canvas}
+        data-pick={onMapClick ? "" : undefined}
         width={size.width}
         height={size.height}
         aria-hidden="true"
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
-        onPointerUp={() => (drag.current = null)}
+        onPointerUp={onPointerUp}
         onPointerCancel={() => (drag.current = null)}
         onWheel={onWheel}
       >

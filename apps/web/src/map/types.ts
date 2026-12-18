@@ -70,6 +70,8 @@ export type MapViewProps = {
   hoveredId?: string | null;
   onMarkerClick?: (id: string) => void;
   onMarkerHover?: (id: string | null) => void;
+  /** A click (not a drag) on the map itself, with the coordinates under it: dropping a pin. */
+  onMapClick?: (position: LatLng) => void;
   /** Ids to fit the view to; all markers and lines when left out. */
   fitTo?: readonly string[];
   /** Change it to fit the view again, e.g. when the day changes. */
