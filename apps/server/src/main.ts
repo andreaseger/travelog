@@ -8,6 +8,7 @@ import { CLIENT_IP_HEADER, createAuth, sessionPrincipal } from "./auth/auth.ts";
 import { createSendMail } from "./auth/mail.ts";
 import { loadConfig } from "./config.ts";
 import { createIntegrations } from "./integrations/index.ts";
+import { loadCities } from "./services/cities.ts";
 import { scheduleGoogleRetention } from "./services/coordinates.ts";
 
 const config = loadConfig();
@@ -25,6 +26,10 @@ const app = createApp({
 });
 if (!integrations.places)
   console.log("GOOGLE_SERVER_API_KEY not set: place search and Google travel times are off");
+// Read the city list now, so the first suggestion doesn't wait for it.
+loadCities(config.CITIES_PATH).catch((e) =>
+  console.error(`City suggestions are off: ${config.CITIES_PATH} didn't load`, e),
+);
 // Google allows keeping coordinates and travel times for 30 days: refresh or purge them daily.
 const stopRefresh = scheduleGoogleRetention(db, integrations.places);
 

@@ -15,6 +15,8 @@ const Env = z.object({
   WEB_DIST: z.string().default(new URL("../../web/dist", import.meta.url).pathname),
   /** Folder with the SQL migrations; the bundled server in the container sets it. */
   MIGRATIONS_DIR: z.string().optional(),
+  /** The city list for name suggestions (scripts/build-cities.ts); the container sets it. */
+  CITIES_PATH: z.string().default(new URL("../data/cities.json", import.meta.url).pathname),
   /** Browser key for the Maps JavaScript API; sent to the web app, so restrict it by HTTP referrer. */
   GOOGLE_MAPS_API_KEY: z.string().optional(),
   /**
