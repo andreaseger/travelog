@@ -140,9 +140,17 @@ test("phone: Next up marked done offline stays done after a reload, then syncs",
   await page.reload();
   await expect(page.getByRole("article", { name: "Next up" })).toContainText("Teamwork okonomiyaki dinner");
   await expect(syncPill(page)).toContainText("Offline · 1 waiting");
+  // The done row is marked "waiting" until the server has it.
+  await page.getByText(/Earlier today/).click();
+  const doneRow = page
+    .getByRole("list", { name: /^Earlier today/ })
+    .getByRole("listitem")
+    .filter({ hasText: "Shinsekai kushikatsu" });
+  await expect(doneRow).toContainText("waiting");
 
   await context.setOffline(false);
   await expect(syncPill(page)).toContainText("Synced");
+  await expect(doneRow).not.toContainText("waiting");
   const plan = (await (await page.request.get(`/api/trips/${tripId}/days/${today}`)).json()) as DayPlan;
   expect(statusOf(plan, "Shinsekai kushikatsu")).toBe("done");
 });

@@ -12,6 +12,7 @@ import {
   type MenuItem,
 } from "../../components/index.ts";
 import type { DayPlan, PlanItem } from "../../data/day.ts";
+import { useWaitingIds } from "../../data/offline.ts";
 import { categoryLabel, type DayContext } from "./context.ts";
 import {
   directionsUrl,
@@ -185,6 +186,7 @@ export function DayPlanList({
   label,
 }: DayPlanListProps) {
   const [preview, setPreview] = useState<DayPlan | null>(null);
+  const waiting = useWaitingIds();
   const shown = new Map((preview ?? plan).items.map((item) => [item.key, item]));
   const allKeys = plan.items.map((item) => item.key);
   const wanted = keys ? new Set(keys) : null;
@@ -336,6 +338,7 @@ export function DayPlanList({
         ])}
         anchor={!!item.anchor}
         warning={warning}
+        waiting={waiting.has(item.key)}
         state={state}
         selected={selectedId === item.key}
         onSelect={onSelect && (() => onSelect(item.key))}

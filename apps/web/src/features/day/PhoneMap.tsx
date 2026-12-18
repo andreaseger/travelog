@@ -9,6 +9,7 @@ import { categoryLabel, type DayContext } from "./context.ts";
 import { formatDuration, isVisit, nowMinutes, pickNextUp } from "./plan.ts";
 import styles from "./day.module.css";
 import { separated } from "../../components/Separated.tsx";
+import { useWaitingIds } from "../../data/offline.ts";
 
 /**
  * The phone's Map tab: the selected day (today by default) full-bleed, with the day pager and a
@@ -36,6 +37,7 @@ export function PhoneMap({ ctx }: { ctx: DayContext }) {
       ?.scrollIntoView({ block: "nearest" });
   }, [selectedId]);
 
+  const waiting = useWaitingIds();
   const visits = plan?.items.filter(isVisit) ?? [];
   const next = plan && date === ctx.today ? pickNextUp(plan.items, nowMinutes()) : null;
   const dayLabel = ctx.dayName(date).split(" · ")[0]!;
@@ -78,6 +80,7 @@ export function PhoneMap({ ctx }: { ctx: DayContext }) {
                     formatDuration(item.entry.durationMin ?? idea.durationMin),
                   ])}
                   anchor={!!item.anchor}
+                  waiting={waiting.has(item.key)}
                   state={
                     item.entry.status === "done"
                       ? "done"

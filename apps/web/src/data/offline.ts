@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import {
   useMutation,
   useMutationState,
@@ -32,6 +33,8 @@ import { queryClient } from "./queryClient.ts";
 //      The second argument binds variables, so screens keep calling `mutate({ date, ids })`.
 //      Callbacks (optimistic onMutate, rollback onError) receive the full variables.
 //   3. The module must be imported before the cache is restored: see `data/offlineWrites.ts`.
+//   4. Optionally, `touches: (vars) => [ids]` names what the write changes (Day Plan entry ids),
+//      so rows can show "waiting" while it is queued: `useWaitingIds()` (decision 70).
 
 const SCOPE = "offline";
 
@@ -47,6 +50,7 @@ export type OfflineMutation<V, D> = {
 };
 
 const descriptions = new Map<string, (vars: never) => string>();
+const touchers = new Map<string, (vars: never) => readonly string[]>();
 
 /** Network failures retry until they get through (paused while offline); server errors three times. */
 function retryPolicy(failureCount: number, error: unknown) {
@@ -65,10 +69,13 @@ export function defineOfflineMutation<V, D>(
     describe: (vars: V) => string;
     /** Refreshes what the write touched, once the server has answered (or refused). */
     onSettled?: (client: QueryClient, vars: V) => unknown;
+    /** The ids of what the write changes, marked "waiting" while it is queued. */
+    touches?: (vars: V) => readonly string[];
   },
 ): OfflineMutation<V, D> {
   const mutationKey = [SCOPE, name] as const;
   descriptions.set(name, options.describe as (vars: never) => string);
+  if (options.touches) touchers.set(name, options.touches as (vars: never) => readonly string[]);
   queryClient.setMutationDefaults(mutationKey, {
     mutationFn: ({ input, idempotencyKey }: Queued<V>) =>
       options.mutationFn(input, { headers: { "Idempotency-Key": idempotencyKey } }),
@@ -157,6 +164,22 @@ function describe(mutation: Mutation) {
   const name = (mutation.options.mutationKey?.[1] as string | undefined) ?? "";
   const input = (mutation.state.variables as Queued<never> | undefined)?.input;
   return input === undefined ? name : (descriptions.get(name)?.(input) ?? name);
+}
+
+/**
+ * What queued writes change and the server doesn't have yet: the `touches` ids of every write
+ * that is paused (offline, or waiting for the one before it). Rows show these as "waiting".
+ */
+export function useWaitingIds(): ReadonlySet<string> {
+  const touched = useMutationState({
+    filters: { mutationKey: [SCOPE], predicate: (m) => m.state.isPaused },
+    select: (m) => {
+      const name = (m.options.mutationKey?.[1] as string | undefined) ?? "";
+      const input = (m.state.variables as Queued<never> | undefined)?.input;
+      return input === undefined ? [] : (touchers.get(name)?.(input) ?? []);
+    },
+  });
+  return useMemo(() => new Set(touched.flat()), [touched]);
 }
 
 /** The queued writes: how many wait to be sent, and which failed for good. */

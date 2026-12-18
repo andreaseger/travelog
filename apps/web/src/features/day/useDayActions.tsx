@@ -11,7 +11,7 @@ import {
 } from "../../data/day.ts";
 import type { DayContext } from "./context.ts";
 import { MoveSheet } from "./MoveSheet.tsx";
-import { changedTimes, orderOf, recomputePlan, type VisitItem } from "./plan.ts";
+import { changedTimes, movedKeys, orderOf, recomputePlan, type VisitItem } from "./plan.ts";
 import { ShowDriver, type DriverPlace } from "./ShowDriver.tsx";
 
 /** How long a time a reorder changed stays marked. */
@@ -44,7 +44,7 @@ export function useDayActions(ctx: DayContext, plan: DayPlan | undefined) {
     setChanged(new Set(changedTimes(plan, recomputePlan(plan, { keys }))));
     clearTimeout(timer.current);
     timer.current = setTimeout(() => setChanged(new Set()), CHANGED_MS);
-    reorderDay.mutate({ date, ids: keys });
+    reorderDay.mutate({ date, ids: keys, moved: movedKeys(orderOf(plan), keys) });
   };
 
   const moveBy = (item: VisitItem, delta: number) => {

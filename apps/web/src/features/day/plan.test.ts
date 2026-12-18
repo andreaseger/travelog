@@ -4,6 +4,7 @@ import {
   directionsUrl,
   driverLine,
   formatDuration,
+  movedKeys,
   orderOf,
   pickNextUp,
   placeUrl,
@@ -165,4 +166,21 @@ test("durations read as minutes under an hour, else hours and minutes, and never
   expect(plain(155)).toBe("2 h 35");
   expect(plain(65)).toBe("1 h 05");
   expect(formatDuration(155)).not.toContain(" ");
+});
+
+describe("movedKeys: which entries a reorder moved, for their waiting mark", () => {
+  const day = ["stay:start", "a", "b", "c", "d", "stay:end"];
+  test("dragged down past two entries", () => {
+    expect(movedKeys(day, ["stay:start", "b", "c", "a", "d", "stay:end"])).toEqual(["a"]);
+  });
+  test("dragged up past two entries", () => {
+    expect(movedKeys(day, ["stay:start", "a", "d", "b", "c", "stay:end"])).toEqual(["d"]);
+  });
+  test("Move up or down swaps neighbours: both changed place", () => {
+    expect(movedKeys(day, ["stay:start", "a", "c", "b", "d", "stay:end"])).toEqual(["b", "c"]);
+  });
+  test("the same order, or two separate moves, name nothing", () => {
+    expect(movedKeys(day, day)).toEqual([]);
+    expect(movedKeys(day, ["stay:start", "b", "a", "d", "c", "stay:end"])).toEqual([]);
+  });
 });

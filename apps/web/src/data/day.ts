@@ -80,6 +80,7 @@ const updateEntry = defineOfflineMutation("day.updateEntry", {
   ) => send(await tripApi.entries[":id"].$patch({ param: { tripId, id }, json: patch }, init)),
   describe: ({ date, patch }) =>
     patch.status ? `Mark a Visit ${patch.status} on ${date}` : `Change a Visit on ${date}`,
+  touches: ({ id }) => [id],
   onSettled: (client, { tripId, date, patch }) => {
     void refreshDay(client, tripId, date);
     if (patch.status) void refreshIdeas(client, tripId);
@@ -112,9 +113,16 @@ async function putOrder(tripId: string, date: string, ids: string[], init?: Init
 }
 
 const reorderDay = defineOfflineMutation("day.reorder", {
-  mutationFn: ({ tripId, date, ids }: { tripId: string; date: string; ids: string[] }, init) =>
-    putOrder(tripId, date, ids, init),
+  mutationFn: (
+    {
+      tripId,
+      date,
+      ids,
+    }: { tripId: string; date: string; ids: string[]; /** The entries moved. */ moved?: string[] },
+    init,
+  ) => putOrder(tripId, date, ids, init),
   describe: ({ date }) => `New order for ${date}`,
+  touches: ({ moved }) => moved ?? [],
   onSettled: (client, { tripId, date }) => refreshDay(client, tripId, date),
 });
 
@@ -145,6 +153,7 @@ const moveVisit = defineOfflineMutation("day.moveVisit", {
       });
   },
   describe: ({ from, to }) => `Move a Visit from ${from} to ${to}`,
+  touches: ({ id }) => [id],
   onSettled: (client, { tripId, from, to }) => {
     void refreshDay(client, tripId, from);
     void refreshDay(client, tripId, to);
