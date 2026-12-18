@@ -1,0 +1,400 @@
+import { z } from "zod";
+import type { Ctx } from "../services/core.ts";
+import * as days from "../services/days.ts";
+import * as ideas from "../services/ideas.ts";
+import {
+  DateString,
+  DayOrder,
+  DaySettings,
+  EntryPatch,
+  IdeaCreate,
+  IdeaPatch,
+  InboxConvert,
+  InboxCreate,
+  InboxPatch,
+  LegCreate,
+  LegOptionCreate,
+  LegOptionPatch,
+  LegPatch,
+  NoteCreate,
+  SegmentCreate,
+  SegmentPatch,
+  StayCreate,
+  StayPatch,
+  TodoCreate,
+  TodoPatch,
+  VisitCreate,
+} from "../services/inputs.ts";
+import * as route from "../services/route.ts";
+import * as todos from "../services/todos.ts";
+import { listTrips, requireMember, tripOverview } from "../services/trips.ts";
+
+// The MCP tools. Each one checks Trip membership and calls the same service as the REST route, so
+// rules, merge behaviour and the change history are shared. Writes need trips:write and an
+// idempotencyKey; deletes need trips:delete (off unless the user switched it on for this grant).
+
+export type Access = "read" | "write" | "delete";
+
+export type Tool = {
+  name: string;
+  title: string;
+  description: string;
+  access: Access;
+  input: z.ZodObject;
+  /** Gets the validated arguments without idempotencyKey. */
+  run: (ctx: Ctx, args: any) => unknown;
+};
+
+/** Shown to the agent when it connects: the conventions every tool follows. */
+export const INSTRUCTIONS = `Travelog is a planner for long multi-city trips. Vocabulary:
+- Trip: the whole journey from Home and back. Destination: a city or area (holds the idea board). Stop: one stay at a Destination with arriveDate/departDate (departDate = day you leave; nights = days between).
+- Leg: transport between two Stops (fromStopId/toStopId; null means Home). Leg Option: one way to do a Leg (e.g. "KTX 09:00"); exactly one is selected. Segment: one vehicle ride inside a Leg Option, in order.
+- Stay: an accommodation booking at a Stop. Idea: something to do at a Destination. Day Plan: the ordered plan for one date; a Visit is an Idea scheduled on a date. To-do: something to do before or during the Trip. Inbox: saved links/notes not yet turned into Ideas.
+- Booking Status: idea | planned | booked | cancelled. Write "booked" only for confirmed bookings.
+Conventions:
+- Dates are "YYYY-MM-DD" (local calendar date). Times are "HH:MM" 24-hour local time; each Segment end has its own IANA time zone (departTz/arriveTz, e.g. "Asia/Seoul").
+- Money is an integer in minor units plus an ISO 4217 currency: 12 345 KRW is price 12345 currency "KRW"; 89.50 EUR is price 8950 currency "EUR".
+- Ids are strings. Start with list_trips, then get_trip_overview for the ids of Stops, Destinations and Legs.
+- Every write takes an idempotencyKey: a fresh unique string per intended change (e.g. a UUID). Retrying with the same key returns the first result and writes nothing again. Updates change only the fields you send.
+- Every change is recorded in the Trip's history as made by you.`;
+
+const tripId = z.string().describe("Trip id (from list_trips).");
+const id = (what: string) => z.string().describe(`${what} id.`);
+const idempotencyKey = z
+  .string()
+  .min(1)
+  .max(200)
+  .describe("Unique key for this change (e.g. a UUID). Reuse it only to retry the same call.");
+
+const read = (
+  name: string,
+  title: string,
+  description: string,
+  shape: z.ZodRawShape,
+  run: Tool["run"],
+): Tool => ({ name, title, description, access: "read", input: z.object(shape), run });
+
+const write = (
+  name: string,
+  title: string,
+  description: string,
+  shape: z.ZodRawShape,
+  run: Tool["run"],
+): Tool => ({
+  name,
+  title,
+  description,
+  access: "write",
+  input: z.object({ ...shape, idempotencyKey }),
+  run,
+});
+
+const remove = (name: string, title: string, description: string, what: string, run: Tool["run"]): Tool => ({
+  name,
+  title,
+  description,
+  access: "delete",
+  input: z.object({ tripId, id: id(what), idempotencyKey }),
+  run,
+});
+
+/** The Trip must be one the user is a member of; any other id is "not found". */
+const member = (ctx: Ctx, trip: string) => requireMember(ctx.db, trip, ctx.principal.userId);
+
+export const TOOLS: Tool[] = [
+  // Reading
+  read(
+    "list_trips",
+    "List Trips",
+    "Lists the Trips the user can see (id, name, startDate, endDate, role).",
+    {},
+    (ctx) => listTrips(ctx),
+  ),
+  read(
+    "get_trip_overview",
+    "Trip overview",
+    "The Trip at a glance: Destinations, Stops in route order (with Stays in summary), Legs with their selected Leg Option and Segments, every Day (date, dayNumber, stopIds, isTravelDay) and the generated To-dos (gaps such as a Stop without a Stay, and Conflicts). Use it to find ids.",
+    { tripId },
+    (ctx, a) => tripOverview(ctx, a.tripId, member(ctx, a.tripId)),
+  ),
+  read(
+    "get_stop",
+    "Get a Stop",
+    "One Stop in full: its Destination, Stays (with times, prices, booking references), the arriving and departing Legs with all their Leg Options and Segments, its Days and the To-dos that concern it.",
+    { tripId, stopId: id("Stop") },
+    (ctx, a) => (member(ctx, a.tripId), route.getStopDetail(ctx, a.tripId, a.stopId)),
+  ),
+  read(
+    "get_leg",
+    "Get a Leg",
+    "One Leg with all its Leg Options (which one is selected) and their Segments.",
+    { tripId, legId: id("Leg") },
+    (ctx, a) => (member(ctx, a.tripId), route.getLegDetail(ctx, a.tripId, a.legId)),
+  ),
+  read(
+    "get_destination",
+    "Get a Destination with its Ideas",
+    "A Destination (notes, Day Trips planned from it) and its idea board: every Idea with category, priority, duration, location, notes, links and the Visits that schedule it (date, dayNumber, status).",
+    { tripId, destinationId: id("Destination") },
+    (ctx, a) => {
+      member(ctx, a.tripId);
+      return {
+        ...route.getDestinationDetail(ctx, a.tripId, a.destinationId),
+        ideas: ideas.listIdeas(ctx, a.tripId, a.destinationId),
+      };
+    },
+  ),
+  read(
+    "get_day_plan",
+    "Get a Day Plan",
+    'The Day Plan of one date: items in order (stay/checkOut/checkIn and segment blocks derived from the route, and visit/note entries), each with estimated arrive/leave times, the Hop leading to it, Anchors, plus warnings and travel totals. Entry ids and block keys (e.g. "checkOut", "segment:<id>") are what reorder_day_plan takes.',
+    { tripId, date: DateString.describe("YYYY-MM-DD within the Trip.") },
+    (ctx, a) => (member(ctx, a.tripId), days.getDayPlan(ctx, a.tripId, a.date)),
+  ),
+  read(
+    "list_todos",
+    "List To-dos",
+    "The Trip's To-dos: manual ones (with due dates resolved) and the generated ones (gaps and Conflicts in the route, which clear themselves once fixed).",
+    { tripId },
+    (ctx, a) => (member(ctx, a.tripId), todos.listTodos(ctx, a.tripId)),
+  ),
+  read(
+    "list_inbox",
+    "List the Inbox",
+    "Saved links and notes, newest first. convertedIdeaId is set once an item became an Idea.",
+    { tripId },
+    (ctx, a) => (member(ctx, a.tripId), todos.listInbox(ctx, a.tripId)),
+  ),
+
+  // Legs, Leg Options, Segments
+  write(
+    "create_leg",
+    "Create a Leg",
+    "Adds a Leg between two Stops (null fromStopId = leaving Home, null toStopId = returning Home). Then add Leg Options with create_leg_option.",
+    { tripId, ...LegCreate.shape },
+    (ctx, { tripId: t, ...input }) => (member(ctx, t), route.createLeg(ctx, t, input)),
+  ),
+  write(
+    "update_leg",
+    "Update a Leg",
+    "Changes a Leg's Stops or notes.",
+    { tripId, legId: id("Leg"), ...LegPatch.shape },
+    (ctx, { tripId: t, legId, ...patch }) => (member(ctx, t), route.updateLeg(ctx, t, legId, patch)),
+  ),
+  write(
+    "create_leg_option",
+    "Create a Leg Option",
+    'Adds one way to travel a Leg, optionally with all its Segments in order and select: true to make it the chosen option. Use bookingStatus "booked" when entering a confirmed booking.',
+    { tripId, legId: id("Leg"), ...LegOptionCreate.shape },
+    (ctx, { tripId: t, legId, ...input }) => (member(ctx, t), route.createLegOption(ctx, t, legId, input)),
+  ),
+  write(
+    "update_leg_option",
+    "Update a Leg Option",
+    "Changes a Leg Option's title, Booking Status, price or notes.",
+    { tripId, legOptionId: id("Leg Option"), ...LegOptionPatch.shape },
+    (ctx, { tripId: t, legOptionId, ...patch }) => (
+      member(ctx, t),
+      route.updateLegOption(ctx, t, legOptionId, patch)
+    ),
+  ),
+  write(
+    "select_leg_option",
+    "Select a Leg Option",
+    "Makes this Leg Option the selected one of its Leg; its Segments then appear in Day Plans and the calendar.",
+    { tripId, legOptionId: id("Leg Option") },
+    (ctx, a) => (member(ctx, a.tripId), route.selectLegOption(ctx, a.tripId, a.legOptionId)),
+  ),
+  write(
+    "create_segment",
+    "Create a Segment",
+    "Adds a vehicle ride to a Leg Option. Times are local at each end with that end's IANA zone. position is 0-based (the end when left out).",
+    { tripId, legOptionId: id("Leg Option"), ...SegmentCreate.shape },
+    (ctx, { tripId: t, legOptionId, ...input }) => (
+      member(ctx, t),
+      route.createSegment(ctx, t, legOptionId, input)
+    ),
+  ),
+  write(
+    "update_segment",
+    "Update a Segment",
+    "Changes a Segment, e.g. adds seat, coach, platform or bookingRef from a confirmation.",
+    { tripId, segmentId: id("Segment"), ...SegmentPatch.shape },
+    (ctx, { tripId: t, segmentId, ...patch }) => (
+      member(ctx, t),
+      route.updateSegment(ctx, t, segmentId, patch)
+    ),
+  ),
+
+  // Stays
+  write(
+    "create_stay",
+    "Create a Stay",
+    "Adds an accommodation booking to a Stop. checkInDate/checkOutDate are the nights' dates (check-out is the morning you leave).",
+    { tripId, stopId: id("Stop"), ...StayCreate.shape },
+    (ctx, { tripId: t, stopId, ...input }) => (member(ctx, t), route.createStay(ctx, t, stopId, input)),
+  ),
+  write(
+    "update_stay",
+    "Update a Stay",
+    "Changes a Stay, e.g. its Booking Status, times, price or booking reference.",
+    { tripId, stayId: id("Stay"), ...StayPatch.shape },
+    (ctx, { tripId: t, stayId, ...patch }) => (member(ctx, t), route.updateStay(ctx, t, stayId, patch)),
+  ),
+
+  // Ideas
+  write(
+    "create_idea",
+    "Create an Idea",
+    'Adds an Idea to a Destination\'s board. name in English, localName in local script; lat/lng in WGS-84; placeRef like "google:<placeId>" when known; durationMin is the expected time spent.',
+    { tripId, destinationId: id("Destination"), ...IdeaCreate.shape },
+    (ctx, { tripId: t, destinationId, ...input }) => (
+      member(ctx, t),
+      ideas.createIdea(ctx, t, destinationId, input)
+    ),
+  ),
+  write(
+    "update_idea",
+    "Update an Idea",
+    "Changes an Idea; send destinationId to move it to another Destination's board.",
+    { tripId, ideaId: id("Idea"), ...IdeaPatch.shape },
+    (ctx, { tripId: t, ideaId, ...patch }) => (member(ctx, t), ideas.updateIdea(ctx, t, ideaId, patch)),
+  ),
+
+  // Day Plans
+  write(
+    "add_visit",
+    "Schedule a Visit",
+    'Schedules an Idea on a date (appended at the end of that Day Plan; use reorder_day_plan to place it). anchorTime "HH:MM" makes it a fixed-time Anchor (a reservation or timed ticket). The same Idea can be scheduled on several days.',
+    { tripId, date: DateString, ...VisitCreate.omit({ kind: true }).shape },
+    (ctx, { tripId: t, date, ...input }) => (
+      member(ctx, t),
+      days.addEntry(ctx, t, date, { ...input, kind: "visit" })
+    ),
+  ),
+  write(
+    "add_note",
+    "Add a note to a Day Plan",
+    'Adds a free-text entry to a Day Plan (e.g. "leave luggage at the station"), optionally with an anchorTime.',
+    { tripId, date: DateString, ...NoteCreate.omit({ kind: true }).shape },
+    (ctx, { tripId: t, date, ...input }) => (
+      member(ctx, t),
+      days.addEntry(ctx, t, date, { ...input, kind: "note" })
+    ),
+  ),
+  write(
+    "update_visit",
+    "Update a Visit or note",
+    "Changes a Day Plan entry: anchorTime, durationMin, the Hop leading to it (hopMode, hopMinutes), price, note, or status (planned | done | skipped).",
+    { tripId, entryId: id("Day Plan entry"), ...EntryPatch.shape },
+    (ctx, { tripId: t, entryId, ...patch }) => (member(ctx, t), days.updateEntry(ctx, t, entryId, patch)),
+  ),
+  write(
+    "move_visit",
+    "Move a Visit to another day",
+    "Moves a Day Plan entry to the end of another date's plan; it keeps its Anchor.",
+    { tripId, entryId: id("Day Plan entry"), date: DateString },
+    (ctx, a) => (member(ctx, a.tripId), days.moveEntry(ctx, a.tripId, a.entryId, a.date)),
+  ),
+  write(
+    "reorder_day_plan",
+    "Reorder a Day Plan",
+    'Sets the order of a date\'s entries. ids lists every entry id of the day exactly once and may include block keys from get_day_plan ("checkOut", "segment:<id>", "checkIn") to say which entries go before or after them. Returns the updated Day Plan.',
+    { tripId, date: DateString, ...DayOrder.shape },
+    (ctx, a) => (member(ctx, a.tripId), days.reorderDay(ctx, a.tripId, a.date, a.ids)),
+  ),
+  write(
+    "update_day_settings",
+    "Update a day's settings",
+    "Sets a Day's own start time, end time or notes (null clears a time).",
+    { tripId, date: DateString, ...DaySettings.shape },
+    (ctx, { tripId: t, date, ...patch }) => (member(ctx, t), days.updateDaySettings(ctx, t, date, patch)),
+  ),
+
+  // To-dos
+  write(
+    "create_todo",
+    "Create a To-do",
+    'Adds a manual To-do, optionally linked (linkType + linkId) to a stop, leg, stay, destination or idea, with a fixed dueDate or a relative dueRelative such as { "days": 60, "before": "day", "day": 34 } or { "days": 14, "before": "trip_start" }.',
+    { tripId, ...TodoCreate.shape },
+    (ctx, { tripId: t, ...input }) => (member(ctx, t), todos.createTodo(ctx, t, input)),
+  ),
+  write(
+    "update_todo",
+    "Update a To-do",
+    "Changes a To-do; done: true marks it done.",
+    { tripId, todoId: id("To-do"), ...TodoPatch.shape },
+    (ctx, { tripId: t, todoId, ...patch }) => (member(ctx, t), todos.updateTodo(ctx, t, todoId, patch)),
+  ),
+
+  // Inbox
+  write(
+    "create_inbox_item",
+    "Save to the Inbox",
+    "Saves a link and/or note to the Inbox, optionally with a Destination hint.",
+    { tripId, ...InboxCreate.shape },
+    (ctx, { tripId: t, ...input }) => (member(ctx, t), todos.createInboxItem(ctx, t, input)),
+  ),
+  write(
+    "update_inbox_item",
+    "Update an Inbox item",
+    "Changes an Inbox item's link, title, text or Destination hint.",
+    { tripId, inboxItemId: id("Inbox item"), ...InboxPatch.shape },
+    (ctx, { tripId: t, inboxItemId, ...patch }) => (
+      member(ctx, t),
+      todos.updateInboxItem(ctx, t, inboxItemId, patch)
+    ),
+  ),
+  write(
+    "convert_inbox_item",
+    "Turn an Inbox item into an Idea",
+    "Creates an Idea from an Inbox item on a Destination's board (the item's hint unless destinationId is given) and marks the item converted. Name, notes and link come from the item unless you send them; add lat/lng, category and so on when you know them.",
+    { tripId, inboxItemId: id("Inbox item"), ...InboxConvert.shape },
+    (ctx, { tripId: t, inboxItemId, ...input }) => (
+      member(ctx, t),
+      todos.convertInboxItem(ctx, t, inboxItemId, input)
+    ),
+  ),
+
+  // Deleting (only when the grant allows it)
+  remove(
+    "delete_leg",
+    "Delete a Leg",
+    "Deletes a Leg with all its Leg Options and Segments.",
+    "Leg",
+    (ctx, a) => route.deleteLeg(ctx, a.tripId, a.id),
+  ),
+  remove(
+    "delete_leg_option",
+    "Delete a Leg Option",
+    "Deletes a Leg Option and its Segments.",
+    "Leg Option",
+    (ctx, a) => route.deleteLegOption(ctx, a.tripId, a.id),
+  ),
+  remove("delete_segment", "Delete a Segment", "Deletes one Segment.", "Segment", (ctx, a) =>
+    route.deleteSegment(ctx, a.tripId, a.id),
+  ),
+  remove("delete_stay", "Delete a Stay", "Deletes a Stay.", "Stay", (ctx, a) =>
+    route.deleteStay(ctx, a.tripId, a.id),
+  ),
+  remove("delete_idea", "Delete an Idea", "Deletes an Idea and all its Visits.", "Idea", (ctx, a) =>
+    ideas.deleteIdea(ctx, a.tripId, a.id),
+  ),
+  remove(
+    "remove_visit",
+    "Remove a Visit or note",
+    "Removes an entry from its Day Plan; the Idea stays on its board.",
+    "Day Plan entry",
+    (ctx, a) => days.deleteEntry(ctx, a.tripId, a.id),
+  ),
+  remove("delete_todo", "Delete a To-do", "Deletes a manual To-do.", "To-do", (ctx, a) =>
+    todos.deleteTodo(ctx, a.tripId, a.id),
+  ),
+  remove("delete_inbox_item", "Delete an Inbox item", "Deletes an Inbox item.", "Inbox item", (ctx, a) =>
+    todos.deleteInboxItem(ctx, a.tripId, a.id),
+  ),
+].map((tool) =>
+  tool.access === "delete"
+    ? { ...tool, run: (ctx: Ctx, a: any) => (member(ctx, a.tripId), tool.run(ctx, a) ?? { deleted: a.id }) }
+    : tool,
+);

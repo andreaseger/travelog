@@ -1,17 +1,24 @@
+import { oauthProviderAuthServerMetadata } from "@better-auth/oauth-provider";
+import { zValidator } from "@hono/zod-validator";
 import { Hono } from "hono";
+import { z } from "zod";
 import type { Db } from "@travelog/domain/db";
 import type { MemberRole } from "@travelog/domain/schema";
-import type { Auth } from "./auth/auth.ts";
+import { type Auth, mcpAvailable } from "./auth/auth.ts";
 import { type Principal, requireAuth, type ResolvePrincipal } from "./auth/principal.ts";
 import { meRoutes, testLoginRoutes } from "./auth/routes.ts";
 import type { Config } from "./config.ts";
 import { IntegrationError, type Integrations } from "./integrations/types.ts";
+import { createMcpHandler } from "./mcp/server.ts";
 import { idempotency, permission, tripMember } from "./routes/middleware.ts";
 import { placeIdeaRoutes, placeRoutes } from "./routes/places.ts";
 import { planRoutes } from "./routes/plan.ts";
 import { routeRoutes } from "./routes/route.ts";
+import { shareRoutes, sharingRoutes } from "./routes/sharing.ts";
 import { tripRoutes } from "./routes/trips.ts";
 import { DomainError } from "./services/core.ts";
+import { tripCalendar, tripIdForIcsToken } from "./services/ics.ts";
+import { tripKml } from "./services/kml.ts";
 
 export type AppDeps = {
   db: Db;
@@ -31,7 +38,7 @@ export type AppEnv = {
   };
 };
 
-const STATUS = { notFound: 404, invalid: 400, conflict: 409 } as const;
+const STATUS = { notFound: 404, invalid: 400, conflict: 409, forbidden: 403 } as const;
 
 /** Builds the whole HTTP app. Tests call this with an in-memory database and use `app.request()`. */
 export function createApp(deps: AppDeps) {
@@ -60,9 +67,33 @@ export function createApp(deps: AppDeps) {
     return c.json({ error: "Internal error" }, 500);
   });
 
-  // better-auth: magic link, passkeys, session (see src/auth/auth.ts).
+  // better-auth: magic link, passkeys, session, and the OAuth server for MCP (see src/auth/auth.ts).
   app.on(["GET", "POST"], "/api/auth/*", (c) => deps.auth.handler(c.req.raw));
   if (deps.config.E2E) app.route("/api/test", testLoginRoutes(deps.auth));
+
+  // MCP: the server itself, and the discovery documents a client like Claude reads to sign in
+  // (RFC 9728 protected resource metadata, RFC 8414 authorization server metadata at the issuer
+  // /api/auth). The OAuth endpoints themselves live under /api/auth/oauth2/*.
+  if (mcpAvailable(deps.config)) {
+    const mcp = createMcpHandler(deps);
+    app.on(["GET", "POST", "DELETE"], "/mcp", (c) => mcp(c.req.raw));
+    app.get("/.well-known/oauth-protected-resource/*", (c) => deps.auth.handler(c.req.raw));
+    const authServerMetadata = oauthProviderAuthServerMetadata(deps.auth);
+    app.get("/.well-known/oauth-authorization-server/*", (c) => authServerMetadata(c.req.raw));
+  } else {
+    console.warn("MCP is off: BASE_URL must be https (or http on localhost) for OAuth.");
+  }
+
+  // The ICS feed: no login, the secret token in the URL is the key.
+  app.get("/ics/:file", (c) => {
+    const file = c.req.param("file");
+    if (!file.endsWith(".ics")) return c.notFound();
+    const tripId = tripIdForIcsToken(deps, file.slice(0, -".ics".length));
+    return c.body(tripCalendar(deps, tripId, deps.config.BASE_URL), 200, {
+      "content-type": "text/calendar; charset=utf-8",
+      "cache-control": "private, max-age=300",
+    });
+  });
 
   const api = new Hono<AppEnv>()
     .get("/health", (c) => c.json({ ok: true }))
@@ -71,6 +102,7 @@ export function createApp(deps: AppDeps) {
     .route("/", meRoutes)
     .use("/places/*", requireAuth)
     .route("/places", placeRoutes)
+    .route("/share", shareRoutes)
     // "/x/*" also matches "/x". Order matters: unknown Trips are a 404 before any 403.
     .use("/trips/*", requireAuth)
     .use("/trips/:tripId/*", tripMember)
@@ -78,7 +110,20 @@ export function createApp(deps: AppDeps) {
     .route("/trips", tripRoutes)
     .route("/trips/:tripId", routeRoutes)
     .route("/trips/:tripId", planRoutes)
-    .route("/trips/:tripId", placeIdeaRoutes);
+    .route("/trips/:tripId", placeIdeaRoutes)
+    .route("/trips/:tripId", sharingRoutes)
+    .get(
+      "/trips/:tripId/export.kml",
+      zValidator("query", z.object({ by: z.enum(["day", "destination"]).default("day") })),
+      (c) => {
+        const { by } = c.req.valid("query");
+        const kml = tripKml({ db: c.var.db, principal: c.var.principal }, c.var.tripId, by);
+        return c.body(kml, 200, {
+          "content-type": "application/vnd.google-earth.kml+xml; charset=utf-8",
+          "content-disposition": `attachment; filename="trip-by-${by}.kml"`,
+        });
+      },
+    );
 
   const routes = app.route("/api", api);
   return routes;

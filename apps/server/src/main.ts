@@ -24,10 +24,11 @@ const stopRefresh = integrations.places ? scheduleCoordinateRefresh(db, integrat
 if (existsSync(config.WEB_DIST)) {
   app.use("/*", serveStatic({ root: config.WEB_DIST }));
   // Single-page app: unknown paths get index.html so the client router takes over.
-  // (`path` is joined onto `root`.) Unknown /api paths stay 404s.
+  // (`path` is joined onto `root`.) Unknown /api and /.well-known paths stay 404s, so OAuth
+  // discovery by MCP clients never mistakes the app's HTML for metadata.
   const index = serveStatic({ root: config.WEB_DIST, path: "index.html" });
   app.get("*", async (c, next) => {
-    if (c.req.path.startsWith("/api/")) return c.notFound();
+    if (c.req.path.startsWith("/api/") || c.req.path.startsWith("/.well-known/")) return c.notFound();
     return (await index(c, next)) ?? c.notFound();
   });
 }

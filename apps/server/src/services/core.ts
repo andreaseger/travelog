@@ -11,7 +11,7 @@ export type Q = Db | Tx;
 /** What every service call needs: the database and who is acting. REST routes and MCP tools build it. */
 export type Ctx = { db: Db; principal: Principal };
 
-export type ErrorKind = "notFound" | "invalid" | "conflict";
+export type ErrorKind = "notFound" | "invalid" | "conflict" | "forbidden";
 
 /** An expected failure a caller can show: unknown id, a rule broken, an edit that clashes. */
 export class DomainError extends Error {

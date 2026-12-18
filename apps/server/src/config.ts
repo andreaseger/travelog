@@ -4,7 +4,10 @@ const DEV_SECRET = "travelog-dev-only-secret-0f3a9c2e7b1d4a68";
 
 const Env = z.object({
   PORT: z.coerce.number().default(3000),
-  /** Public URL the app is reached at, e.g. https://travelog.tailnet.ts.net. */
+  /**
+   * Public URL the app is reached at, e.g. https://travelog.tailnet.ts.net. Also the OAuth issuer
+   * (BASE_URL/api/auth) and MCP resource (BASE_URL/mcp), so it must be https except on localhost.
+   */
   BASE_URL: z.string().url().default("http://localhost:3000"),
   DATABASE_PATH: z.string().default(".data/travelog.sqlite"),
   ATTACHMENTS_DIR: z.string().default(".data/attachments"),
