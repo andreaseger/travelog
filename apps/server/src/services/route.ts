@@ -18,7 +18,7 @@ import type {
   StopPatch,
   StopResize,
 } from "./inputs.ts";
-import { loadRoute, routeDays, routeTodos } from "./trips.ts";
+import { getTrip, loadRoute, routeDays, routeTodos } from "./trips.ts";
 import { timeZoneAt } from "../integrations/timezone.ts";
 
 // Loaders: each finds a row only inside the given Trip, so an id from another Trip is a 404.
@@ -85,6 +85,16 @@ const invalid = (message: string) => new DomainError("invalid", message);
 
 function checkRange(from: string, to: string, what: string) {
   if (to <= from) throw invalid(`${what} must end after it starts`);
+}
+
+/** Days come from the Trip's dates, so a Stop outside them would have no Days. */
+function checkInTrip(q: Q, tripId: string, arriveDate: string, departDate: string) {
+  const trip = getTrip(q, tripId);
+  if (arriveDate < trip.startDate || departDate > trip.endDate) {
+    throw invalid(
+      `A Stop must be within the Trip's dates (${trip.startDate} to ${trip.endDate}); change the Trip's dates first`,
+    );
+  }
 }
 
 /** The given zone, else the one at the coordinates (looked up offline). */
@@ -212,6 +222,7 @@ export function createStop(ctx: Ctx, tripId: string, input: In<typeof StopCreate
   checkRange(input.arriveDate, input.departDate, "A Stop");
   return ctx.db.transaction((tx) => {
     getDestination(tx, tripId, input.destinationId);
+    checkInTrip(tx, tripId, input.arriveDate, input.departDate);
     const stops = stopsOf(tx, tripId);
     const position = Math.min(input.position ?? stops.length, stops.length);
     for (const later of stops.slice(position)) {
@@ -226,7 +237,10 @@ export function updateStop(ctx: Ctx, tripId: string, id: string, patch: In<typeo
   return ctx.db.transaction((tx) => {
     const before = getStop(tx, tripId, id);
     if (patch.destinationId) getDestination(tx, tripId, patch.destinationId);
-    checkRange(patch.arriveDate ?? before.arriveDate, patch.departDate ?? before.departDate, "A Stop");
+    const arriveDate = patch.arriveDate ?? before.arriveDate;
+    const departDate = patch.departDate ?? before.departDate;
+    checkRange(arriveDate, departDate, "A Stop");
+    checkInTrip(tx, tripId, arriveDate, departDate);
     return patchRow(tx, ctx, tripId, "stop", schema.stop, before, patch);
   });
 }

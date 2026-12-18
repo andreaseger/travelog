@@ -64,7 +64,21 @@ export function createTrip(ctx: Ctx, input: In<typeof TripCreate>) {
 export function updateTrip(ctx: Ctx, tripId: string, patch: In<typeof TripPatch>) {
   return ctx.db.transaction((tx) => {
     const before = getTrip(tx, tripId);
-    checkDates(patch.startDate ?? before.startDate, patch.endDate ?? before.endDate);
+    const startDate = patch.startDate ?? before.startDate;
+    const endDate = patch.endDate ?? before.endDate;
+    checkDates(startDate, endDate);
+    const stops = tx.select().from(schema.stop).where(eq(schema.stop.tripId, tripId)).all();
+    const first = stops.map((s) => s.arriveDate).sort()[0];
+    const last = stops
+      .map((s) => s.departDate)
+      .sort()
+      .at(-1);
+    if (first && last && (first < startDate || last > endDate)) {
+      throw new DomainError(
+        "invalid",
+        `The Stops run from ${first} to ${last}, so the Trip must start by ${first} and end on ${last} or later. Move or shorten the Stops first.`,
+      );
+    }
     return patchRow(tx, ctx, tripId, "trip", schema.trip, before, patch);
   });
 }

@@ -177,6 +177,34 @@ describe("route", () => {
     expect((await f.call(OWNER, "GET", `/trips/${other.id}/stops/${f.seoul.id}`)).status).toBe(404);
   });
 
+  test("Stops stay within the Trip's dates", async () => {
+    const f = await routeFixture();
+    const outside = await f.call(OWNER, "POST", `${f.base}/stops`, {
+      destinationId: f.osakaD.id,
+      arriveDate: "2027-04-12",
+      departDate: "2027-04-20",
+    });
+    expect(outside).toEqual({
+      status: 400,
+      body: {
+        error:
+          "A Stop must be within the Trip's dates (2027-04-01 to 2027-04-10); change the Trip's dates first",
+      },
+    });
+    const longer = { departDate: "2027-04-12" };
+    expect((await f.call(OWNER, "PATCH", `${f.base}/stops/${f.osaka.id}`, longer)).status).toBe(400);
+
+    expect(await f.call(OWNER, "PATCH", f.base, { endDate: "2027-04-08" })).toEqual({
+      status: 400,
+      body: {
+        error:
+          "The Stops run from 2027-04-01 to 2027-04-10, so the Trip must start by 2027-04-01 and end on 2027-04-10 or later. Move or shorten the Stops first.",
+      },
+    });
+    expect((await f.call(OWNER, "PATCH", f.base, { endDate: "2027-04-12" })).status).toBe(200);
+    expect((await f.call(OWNER, "PATCH", `${f.base}/stops/${f.osaka.id}`, longer)).status).toBe(200);
+  });
+
   test("a Segment's arrival is checked against its departure as instants, across time zones", async () => {
     const f = await routeFixture();
     const segment = (depart: [string, string, string], arrive: [string, string, string]) => ({
