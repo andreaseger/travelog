@@ -131,12 +131,7 @@ export function DestinationTodos({
         <p className={`${styles.muted} ${styles.small}`}>Nothing to do for {destination.name} yet.</p>
       )}
       <form className={styles.addLine} onSubmit={add}>
-        <TextField
-          label="New To-do"
-          placeholder="Book teamLab: opens 60 days before"
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-        />
+        <TextField label="New To-do" value={title} onChange={(e) => setTitle(e.target.value)} />
         <Button type="submit" icon="add" busy={create.isPending}>
           Add
         </Button>

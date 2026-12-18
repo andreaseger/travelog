@@ -33,10 +33,10 @@ const segmentModes: { value: SegmentMode; label: string }[] = [
 
 const languages = [
   { value: "", label: "None" },
-  { value: "ko", label: "Korean" },
-  { value: "ja", label: "Japanese" },
   { value: "zh-Hans", label: "Chinese (simplified)" },
   { value: "zh-Hant", label: "Chinese (traditional)" },
+  { value: "ja", label: "Japanese" },
+  { value: "ko", label: "Korean" },
   { value: "th", label: "Thai" },
 ];
 const languageNames = new Intl.DisplayNames(["en"], { type: "language" });
@@ -224,13 +224,12 @@ export function StopForm({
       {destination === "new" && (
         <fieldset className={styles.fieldset}>
           <legend>New Destination</legend>
-          <CityField label="Name" name="name" required placeholder="Seoul" onPick={pickCity} />
+          <CityField label="Name" name="name" required placeholder="Start typing a city" onPick={pickCity} />
           <div className={styles.fieldRow}>
             <TextField
               label="Local name"
               name="localName"
               autoComplete="off"
-              placeholder="서울"
               lang={lang || undefined}
               value={localName}
               onChange={(e) => setLocalName(e.target.value)}
@@ -251,7 +250,7 @@ export function StopForm({
             value={timeZone}
             onChange={(e) => setTimeZone(e.target.value)}
             autoComplete="off"
-            hint={city ? `From ${city.name}, ${city.country}` : "IANA name, e.g. Asia/Seoul"}
+            hint={city ? `From ${city.name}, ${city.country}` : "IANA name: Region/City"}
           />
           <TimeZoneList id={zonesId} />
         </fieldset>
@@ -461,7 +460,7 @@ export function OptionForm({
       busy={busy}
       error={error}
     >
-      <TextField label="Title" name="title" required autoComplete="off" placeholder="KTX 10:00" />
+      <TextField label="Title" name="title" required autoComplete="off" />
       <div className={styles.fieldRow3}>
         <Select label="Booking Status" name="bookingStatus" defaultValue="idea">
           {bookingStatuses.map((s) => (

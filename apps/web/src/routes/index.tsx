@@ -125,13 +125,13 @@ function NewTrip({ onCancel }: { onCancel: () => void }) {
       }}
     >
       <LabelTab as="h2">New Trip</LabelTab>
-      <TextField label="Name" name="name" required autoComplete="off" placeholder="Korea → Japan" />
+      <TextField label="Name" name="name" required autoComplete="off" />
       <div className={styles.fieldRow}>
         <TextField label="Leave home" name="startDate" type="date" required />
         <TextField label="Back home" name="endDate" type="date" required />
       </div>
       <div className={styles.fieldRow}>
-        <CityField label="Home" name="homeName" placeholder="Vienna" onPick={pickHome} />
+        <CityField label="Home" name="homeName" placeholder="Start typing a city" onPick={pickHome} />
         <TextField
           label="Home time zone"
           name="homeTimeZone"

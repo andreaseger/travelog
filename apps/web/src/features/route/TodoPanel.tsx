@@ -188,7 +188,7 @@ function TodoForm({
         });
       }}
     >
-      <TextField label="To-do" name="title" required autoComplete="off" placeholder="Book teamLab" />
+      <TextField label="To-do" name="title" required autoComplete="off" />
       <Segmented
         label="Due"
         value={due}

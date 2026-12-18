@@ -188,7 +188,7 @@ function AddToInbox({ tripId, hintId }: { tripId: string; hintId: string | null 
         icon="add_link"
         value={value}
         onChange={(e) => setValue(e.target.value)}
-        placeholder="https://… or “Takoyaki stand by the bridge”"
+        placeholder="A link, or a note to yourself"
       />
       <Button type="submit" icon="add">
         Save

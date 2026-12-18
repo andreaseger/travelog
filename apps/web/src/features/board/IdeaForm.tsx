@@ -87,7 +87,9 @@ function PlaceSearch({
         icon={places.enabled ? "search" : "link"}
         autoComplete="off"
         enterKeyHint="search"
-        placeholder={places.enabled ? "Sensō-ji, or https://maps.app.goo.gl/…" : "https://maps.app.goo.gl/…"}
+        placeholder={
+          places.enabled ? "Search places, or paste a Google Maps link" : "Paste a Google Maps link"
+        }
         value={text}
         onChange={(e) => {
           setText(e.target.value);
