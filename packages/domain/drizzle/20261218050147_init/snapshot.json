@@ -1,7 +1,7 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "da907673-b604-4e34-a046-e80695105e74",
+  "id": "14406b8f-5427-4253-8eff-83dcff400101",
   "prevIds": [
     "00000000-0000-0000-0000-000000000000"
   ],
@@ -476,16 +476,6 @@
     },
     {
       "table": "destination",
-      "name": "place_ref",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "destination",
       "name": "lat",
       "type": "real",
       "notNull": false,
@@ -498,16 +488,6 @@
       "table": "destination",
       "name": "lng",
       "type": "real",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "destination",
-      "name": "coords_fetched_at",
-      "type": "text",
       "notNull": false,
       "autoincrement": false,
       "default": null,
