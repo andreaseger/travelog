@@ -8,8 +8,10 @@ import { Icon } from "../../components/Icon.tsx";
 import { Menu } from "../../components/Menu.tsx";
 import { PlaceName } from "../../components/Row.tsx";
 import { useToast } from "../../components/Toast.tsx";
-import { stopQuery, type RouteMutations, type Stay } from "../../data/route.ts";
+import { ideasQuery } from "../../data/board.ts";
+import { stopQuery, useDeleteDestination, type RouteMutations, type Stay } from "../../data/route.ts";
 import type { Overview } from "../../data/trip.ts";
+import { destinationLosses } from "../board/logic.ts";
 import { bookingStatuses, StayForm } from "./forms.tsx";
 import { formatDate, formatMoney, plural } from "./format.ts";
 import { destinationName } from "./RouteTimeline.tsx";
@@ -57,6 +59,15 @@ export function StopDetail({
   const [draft, setDraft] = useState<number | null>(null);
   const [stayForm, setStayForm] = useState<string | null>(null); // a Stay id, or "new"
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [alsoDestination, setAlsoDestination] = useState(false);
+  const deleteDestination = useDeleteDestination(tripId);
+  // The last Stop at a Destination can take the Destination along; its board says what that loses.
+  const lastAtDestination =
+    !!stop && overview.stops.filter((s) => s.destinationId === stop.destinationId).length === 1;
+  const ideas = useQuery({
+    ...ideasQuery(tripId, stop?.destinationId ?? ""),
+    enabled: lastAtDestination && confirmDelete,
+  });
   if (!stop) return null;
 
   const { name, local } = destinationName(overview, stop.destinationId);
@@ -268,6 +279,7 @@ export function StopDetail({
             icon="delete"
             onClick={() => {
               mutations.deleteStop.reset();
+              setAlsoDestination(false);
               setConfirmDelete(true);
             }}
           >
@@ -288,13 +300,27 @@ export function StopDetail({
             <Button
               variant="danger"
               icon="delete"
-              busy={mutations.deleteStop.isPending}
+              busy={mutations.deleteStop.isPending || deleteDestination.isPending}
               onClick={() =>
                 mutations.deleteStop.mutate(stop.id, {
                   onSuccess: () => {
                     setConfirmDelete(false);
-                    toast.show({ message: `${name} deleted`, icon: "delete" });
                     onDeleted();
+                    // The detail closes now; the Destination goes after its Stop, and the toast waits for both.
+                    const destination =
+                      lastAtDestination && alsoDestination
+                        ? deleteDestination.mutateAsync(stop.destinationId)
+                        : null;
+                    void (destination ?? Promise.resolve()).then(
+                      () =>
+                        toast.show({
+                          message: destination
+                            ? `${name} deleted from the route and the board`
+                            : `${name} deleted`,
+                          icon: "delete",
+                        }),
+                      () => {}, // useDeleteDestination shows the error.
+                    );
                   },
                 })
               }
@@ -305,9 +331,27 @@ export function StopDetail({
         }
       >
         <p>
-          The Stop's {plural(stop.stays.length, "Stay")} and the Legs to and from it are deleted too. The
-          Destination and its Ideas stay. Booked Stays and Legs have to be cancelled first.
+          The Stop's {plural(stop.stays.length, "Stay")} and the Legs to and from it are deleted too.
+          {!(lastAtDestination && alsoDestination) && " The Destination and its Ideas stay."} Booked Stays and
+          Legs have to be cancelled first.
         </p>
+        {lastAtDestination && (
+          <label className={styles.check}>
+            <input
+              type="checkbox"
+              checked={alsoDestination}
+              onChange={(event) => setAlsoDestination(event.target.checked)}
+            />
+            <span>
+              Also delete {name}
+              <small>
+                {ideas.data
+                  ? (destinationLosses(ideas.data, false) ?? "It has no Ideas, so nothing else goes.")
+                  : `This is the last Stop at ${name}.`}
+              </small>
+            </span>
+          </label>
+        )}
         {mutations.deleteStop.error && (
           <p className={styles.error} role="alert">
             {mutations.deleteStop.error.message}
