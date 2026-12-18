@@ -49,7 +49,8 @@ const DestinationFields = z.object({
   countryCode: z.string().length(2).nullable().optional(),
   lat: Lat.nullable().optional(),
   lng: Lng.nullable().optional(),
-  timeZone: TimeZone,
+  /** Looked up from lat/lng when left out. */
+  timeZone: TimeZone.optional(),
   baseDestinationId: Id.nullable().optional(),
   notes: Text.optional(),
 });
@@ -113,10 +114,12 @@ const SegmentFields = z.object({
   toLng: Lng.nullable().optional(),
   departDate: DateString,
   departTime: TimeString,
-  departTz: TimeZone,
+  /** Looked up from fromLat/fromLng when left out. */
+  departTz: TimeZone.optional(),
   arriveDate: DateString,
   arriveTime: TimeString,
-  arriveTz: TimeZone,
+  /** Looked up from toLat/toLng when left out. */
+  arriveTz: TimeZone.optional(),
   seat: z.string().max(50).nullable().optional(),
   coach: z.string().max(50).nullable().optional(),
   platform: z.string().max(50).nullable().optional(),

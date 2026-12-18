@@ -13,6 +13,7 @@
     "@better-auth/passkey": "1.7.30",
     "@hono/bun": "1.0.2",
     "@hono/zod-validator": "0.9.1",
+    "@photostructure/tz-lookup": "11.8.0",
     "@travelog/domain": "workspace:*",
     "better-auth": "1.7.30",
     "drizzle-orm": "1.0.0-rc.6",
