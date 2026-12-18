@@ -8,7 +8,6 @@ Working list while the MVP is cleaned up in PR #1 (`dev` → `main`). Andreas dr
 
 ## In progress
 
-- [ ] **Mode of transport on Leg Options**: tag an Option flight, train, bus… before anything is booked; the Leg shows it ("ideally train"), new Segments default to it. Agent running.
 - [ ] **New Stop: one typing field.** Start typing: the Trip's existing Destinations match first, then cities (bundled list, then Google); picking a new place turns the panel into the New Destination form, prefilled. Enter on text with no match starts a New Destination with that name. Replaces the "Choose a Destination" select. Shows a preview pin on the map before saving (small map in the phone sheet). Agent running.
 - [ ] **Delete a Destination**: only the API could; adds "Delete Destination" on its board page (says which Ideas go with it), "Also delete Pingyao" when deleting its last Stop, and an MCP `delete_destination`. Agent running.
 
@@ -49,6 +48,10 @@ From the logs, reviews and our own notes. "Idea" lines are a first thought, not 
 
 ### Look
 
+- [ ] Leg Option mode chips wrap to two rows (four, then Car) in the desktop Leg detail.
+- [ ] A Leg Option's mode can't be changed on the phone.
+- [ ] A Leg Option's mode tag wins over its Segments' modes (tagged flight + ferry Segments shows a plane). Should Segments win once they exist?
+
 - [ ] Long Visit names wrap to three lines on desktop.
 - [ ] Inbox and settings highlight an arbitrary item in the Route/Board/Days switch.
 - [ ] The logo tile nearly disappears in dark mode.
@@ -84,5 +87,6 @@ From the logs, reviews and our own notes. "Idea" lines are a first thought, not 
 - Range calendar for date pairs (New Stop, Stay, New Trip, Trip settings).
 - Legs created automatically between neighbouring Stops and Home.
 - New Stops default to 2 nights.
+- Mode of transport on Leg Options (flight, train, bus, ferry, car), shown on the Route, Share link and maps.
 - Google keys guide; e2e never uses Google keys.
 - Dev server on Tailscale with hot reload (`travelog-dev`, `travelog-dev-web` user services).
