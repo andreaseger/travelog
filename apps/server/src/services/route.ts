@@ -158,6 +158,18 @@ function renumber(q: Q, ctx: Ctx, tripId: string, stops: (typeof schema.stop.$in
   stops.forEach((stop, position) => patchRow(q, ctx, tripId, "stop", schema.stop, stop, { position }));
 }
 
+/** A Stop with its Stays in full (the overview only has a summary of each Stay). */
+export function getStopDetail(ctx: Ctx, tripId: string, id: string) {
+  const stop = getStop(ctx.db, tripId, id);
+  const stays = ctx.db
+    .select()
+    .from(schema.stay)
+    .where(eq(schema.stay.stopId, id))
+    .orderBy(asc(schema.stay.checkInDate))
+    .all();
+  return { ...stop, stays };
+}
+
 export function createStop(ctx: Ctx, tripId: string, input: In<typeof StopCreate>) {
   checkRange(input.arriveDate, input.departDate, "A Stop");
   return ctx.db.transaction((tx) => {
