@@ -39,4 +39,18 @@ describe("syncPillState", () => {
     const state = syncPillState({ ...base, online: false, waiting: 3, failed: 1 }, review);
     expect(state).toEqual({ kind: "failed", onRetry: review });
   });
+
+  test("writes refused for want of a session ask to sign in again, unless offline", () => {
+    const signIn = () => {};
+    expect(syncPillState({ ...base, waiting: 1, signedOut: 2 }, review, signIn)).toEqual({
+      kind: "signedOut",
+      count: 2,
+      onSignIn: signIn,
+    });
+    expect(syncPillState({ ...base, online: false, waiting: 1, signedOut: 2 }, review, signIn)).toEqual({
+      kind: "offline",
+      waiting: 3,
+      at: "08:12",
+    });
+  });
 });

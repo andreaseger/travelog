@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
+import { useSignOut } from "../features/SignOut.tsx";
 import { authClient, refreshSession, safeRedirect, useSession, type Session } from "../lib/auth.ts";
 import s from "./-login.module.css";
 
@@ -148,7 +149,7 @@ function SignInForm() {
 function SignedIn({ session }: { session: Session }) {
   const { redirect } = Route.useSearch();
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
+  const signOut = useSignOut();
   const [offer, setOffer] = useState(() => passkeysSupported() && !offerAnswered());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -173,11 +174,6 @@ function SignedIn({ session }: { session: Session }) {
   function skip() {
     rememberOffer();
     setOffer(false);
-  }
-
-  async function signOut() {
-    await authClient.signOut();
-    await refreshSession(queryClient);
   }
 
   return (
@@ -212,9 +208,10 @@ function SignedIn({ session }: { session: Session }) {
           </button>
         </>
       )}
-      <button type="button" className={s.quiet} onClick={signOut}>
+      <button type="button" className={s.quiet} onClick={signOut.signOut} disabled={signOut.busy}>
         Sign out
       </button>
+      {signOut.dialog}
     </>
   );
 }

@@ -6,7 +6,7 @@ import { stopOn, todayIso } from "../../../features/TripFrame.tsx";
 export const Route = createFileRoute("/trips/$tripId/board/")({
   loader: async ({ context, params }) => {
     const overview = await context.queryClient.ensureQueryData(overviewQuery(params.tripId));
-    const stop = stopOn(overview, todayIso()) ?? overview.stops[0];
+    const stop = stopOn(overview, todayIso(overview)) ?? overview.stops[0];
     if (stop)
       throw redirect({
         to: "/trips/$tripId/board/$destinationId",

@@ -123,6 +123,7 @@ const reorderDay = defineOfflineMutation("day.reorder", {
   ) => putOrder(tripId, date, ids, init),
   describe: ({ date }) => `New order for ${date}`,
   touches: ({ moved }) => moved ?? [],
+  replaces: (newer, older) => newer.tripId === older.tripId && newer.date === older.date,
   onSettled: (client, { tripId, date }) => refreshDay(client, tripId, date),
 });
 
@@ -179,6 +180,9 @@ export function useMoveVisit(tripId: string) {
 export function useRemoveEntry(tripId: string) {
   const client = useQueryClient();
   return useMutation({
+    // Visits are added and removed one after another (as on the board), so an Undo never
+    // overtakes the add it undoes.
+    scope: { id: `visits:${tripId}` },
     mutationFn: async ({ id }: { id: string; date: string }) => {
       const res = await tripApi.entries[":id"].$delete({ param: { tripId, id } });
       if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
@@ -206,6 +210,7 @@ export type NewVisit = {
 export function useAddVisit(tripId: string) {
   const client = useQueryClient();
   return useMutation({
+    scope: { id: `visits:${tripId}` },
     mutationFn: async ({ date, visit, restore }: { date: string; visit: NewVisit; restore?: string[] }) => {
       await send(await dayApi.entries.$post({ param: { tripId, date }, json: { kind: "visit", ...visit } }));
       if (restore) return putOrder(tripId, date, restore);

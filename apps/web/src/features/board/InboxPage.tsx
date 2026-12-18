@@ -207,7 +207,7 @@ export function InboxPage({ tripId }: { tripId: string }) {
   const [converting, setConverting] = useState<InboxItem | null>(null);
   if (!overview) return null;
 
-  const current = stopOn(overview, todayIso());
+  const current = stopOn(overview, todayIso(overview));
   const items = inbox.data ?? [];
   const open = items.filter((i) => !i.convertedIdeaId);
   const done = items.filter((i) => i.convertedIdeaId);

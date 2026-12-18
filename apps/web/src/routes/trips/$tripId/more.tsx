@@ -1,5 +1,4 @@
-import { useQueryClient } from "@tanstack/react-query";
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { Button } from "../../../components/Button.tsx";
 import { LabelTab } from "../../../components/Chip.tsx";
 import { Icon } from "../../../components/Icon.tsx";
@@ -9,7 +8,7 @@ import { NotesEditor } from "../../../features/route/forms.tsx";
 import styles from "../../../features/route/Route.module.css";
 import { ServerVersion } from "../../../features/ServerVersion.tsx";
 import { TripFrame } from "../../../features/TripFrame.tsx";
-import { authClient, refreshSession } from "../../../lib/auth.ts";
+import { useSignOut } from "../../../features/SignOut.tsx";
 
 export const Route = createFileRoute("/trips/$tripId/more")({
   component: Page,
@@ -20,8 +19,7 @@ function Page() {
   const { tripId } = Route.useParams();
   const overview = useOverview(tripId).data;
   const mutations = useRouteMutations(tripId);
-  const queryClient = useQueryClient();
-  const navigate = useNavigate();
+  const signOut = useSignOut();
   const views = [
     { to: "/trips/$tripId/route", label: "Route", icon: "route" },
     { to: "/trips/$tripId/board", label: "Board", icon: "dashboard" },
@@ -78,16 +76,10 @@ function Page() {
             All Trips
           </Link>
         </div>
-        <Button
-          icon="logout"
-          onClick={async () => {
-            await authClient.signOut();
-            await refreshSession(queryClient);
-            void navigate({ to: "/login" });
-          }}
-        >
+        <Button icon="logout" onClick={signOut.signOut} disabled={signOut.busy}>
           Sign out
         </Button>
+        {signOut.dialog}
         <ServerVersion className={`${styles.small} ${styles.muted}`} />
       </section>
     </div>

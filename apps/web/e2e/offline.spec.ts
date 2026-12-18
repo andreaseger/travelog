@@ -83,6 +83,25 @@ test("offline, a day that was never loaded says so rather than that it isn't in 
   await expect(page.getByText("This day is not part of the Trip")).toHaveCount(0);
 });
 
+test("after signing out, the Trip is no longer available offline", async ({ page, context }, info) => {
+  const { tripId } = await signInWithDemoTrip(page);
+  await page.goto(`/trips/${tripId}`);
+  await expect(syncPill(page)).toContainText("Synced");
+  await serviceWorkerReady(page);
+  await expect.poll(async () => !!cached(await offlineCopy(page), "trip", tripId, "overview")).toBe(true);
+
+  // The phone signs out from its More tab, the desktop from the sign-in page.
+  await page.goto(info.project.name === "phone" ? `/trips/${tripId}/more` : "/login");
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+  expect(cached(await offlineCopy(page), "trip", tripId, "overview")).toBeUndefined();
+  expect(await page.evaluate(() => localStorage.getItem("travelog:lastTrip"))).toBeNull();
+
+  await context.setOffline(true);
+  await page.goto(`/trips/${tripId}`);
+  await expect(page.getByText("This wasn't saved for offline use")).toBeVisible();
+});
+
 test("an Inbox item saved offline is sent once when back online", async ({ page, context }) => {
   const { tripId } = await signInWithDemoTrip(page);
   await page.goto(`/trips/${tripId}/inbox`);
@@ -111,6 +130,79 @@ test("an Inbox item saved offline is sent once when back online", async ({ page,
 
   const items = (await (await page.request.get(`/api/trips/${tripId}/inbox`)).json()) as { url: string }[];
   expect(items.filter((i) => i.url === link)).toHaveLength(1);
+});
+
+test("a write refused because the session ended is sent after signing in again", async ({
+  page,
+  context,
+}) => {
+  const { tripId, email } = await signInWithDemoTrip(page);
+  await page.goto(`/trips/${tripId}/inbox`);
+  await expect(syncPill(page)).toContainText("Synced");
+
+  await context.setOffline(true);
+  const link = `https://example.com/udon-${crypto.randomUUID()}`;
+  await page.getByLabel("Paste a link or type a note").fill(link);
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(syncPill(page)).toContainText("Offline · 1 waiting");
+
+  // The session ends while offline: the write gets 401 when it is sent, and stays queued.
+  await context.clearCookies();
+  await context.setOffline(false);
+  const signIn = page.getByRole("button", { name: "Sign in again to send 1 change" });
+  await expect(signIn).toBeVisible();
+  await expect(page.getByRole("link", { name: link })).toBeVisible();
+
+  await signIn.click();
+  await expect(page).toHaveURL(/\/login\?redirect=/);
+  const login = await page.request.post("/api/test/login", { data: { email } });
+  expect(login.ok()).toBe(true);
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "You're signed in" })).toBeVisible();
+  await expect
+    .poll(async () => {
+      const items = (await (await page.request.get(`/api/trips/${tripId}/inbox`)).json()) as {
+        url: string;
+      }[];
+      return items.filter((i) => i.url === link).length;
+    })
+    .toBe(1);
+});
+
+test("a write queued in a tab that was closed is sent by another open tab, once", async ({
+  page,
+  context,
+}) => {
+  const { tripId } = await signInWithDemoTrip(page);
+  const inbox = `/trips/${tripId}/inbox`;
+  await page.goto(inbox);
+  await expect(syncPill(page)).toContainText("Synced");
+  const other = await context.newPage();
+  await other.goto(inbox);
+  await expect(syncPill(other)).toContainText("Synced");
+  await serviceWorkerReady(other);
+
+  await context.setOffline(true);
+  const link = `https://example.com/soba-${crypto.randomUUID()}`;
+  await page.getByLabel("Paste a link or type a note").fill(link);
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(syncPill(page)).toContainText("Offline · 1 waiting");
+  // The other tab keeps saving its own state, which doesn't have the write.
+  await other.goto(`/trips/${tripId}/route`);
+  await page.close();
+
+  await expect(syncPill(other)).toContainText("Offline · 1 waiting");
+  await context.setOffline(false);
+  await expect(syncPill(other)).toContainText("Synced");
+  const count = async () => {
+    const items = (await (await other.request.get(`/api/trips/${tripId}/inbox`)).json()) as { url: string }[];
+    return items.filter((i) => i.url === link).length;
+  };
+  expect(await count()).toBe(1);
+  // Sent, it is gone from the offline copy: a reload doesn't send it again.
+  await other.reload();
+  await expect(syncPill(other)).toContainText("Synced");
+  expect(await count()).toBe(1);
 });
 
 test("sharing a link to the app saves it to the Inbox", async ({ page }) => {

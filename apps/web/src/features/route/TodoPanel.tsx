@@ -263,7 +263,7 @@ export function TodoPanel({
   const todos = useQuery(todosQuery(tripId));
   const [adding, setAdding] = useState(false);
   const [showDone, setShowDone] = useState(false);
-  const today = todayIso();
+  const today = todayIso(overview);
   const manual = todos.data?.manual ?? [];
   const open = manual.filter((t) => !t.done).sort(byDue);
   const done = manual.filter((t) => t.done);

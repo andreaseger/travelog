@@ -19,6 +19,15 @@ export function rememberTrip(tripId: string) {
   }
 }
 
+/** Signing out: the share target no longer knows a Trip on this device. */
+export function forgetLastTrip() {
+  try {
+    localStorage.removeItem(LAST_TRIP);
+  } catch {
+    // Storage blocked: nothing was remembered.
+  }
+}
+
 export function lastTripId(): string | null {
   try {
     return localStorage.getItem(LAST_TRIP);
@@ -60,7 +69,7 @@ export function prefetchForOffline(client: QueryClient, tripId: string, overview
   const now = Date.now();
   if (now - (lastPrefetch.get(tripId) ?? 0) < PREFETCH_EVERY_MS) return;
   lastPrefetch.set(tripId, now);
-  const today = todayIso();
+  const today = todayIso(overview);
   const stop = stopOn(overview, today);
   const queries = [
     ...offlineDates(

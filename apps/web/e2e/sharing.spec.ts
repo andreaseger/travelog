@@ -4,6 +4,16 @@ import { signInWithDemoTrip } from "./fixtures.ts";
 const desktopOnly = (name: string) => test.skip(name !== "desktop", "desktop journey");
 const phoneOnly = (name: string) => test.skip(name !== "phone", "phone journey");
 
+/** How the Share page names Day n of a Trip starting on `startDate`: "Fri 11 Dec". */
+function dayLabel(startDate: string, n: number) {
+  const date = new Date(Date.parse(`${startDate}T00:00:00Z`) + (n - 1) * 86_400_000);
+  const weekday = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][date.getUTCDay()];
+  const month = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][
+    date.getUTCMonth()
+  ];
+  return `${weekday} ${date.getUTCDate()} ${month}`;
+}
+
 async function openSettings(page: Page, tripId: string) {
   await page.goto(`/trips/${tripId}/route`);
   await page.getByRole("button", { name: "Sharing and settings" }).click();
@@ -15,7 +25,7 @@ test("desktop: the Owner shares the Trip read-only, then revokes the Share link"
   browser,
 }, info) => {
   desktopOnly(info.project.name);
-  const { tripId } = await signInWithDemoTrip(page);
+  const { tripId, startDate } = await signInWithDemoTrip(page);
   await openSettings(page, tripId);
 
   await page.getByRole("button", { name: "Create a Share link" }).click();
@@ -37,7 +47,7 @@ test("desktop: the Owner shares the Trip read-only, then revokes the Share link"
   const routeMap = viewer.getByRole("region", { name: "Map of the route of Korea → Japan" });
   await expect(routeMap.getByRole("button", { name: /Seoul, Stay/ })).toBeVisible();
   // A Travel Day's plan, still without booking references.
-  await viewer.getByRole("link", { name: "Fri 11 Dec" }).click();
+  await viewer.getByRole("link", { name: dayLabel(startDate, 14) }).click();
   await expect(viewer.getByRole("heading", { level: 1, name: /Day 14/ })).toBeVisible();
   await expect(viewer.getByRole("list", { name: "Day Plan" })).toContainText("KTX");
   await expect(viewer.getByRole("region", { name: /^Map of Day 14/ })).toBeVisible();

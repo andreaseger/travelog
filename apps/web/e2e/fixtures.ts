@@ -10,5 +10,6 @@ export async function signInWithDemoTrip(page: Page, name = "Ana") {
   if (!login.ok()) throw new Error(`test login failed: ${login.status()}`);
   const seed = await page.request.post("/api/test/seed");
   if (!seed.ok()) throw new Error(`test seed failed: ${seed.status()}`);
-  return (await seed.json()) as { tripId: string; startDate: string; endDate: string; today: string };
+  const trip = (await seed.json()) as { tripId: string; startDate: string; endDate: string; today: string };
+  return { ...trip, email };
 }

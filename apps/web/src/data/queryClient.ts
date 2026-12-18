@@ -1,21 +1,24 @@
 import { createAsyncStoragePersister } from "@tanstack/query-async-storage-persister";
 import {
-  persistQueryClientRestore,
   persistQueryClientSave,
   persistQueryClientSubscribe,
   type PersistedClient,
-  type Persister,
 } from "@tanstack/query-persist-client-core";
 import {
   MutationCache,
   QueryCache,
   QueryClient,
   defaultShouldDehydrateQuery,
+  dehydrate,
+  hydrate,
   onlineManager,
+  type DehydratedState,
+  type Mutation,
   type Query,
 } from "@tanstack/react-query";
-import { del, get, set } from "idb-keyval";
+import { del, delMany, get, keys, set } from "idb-keyval";
 import { isNetworkError, noteResult, statusOf, watchConnectivity } from "./connectivity.ts";
+import { claimTab, exclusively, openTabs, tabsKnown, whenClosed } from "./tabs.ts";
 
 /**
  * How long the offline copy is kept without being opened. A Trip runs for weeks; the copy is
@@ -23,6 +26,11 @@ import { isNetworkError, noteResult, statusOf, watchConnectivity } from "./conne
  * under setTimeout's limit of 24.8 days.)
  */
 export const OFFLINE_MAX_AGE = 21 * 24 * 60 * 60 * 1000;
+
+/** The IndexedDB key of the cached queries, and the prefix of everything the offline copy stores. */
+const OFFLINE_KEY = "travelog-offline";
+/** The IndexedDB key of one tab's queued writes. */
+const WRITES_KEY = `${OFFLINE_KEY}:writes:`;
 
 /** Queries retry server errors, but not refusals (4xx) and never while offline. */
 function retryRead(failureCount: number, error: unknown) {
@@ -52,16 +60,21 @@ export const queryClient = new QueryClient({
   },
 });
 
-/** Changes to the app's code may change what the API returns, so each build starts a fresh copy. */
-const buster = import.meta.env.VITE_BUILD_ID ?? "dev";
-
-/** Only queued writes (see offline.ts) are kept; they belong to the "offline" scope. */
-const isQueuedWrite = (m: { options: { scope?: { id: string } } }) => m.options.scope?.id === "offline";
+/**
+ * The shape of the offline copy. A new build keeps the cached queries (they are only marked
+ * stale, see `startOfflineCache`), so a phone that first opens a new build offline still has its
+ * Trip. Bump this by hand only when a change makes old cached data wrong for the new code: a query
+ * key that now holds a different shape, or an API answer the screens can no longer read. Bumping
+ * drops every cached query once (queued writes are kept), so the Trip is gone offline until it
+ * is opened online again.
+ */
+const CACHE_SCHEMA = 1;
+const buster = `schema-${CACHE_SCHEMA}`;
 
 /**
  * Not stored: the session (it holds a token, and the guard copes without it offline), Google
- * data (`["live", …]`, ADR 0002) and a Trip's sharing settings (the secret Share link and
- * Calendar URL).
+ * data (`["live", …]`, ADR 0002), a Trip's sharing settings (the secret Share link and
+ * Calendar URL) and what a Share link shows (`["share", token, …]`: the token is the secret).
  */
 const shouldDehydrateQuery = (query: Query) => {
   const [first, , third] = query.queryKey;
@@ -69,84 +82,206 @@ const shouldDehydrateQuery = (query: Query) => {
     defaultShouldDehydrateQuery(query) &&
     first !== "session" &&
     first !== "live" &&
+    first !== "share" &&
     !(first === "trip" && third === "sharing")
   );
 };
 
-/**
- * The persisted copy, in IndexedDB. Two adjustments to what TanStack Query stores:
- * - A write that was in flight when the page closed is stored as paused, so it is resumed
- *   (with its Idempotency-Key, so a write that did arrive is not applied twice).
- * - A new build drops the cached queries but keeps the queued writes: they are the user's.
- */
-function offlinePersister(base: Persister): Persister {
-  return {
-    persistClient: (client) =>
-      base.persistClient({
-        ...client,
-        clientState: {
-          ...client.clientState,
-          mutations: client.clientState.mutations.map((m) => ({
-            ...m,
-            state: {
-              ...m.state,
-              isPaused: m.state.status === "pending" ? true : m.state.isPaused,
-              // Errors don't survive JSON; keep what the review list needs.
-              error: m.state.error && {
-                name: m.state.error.name,
-                message: m.state.error.message,
-                status: statusOf(m.state.error),
-              },
-            },
-          })),
-        },
-      }),
-    restoreClient: async () => {
-      const client = (await base.restoreClient()) as PersistedClient | undefined;
-      if (!client || client.buster === buster) return client;
-      return { ...client, buster, clientState: { mutations: client.clientState.mutations, queries: [] } };
+// The offline copy, in IndexedDB, in two parts:
+//
+// - The cached queries, under OFFLINE_KEY. Every tab writes all of its cache there; the last one
+//   wins, which is fine for a cache (each query refetches when it is used online).
+// - The queued writes, one key per tab (WRITES_KEY + tab id), written only by that tab. Writes
+//   are the user's and must never be lost: when every tab wrote its whole state to one key, a
+//   tab that didn't know a write queued in another could erase it.
+//
+// Each tab holds a Web Lock while it is open (tabs.ts). When a tab closes, the writes it had not
+// sent are adopted by another open tab (the moment its lock is released) or by the next tab to
+// start: that tab takes them into its own queue and own key, and only then deletes the old key.
+// A write is held by one tab at a time, so it is sent once; a sent write leaves its tab's queue
+// and so its key, and is not brought back. (The Idempotency-Key still protects against a crash
+// between adopting and deleting.) This was chosen over one writer tab, because a write queued in
+// another tab would need forwarding to it, and over merging every tab's writes into one key,
+// because telling a sent write from a not-yet-seen one then needs tombstones.
+
+/** What TanStack Query stores of a write, adjusted to survive JSON and a reload. */
+function storable(mutations: DehydratedState["mutations"]): DehydratedState["mutations"] {
+  return mutations.map((m) => ({
+    ...m,
+    state: {
+      ...m.state,
+      // A write in flight when the page closed is resumed (with its Idempotency-Key, so a write
+      // that did arrive is not applied twice).
+      isPaused: m.state.status === "pending" ? true : m.state.isPaused,
+      // Errors don't survive JSON; keep what the review list needs.
+      error: m.state.error && {
+        name: m.state.error.name,
+        message: m.state.error.message,
+        status: statusOf(m.state.error),
+      },
     },
-    removeClient: () => base.removeClient(),
-  };
+  }));
+}
+
+type StoredWrites = { mutations: DehydratedState["mutations"] };
+
+async function readJson<T>(key: string): Promise<T | undefined> {
+  try {
+    const text = await get<string>(key);
+    return text ? (JSON.parse(text) as T) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The cached queries, unless too old or from another cache schema. */
+async function readQueries(): Promise<PersistedClient | undefined> {
+  const client = await readJson<PersistedClient>(OFFLINE_KEY);
+  if (!client) return undefined;
+  if (client.buster !== buster || Date.now() - client.timestamp > OFFLINE_MAX_AGE)
+    return { ...client, clientState: { ...client.clientState, queries: [] } };
+  return client;
+}
+
+type Persistence = { tabId: string; shouldPersistWrite: (mutation: Mutation) => boolean };
+
+let saving = Promise.resolve();
+let saveQueued = false;
+
+/**
+ * Writes this tab's queued writes to its key. Saves run one after another and each stores the
+ * queue as it is when the save runs, so the last save always has the latest queue.
+ */
+function saveWrites({ tabId, shouldPersistWrite }: Persistence): Promise<void> {
+  if (!saveQueued) {
+    saveQueued = true;
+    saving = saving
+      .then(async () => {
+        saveQueued = false;
+        const { mutations } = dehydrate(queryClient, {
+          shouldDehydrateQuery: () => false,
+          shouldDehydrateMutation: shouldPersistWrite,
+        });
+        await set(
+          WRITES_KEY + tabId,
+          JSON.stringify({ mutations: storable(mutations) } satisfies StoredWrites),
+        );
+      })
+      .catch(() => {});
+  }
+  return saving;
+}
+
+/**
+ * Takes over the writes of tabs that have closed: into this tab's queue, then into its key, and
+ * only then are the old keys deleted. `legacy` also takes the writes kept with the queries by
+ * builds before writes were stored per tab.
+ */
+function adoptWrites(persistence: Persistence, legacy = false) {
+  return exclusively(`${OFFLINE_KEY}:adopt`, async () => {
+    const open = await openTabs();
+    const orphans = (await keys())
+      .filter((key): key is string => typeof key === "string" && key.startsWith(WRITES_KEY))
+      .map((key) => key.slice(WRITES_KEY.length))
+      .filter((id) => id !== persistence.tabId);
+    const closed = tabsKnown() ? orphans.filter((id) => !open.has(id)) : [];
+    for (const id of orphans.filter((id) => open.has(id)))
+      whenClosed(id, () => adoptWrites(persistence).then(() => queryClient.resumePausedMutations()));
+
+    const found: DehydratedState["mutations"] = [];
+    for (const id of closed)
+      found.push(...((await readJson<StoredWrites>(WRITES_KEY + id))?.mutations ?? []));
+    const old = legacy ? await readJson<PersistedClient>(OFFLINE_KEY) : undefined;
+    found.push(...(old?.clientState.mutations ?? []));
+    if (!found.length && !closed.length) return;
+
+    // A write already in this tab's queue (a crash between adopting and deleting) is not doubled.
+    const held = new Set(
+      queryClient
+        .getMutationCache()
+        .getAll()
+        .map((m) => (m.state.variables as { idempotencyKey?: string } | undefined)?.idempotencyKey),
+    );
+    const mutations = found.filter(
+      (m) => !held.has((m.state.variables as { idempotencyKey?: string } | undefined)?.idempotencyKey),
+    );
+    hydrate(queryClient, { queries: [], mutations });
+    await saveWrites(persistence);
+    await delMany(closed.map((id) => WRITES_KEY + id));
+    if (old?.clientState.mutations.length)
+      await set(OFFLINE_KEY, JSON.stringify({ ...old, clientState: { ...old.clientState, mutations: [] } }));
+  }).catch(() => {});
 }
 
 /**
  * Restores the offline copy (cached queries and queued writes) and keeps it up to date. Resolves
  * when the app can render; queued writes are resumed then (they wait while offline).
  */
-export async function startOfflineCache() {
+export async function startOfflineCache({
+  shouldPersistWrite,
+}: {
+  /** Which writes are kept (see offline.ts): the queued ones. */
+  shouldPersistWrite: (mutation: Mutation) => boolean;
+}) {
   watchConnectivity();
+  const persistence = { tabId: await claimTab(), shouldPersistWrite };
+  const queries = await readQueries();
+  if (queries) hydrate(queryClient, { queries: queries.clientState.queries, mutations: [] });
+  // Without Web Locks every tab is "main" and takes its writes back from that key.
+  const own = await readJson<StoredWrites>(WRITES_KEY + persistence.tabId);
+  if (own) hydrate(queryClient, { queries: [], mutations: own.mutations });
+  await adoptWrites(persistence, true);
+  // The copy may be older than the server, or come from an earlier build: every query is stale,
+  // so each refetches when a screen uses it and the server can be reached.
+  void queryClient.invalidateQueries({ refetchType: "none" });
+
   const persister = (throttleTime: number) =>
-    offlinePersister(
-      createAsyncStoragePersister({
-        storage: { getItem: get<string>, setItem: set, removeItem: del },
-        key: "travelog-offline",
-        throttleTime,
-      }),
-    );
+    createAsyncStoragePersister({
+      storage: { getItem: get<string>, setItem: set, removeItem: del },
+      key: OFFLINE_KEY,
+      throttleTime,
+    });
   const options = {
     queryClient,
     persister: persister(500),
     buster,
     maxAge: OFFLINE_MAX_AGE,
-    dehydrateOptions: {
-      shouldDehydrateQuery,
-      shouldDehydrateMutation: (m: Parameters<typeof isQueuedWrite>[0] & { state: { status: string } }) =>
-        isQueuedWrite(m) && (m.state.status === "pending" || m.state.status === "error"),
-    },
+    dehydrateOptions: { shouldDehydrateQuery, shouldDehydrateMutation: () => false },
   };
-  try {
-    await persistQueryClientRestore(options);
-  } catch {
-    // A copy that can't be read is discarded; the app starts empty and refetches.
-  }
-  // The copy may be a moment older than the server: refetch each query when a screen uses it.
-  void queryClient.invalidateQueries({ refetchType: "none" });
-  persistQueryClientSubscribe(options);
+  const unsubscribeQueries = persistQueryClientSubscribe(options);
+  const unsubscribeWrites = queryClient.getMutationCache().subscribe(() => void saveWrites(persistence));
+  void saveWrites(persistence);
   // A phone may close the app any time after it goes to the background: save right away then.
   const now = { ...options, persister: persister(0) };
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "hidden") void persistQueryClientSave(now).catch(() => {});
-  });
+  const onVisibility = () => {
+    if (document.visibilityState === "hidden") {
+      void persistQueryClientSave(now).catch(() => {});
+      void saveWrites(persistence);
+    } else {
+      // A tab opened (and closed) since the last look may have left writes behind.
+      void adoptWrites(persistence).then(() => queryClient.resumePausedMutations());
+    }
+  };
+  document.addEventListener("visibilitychange", onVisibility);
+  stopPersisting = () => {
+    unsubscribeQueries();
+    unsubscribeWrites();
+    document.removeEventListener("visibilitychange", onVisibility);
+  };
   void queryClient.resumePausedMutations();
+}
+
+let stopPersisting = () => {};
+
+/**
+ * Forgets everything this device keeps (signing out): the cached queries and queued writes in
+ * memory and the offline copy in IndexedDB, every tab's part. Nothing is saved after this; the
+ * page must be loaded again to start over.
+ */
+export async function clearOfflineCopy() {
+  stopPersisting();
+  queryClient.clear();
+  await saving;
+  const stored = (await keys()).filter((key) => typeof key === "string" && key.startsWith(OFFLINE_KEY));
+  await delMany(stored);
 }

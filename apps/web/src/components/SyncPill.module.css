@@ -44,8 +44,18 @@
 .failed:hover {
   background: var(--conflict-tint);
 }
+/* An action, so sign blue. */
+.signIn {
+  border-color: var(--sign-blue);
+  color: var(--sign-blue);
+  cursor: pointer;
+}
+.signIn:hover {
+  background: var(--info-tint);
+}
 /* 32 px to look at, 44 px to hit. */
-.failed::after {
+.failed::after,
+.signIn::after {
   content: "";
   position: absolute;
   inset: -6px -2px;

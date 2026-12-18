@@ -36,10 +36,12 @@ if (existsSync(config.WEB_DIST)) {
   app.use("/*", serveStatic({ root: config.WEB_DIST, onFound: cacheControl }));
   // Single-page app: unknown paths get index.html so the client router takes over.
   // (`path` is joined onto `root`.) Unknown /api, /mcp, /ics and /.well-known paths stay 404s,
-  // so OAuth discovery by MCP clients never mistakes the app's HTML for metadata.
+  // so OAuth discovery by MCP clients never mistakes the app's HTML for metadata. So do missing
+  // /assets files: an old page asking for a chunk of a previous build must get an error, not
+  // HTML that the browser would cache for a year as that chunk.
   const index = serveStatic({ root: config.WEB_DIST, path: "index.html", onFound: cacheControl });
   app.get("*", async (c, next) => {
-    if (/^\/(api|mcp|ics|\.well-known)(\/|$)/.test(c.req.path)) return c.notFound();
+    if (/^\/(api|mcp|ics|\.well-known|assets)(\/|$)/.test(c.req.path)) return c.notFound();
     return (await index(c, next)) ?? c.notFound();
   });
 }

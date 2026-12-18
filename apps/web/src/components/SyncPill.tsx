@@ -5,9 +5,13 @@ export type SyncState =
   | { kind: "synced"; at: string }
   | { kind: "syncing"; count: number }
   | { kind: "offline"; waiting: number; at?: string }
-  | { kind: "failed"; onRetry: () => void };
+  | { kind: "failed"; onRetry: () => void }
+  | { kind: "signedOut"; count: number; onSignIn: () => void };
 
-/** The top bar's sync status: synced with a time, syncing, offline with waiting edits, or failed with Retry. */
+/**
+ * The top bar's sync status: synced with a time, syncing, offline with waiting edits, failed with
+ * Retry, or waiting for the user to sign in again.
+ */
 export function SyncPill({ state }: { state: SyncState }) {
   switch (state.kind) {
     case "synced":
@@ -35,6 +39,15 @@ export function SyncPill({ state }: { state: SyncState }) {
             {state.waiting > 0 ? ` · ${state.waiting} waiting` : state.at ? ` · ${state.at}` : ""}
           </span>
         </output>
+      );
+    case "signedOut":
+      return (
+        <button type="button" className={`${styles.pill} ${styles.signIn}`} onClick={state.onSignIn}>
+          <Icon name="login" size={16} />
+          <span>
+            Sign in again to send {state.count} {state.count === 1 ? "change" : "changes"}
+          </span>
+        </button>
       );
     case "failed":
       return (

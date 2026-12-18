@@ -9,7 +9,8 @@ import { eq } from "drizzle-orm";
 import type { IdeaCategory, Priority } from "@travelog/domain/schema";
 
 export function seedDemoTrip(db: Db, userId: string, now = new Date()) {
-  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  // Day 21 is in Osaka: today is the date there, as the app reckons it, whatever the server's zone.
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tokyo" }).format(now);
   const TODAY = 21;
   /** The date of Day n. */
   const day = (n: number) => addDays(today, n - TODAY);

@@ -42,7 +42,7 @@ function SharePage() {
     // Waits for the overview (cached, or failing fast offline) to pick the Destination hint.
     if (started.current || !shared || !tripId || overview.isPending) return;
     started.current = true;
-    const current = overview.data && stopOn(overview.data, todayIso());
+    const current = overview.data && stopOn(overview.data, todayIso(overview.data));
     create.mutate({ id: crypto.randomUUID(), destinationHintId: current?.destinationId ?? null, ...shared });
     setSaved(shared);
     // Reloading this page must not save it twice.

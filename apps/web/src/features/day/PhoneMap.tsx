@@ -46,7 +46,7 @@ export function PhoneMap({ ctx }: { ctx: DayContext }) {
 
   const waiting = useWaitingIds();
   const visits = plan?.items.filter(isVisit) ?? [];
-  const next = plan && date === ctx.today ? pickNextUp(plan.items, nowMinutes()) : null;
+  const next = plan && date === ctx.today ? pickNextUp(plan.items, nowMinutes(ctx.timeZone)) : null;
   const dayLabel = ctx.dayName(date).split(" · ")[0]!;
 
   const content = (
