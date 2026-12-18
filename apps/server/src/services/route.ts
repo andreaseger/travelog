@@ -1,5 +1,5 @@
 import { schema } from "@travelog/domain/db";
-import { reorderStops, resizeStop, sortStops, zonedToUtc } from "@travelog/domain/rules";
+import { moveDays, reorderStops, resizeStop, sortStops, zonedToUtc } from "@travelog/domain/rules";
 import { and, asc, eq, inArray, or } from "drizzle-orm";
 import { type Ctx, DomainError, deleteRow, insertRow, must, patchRow, type Q } from "./core.ts";
 import type {
@@ -18,7 +18,7 @@ import type {
   StopPatch,
   StopResize,
 } from "./inputs.ts";
-import { getTrip, loadRoute, routeDays, routeTodos } from "./trips.ts";
+import { getTrip, loadRoute, type Route, routeDays, routeTodos } from "./trips.ts";
 import { timeZoneAt } from "../integrations/timezone.ts";
 
 // Loaders: each finds a row only inside the given Trip, so an id from another Trip is a 404.
@@ -337,6 +337,69 @@ function applyStopChanges(
   }
 }
 
+/**
+ * Moves the Visits, notes and day settings of the Stops that moved along with them (see
+ * `moveDays`). Nothing is deleted: entries that land on the same date keep the order of their old
+ * dates, and two days' settings that land on one date are merged.
+ */
+function moveDayPlans(
+  q: Q,
+  ctx: Ctx,
+  tripId: string,
+  before: Route["stops"],
+  moved: { id: string; arriveDate: string; departDate: string }[],
+) {
+  const entries = q.select().from(schema.planEntry).where(eq(schema.planEntry.tripId, tripId)).all();
+  const days = q.select().from(schema.dayPlan).where(eq(schema.dayPlan.tripId, tripId)).all();
+  const moves = moveDays(
+    before,
+    new Map(moved.map((s) => [s.id, s])),
+    [...entries, ...days].map((row) => row.date),
+  );
+  if (moves.size === 0) return;
+  const to = (date: string) => moves.get(date) ?? date;
+  const byOldDate = <T extends { date: string }>(a: T, b: T) => a.date.localeCompare(b.date);
+
+  const landing = new Set(entries.filter((e) => moves.has(e.date)).map((e) => to(e.date)));
+  const positions = new Map<string, number>();
+  const affected = entries
+    .filter((e) => landing.has(to(e.date)))
+    .sort((a, b) => byOldDate(a, b) || a.position - b.position);
+  for (const entry of affected) {
+    const date = to(entry.date);
+    const position = positions.get(date) ?? 0;
+    positions.set(date, position + 1);
+    patchRow(q, ctx, tripId, "planEntry", schema.planEntry, entry, { date, position });
+  }
+
+  // One row per date: the moving rows step aside first, so two days can swap.
+  const moving = days.filter((d) => moves.has(d.date)).sort(byOldDate);
+  for (const day of moving) {
+    q.update(schema.dayPlan)
+      .set({ date: `moving:${day.id}` })
+      .where(eq(schema.dayPlan.id, day.id))
+      .run();
+  }
+  const taken = new Map(days.filter((d) => !moves.has(d.date)).map((d) => [d.date, d]));
+  for (const day of moving) {
+    const date = to(day.date);
+    const there = taken.get(date);
+    if (!there) {
+      taken.set(date, patchRow(q, ctx, tripId, "dayPlan", schema.dayPlan, day, { date }));
+      continue;
+    }
+    taken.set(
+      date,
+      patchRow(q, ctx, tripId, "dayPlan", schema.dayPlan, there, {
+        startTime: there.startTime ?? day.startTime,
+        endTime: there.endTime ?? day.endTime,
+        notes: [there.notes, day.notes].filter(Boolean).join("\n\n"),
+      }),
+    );
+    deleteRow(q, ctx, tripId, "dayPlan", schema.dayPlan, day);
+  }
+}
+
 /** New order of the whole route; each Stop keeps its nights (see `reorderStops`). */
 export function reorderTripStops(ctx: Ctx, tripId: string, ids: string[]) {
   return ctx.db.transaction((tx) => {
@@ -344,6 +407,7 @@ export function reorderTripStops(ctx: Ctx, tripId: string, ids: string[]) {
     const result = reorderStops({ stops: route.stops, stays: route.stays, orderedIds: ids });
     if (!result.ok) throw invalid(result.error);
     applyStopChanges(tx, ctx, tripId, route, result);
+    moveDayPlans(tx, ctx, tripId, route.stops, result.stops);
     return stopsOf(tx, tripId);
   });
 }
@@ -356,6 +420,7 @@ export function resizeTripStop(ctx: Ctx, tripId: string, id: string, input: In<t
     const result = resizeStop({ ...route, stopId: id, nights: input.nights, mode: input.mode });
     if (!result.ok) throw invalid(result.error);
     applyStopChanges(tx, ctx, tripId, route, result);
+    moveDayPlans(tx, ctx, tripId, route.stops, result.stops);
     patchRow(tx, ctx, tripId, "trip", schema.trip, route.trip, { endDate: result.tripEndDate });
     return { stops: stopsOf(tx, tripId), endDate: result.tripEndDate };
   });

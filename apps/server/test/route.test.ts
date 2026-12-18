@@ -3,6 +3,24 @@ import { OWNER, routeFixture } from "./route-fixture.ts";
 
 const keys = (todos: { key: string }[]) => todos.map((t) => t.key).sort();
 
+type Fixture = Awaited<ReturnType<typeof routeFixture>>;
+
+/** Schedules a new Idea of the Destination on a date. */
+async function schedule(f: Fixture, destinationId: string, name: string, date: string) {
+  const idea = (await f.call(OWNER, "POST", `${f.base}/destinations/${destinationId}/ideas`, { name })).body;
+  return (await f.call(OWNER, "POST", `${f.base}/days/${date}/entries`, { kind: "visit", ideaId: idea.id }))
+    .body;
+}
+
+/** The names of a date's Visits and its day notes. */
+async function day(f: Fixture, date: string) {
+  const { items, settings } = (await f.call(OWNER, "GET", `${f.base}/days/${date}`)).body;
+  return {
+    visits: items.filter((i: any) => i.kind === "visit").map((i: any) => i.entry.idea.name),
+    notes: settings.notes,
+  };
+}
+
 describe("route", () => {
   test("a Trip built step by step shows up in its overview", async () => {
     const f = await routeFixture();
@@ -175,6 +193,32 @@ describe("route", () => {
       await f.call(OWNER, "POST", "/trips", { name: "Other", startDate: "2027-05-01", endDate: "2027-05-02" })
     ).body;
     expect((await f.call(OWNER, "GET", `/trips/${other.id}/stops/${f.seoul.id}`)).status).toBe(404);
+  });
+
+  test("a Stop's Visits and day settings move with it when a resize moves the Stop", async () => {
+    const f = await routeFixture();
+    await schedule(f, f.seoulD.id, "Gyeongbokgung", "2027-04-03");
+    await schedule(f, f.osakaD.id, "Osaka Castle", "2027-04-08");
+    await f.call(OWNER, "PATCH", `${f.base}/days/2027-04-08`, { notes: "Castle at opening time" });
+
+    await f.call(OWNER, "POST", `${f.base}/stops/${f.seoul.id}/resize`, { nights: 6, mode: "shift" });
+    // Osaka is now Apr 9–12: its day moves along by two days; Seoul's own day stays.
+    expect(await day(f, "2027-04-10")).toEqual({ visits: ["Osaka Castle"], notes: "Castle at opening time" });
+    expect(await day(f, "2027-04-08")).toEqual({ visits: [], notes: "" });
+    expect((await day(f, "2027-04-03")).visits).toEqual(["Gyeongbokgung"]);
+  });
+
+  test("reordering moves each Stop's days, also onto dates another Stop leaves", async () => {
+    const f = await routeFixture();
+    await f.call(OWNER, "PATCH", `${f.base}/days/2027-04-03`, { notes: "Seoul: palace day" });
+    await f.call(OWNER, "PATCH", `${f.base}/days/2027-04-05`, { notes: "Busan: arrive by KTX" });
+    const reorder = await f.call(OWNER, "PUT", `${f.base}/stops/order`, {
+      ids: [f.busan.id, f.seoul.id, f.osaka.id],
+    });
+    expect(reorder.status).toBe(200);
+    // Busan is now Apr 1–3 and Seoul Apr 3–7.
+    expect((await day(f, "2027-04-01")).notes).toBe("Busan: arrive by KTX");
+    expect((await day(f, "2027-04-05")).notes).toBe("Seoul: palace day");
   });
 
   test("Stops stay within the Trip's dates", async () => {
