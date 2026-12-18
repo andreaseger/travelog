@@ -6,7 +6,9 @@ test("a Trip opens in its shell: Route on desktop, Today on a phone", async ({ p
   await page.goto(`/trips/${tripId}`);
   if (info.project.name === "phone") {
     await expect(page).toHaveURL(new RegExp(`/trips/${tripId}/today$`));
-    await expect(page.getByRole("navigation").getByRole("button", { name: "Today" })).toBeVisible();
+    await expect(
+      page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Today" }),
+    ).toBeVisible();
   } else {
     await expect(page).toHaveURL(new RegExp(`/trips/${tripId}/route$`));
     await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText("Korea → Japan");
