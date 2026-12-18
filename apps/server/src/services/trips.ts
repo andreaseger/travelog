@@ -1,0 +1,254 @@
+import { schema } from "@travelog/domain/db";
+import { deriveDays, generateTodos, nightsOf, sortStops } from "@travelog/domain/rules";
+import type { MemberRole } from "@travelog/domain/schema";
+import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import {
+  type Ctx,
+  DomainError,
+  deleteRow,
+  must,
+  notFound,
+  patchRow,
+  type Q,
+  recordSnapshot,
+} from "./core.ts";
+import type { In, TripCreate, TripPatch } from "./inputs.ts";
+
+/** The member's role, or a 404 for everyone else: a Trip you can't see doesn't exist for you. */
+export function requireMember(q: Q, tripId: string, userId: string): MemberRole {
+  const member = q
+    .select({ role: schema.tripMember.role })
+    .from(schema.tripMember)
+    .where(and(eq(schema.tripMember.tripId, tripId), eq(schema.tripMember.userId, userId)))
+    .get();
+  if (!member) throw notFound("Trip");
+  return member.role;
+}
+
+export function getTrip(q: Q, tripId: string) {
+  return must(q.select().from(schema.trip).where(eq(schema.trip.id, tripId)).get(), "Trip");
+}
+
+export function listTrips(ctx: Ctx) {
+  return ctx.db
+    .select({
+      id: schema.trip.id,
+      name: schema.trip.name,
+      startDate: schema.trip.startDate,
+      endDate: schema.trip.endDate,
+      role: schema.tripMember.role,
+    })
+    .from(schema.tripMember)
+    .innerJoin(schema.trip, eq(schema.trip.id, schema.tripMember.tripId))
+    .where(eq(schema.tripMember.userId, ctx.principal.userId))
+    .orderBy(desc(schema.trip.startDate))
+    .all();
+}
+
+function checkDates(start: string, end: string) {
+  if (end < start) throw new DomainError("invalid", "The Trip can't end before it starts");
+}
+
+export function createTrip(ctx: Ctx, input: In<typeof TripCreate>) {
+  checkDates(input.startDate, input.endDate);
+  return ctx.db.transaction((tx) => {
+    const trip = tx.insert(schema.trip).values(input).returning().get();
+    recordSnapshot(tx, ctx, trip.id, "trip", "create", trip);
+    tx.insert(schema.tripMember)
+      .values({ tripId: trip.id, userId: ctx.principal.userId, role: "owner" })
+      .run();
+    return trip;
+  });
+}
+
+export function updateTrip(ctx: Ctx, tripId: string, patch: In<typeof TripPatch>) {
+  return ctx.db.transaction((tx) => {
+    const before = getTrip(tx, tripId);
+    checkDates(patch.startDate ?? before.startDate, patch.endDate ?? before.endDate);
+    return patchRow(tx, ctx, tripId, "trip", schema.trip, before, patch);
+  });
+}
+
+export function deleteTrip(ctx: Ctx, tripId: string) {
+  ctx.db.transaction((tx) => deleteRow(tx, ctx, tripId, "trip", schema.trip, getTrip(tx, tripId)));
+}
+
+/** Everything about the route of a Trip: small tables, loaded whole. Ideas and Day Plans are not part of it. */
+export function loadRoute(q: Q, tripId: string) {
+  const trip = getTrip(q, tripId);
+  const destinations = q
+    .select()
+    .from(schema.destination)
+    .where(eq(schema.destination.tripId, tripId))
+    .orderBy(asc(schema.destination.name))
+    .all();
+  const stops = sortStops(q.select().from(schema.stop).where(eq(schema.stop.tripId, tripId)).all());
+  const stopIds = stops.map((s) => s.id);
+  const stays = stopIds.length
+    ? q
+        .select()
+        .from(schema.stay)
+        .where(inArray(schema.stay.stopId, stopIds))
+        .orderBy(asc(schema.stay.checkInDate))
+        .all()
+    : [];
+  const legs = q.select().from(schema.leg).where(eq(schema.leg.tripId, tripId)).all();
+  const legIds = legs.map((l) => l.id);
+  const options = legIds.length
+    ? q
+        .select()
+        .from(schema.legOption)
+        .where(inArray(schema.legOption.legId, legIds))
+        .orderBy(asc(schema.legOption.position))
+        .all()
+    : [];
+  const optionIds = options.map((o) => o.id);
+  const segments = optionIds.length
+    ? q
+        .select()
+        .from(schema.segment)
+        .where(inArray(schema.segment.legOptionId, optionIds))
+        .orderBy(asc(schema.segment.position))
+        .all()
+    : [];
+  return { trip, destinations, stops, stays, legs, options, segments };
+}
+
+export type Route = ReturnType<typeof loadRoute>;
+
+export function routeTodos(route: Route) {
+  return generateTodos({
+    trip: route.trip,
+    stops: route.stops,
+    destinationNames: new Map(route.destinations.map((d) => [d.id, d.name])),
+    stays: route.stays,
+    legs: route.legs,
+    options: route.options,
+    segments: route.segments,
+  });
+}
+
+export function routeDays(route: Route) {
+  return deriveDays({
+    startDate: route.trip.startDate,
+    endDate: route.trip.endDate,
+    stops: route.stops,
+    legs: route.legs,
+    segments: route.segments,
+  });
+}
+
+/**
+ * The Trip at a glance, kept compact for a 51-night Trip: route, Stays and selected Leg Options in
+ * summary, the derived Days and the generated To-dos. Ideas and Day Plan entries are loaded per
+ * Destination and per Day.
+ */
+export function tripOverview(ctx: Ctx, tripId: string, role: MemberRole) {
+  const route = loadRoute(ctx.db, tripId);
+  const { trip } = route;
+  const openTodos = ctx.db
+    .select({ n: sql<number>`count(*)` })
+    .from(schema.todo)
+    .where(and(eq(schema.todo.tripId, tripId), isNull(schema.todo.doneAt)))
+    .get();
+  return {
+    trip: {
+      id: trip.id,
+      name: trip.name,
+      startDate: trip.startDate,
+      endDate: trip.endDate,
+      homeName: trip.homeName,
+      homeTimeZone: trip.homeTimeZone,
+      dayStart: trip.dayStart,
+      currency: trip.currency,
+      notes: trip.notes,
+    },
+    role,
+    destinations: route.destinations.map((d) => ({
+      id: d.id,
+      name: d.name,
+      localName: d.localName,
+      lang: d.lang,
+      countryCode: d.countryCode,
+      lat: d.lat,
+      lng: d.lng,
+      timeZone: d.timeZone,
+      baseDestinationId: d.baseDestinationId,
+    })),
+    stops: route.stops.map((s, i) => ({
+      id: s.id,
+      number: i + 1,
+      destinationId: s.destinationId,
+      arriveDate: s.arriveDate,
+      departDate: s.departDate,
+      nights: nightsOf(s).length,
+      stays: route.stays
+        .filter((st) => st.stopId === s.id)
+        .map((st) => ({
+          id: st.id,
+          name: st.name,
+          bookingStatus: st.bookingStatus,
+          checkInDate: st.checkInDate,
+          checkOutDate: st.checkOutDate,
+        })),
+    })),
+    legs: route.legs.map((leg) => {
+      const options = route.options.filter((o) => o.legId === leg.id);
+      const selected = options.find((o) => o.id === leg.selectedOptionId);
+      return {
+        id: leg.id,
+        fromStopId: leg.fromStopId,
+        toStopId: leg.toStopId,
+        optionCount: options.length,
+        selected: selected
+          ? {
+              id: selected.id,
+              title: selected.title,
+              bookingStatus: selected.bookingStatus,
+              price: selected.price,
+              currency: selected.currency,
+              segments: route.segments
+                .filter((sg) => sg.legOptionId === selected.id)
+                .map((sg) => ({
+                  id: sg.id,
+                  mode: sg.mode,
+                  carrier: sg.carrier,
+                  number: sg.number,
+                  fromName: sg.fromName,
+                  fromCode: sg.fromCode,
+                  toName: sg.toName,
+                  toCode: sg.toCode,
+                  departDate: sg.departDate,
+                  departTime: sg.departTime,
+                  departTz: sg.departTz,
+                  arriveDate: sg.arriveDate,
+                  arriveTime: sg.arriveTime,
+                  arriveTz: sg.arriveTz,
+                  stopoverDestinationId: sg.stopoverDestinationId,
+                })),
+            }
+          : null,
+      };
+    }),
+    days: routeDays(route).map(({ date, dayNumber, stopIds, isTravelDay, isHome }) => ({
+      date,
+      dayNumber,
+      stopIds,
+      isTravelDay,
+      isHome,
+    })),
+    todos: routeTodos(route),
+    openManualTodos: Number(openTodos?.n ?? 0),
+  };
+}
+
+/** The plain history of changes, newest first. */
+export function listChanges(ctx: Ctx, tripId: string, limit: number) {
+  return ctx.db
+    .select()
+    .from(schema.change)
+    .where(eq(schema.change.tripId, tripId))
+    .orderBy(desc(sql`rowid`))
+    .limit(limit)
+    .all();
+}

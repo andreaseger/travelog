@@ -1,0 +1,156 @@
+import { describe, expect, test } from "bun:test";
+import { OWNER, routeFixture } from "./route-fixture.ts";
+
+const keys = (todos: { key: string }[]) => todos.map((t) => t.key).sort();
+
+describe("route", () => {
+  test("a Trip built step by step shows up in its overview", async () => {
+    const f = await routeFixture();
+    const { status, body } = await f.call(OWNER, "GET", f.base);
+    expect(status).toBe(200);
+    expect(body.role).toBe("owner");
+    expect(body.stops.map((s: any) => [s.number, s.nights, s.stays.length])).toEqual([
+      [1, 4, 1],
+      [2, 2, 0],
+      [3, 3, 1],
+    ]);
+    const ktx = body.legs.find((l: any) => l.id === f.ktxLeg.id);
+    expect(ktx).toMatchObject({ optionCount: 1, selected: { title: "KTX 09:00", bookingStatus: "booked" } });
+    expect(ktx.selected.segments[0]).toMatchObject({ number: "KTX 101", departTime: "13:00" });
+    expect(body.days).toHaveLength(10);
+    expect(body.days[4]).toMatchObject({
+      date: "2027-04-05",
+      isTravelDay: true,
+      stopIds: [f.seoul.id, f.busan.id],
+    });
+    // The overview is a summary: no Ideas, Day Plans or notes of Destinations.
+    expect(body.destinations[0].notes).toBeUndefined();
+    expect(keys(body.todos)).toEqual(
+      keys([
+        { key: `stop-no-stay:${f.busan.id}` },
+        { key: `no-leg:home:${f.seoul.id}` },
+        { key: `no-leg:${f.osaka.id}:home` },
+        { key: `leg-unbooked:${f.ferryLeg.id}` },
+      ]),
+    );
+  });
+
+  test("generated To-dos clear themselves once the gap is fixed", async () => {
+    const f = await routeFixture();
+    await f.call(OWNER, "POST", `${f.base}/stops/${f.busan.id}/stays`, {
+      name: "Haeundae Guesthouse",
+      checkInDate: "2027-04-05",
+      checkOutDate: "2027-04-06",
+    });
+    let todos = (await f.call(OWNER, "GET", f.base)).body.todos;
+    // One night is still without a bed.
+    expect(todos.find((t: any) => t.key === `stay-gap:${f.busan.id}`).title).toContain("1 night");
+
+    const stayId = (await f.call(OWNER, "GET", f.base)).body.stops[1].stays[0].id;
+    await f.call(OWNER, "PATCH", `${f.base}/stays/${stayId}`, { checkOutDate: "2027-04-07" });
+    await f.call(OWNER, "POST", `${f.base}/legs`, { fromStopId: null, toStopId: f.seoul.id });
+    await f.call(OWNER, "POST", `${f.base}/legs`, { fromStopId: f.osaka.id, toStopId: null });
+    todos = (await f.call(OWNER, "GET", f.base)).body.todos;
+    expect(
+      todos.map((t: any) => t.key).filter((k: string) => k.includes("stay") || k.startsWith("no-leg")),
+    ).toEqual([]);
+    // The new Legs have no Leg Option yet: that is the next thing to do.
+    expect(todos.filter((t: any) => t.key.startsWith("leg-unselected")).length).toBe(2);
+  });
+
+  test("reordering Stops keeps their nights and lays the route out again", async () => {
+    const f = await routeFixture();
+    const { status, body } = await f.call(OWNER, "PUT", `${f.base}/stops/order`, {
+      ids: [f.busan.id, f.seoul.id, f.osaka.id],
+    });
+    expect(status).toBe(200);
+    expect(body.map((s: any) => [s.id, s.position, s.arriveDate, s.departDate])).toEqual([
+      [f.busan.id, 0, "2027-04-01", "2027-04-03"],
+      [f.seoul.id, 1, "2027-04-03", "2027-04-07"],
+      [f.osaka.id, 2, "2027-04-07", "2027-04-10"],
+    ]);
+    const todos = (await f.call(OWNER, "GET", f.base)).body.todos;
+    // The booked Seoul hotel didn't move with its Stop.
+    expect(todos.find((t: any) => t.key === `stay-dates:${f.seoulHotel.id}`)?.kind).toBe("conflict");
+
+    const bad = await f.call(OWNER, "PUT", `${f.base}/stops/order`, { ids: [f.busan.id, f.seoul.id] });
+    expect(bad.status).toBe(400);
+  });
+
+  test("resizing with shift moves later Stops, and booked things that no longer fit become Conflicts", async () => {
+    const f = await routeFixture();
+    const { status, body } = await f.call(OWNER, "POST", `${f.base}/stops/${f.seoul.id}/resize`, {
+      nights: 5,
+      mode: "shift",
+    });
+    expect(status).toBe(200);
+    expect(body.endDate).toBe("2027-04-11");
+    expect(body.stops.map((s: any) => s.arriveDate)).toEqual(["2027-04-01", "2027-04-06", "2027-04-08"]);
+    const overview = (await f.call(OWNER, "GET", f.base)).body;
+    expect(overview.trip.endDate).toBe("2027-04-11");
+    const conflicts = overview.todos.filter((t: any) => t.kind === "conflict").map((t: any) => t.key);
+    // The booked KTX still leaves on Apr 5, and the booked Osaka hotel still starts on Apr 7.
+    expect(conflicts.sort()).toEqual([`leg-date:${f.ktxLeg.id}`, `stay-dates:${f.osakaHotel.id}`].sort());
+  });
+
+  test("resizing with shorten lets the next Stop absorb the change", async () => {
+    const f = await routeFixture();
+    const { body } = await f.call(OWNER, "POST", `${f.base}/stops/${f.seoul.id}/resize`, {
+      nights: 3,
+      mode: "shorten",
+    });
+    expect(body.endDate).toBe("2027-04-10");
+    expect(body.stops.map((s: any) => [s.arriveDate, s.departDate])).toEqual([
+      ["2027-04-01", "2027-04-04"],
+      ["2027-04-04", "2027-04-07"],
+      ["2027-04-07", "2027-04-10"],
+    ]);
+    const conflicts = (await f.call(OWNER, "GET", f.base)).body.todos.filter(
+      (t: any) => t.kind === "conflict",
+    );
+    expect(conflicts.map((t: any) => t.key).sort()).toEqual(
+      [`leg-date:${f.ktxLeg.id}`, `stay-dates:${f.seoulHotel.id}`].sort(),
+    );
+    const tooMuch = await f.call(OWNER, "POST", `${f.base}/stops/${f.busan.id}/resize`, {
+      nights: 6,
+      mode: "shorten",
+    });
+    expect(tooMuch).toEqual({ status: 400, body: { error: "The next Stop would have no nights left" } });
+  });
+
+  test("selecting another Leg Option, and deleting a Stop removes its Legs", async () => {
+    const f = await routeFixture();
+    const bus = (
+      await f.call(OWNER, "POST", `${f.base}/legs/${f.ktxLeg.id}/options`, { title: "Express bus" })
+    ).body;
+    let leg = (await f.call(OWNER, "GET", `${f.base}/legs/${f.ktxLeg.id}`)).body;
+    expect(leg.options.map((o: any) => [o.title, o.selected])).toEqual([
+      ["KTX 09:00", true],
+      ["Express bus", false],
+    ]);
+    await f.call(OWNER, "POST", `${f.base}/leg-options/${bus.id}/select`);
+    leg = (await f.call(OWNER, "GET", `${f.base}/legs/${f.ktxLeg.id}`)).body;
+    expect(leg.selectedOptionId).toBe(bus.id);
+
+    expect((await f.call(OWNER, "DELETE", `${f.base}/stops/${f.busan.id}`)).status).toBe(204);
+    const overview = (await f.call(OWNER, "GET", f.base)).body;
+    expect(overview.stops.map((s: any) => [s.number, s.id])).toEqual([
+      [1, f.seoul.id],
+      [2, f.osaka.id],
+    ]);
+    expect(overview.legs).toEqual([]);
+    // A Destination with a Stop can't go; a Day Trip Destination can.
+    const nara = (
+      await f.call(OWNER, "POST", `${f.base}/destinations`, {
+        name: "Nara",
+        timeZone: "Asia/Tokyo",
+        baseDestinationId: f.osakaD.id,
+      })
+    ).body;
+    expect((await f.call(OWNER, "GET", `${f.base}/destinations/${f.osakaD.id}`)).body.dayTrips).toEqual([
+      { id: nara.id, name: "Nara" },
+    ]);
+    expect((await f.call(OWNER, "DELETE", `${f.base}/destinations/${f.osakaD.id}`)).status).toBe(409);
+    expect((await f.call(OWNER, "DELETE", `${f.base}/destinations/${nara.id}`)).status).toBe(204);
+  });
+});

@@ -1,0 +1,442 @@
+import { schema } from "@travelog/domain/db";
+import { reorderStops, resizeStop, sortStops } from "@travelog/domain/rules";
+import { and, asc, eq, inArray, or } from "drizzle-orm";
+import { type Ctx, DomainError, deleteRow, insertRow, must, patchRow, type Q } from "./core.ts";
+import type {
+  DestinationCreate,
+  DestinationPatch,
+  In,
+  LegCreate,
+  LegOptionCreate,
+  LegOptionPatch,
+  LegPatch,
+  SegmentCreate,
+  SegmentPatch,
+  StayCreate,
+  StayPatch,
+  StopCreate,
+  StopPatch,
+  StopResize,
+} from "./inputs.ts";
+import { loadRoute } from "./trips.ts";
+
+// Loaders: each finds a row only inside the given Trip, so an id from another Trip is a 404.
+
+export function getDestination(q: Q, tripId: string, id: string) {
+  const row = q
+    .select()
+    .from(schema.destination)
+    .where(and(eq(schema.destination.id, id), eq(schema.destination.tripId, tripId)))
+    .get();
+  return must(row, "Destination");
+}
+
+export function getStop(q: Q, tripId: string, id: string) {
+  const row = q
+    .select()
+    .from(schema.stop)
+    .where(and(eq(schema.stop.id, id), eq(schema.stop.tripId, tripId)))
+    .get();
+  return must(row, "Stop");
+}
+
+function getStay(q: Q, tripId: string, id: string) {
+  const row = q
+    .select({ stay: schema.stay })
+    .from(schema.stay)
+    .innerJoin(schema.stop, eq(schema.stop.id, schema.stay.stopId))
+    .where(and(eq(schema.stay.id, id), eq(schema.stop.tripId, tripId)))
+    .get();
+  return must(row, "Stay").stay;
+}
+
+function getLeg(q: Q, tripId: string, id: string) {
+  const row = q
+    .select()
+    .from(schema.leg)
+    .where(and(eq(schema.leg.id, id), eq(schema.leg.tripId, tripId)))
+    .get();
+  return must(row, "Leg");
+}
+
+function getOption(q: Q, tripId: string, id: string) {
+  const row = q
+    .select({ option: schema.legOption })
+    .from(schema.legOption)
+    .innerJoin(schema.leg, eq(schema.leg.id, schema.legOption.legId))
+    .where(and(eq(schema.legOption.id, id), eq(schema.leg.tripId, tripId)))
+    .get();
+  return must(row, "Leg Option").option;
+}
+
+function getSegment(q: Q, tripId: string, id: string) {
+  const row = q
+    .select({ segment: schema.segment })
+    .from(schema.segment)
+    .innerJoin(schema.legOption, eq(schema.legOption.id, schema.segment.legOptionId))
+    .innerJoin(schema.leg, eq(schema.leg.id, schema.legOption.legId))
+    .where(and(eq(schema.segment.id, id), eq(schema.leg.tripId, tripId)))
+    .get();
+  return must(row, "Segment").segment;
+}
+
+const invalid = (message: string) => new DomainError("invalid", message);
+
+function checkRange(from: string, to: string, what: string) {
+  if (to <= from) throw invalid(`${what} must end after it starts`);
+}
+
+// Destinations
+
+export function getDestinationDetail(ctx: Ctx, tripId: string, id: string) {
+  const destination = getDestination(ctx.db, tripId, id);
+  const dayTrips = ctx.db
+    .select({ id: schema.destination.id, name: schema.destination.name })
+    .from(schema.destination)
+    .where(and(eq(schema.destination.tripId, tripId), eq(schema.destination.baseDestinationId, id)))
+    .all();
+  return { ...destination, dayTrips };
+}
+
+function checkBase(q: Q, tripId: string, id: string | undefined, baseId: string | null | undefined) {
+  if (!baseId) return;
+  if (baseId === id) throw invalid("A Destination can't be its own base");
+  getDestination(q, tripId, baseId);
+}
+
+export function createDestination(ctx: Ctx, tripId: string, input: In<typeof DestinationCreate>) {
+  return ctx.db.transaction((tx) => {
+    checkBase(tx, tripId, input.id, input.baseDestinationId);
+    return insertRow(tx, ctx, tripId, "destination", schema.destination, { ...input, tripId });
+  });
+}
+
+export function updateDestination(ctx: Ctx, tripId: string, id: string, patch: In<typeof DestinationPatch>) {
+  return ctx.db.transaction((tx) => {
+    const before = getDestination(tx, tripId, id);
+    checkBase(tx, tripId, id, patch.baseDestinationId);
+    return patchRow(tx, ctx, tripId, "destination", schema.destination, before, patch);
+  });
+}
+
+/** Refused while a Stop is at the Destination; Day Trips and Stopovers pointing at it are unlinked. */
+export function deleteDestination(ctx: Ctx, tripId: string, id: string) {
+  ctx.db.transaction((tx) => {
+    const destination = getDestination(tx, tripId, id);
+    const stop = tx.select().from(schema.stop).where(eq(schema.stop.destinationId, id)).get();
+    if (stop) throw new DomainError("conflict", "Remove the Stops at this Destination first");
+    const dayTrips = tx
+      .select()
+      .from(schema.destination)
+      .where(and(eq(schema.destination.tripId, tripId), eq(schema.destination.baseDestinationId, id)))
+      .all();
+    for (const d of dayTrips) {
+      patchRow(tx, ctx, tripId, "destination", schema.destination, d, { baseDestinationId: null });
+    }
+    const stopovers = tx
+      .select({ segment: schema.segment })
+      .from(schema.segment)
+      .innerJoin(schema.legOption, eq(schema.legOption.id, schema.segment.legOptionId))
+      .innerJoin(schema.leg, eq(schema.leg.id, schema.legOption.legId))
+      .where(and(eq(schema.leg.tripId, tripId), eq(schema.segment.stopoverDestinationId, id)))
+      .all();
+    for (const { segment } of stopovers) {
+      patchRow(tx, ctx, tripId, "segment", schema.segment, segment, { stopoverDestinationId: null });
+    }
+    deleteRow(tx, ctx, tripId, "destination", schema.destination, destination);
+  });
+}
+
+// Stops
+
+function stopsOf(q: Q, tripId: string) {
+  return sortStops(q.select().from(schema.stop).where(eq(schema.stop.tripId, tripId)).all());
+}
+
+/** Renumbers Stops 0..n in the given order, recording only the ones that moved. */
+function renumber(q: Q, ctx: Ctx, tripId: string, stops: (typeof schema.stop.$inferSelect)[]) {
+  stops.forEach((stop, position) => patchRow(q, ctx, tripId, "stop", schema.stop, stop, { position }));
+}
+
+export function createStop(ctx: Ctx, tripId: string, input: In<typeof StopCreate>) {
+  checkRange(input.arriveDate, input.departDate, "A Stop");
+  return ctx.db.transaction((tx) => {
+    getDestination(tx, tripId, input.destinationId);
+    const stops = stopsOf(tx, tripId);
+    const position = Math.min(input.position ?? stops.length, stops.length);
+    for (const later of stops.slice(position)) {
+      patchRow(tx, ctx, tripId, "stop", schema.stop, later, { position: later.position + 1 });
+    }
+    const { position: _ignored, ...values } = input;
+    return insertRow(tx, ctx, tripId, "stop", schema.stop, { ...values, tripId, position });
+  });
+}
+
+export function updateStop(ctx: Ctx, tripId: string, id: string, patch: In<typeof StopPatch>) {
+  return ctx.db.transaction((tx) => {
+    const before = getStop(tx, tripId, id);
+    if (patch.destinationId) getDestination(tx, tripId, patch.destinationId);
+    checkRange(patch.arriveDate ?? before.arriveDate, patch.departDate ?? before.departDate, "A Stop");
+    return patchRow(tx, ctx, tripId, "stop", schema.stop, before, patch);
+  });
+}
+
+/** Deletes a Stop with its Stays, and the Legs to and from it (they no longer connect anything). */
+export function deleteStop(ctx: Ctx, tripId: string, id: string) {
+  ctx.db.transaction((tx) => {
+    const stop = getStop(tx, tripId, id);
+    const legs = tx
+      .select()
+      .from(schema.leg)
+      .where(
+        and(eq(schema.leg.tripId, tripId), or(eq(schema.leg.fromStopId, id), eq(schema.leg.toStopId, id))),
+      )
+      .all();
+    for (const leg of legs) deleteRow(tx, ctx, tripId, "leg", schema.leg, leg);
+    deleteRow(tx, ctx, tripId, "stop", schema.stop, stop);
+    renumber(tx, ctx, tripId, stopsOf(tx, tripId));
+  });
+}
+
+function applyStopChanges(
+  q: Q,
+  ctx: Ctx,
+  tripId: string,
+  route: ReturnType<typeof loadRoute>,
+  changes: {
+    stops: ({ id: string } & Partial<typeof schema.stop.$inferInsert>)[];
+    stays: ({ id: string } & Partial<typeof schema.stay.$inferInsert>)[];
+    segments?: ({ id: string } & Partial<typeof schema.segment.$inferInsert>)[];
+  },
+) {
+  for (const { id, ...patch } of changes.stops) {
+    patchRow(
+      q,
+      ctx,
+      tripId,
+      "stop",
+      schema.stop,
+      route.stops.find((s) => s.id === id)!,
+      patch,
+    );
+  }
+  for (const { id, ...patch } of changes.stays) {
+    patchRow(
+      q,
+      ctx,
+      tripId,
+      "stay",
+      schema.stay,
+      route.stays.find((s) => s.id === id)!,
+      patch,
+    );
+  }
+  for (const { id, ...patch } of changes.segments ?? []) {
+    patchRow(
+      q,
+      ctx,
+      tripId,
+      "segment",
+      schema.segment,
+      route.segments.find((s) => s.id === id)!,
+      patch,
+    );
+  }
+}
+
+/** New order of the whole route; each Stop keeps its nights (see `reorderStops`). */
+export function reorderTripStops(ctx: Ctx, tripId: string, ids: string[]) {
+  return ctx.db.transaction((tx) => {
+    const route = loadRoute(tx, tripId);
+    const result = reorderStops({ stops: route.stops, stays: route.stays, orderedIds: ids });
+    if (!result.ok) throw invalid(result.error);
+    applyStopChanges(tx, ctx, tripId, route, result);
+    return stopsOf(tx, tripId);
+  });
+}
+
+/** Changes a Stop's nights; booked Stays and Legs never move (see `resizeStop`). */
+export function resizeTripStop(ctx: Ctx, tripId: string, id: string, input: In<typeof StopResize>) {
+  return ctx.db.transaction((tx) => {
+    const route = loadRoute(tx, tripId);
+    getStop(tx, tripId, id);
+    const result = resizeStop({ ...route, stopId: id, nights: input.nights, mode: input.mode });
+    if (!result.ok) throw invalid(result.error);
+    applyStopChanges(tx, ctx, tripId, route, result);
+    patchRow(tx, ctx, tripId, "trip", schema.trip, route.trip, { endDate: result.tripEndDate });
+    return { stops: stopsOf(tx, tripId), endDate: result.tripEndDate };
+  });
+}
+
+// Stays
+
+export function createStay(ctx: Ctx, tripId: string, stopId: string, input: In<typeof StayCreate>) {
+  checkRange(input.checkInDate, input.checkOutDate, "A Stay");
+  return ctx.db.transaction((tx) => {
+    getStop(tx, tripId, stopId);
+    return insertRow(tx, ctx, tripId, "stay", schema.stay, { ...input, stopId });
+  });
+}
+
+export function updateStay(ctx: Ctx, tripId: string, id: string, patch: In<typeof StayPatch>) {
+  return ctx.db.transaction((tx) => {
+    const before = getStay(tx, tripId, id);
+    checkRange(patch.checkInDate ?? before.checkInDate, patch.checkOutDate ?? before.checkOutDate, "A Stay");
+    return patchRow(tx, ctx, tripId, "stay", schema.stay, before, patch);
+  });
+}
+
+export function deleteStay(ctx: Ctx, tripId: string, id: string) {
+  ctx.db.transaction((tx) => deleteRow(tx, ctx, tripId, "stay", schema.stay, getStay(tx, tripId, id)));
+}
+
+// Legs, Leg Options and Segments
+
+function checkLegEnds(q: Q, tripId: string, from: string | null, to: string | null) {
+  if (from === null && to === null) throw invalid("A Leg needs at least one Stop");
+  if (from === to) throw invalid("A Leg must connect two different Stops");
+  if (from) getStop(q, tripId, from);
+  if (to) getStop(q, tripId, to);
+}
+
+export function getLegDetail(ctx: Ctx, tripId: string, id: string) {
+  const leg = getLeg(ctx.db, tripId, id);
+  const options = ctx.db
+    .select()
+    .from(schema.legOption)
+    .where(eq(schema.legOption.legId, id))
+    .orderBy(asc(schema.legOption.position))
+    .all();
+  const segments = options.length
+    ? ctx.db
+        .select()
+        .from(schema.segment)
+        .where(
+          inArray(
+            schema.segment.legOptionId,
+            options.map((o) => o.id),
+          ),
+        )
+        .orderBy(asc(schema.segment.position))
+        .all()
+    : [];
+  return {
+    ...leg,
+    options: options.map((o) => ({
+      ...o,
+      selected: o.id === leg.selectedOptionId,
+      segments: segments.filter((s) => s.legOptionId === o.id),
+    })),
+  };
+}
+
+export function createLeg(ctx: Ctx, tripId: string, input: In<typeof LegCreate>) {
+  return ctx.db.transaction((tx) => {
+    checkLegEnds(tx, tripId, input.fromStopId, input.toStopId);
+    return insertRow(tx, ctx, tripId, "leg", schema.leg, { ...input, tripId });
+  });
+}
+
+export function updateLeg(ctx: Ctx, tripId: string, id: string, patch: In<typeof LegPatch>) {
+  return ctx.db.transaction((tx) => {
+    const before = getLeg(tx, tripId, id);
+    checkLegEnds(
+      tx,
+      tripId,
+      patch.fromStopId === undefined ? before.fromStopId : patch.fromStopId,
+      patch.toStopId === undefined ? before.toStopId : patch.toStopId,
+    );
+    return patchRow(tx, ctx, tripId, "leg", schema.leg, before, patch);
+  });
+}
+
+export function deleteLeg(ctx: Ctx, tripId: string, id: string) {
+  ctx.db.transaction((tx) => deleteRow(tx, ctx, tripId, "leg", schema.leg, getLeg(tx, tripId, id)));
+}
+
+function checkSegment(
+  q: Q,
+  tripId: string,
+  s: { departDate: string; arriveDate: string; stopoverDestinationId?: string | null },
+) {
+  if (s.arriveDate < s.departDate) throw invalid("A Segment can't arrive before it departs");
+  if (s.stopoverDestinationId) getDestination(q, tripId, s.stopoverDestinationId);
+}
+
+export function createLegOption(ctx: Ctx, tripId: string, legId: string, input: In<typeof LegOptionCreate>) {
+  return ctx.db.transaction((tx) => {
+    const leg = getLeg(tx, tripId, legId);
+    const { segments = [], select, ...values } = input;
+    const count = tx.select().from(schema.legOption).where(eq(schema.legOption.legId, legId)).all().length;
+    const option = insertRow(tx, ctx, tripId, "legOption", schema.legOption, {
+      ...values,
+      legId,
+      position: count,
+    });
+    segments.forEach((segment, position) => {
+      checkSegment(tx, tripId, segment);
+      insertRow(tx, ctx, tripId, "segment", schema.segment, { ...segment, legOptionId: option.id, position });
+    });
+    if (select || !leg.selectedOptionId) {
+      patchRow(tx, ctx, tripId, "leg", schema.leg, leg, { selectedOptionId: option.id });
+    }
+    return option;
+  });
+}
+
+export function updateLegOption(ctx: Ctx, tripId: string, id: string, patch: In<typeof LegOptionPatch>) {
+  return ctx.db.transaction((tx) =>
+    patchRow(tx, ctx, tripId, "legOption", schema.legOption, getOption(tx, tripId, id), patch),
+  );
+}
+
+export function selectLegOption(ctx: Ctx, tripId: string, id: string) {
+  return ctx.db.transaction((tx) => {
+    const option = getOption(tx, tripId, id);
+    const leg = getLeg(tx, tripId, option.legId);
+    return patchRow(tx, ctx, tripId, "leg", schema.leg, leg, { selectedOptionId: option.id });
+  });
+}
+
+/** Deleting the selected option leaves the Leg without a selection (a generated To-do). */
+export function deleteLegOption(ctx: Ctx, tripId: string, id: string) {
+  ctx.db.transaction((tx) => {
+    const option = getOption(tx, tripId, id);
+    const leg = getLeg(tx, tripId, option.legId);
+    if (leg.selectedOptionId === id) {
+      patchRow(tx, ctx, tripId, "leg", schema.leg, leg, { selectedOptionId: null });
+    }
+    deleteRow(tx, ctx, tripId, "legOption", schema.legOption, option);
+  });
+}
+
+export function createSegment(ctx: Ctx, tripId: string, optionId: string, input: In<typeof SegmentCreate>) {
+  return ctx.db.transaction((tx) => {
+    getOption(tx, tripId, optionId);
+    checkSegment(tx, tripId, input);
+    const count = tx
+      .select()
+      .from(schema.segment)
+      .where(eq(schema.segment.legOptionId, optionId))
+      .all().length;
+    return insertRow(tx, ctx, tripId, "segment", schema.segment, {
+      ...input,
+      legOptionId: optionId,
+      position: input.position ?? count,
+    });
+  });
+}
+
+export function updateSegment(ctx: Ctx, tripId: string, id: string, patch: In<typeof SegmentPatch>) {
+  return ctx.db.transaction((tx) => {
+    const before = getSegment(tx, tripId, id);
+    checkSegment(tx, tripId, { ...before, ...patch });
+    return patchRow(tx, ctx, tripId, "segment", schema.segment, before, patch);
+  });
+}
+
+export function deleteSegment(ctx: Ctx, tripId: string, id: string) {
+  ctx.db.transaction((tx) =>
+    deleteRow(tx, ctx, tripId, "segment", schema.segment, getSegment(tx, tripId, id)),
+  );
+}

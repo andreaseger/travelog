@@ -1,0 +1,31 @@
+import { zValidator } from "@hono/zod-validator";
+import { Hono } from "hono";
+import { z } from "zod";
+import type { AppEnv } from "../app.ts";
+import { TripCreate, TripPatch } from "../services/inputs.ts";
+import {
+  createTrip,
+  deleteTrip,
+  listChanges,
+  listTrips,
+  tripOverview,
+  updateTrip,
+} from "../services/trips.ts";
+import { ctxOf } from "./middleware.ts";
+
+export const tripRoutes = new Hono<AppEnv>()
+  .get("/", (c) => c.json(listTrips(ctxOf(c))))
+  .post("/", zValidator("json", TripCreate), (c) => c.json(createTrip(ctxOf(c), c.req.valid("json")), 201))
+  .get("/:tripId", (c) => c.json(tripOverview(ctxOf(c), c.var.tripId, c.var.role)))
+  .patch("/:tripId", zValidator("json", TripPatch), (c) =>
+    c.json(updateTrip(ctxOf(c), c.var.tripId, c.req.valid("json"))),
+  )
+  .delete("/:tripId", (c) => {
+    deleteTrip(ctxOf(c), c.var.tripId);
+    return c.body(null, 204);
+  })
+  .get(
+    "/:tripId/changes",
+    zValidator("query", z.object({ limit: z.coerce.number().int().min(1).max(500).default(100) })),
+    (c) => c.json(listChanges(ctxOf(c), c.var.tripId, c.req.valid("query").limit)),
+  );
