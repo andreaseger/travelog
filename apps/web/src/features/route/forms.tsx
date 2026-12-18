@@ -11,6 +11,7 @@ import type {
 } from "../../data/route.ts";
 import type { Overview } from "../../data/trip.ts";
 import { Markdown } from "../board/Markdown.tsx";
+import { type City, CityField } from "../CityField.tsx";
 import { formatDate, moneyInput, parseMoney } from "./format.ts";
 import { newStopDates } from "./timeline.ts";
 import styles from "./Route.module.css";
@@ -38,6 +39,13 @@ const languages = [
   { value: "zh-Hant", label: "Chinese (traditional)" },
   { value: "th", label: "Thai" },
 ];
+const languageNames = new Intl.DisplayNames(["en"], { type: "language" });
+
+/** The usual scripts, plus `current` when a picked city brought another one (Russian, Greek…). */
+function languageOptions(current: string) {
+  if (!current || languages.some((l) => l.value === current)) return languages;
+  return [...languages, { value: current, label: languageNames.of(current) ?? current }];
+}
 
 /** Every IANA zone the browser knows, for the time zone fields. */
 function TimeZoneList({ id }: { id: string }) {
@@ -131,6 +139,23 @@ export function StopForm({
   const before = overview.stops[position - 1];
   const defaultZone =
     overview.destinations.find((d) => d.id === before?.destinationId)?.timeZone ?? browserTimeZone();
+  // A picked city fills these in; they stay editable. Typing another name drops what it filled.
+  const [city, setCity] = useState<City | null>(null);
+  const [localName, setLocalName] = useState("");
+  const [lang, setLang] = useState("");
+  const [timeZone, setTimeZone] = useState(defaultZone);
+  const pickCity = (picked: City | null) => {
+    if (picked) {
+      setLocalName(picked.localName ?? "");
+      setLang(picked.lang ?? "");
+      setTimeZone(picked.timeZone);
+    } else if (city) {
+      if (localName === (city.localName ?? "")) setLocalName("");
+      if (lang === (city.lang ?? "")) setLang("");
+      if (timeZone === city.timeZone) setTimeZone(defaultZone);
+    }
+    setCity(picked);
+  };
   const busy =
     mutations.createDestination.isPending || mutations.createStop.isPending || mutations.patchTrip.isPending;
 
@@ -153,9 +178,12 @@ export function StopForm({
         await mutations.createDestination.mutateAsync({
           id: destinationId,
           name: text(data, "name"),
-          localName: optional(data, "localName"),
-          lang: optional(data, "lang"),
-          timeZone: text(data, "timeZone"),
+          localName: localName.trim() || null,
+          lang: lang || null,
+          timeZone: timeZone.trim(),
+          countryCode: city?.countryCode ?? null,
+          lat: city?.lat ?? null,
+          lng: city?.lng ?? null,
         });
       }
       const id = crypto.randomUUID();
@@ -196,11 +224,19 @@ export function StopForm({
       {destination === "new" && (
         <fieldset className={styles.fieldset}>
           <legend>New Destination</legend>
-          <TextField label="Name" name="name" required autoComplete="off" placeholder="Seoul" />
+          <CityField label="Name" name="name" required placeholder="Seoul" onPick={pickCity} />
           <div className={styles.fieldRow}>
-            <TextField label="Local name" name="localName" autoComplete="off" placeholder="서울" />
-            <Select label="Script" name="lang" defaultValue="">
-              {languages.map((l) => (
+            <TextField
+              label="Local name"
+              name="localName"
+              autoComplete="off"
+              placeholder="서울"
+              lang={lang || undefined}
+              value={localName}
+              onChange={(e) => setLocalName(e.target.value)}
+            />
+            <Select label="Script" name="lang" value={lang} onChange={(e) => setLang(e.target.value)}>
+              {languageOptions(lang).map((l) => (
                 <option key={l.value} value={l.value}>
                   {l.label}
                 </option>
@@ -212,9 +248,10 @@ export function StopForm({
             name="timeZone"
             required
             list={zonesId}
-            defaultValue={defaultZone}
+            value={timeZone}
+            onChange={(e) => setTimeZone(e.target.value)}
             autoComplete="off"
-            hint="IANA name, e.g. Asia/Seoul"
+            hint={city ? `From ${city.name}, ${city.country}` : "IANA name, e.g. Asia/Seoul"}
           />
           <TimeZoneList id={zonesId} />
         </fieldset>
