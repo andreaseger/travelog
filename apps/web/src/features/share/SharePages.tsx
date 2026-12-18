@@ -23,6 +23,7 @@ import { font, transportIcons } from "../../design/tokens.ts";
 import { HopLine } from "../day/DayPlanList.tsx";
 import { formatDate, formatDuration, plural } from "../route/format.ts";
 import { legSummary } from "../route/timeline.ts";
+import { SharedDayMap, SharedRouteMap } from "./ShareMap.tsx";
 import styles from "./Share.module.css";
 
 /** Share link pages stay out of search engines, like the API answers behind them. */
@@ -36,8 +37,11 @@ function useNoIndex() {
   }, []);
 }
 
-/** The plain frame of a Share link page: the mark, the Trip name and that it is read-only. */
-function ShareShell({ title, columns, children }: { title: string; columns?: boolean; children: ReactNode }) {
+/**
+ * The plain frame of a Share link page: the mark, the Trip name and that it is read-only. The map
+ * sits beside the list, or above it on the phone.
+ */
+function ShareShell({ title, map, children }: { title: string; map?: ReactNode; children: ReactNode }) {
   useNoIndex();
   useEffect(() => {
     document.title = title ? `${title} · Travelog` : "Travelog";
@@ -49,8 +53,9 @@ function ShareShell({ title, columns, children }: { title: string; columns?: boo
         <span className={styles.shareTitle}>{title}</span>
         <LabelTab>Shared · read-only</LabelTab>
       </header>
-      <main className={styles.shareBody} data-columns={columns ? "" : undefined}>
-        {children}
+      <main className={styles.shareBody}>
+        <div className={styles.content}>{children}</div>
+        {map}
       </main>
     </div>
   );
@@ -222,7 +227,7 @@ export function SharedTripPage({ token }: { token: string }) {
       </ShareShell>
     );
   return (
-    <ShareShell title={trip.trip.name} columns>
+    <ShareShell title={trip.trip.name} map={<SharedRouteMap trip={trip} />}>
       <section className={styles.section} aria-labelledby="share-route">
         <div className={styles.head}>
           <h1 className={styles.h1}>{trip.trip.name}</h1>
@@ -332,15 +337,20 @@ function ItemRow({ item, stop, lang }: { item: SharedItem; stop: number | undefi
   );
 }
 
-function DayPlanRows({ trip, plan }: { trip: SharedTrip; plan: SharedDayData }) {
+/** The Stop each item of a day belongs to: on a Travel Day, what follows the Segment or check-in belongs to the Stop arrived at. */
+function stopsOfItems(trip: SharedTrip, plan: SharedDayData) {
   const first = stopOf(trip, plan.stopIds[0]);
   const last = stopOf(trip, plan.stopIds.at(-1));
-  // On a Travel Day, what comes after the Segment or the check-in belongs to the Stop arrived at.
   const arrival = plan.items.findIndex((i) => i.kind === "segment" || i.kind === "checkIn");
+  return (index: number) => (arrival >= 0 && index >= arrival ? last : first);
+}
+
+function DayPlanRows({ trip, plan }: { trip: SharedTrip; plan: SharedDayData }) {
+  const stopAt = stopsOfItems(trip, plan);
   return (
     <ol className={styles.list} aria-label="Day Plan">
       {plan.items.map((item, index) => {
-        const current = arrival >= 0 && index >= arrival ? last : first;
+        const current = stopAt(index);
         const lang = destinationOf(trip, current?.destinationId ?? "")?.lang ?? "und";
         return (
           <li key={item.key}>
@@ -372,8 +382,18 @@ export function SharedDayPage({ token, date }: { token: string; date: string }) 
   const previous = trip.days[index - 1];
   const next = trip.days[index + 1];
   const visits = plan.items.filter((i) => i.kind === "visit").length;
+  const stopAt = stopsOfItems(trip, plan);
   return (
-    <ShareShell title={trip.trip.name}>
+    <ShareShell
+      title={trip.trip.name}
+      map={
+        <SharedDayMap
+          plan={plan}
+          label={`Map of ${plan.dayNumber ? `Day ${plan.dayNumber}, ` : ""}${formatDate(plan.date)}`}
+          stopAt={(index) => stopAt(index)?.number}
+        />
+      }
+    >
       <section className={`${styles.section} ${styles.dayPage}`} aria-labelledby="share-day">
         <Link to="/share/$token" params={{ token }} className={styles.backLink}>
           <Icon name="arrow_back" size={20} />

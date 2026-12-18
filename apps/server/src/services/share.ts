@@ -123,6 +123,7 @@ export function sharedOverview(ctx: Pick<Ctx, "db">, tripId: string) {
           selected && selected.bookingStatus !== "cancelled"
             ? {
                 title: selected.title,
+                bookingStatus: selected.bookingStatus,
                 segments: route.segments.filter((sg) => sg.legOptionId === selected.id).map(publicSegment),
               }
             : null,

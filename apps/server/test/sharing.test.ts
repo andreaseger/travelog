@@ -115,7 +115,11 @@ test("the Share link shows route, dates and Day Plans without private details, a
     bookingRef: "KTX-REF-9",
     notes: "Ticket in wallet",
   });
-  await call(OWNER, "PATCH", `${base}/leg-options/${ktx.id}`, { price: 59800, currency: "KRW" });
+  await call(OWNER, "PATCH", `${base}/leg-options/${ktx.id}`, {
+    price: 59800,
+    currency: "KRW",
+    bookingStatus: "booked",
+  });
   const idea = (
     await call(OWNER, "POST", `${base}/destinations/${seoulD.id}/ideas`, {
       name: "Gyeongbokgung",
@@ -143,6 +147,8 @@ test("the Share link shows route, dates and Day Plans without private details, a
   expect(view.stops.map((s: any) => s.nights)).toEqual([4, 2, 3]);
   expect(view.stops[0].stays[0]).toMatchObject({ name: "Hotel Myeongdong", lat: 37.5609 });
   expect(view.legs[0].selected.segments[0]).toMatchObject({ number: "KTX 101", departTime: "13:00" });
+  // The map draws booked Legs solid and planned ones dashed.
+  expect(view.legs[0].selected.bookingStatus).toBe("booked");
   expect(view.visits).toMatchObject([{ name: "Gyeongbokgung", localName: "경복궁", date: "2027-04-02" }]);
   expect(view.days).toHaveLength(10);
 
