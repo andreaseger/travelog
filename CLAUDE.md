@@ -45,6 +45,7 @@ apps/web          React SPA: TanStack Router (file routes in src/routes), TanSta
 - `vite-plugin-pwa` (config in `apps/web/vite.config.ts`): manifest, share target (`/share-target`), Workbox service worker precaching the app shell and fonts. Production builds only; `bun run dev` has no service worker.
 - The TanStack Query cache is persisted to IndexedDB (`src/data/queryClient.ts`) and restored before the first render. Every query is kept unless excluded there (`shouldDehydrateQuery`): exclude secrets and Google data (ADR 0002). Opening a Trip prefetches what the phone needs offline (`src/data/prefetch.ts`).
 - Writes that must work offline (decision 35) use `defineOfflineMutation` + `useOfflineMutation` from `src/data/offline.ts` (pattern in its header): the request gets its inputs from the variables and passes `init` (the `Idempotency-Key` header) to the Hono client. Import a new defining module from `src/data/offlineWrites.ts`. Give it `touches` (the entry ids it changes) so rows show "waiting" through `useWaitingIds()` while it is queued. Everything else stays a plain `useMutation`.
+- **Changing what a cached query returns** (a field the screens read is added, renamed or reshaped) needs `CACHE_SCHEMA` in `src/data/queryClient.ts` bumped in the same change. Otherwise phones and browsers restore the old shape and the screen crashes before it refetches.
 - Online state is `onlineManager` (`src/data/connectivity.ts`: browser events plus requests that get no answer); the pill is `SyncStatus` in `src/features/SyncStatus.tsx`.
 
 ## Tests
