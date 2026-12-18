@@ -1,0 +1,81 @@
+# TODO
+
+Working list while the MVP is cleaned up in PR #1 (`dev` → `main`). Andreas drops issues under **Inbox**; they get sorted into the sections below. Done items move to **Done** with the commit or merge that fixed them.
+
+## Inbox
+
+<!-- New issues go here, one line each. -->
+
+## In progress
+
+- [ ] **City search finds small places (Pingyao, Hallstatt)**: Google Places as a fallback when the bundled GeoNames list has no good match; Destinations from Google keep a place ref and get their coordinates refreshed (ADR 0002). Agent running.
+
+## Next
+
+- [ ] **New Stop: one typing field.** Start typing: the Trip's existing Destinations match first, then cities (bundled list, then Google); picking a new place turns the panel into the New Destination form, prefilled. Enter on text with no match starts a New Destination with that name. Replaces the "Choose a Destination" select. Waits for the city search fallback (same field).
+
+## Open questions (Andreas)
+
+- [ ] **Routes quota**: raise "ComputeRouteMatrix per-element per day" from 300 to ~1,000? The first load of a long Trip needs ~250–300 elements (see Known issues).
+- [ ] **Share link shows Booking Status** per Leg (booked solid, planned dashed on the map). Not on the spec's hidden list; fine?
+
+## Known issues
+
+From the logs, reviews and our own notes. "Idea" lines are a first thought, not a decision.
+
+### Found in logs
+
+- [ ] **Opening a Trip spends the day's Routes quota.** Prefetching every day for offline use asks Google for every Hop of the Trip at once (demo: 49 days, ~250–300 elements). Results are cached 30 days, so it's a first-load cost. Idea: fetch Google times only for days opened or within the next ~7 days; prefetch keeps estimates for the rest.
+- [ ] **A 429 isn't remembered**: every view of a day asks Google again for the Hops that failed, and each failure logs a multi-line JSON error. Idea: back off for the rest of the day after a quota error; one log line per failure.
+
+### Route and Day Plans
+
+- [ ] Inserting a Stop between two others doesn't push the later Stops back (it fills the gap, if there is one).
+- [ ] A flight spanning two midnights marks the day in between as a Travel Day but shows nothing on it.
+- [ ] An `entry-date` Conflict (a Visit the Route no longer fits) has no Fix button.
+- [ ] Moving a Leg to another pair with `update_leg` leaves the old pair without a Leg until the Route next changes.
+- [ ] If adding a Stop fails after the form extended the Trip, the Trip stays extended.
+- [ ] No warning when a Visit falls outside opening hours. Google hours may only be fetched live (ADR 0002), so this needs a small design.
+- [ ] Opening hours "today" (`IdeaDetail`) uses the device clock, not the Trip's zone.
+
+### Web and offline
+
+- [ ] Day Trips and Stopovers have no form in the web app (API and MCP only).
+- [ ] Stops can't be resized by dragging; no marker clustering; no ticket attachments ("Show ticket" is disabled).
+- [ ] Desktop: no Sign out while offline (the session check fails); the phone's More tab works.
+- [ ] A queued day reorder dropped as stale after signing in again goes without a note.
+- [ ] Browsers without Web Locks share one queue key, so two tabs can overwrite each other there.
+- [ ] The hot-reload dev server has no service worker, so offline can't be tried there.
+
+### Look
+
+- [ ] Long Visit names wrap to three lines on desktop.
+- [ ] Inbox and settings highlight an arbitrary item in the Route/Board/Days switch.
+- [ ] The logo tile nearly disappears in dark mode.
+- [ ] Stop colour bars under the picked start/end days in the range calendar are faint.
+- [ ] Some local names keep a suffix (경주시, 重庆市); Bangkok gets its full official Thai name.
+
+### Agents (MCP)
+
+- [ ] No tools to create Stops or Destinations, and no city lookup.
+- [ ] Not tried with claude.ai (needs Tailscale Funnel) or Claude Code (`claude mcp add`, then `/mcp` to sign in).
+
+### Operations
+
+- [ ] Every Owner must be on `ALLOWED_EMAILS`, or they are locked out of their own Trips. Document in the README or relax.
+- [ ] Not tried with real Google keys in production; dev keys work.
+- [ ] `docs/spec/decisions-log.md` still says must/nice/maybe (historical log).
+- [ ] Remove merged agent worktrees and branches (ask first).
+
+## Done
+
+- Reviews (server, web/offline, domain) and their 28 fixes: merges `Merge the … fixes` on `dev`.
+- Versioning `YYYY.M.PATCH`, release from `main` only, image tags and labels.
+- City suggestions from GeoNames for New Stop and Home.
+- One focus ring around text fields.
+- No demo-trip examples in form placeholders.
+- Range calendar for date pairs (New Stop, Stay, New Trip, Trip settings).
+- Legs created automatically between neighbouring Stops and Home.
+- New Stops default to 2 nights.
+- Google keys guide; e2e never uses Google keys.
+- Dev server on Tailscale with hot reload (`travelog-dev`, `travelog-dev-web` user services).
