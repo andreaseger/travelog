@@ -374,6 +374,13 @@ export const TOOLS: Tool[] = [
   remove("delete_segment", "Delete a Segment", "Deletes one Segment.", "Segment", (ctx, a) =>
     route.deleteSegment(ctx, a.tripId, a.id),
   ),
+  remove(
+    "delete_destination",
+    "Delete a Destination",
+    "Deletes a Destination with its whole idea board: every Idea and the Visits that schedule them. Day Trips based at it become standalone Destinations, and Segments that name it as their Stopover lose that link. Refused while a Stop is at the Destination: delete its Stops first.",
+    "Destination",
+    (ctx, a) => route.deleteDestination(ctx, a.tripId, a.id),
+  ),
   remove("delete_stay", "Delete a Stay", "Deletes a Stay.", "Stay", (ctx, a) =>
     route.deleteStay(ctx, a.tripId, a.id),
   ),
