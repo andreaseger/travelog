@@ -7,6 +7,7 @@ import { defineConfig } from "vite-plus";
 const ink = "#0f1216";
 
 export default defineConfig({
+  define: { "import.meta.env.VITE_BUILD_ID": JSON.stringify(new Date().toISOString()) },
   plugins: [
     tanstackRouter({ target: "react", autoCodeSplitting: true }),
     react(),
@@ -45,6 +46,8 @@ export default defineConfig({
         navigateFallback: "/index.html",
         navigateFallbackDenylist: [/^\/api\//, /^\/mcp/, /^\/ics\//, /^\/\.well-known\//],
         cleanupOutdatedCaches: true,
+        // The first install takes over the open page at once (later versions wait for Reload).
+        clientsClaim: true,
         runtimeCaching: [
           {
             urlPattern: ({ url, sameOrigin }) =>

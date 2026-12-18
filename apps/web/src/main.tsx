@@ -1,13 +1,13 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { RouterProvider, createRouter } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { queryClient, startOfflineCache } from "./data/queryClient.ts";
 import { routeTree } from "./routeTree.gen.ts";
 import "./design/fonts.css";
 import "./design/tokens.css";
 import "./design/base.css";
 
-const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000 } } });
 const router = createRouter({ routeTree, context: { queryClient }, defaultPreload: "intent" });
 
 declare module "@tanstack/react-router" {
@@ -15,6 +15,9 @@ declare module "@tanstack/react-router" {
     router: typeof router;
   }
 }
+
+// The offline copy is restored before the first route loads, so cached Trips show at once.
+await startOfflineCache();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

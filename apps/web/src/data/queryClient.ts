@@ -1,0 +1,152 @@
+import { createAsyncStoragePersister } from "@tanstack/query-async-storage-persister";
+import {
+  persistQueryClientRestore,
+  persistQueryClientSave,
+  persistQueryClientSubscribe,
+  type PersistedClient,
+  type Persister,
+} from "@tanstack/query-persist-client-core";
+import {
+  MutationCache,
+  QueryCache,
+  QueryClient,
+  defaultShouldDehydrateQuery,
+  onlineManager,
+  type Query,
+} from "@tanstack/react-query";
+import { del, get, set } from "idb-keyval";
+import { isNetworkError, noteResult, statusOf, watchConnectivity } from "./connectivity.ts";
+
+/**
+ * How long the offline copy is kept without being opened. A Trip runs for weeks; the copy is
+ * refreshed on every sync. (Also the queries' gcTime, which must not be shorter, and must stay
+ * under setTimeout's limit of 24.8 days.)
+ */
+export const OFFLINE_MAX_AGE = 21 * 24 * 60 * 60 * 1000;
+
+/** Queries retry server errors, but not refusals (4xx) and never while offline. */
+function retryRead(failureCount: number, error: unknown) {
+  if (!onlineManager.isOnline() || isNetworkError(error)) return false;
+  const status = statusOf(error);
+  if (status !== undefined && status < 500) return false;
+  return failureCount < 3;
+}
+
+export const queryClient = new QueryClient({
+  queryCache: new QueryCache({
+    onSuccess: () => noteResult(),
+    onError: (error) => noteResult(error),
+  }),
+  mutationCache: new MutationCache({
+    onSuccess: () => noteResult(),
+    onError: (error) => noteResult(error),
+  }),
+  defaultOptions: {
+    queries: {
+      staleTime: 30_000,
+      gcTime: OFFLINE_MAX_AGE,
+      // Show what's cached at once, try the network once, and refresh when back online.
+      networkMode: "offlineFirst",
+      retry: retryRead,
+    },
+  },
+});
+
+/** Changes to the app's code may change what the API returns, so each build starts a fresh copy. */
+const buster = import.meta.env.VITE_BUILD_ID ?? "dev";
+
+/** Only queued writes (see offline.ts) are kept; they belong to the "offline" scope. */
+const isQueuedWrite = (m: { options: { scope?: { id: string } } }) => m.options.scope?.id === "offline";
+
+/**
+ * Not stored: the session (it holds a token, and the guard copes without it offline), Google
+ * data (`["live", …]`, ADR 0002) and a Trip's sharing settings (the secret Share link and
+ * Calendar URL).
+ */
+const shouldDehydrateQuery = (query: Query) => {
+  const [first, , third] = query.queryKey;
+  return (
+    defaultShouldDehydrateQuery(query) &&
+    first !== "session" &&
+    first !== "live" &&
+    !(first === "trip" && third === "sharing")
+  );
+};
+
+/**
+ * The persisted copy, in IndexedDB. Two adjustments to what TanStack Query stores:
+ * - A write that was in flight when the page closed is stored as paused, so it is resumed
+ *   (with its Idempotency-Key, so a write that did arrive is not applied twice).
+ * - A new build drops the cached queries but keeps the queued writes: they are the user's.
+ */
+function offlinePersister(base: Persister): Persister {
+  return {
+    persistClient: (client) =>
+      base.persistClient({
+        ...client,
+        clientState: {
+          ...client.clientState,
+          mutations: client.clientState.mutations.map((m) => ({
+            ...m,
+            state: {
+              ...m.state,
+              isPaused: m.state.status === "pending" ? true : m.state.isPaused,
+              // Errors don't survive JSON; keep what the review list needs.
+              error: m.state.error && {
+                name: m.state.error.name,
+                message: m.state.error.message,
+                status: statusOf(m.state.error),
+              },
+            },
+          })),
+        },
+      }),
+    restoreClient: async () => {
+      const client = (await base.restoreClient()) as PersistedClient | undefined;
+      if (!client || client.buster === buster) return client;
+      return { ...client, buster, clientState: { mutations: client.clientState.mutations, queries: [] } };
+    },
+    removeClient: () => base.removeClient(),
+  };
+}
+
+/**
+ * Restores the offline copy (cached queries and queued writes) and keeps it up to date. Resolves
+ * when the app can render; queued writes are resumed then (they wait while offline).
+ */
+export async function startOfflineCache() {
+  watchConnectivity();
+  const persister = (throttleTime: number) =>
+    offlinePersister(
+      createAsyncStoragePersister({
+        storage: { getItem: get<string>, setItem: set, removeItem: del },
+        key: "travelog-offline",
+        throttleTime,
+      }),
+    );
+  const options = {
+    queryClient,
+    persister: persister(500),
+    buster,
+    maxAge: OFFLINE_MAX_AGE,
+    dehydrateOptions: {
+      shouldDehydrateQuery,
+      shouldDehydrateMutation: (m: Parameters<typeof isQueuedWrite>[0] & { state: { status: string } }) =>
+        isQueuedWrite(m) && (m.state.status === "pending" || m.state.status === "error"),
+    },
+  };
+  try {
+    await persistQueryClientRestore(options);
+  } catch {
+    // A copy that can't be read is discarded; the app starts empty and refetches.
+  }
+  // The copy may be a moment older than the server: refetch each query when a screen uses it.
+  void queryClient.invalidateQueries({ refetchType: "none" });
+  persistQueryClientSubscribe(options);
+  // A phone may close the app any time after it goes to the background: save right away then.
+  const now = { ...options, persister: persister(0) };
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") void persistQueryClientSave(now).catch(() => {});
+  });
+  void queryClient.resumePausedMutations();
+}
