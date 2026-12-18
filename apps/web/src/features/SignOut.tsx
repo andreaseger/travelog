@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Button, Dialog } from "../components/index.ts";
-import { signOut, unsentWrites } from "../data/signOut.ts";
+import { signOut, unsentWrites } from "../data/session.ts";
 
 /**
  * Sign out (see data/signOut.ts), with a warning first when writes made on this device haven't

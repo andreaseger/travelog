@@ -1,3 +1,4 @@
+import { useLocation, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { Button, Dialog, ListRow, SyncPill, type SyncState } from "../components/index.ts";
 import { useIsOnline } from "../data/connectivity.ts";
@@ -14,13 +15,16 @@ export function useSyncState(
   onReview: () => void,
 ): { state: SyncState; failed: FailedWrite[] } {
   const online = useIsOnline();
-  const { waiting, failed } = useQueuedWrites();
+  const { waiting, signedOut, failed } = useQueuedWrites();
   const { dataUpdatedAt } = useOverview(tripId);
+  const navigate = useNavigate();
+  const href = useLocation({ select: (l) => l.href });
   // Only tells today's sync time ("08:12") from an earlier day's ("17 Dec").
   const [now] = useState(() => new Date());
   const state = syncPillState(
-    { online, waiting, failed: failed.length, lastSynced: dataUpdatedAt || undefined, now },
+    { online, waiting, signedOut, failed: failed.length, lastSynced: dataUpdatedAt || undefined, now },
     onReview,
+    () => void navigate({ to: "/login", search: { redirect: href } }),
   );
   return { state, failed };
 }

@@ -6,6 +6,8 @@ export type SyncInputs = {
   waiting: number;
   /** Queued writes the server refused or that kept failing. */
   failed: number;
+  /** Queued writes refused because the session ended: they go once the user signs in again. */
+  signedOut?: number;
   /** When the Trip was last loaded from the server (ms), if ever. */
   lastSynced: number | undefined;
   now: Date;
@@ -29,12 +31,19 @@ export function syncedAt(at: number | undefined, now: Date): string {
 
 /**
  * What the sync pill shows. Failed writes come first (they need the user), then offline with
- * how many writes wait, then syncing while queued writes go out, else synced with the time.
+ * how many writes wait, then writes waiting for the user to sign in again, then syncing while
+ * queued writes go out, else synced with the time.
  */
-export function syncPillState(inputs: SyncInputs, onReview: () => void): SyncState {
+export function syncPillState(
+  inputs: SyncInputs,
+  onReview: () => void,
+  onSignIn: () => void = () => {},
+): SyncState {
   const at = syncedAt(inputs.lastSynced, inputs.now);
+  const signedOut = inputs.signedOut ?? 0;
   if (inputs.failed > 0) return { kind: "failed", onRetry: onReview };
-  if (!inputs.online) return { kind: "offline", waiting: inputs.waiting, ...(at && { at }) };
+  if (!inputs.online) return { kind: "offline", waiting: inputs.waiting + signedOut, ...(at && { at }) };
+  if (signedOut > 0) return { kind: "signedOut", count: signedOut, onSignIn };
   if (inputs.waiting > 0) return { kind: "syncing", count: inputs.waiting };
   return { kind: "synced", at: at || "now" };
 }

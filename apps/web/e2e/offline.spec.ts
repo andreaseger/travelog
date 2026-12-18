@@ -132,6 +132,43 @@ test("an Inbox item saved offline is sent once when back online", async ({ page,
   expect(items.filter((i) => i.url === link)).toHaveLength(1);
 });
 
+test("a write refused because the session ended is sent after signing in again", async ({
+  page,
+  context,
+}) => {
+  const { tripId, email } = await signInWithDemoTrip(page);
+  await page.goto(`/trips/${tripId}/inbox`);
+  await expect(syncPill(page)).toContainText("Synced");
+
+  await context.setOffline(true);
+  const link = `https://example.com/udon-${crypto.randomUUID()}`;
+  await page.getByLabel("Paste a link or type a note").fill(link);
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(syncPill(page)).toContainText("Offline · 1 waiting");
+
+  // The session ends while offline: the write gets 401 when it is sent, and stays queued.
+  await context.clearCookies();
+  await context.setOffline(false);
+  const signIn = page.getByRole("button", { name: "Sign in again to send 1 change" });
+  await expect(signIn).toBeVisible();
+  await expect(page.getByRole("link", { name: link })).toBeVisible();
+
+  await signIn.click();
+  await expect(page).toHaveURL(/\/login\?redirect=/);
+  const login = await page.request.post("/api/test/login", { data: { email } });
+  expect(login.ok()).toBe(true);
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "You're signed in" })).toBeVisible();
+  await expect
+    .poll(async () => {
+      const items = (await (await page.request.get(`/api/trips/${tripId}/inbox`)).json()) as {
+        url: string;
+      }[];
+      return items.filter((i) => i.url === link).length;
+    })
+    .toBe(1);
+});
+
 test("sharing a link to the app saves it to the Inbox", async ({ page }) => {
   const { tripId } = await signInWithDemoTrip(page);
   const link = `https://maps.app.goo.gl/${crypto.randomUUID()}`;

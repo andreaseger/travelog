@@ -52,13 +52,20 @@ export type OfflineMutation<V, D> = {
 const descriptions = new Map<string, (vars: never) => string>();
 const touchers = new Map<string, (vars: never) => readonly string[]>();
 
-/** Network failures retry until they get through (paused while offline); server errors three times. */
+/**
+ * Network failures retry until they get through (paused while offline); server errors three times.
+ * Refusals (4xx) stop at once. A 401 stops too, but only means the session ended: the write stays
+ * queued until the user signs in again (`isSignedOut`, `resendAfterSignIn`).
+ */
 function retryPolicy(failureCount: number, error: unknown) {
   if (isNetworkError(error)) return true;
   const status = statusOf(error);
   if (status !== undefined && status < 500) return false;
   return failureCount < 3;
 }
+
+/** A write that got 401: the session ended, the write itself was fine. */
+const isSignedOut = (error: unknown) => statusOf(error) === 401;
 
 /** Registers a write that can be queued offline. Call at module level. */
 export function defineOfflineMutation<V, D>(
@@ -117,7 +124,11 @@ export function useOfflineMutation<V extends object, D, C = unknown, B extends P
   const mutation = useMutation<D, Error, Queued<V>, C>({
     mutationKey: def.mutationKey,
     onMutate: onMutate && ((q, context) => onMutate(q.input, context)),
-    onError: onError && ((error, q, result, context) => onError(error, q.input, result, context)),
+    // A write refused for want of a session is still queued: keep what it shows (no rollback).
+    onError:
+      onError &&
+      ((error, q, result, context) =>
+        isSignedOut(error) ? undefined : onError(error, q.input, result, context)),
     onSuccess: onSuccess && ((data, q, result, context) => onSuccess(data, q.input, result, context)),
     onSettled: async (data, error, q, result, context) => {
       await defaults.onSettled?.(data, error, q, result, context);
@@ -141,7 +152,10 @@ function unwrap<V, D, C>(options?: MutateOptions<D, Error, V, C>): MutateOptions
   if (!options) return {};
   const { onError, onSuccess, onSettled } = options;
   return {
-    onError: onError && ((error, q, result, context) => onError(error, q.input, result, context)),
+    onError:
+      onError &&
+      ((error, q, result, context) =>
+        isSignedOut(error) ? undefined : onError(error, q.input, result, context)),
     onSuccess: onSuccess && ((data, q, result, context) => onSuccess(data, q.input, result, context)),
     onSettled:
       onSettled && ((data, error, q, result, context) => onSettled(data, error, q.input, result, context)),
@@ -158,7 +172,11 @@ export type FailedWrite = {
   retryable: boolean;
 };
 
-export type QueuedWrites = { waiting: number; failed: FailedWrite[] };
+/**
+ * `waiting`: not sent yet. `signedOut`: refused because the session ended, sent again after
+ * signing in (they are not in `failed`). `failed`: refused, or kept failing; the user decides.
+ */
+export type QueuedWrites = { waiting: number; signedOut: number; failed: FailedWrite[] };
 
 function describe(mutation: Mutation) {
   const name = (mutation.options.mutationKey?.[1] as string | undefined) ?? "";
@@ -172,7 +190,10 @@ function describe(mutation: Mutation) {
  */
 export function useWaitingIds(): ReadonlySet<string> {
   const touched = useMutationState({
-    filters: { mutationKey: [SCOPE], predicate: (m) => m.state.isPaused },
+    filters: {
+      mutationKey: [SCOPE],
+      predicate: (m) => m.state.isPaused || (m.state.status === "error" && isSignedOut(m.state.error)),
+    },
     select: (m) => {
       const name = (m.options.mutationKey?.[1] as string | undefined) ?? "";
       const input = (m.state.variables as Queued<never> | undefined)?.input;
@@ -193,8 +214,9 @@ export function useQueuedWrites(): QueuedWrites {
       description: m.state.status === "error" ? describe(m) : "",
     }),
   });
-  const failed = states
-    .filter((s) => s.status === "error")
+  const errors = states.filter((s) => s.status === "error");
+  const failed = errors
+    .filter((s) => !isSignedOut(s.error))
     .map((s): FailedWrite => {
       const status = statusOf(s.error);
       return {
@@ -204,7 +226,11 @@ export function useQueuedWrites(): QueuedWrites {
         retryable: status === undefined || status >= 500,
       };
     });
-  return { waiting: states.filter((s) => s.status === "pending").length, failed };
+  return {
+    waiting: states.filter((s) => s.status === "pending").length,
+    signedOut: errors.length - failed.length,
+    failed,
+  };
 }
 
 function findMutation(id: number) {
@@ -233,4 +259,14 @@ export function retryWrite(id: number) {
     .build(queryClient, { mutationKey: mutation.options.mutationKey })
     .execute(variables)
     .catch(() => {});
+}
+
+/** After signing in again: sends the writes the server refused for want of a session, in order. */
+export function resendAfterSignIn() {
+  queryClient
+    .getMutationCache()
+    .findAll({ mutationKey: [SCOPE], status: "error" })
+    .filter((m) => isSignedOut(m.state.error))
+    .sort((a, b) => a.mutationId - b.mutationId)
+    .forEach((m) => retryWrite(m.mutationId));
 }
