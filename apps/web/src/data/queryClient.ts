@@ -14,7 +14,7 @@ import {
   onlineManager,
   type Query,
 } from "@tanstack/react-query";
-import { del, get, set } from "idb-keyval";
+import { del, delMany, get, keys, set } from "idb-keyval";
 import { isNetworkError, noteResult, statusOf, watchConnectivity } from "./connectivity.ts";
 
 /**
@@ -23,6 +23,9 @@ import { isNetworkError, noteResult, statusOf, watchConnectivity } from "./conne
  * under setTimeout's limit of 24.8 days.)
  */
 export const OFFLINE_MAX_AGE = 21 * 24 * 60 * 60 * 1000;
+
+/** The IndexedDB key of the offline copy (and the prefix of anything else it stores). */
+const OFFLINE_KEY = "travelog-offline";
 
 /** Queries retry server errors, but not refusals (4xx) and never while offline. */
 function retryRead(failureCount: number, error: unknown) {
@@ -129,7 +132,7 @@ export async function startOfflineCache() {
     offlinePersister(
       createAsyncStoragePersister({
         storage: { getItem: get<string>, setItem: set, removeItem: del },
-        key: "travelog-offline",
+        key: OFFLINE_KEY,
         throttleTime,
       }),
     );
@@ -152,11 +155,30 @@ export async function startOfflineCache() {
   // The copy may be older than the server, or come from an earlier build: every query is stale,
   // so each refetches when a screen uses it and the server can be reached.
   void queryClient.invalidateQueries({ refetchType: "none" });
-  persistQueryClientSubscribe(options);
+  const unsubscribe = persistQueryClientSubscribe(options);
   // A phone may close the app any time after it goes to the background: save right away then.
   const now = { ...options, persister: persister(0) };
-  document.addEventListener("visibilitychange", () => {
+  const saveNow = () => {
     if (document.visibilityState === "hidden") void persistQueryClientSave(now).catch(() => {});
-  });
+  };
+  document.addEventListener("visibilitychange", saveNow);
+  stopPersisting = () => {
+    unsubscribe();
+    document.removeEventListener("visibilitychange", saveNow);
+  };
   void queryClient.resumePausedMutations();
+}
+
+let stopPersisting = () => {};
+
+/**
+ * Forgets everything this device keeps (signing out): the cached queries and queued writes in
+ * memory and the offline copy in IndexedDB. Nothing is saved after this; the page must be
+ * loaded again to start over.
+ */
+export async function clearOfflineCopy() {
+  stopPersisting();
+  queryClient.clear();
+  const stored = (await keys()).filter((key) => typeof key === "string" && key.startsWith(OFFLINE_KEY));
+  await delMany(stored);
 }

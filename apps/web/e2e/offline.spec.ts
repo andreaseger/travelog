@@ -83,6 +83,25 @@ test("offline, a day that was never loaded says so rather than that it isn't in 
   await expect(page.getByText("This day is not part of the Trip")).toHaveCount(0);
 });
 
+test("after signing out, the Trip is no longer available offline", async ({ page, context }, info) => {
+  const { tripId } = await signInWithDemoTrip(page);
+  await page.goto(`/trips/${tripId}`);
+  await expect(syncPill(page)).toContainText("Synced");
+  await serviceWorkerReady(page);
+  await expect.poll(async () => !!cached(await offlineCopy(page), "trip", tripId, "overview")).toBe(true);
+
+  // The phone signs out from its More tab, the desktop from the sign-in page.
+  await page.goto(info.project.name === "phone" ? `/trips/${tripId}/more` : "/login");
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+  expect(cached(await offlineCopy(page), "trip", tripId, "overview")).toBeUndefined();
+  expect(await page.evaluate(() => localStorage.getItem("travelog:lastTrip"))).toBeNull();
+
+  await context.setOffline(true);
+  await page.goto(`/trips/${tripId}`);
+  await expect(page.getByText("This wasn't saved for offline use")).toBeVisible();
+});
+
 test("an Inbox item saved offline is sent once when back online", async ({ page, context }) => {
   const { tripId } = await signInWithDemoTrip(page);
   await page.goto(`/trips/${tripId}/inbox`);
