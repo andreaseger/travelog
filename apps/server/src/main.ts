@@ -47,8 +47,9 @@ if (existsSync(config.WEB_DIST)) {
 const server = Bun.serve({
   port: config.PORT,
   fetch(req, srv) {
+    // Our one proxy appends the address it saw: the last entry. Earlier ones come from the client.
     const forwarded = config.TRUST_PROXY
-      ? req.headers.get("x-forwarded-for")?.split(",")[0]?.trim()
+      ? req.headers.get("x-forwarded-for")?.split(",").at(-1)?.trim()
       : undefined;
     const ip = forwarded || srv.requestIP(req)?.address;
     const headers = new Headers(req.headers);

@@ -38,9 +38,10 @@ const Env = z.object({
         .filter(Boolean),
     ),
   /**
-   * Set to 1 behind a reverse proxy (k8s ingress, Tailscale serve) that sets X-Forwarded-For, so
-   * sign-in rate limits count per client instead of per proxy. Never set it without a proxy: clients
-   * could then pick their own address.
+   * Set to 1 behind exactly one reverse proxy (k8s ingress, Tailscale serve) that appends the client's
+   * address to X-Forwarded-For, so sign-in rate limits count per client instead of per proxy. The
+   * last entry is taken; with more proxies in front it would be another proxy's address. Never set
+   * it without a proxy: clients could then pick their own address.
    */
   TRUST_PROXY: z
     .string()
