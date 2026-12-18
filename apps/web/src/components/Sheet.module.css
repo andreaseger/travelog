@@ -59,6 +59,7 @@
   transition: height var(--dur-panel) var(--ease-enter);
   animation: rise var(--dur-panel) var(--ease-enter);
 }
+/* SHEET_PEEK_HEIGHT in Sheet.tsx: the phone map fits its markers above it. */
 .peek {
   height: 112px;
 }

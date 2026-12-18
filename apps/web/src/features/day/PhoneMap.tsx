@@ -1,6 +1,12 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { Sheet, VisitRow, type IdeaCategory, type SheetDetent } from "../../components/index.ts";
+import {
+  SHEET_PEEK_HEIGHT,
+  Sheet,
+  VisitRow,
+  type IdeaCategory,
+  type SheetDetent,
+} from "../../components/index.ts";
 import { useDayPlan } from "../../data/day.ts";
 import { TripFrame } from "../TripFrame.tsx";
 import { DayMap } from "./DayMap.tsx";
@@ -28,7 +34,8 @@ export function PhoneMap({ ctx }: { ctx: DayContext }) {
   const pager = usePhonePager(ctx, go);
   const [selection, setSelection] = useState<{ date: string; id: string } | null>(null);
   const selectedId = selection?.date === date ? selection.id : null;
-  const [detent, setDetent] = useState<SheetDetent>("half");
+  // The map is what this tab is for: the sheet starts low, and the markers are fitted above it.
+  const [detent, setDetent] = useState<SheetDetent>("peek");
   const list = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!selectedId) return;
@@ -49,6 +56,7 @@ export function PhoneMap({ ctx }: { ctx: DayContext }) {
           plan={plan}
           ctx={ctx}
           nextUpKey={next?.key}
+          fitPadding={{ bottom: SHEET_PEEK_HEIGHT }}
           selectedId={selectedId}
           onSelect={(id) => {
             if (id.startsWith("stay:")) return;

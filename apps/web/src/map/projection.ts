@@ -54,13 +54,25 @@ const MIN_SPAN = 0.004 / 360;
  * A projection that fits `bounds` into a `width` × `height` box with `padding` on each side,
  * keeping the aspect ratio and centring the shorter side.
  */
-export type Padding = number | { top: number; right: number; bottom: number; left: number };
+export type Padding = number | Sides;
 
 /**
  * Room kept free around the fitted markers: more on the right, where the number badges, labels
  * and the zoom buttons sit.
  */
 export const FIT_PADDING = { top: 48, right: 104, bottom: 56, left: 48 } as const;
+
+export type Sides = { top: number; right: number; bottom: number; left: number };
+
+/** FIT_PADDING plus room the caller keeps clear, such as a sheet over the bottom of the map. */
+export function fitPadding(extra: Partial<Sides> = {}): Sides {
+  return {
+    top: FIT_PADDING.top + (extra.top ?? 0),
+    right: FIT_PADDING.right + (extra.right ?? 0),
+    bottom: FIT_PADDING.bottom + (extra.bottom ?? 0),
+    left: FIT_PADDING.left + (extra.left ?? 0),
+  };
+}
 
 export function fitProjection(bounds: Bounds, width: number, height: number, padding: Padding = 48) {
   const pad =

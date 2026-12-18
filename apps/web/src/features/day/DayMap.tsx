@@ -1,6 +1,6 @@
 import type { DayPlan, DestinationIdea } from "../../data/day.ts";
 import { ideaCategoryIcons } from "../../design/tokens.ts";
-import { MapView, type HopLine, type LatLng, type MapMarker } from "../../map/index.ts";
+import { MapView, type HopLine, type LatLng, type MapMarker, type MapViewProps } from "../../map/index.ts";
 import type { DayContext } from "./context.ts";
 import { isEntry } from "./plan.ts";
 
@@ -116,6 +116,7 @@ export function DayMap({
   ideas,
   selectedId,
   onSelect,
+  fitPadding,
 }: {
   plan: DayPlan;
   ctx: DayContext;
@@ -123,6 +124,8 @@ export function DayMap({
   ideas?: readonly DestinationIdea[];
   selectedId?: string | null;
   onSelect?: (id: string) => void;
+  /** Room kept clear when fitting, e.g. for the phone's sheet. */
+  fitPadding?: MapViewProps["fitPadding"];
 }) {
   const { markers, lines, fitTo } = dayMapData(plan, ctx, nextUpKey, ideas);
   return (
@@ -132,6 +135,7 @@ export function DayMap({
       lines={lines}
       fitTo={fitTo}
       fitKey={plan.date}
+      fitPadding={fitPadding}
       selectedId={selectedId}
       onMarkerClick={onSelect}
     />

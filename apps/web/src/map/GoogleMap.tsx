@@ -7,7 +7,7 @@ import { mapStyle, type ColourMode } from "../design/tokens.ts";
 import { useColourMode } from "../lib/useMediaQuery.ts";
 import { lineStyle } from "./lineStyle.ts";
 import { MarkerView } from "./MarkerView.tsx";
-import { FIT_PADDING, arcLatLngs, boundsOf, pointsOf, type Point } from "./projection.ts";
+import { arcLatLngs, boundsOf, fitPadding, pointsOf, type Point } from "./projection.ts";
 import type { MapLine, MapMarker, MapViewProps } from "./types.ts";
 import styles from "./Map.module.css";
 
@@ -49,7 +49,7 @@ export default function GoogleMap({ apiKey, ...props }: MapViewProps & { apiKey:
       <APIProvider apiKey={apiKey}>
         <GMap
           className={styles.google}
-          defaultBounds={{ ...bounds, padding: FIT_PADDING }}
+          defaultBounds={{ ...bounds, padding: fitPadding(props.fitPadding) }}
           styles={greyStyle(mode)}
           backgroundColor={mapStyle[mode].ground}
           disableDefaultUI
@@ -188,11 +188,11 @@ function HtmlMarkers({ markers, selectedId, hoveredId, onMarkerClick, onMarkerHo
   );
 }
 
-function Controls({ markers, lines, fitTo, fitKey }: MapViewProps) {
+function Controls({ markers, lines, fitTo, fitKey, fitPadding: extra }: MapViewProps) {
   const map = useMap();
   const fit = useEffectEvent(() => {
     const bounds = boundsOf(pointsOf(markers, lines ?? [], fitTo));
-    if (map && bounds) map.fitBounds(bounds, FIT_PADDING);
+    if (map && bounds) map.fitBounds(bounds, fitPadding(extra));
   });
   const first = useRef(true);
   useEffect(() => {

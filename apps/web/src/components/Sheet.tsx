@@ -5,6 +5,8 @@ import styles from "./Sheet.module.css";
 
 /** Bottom-sheet heights on the phone: title only, half the screen, or nearly all of it. */
 export type SheetDetent = "peek" | "half" | "full";
+/** The height of a bottom sheet at "peek" (`.peek` in Sheet.module.css): what it covers at least. */
+export const SHEET_PEEK_HEIGHT = 112;
 const detents: SheetDetent[] = ["peek", "half", "full"];
 
 export type SheetProps = {

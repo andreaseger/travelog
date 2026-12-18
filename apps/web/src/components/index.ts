@@ -37,7 +37,7 @@ export {
 } from "./Row.tsx";
 export { Segmented } from "./Segmented.tsx";
 export { SEPARATOR, Separated, separated } from "./Separated.tsx";
-export { Sheet, type SheetDetent, type SheetProps } from "./Sheet.tsx";
+export { SHEET_PEEK_HEIGHT, Sheet, type SheetDetent, type SheetProps } from "./Sheet.tsx";
 export { SortableList, type SortableItemContext, type SortableListProps } from "./SortableList.tsx";
 export { SyncPill, type SyncState } from "./SyncPill.tsx";
 export { ToastProvider, useToast, type ToastInput } from "./Toast.tsx";
