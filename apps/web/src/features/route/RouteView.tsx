@@ -28,6 +28,8 @@ export type RouteTab = "route" | "todos" | "notes";
 export type RouteSearch = {
   stop?: string;
   leg?: string;
+  /** With `leg`: open the form for a new Leg Option. */
+  newOption?: boolean;
   /** Open the new-Stop form at this 0-based position. */
   add?: number;
   tab?: RouteTab;
@@ -40,6 +42,7 @@ export function validateRouteSearch(search: Record<string, unknown>): RouteSearc
   return {
     stop: str(search.stop),
     leg: str(search.leg),
+    newOption: search.newOption === true ? true : undefined,
     add: Number.isInteger(add) && add >= 0 ? add : undefined,
     tab,
   };
@@ -69,6 +72,8 @@ export function RouteView({
     setSearch({ tab: search.tab, [s.type]: s.id } as RouteSearch);
   const close = () => setSearch({ tab: search.tab });
   const insertStop = (position: number) => setSearch({ tab: search.tab, add: position });
+  const addOption = (legId: string) => setSearch({ tab: search.tab, leg: legId, newOption: true });
+  /** Re-creates a Leg the user deleted; the route makes every other Leg itself. */
   const addLeg = (fromStopId: string | null, toStopId: string | null) => {
     const id = crypto.randomUUID();
     mutations.createLeg.mutate(
@@ -132,6 +137,8 @@ export function RouteView({
         key={leg.id}
         {...detailProps}
         legId={leg.id}
+        adding={!!search.newOption}
+        onAddingChange={(on) => setSearch({ tab: search.tab, leg: leg.id, newOption: on || undefined })}
         editable={!isPhone}
         onClose={isPhone ? undefined : close}
       />
@@ -145,6 +152,7 @@ export function RouteView({
       selected={selected}
       onSelect={select}
       onAddLeg={addLeg}
+      onAddOption={addOption}
       onInsertStop={insertStop}
       compact={isPhone}
     />
@@ -224,6 +232,7 @@ function RouteList({
   selected,
   onSelect,
   onAddLeg,
+  onAddOption,
   onInsertStop,
   compact,
 }: {
@@ -232,6 +241,7 @@ function RouteList({
   selected: RouteSelection;
   onSelect: (s: NonNullable<RouteSelection>) => void;
   onAddLeg: (from: string | null, to: string | null) => void;
+  onAddOption: (legId: string) => void;
   onInsertStop: (position: number) => void;
   compact: boolean;
 }) {
@@ -326,6 +336,7 @@ function RouteList({
           selected={selected}
           onSelect={onSelect}
           onAddLeg={compact ? undefined : onAddLeg}
+          onAddOption={compact ? undefined : onAddOption}
           compact={compact}
         />
       )}

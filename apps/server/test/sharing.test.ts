@@ -174,9 +174,10 @@ test("the Share link shows route, dates and Day Plans without private details, a
   expect(view.trip).toMatchObject({ name: "Korea → Japan", startDate: "2027-04-01", endDate: "2027-04-10" });
   expect(view.stops.map((s: any) => s.nights)).toEqual([4, 2, 3]);
   expect(view.stops[0].stays[0]).toMatchObject({ name: "Hotel Myeongdong", lat: 37.5609 });
-  expect(view.legs[0].selected.segments[0]).toMatchObject({ number: "KTX 101", departTime: "13:00" });
+  const ktxRow = view.legs.find((l: any) => l.id === ktxLeg.id);
+  expect(ktxRow.selected.segments[0]).toMatchObject({ number: "KTX 101", departTime: "13:00" });
   // The map draws booked Legs solid and planned ones dashed.
-  expect(view.legs[0].selected.bookingStatus).toBe("booked");
+  expect(ktxRow.selected.bookingStatus).toBe("booked");
   expect(view.visits).toMatchObject([{ name: "Gyeongbokgung", localName: "경복궁", date: "2027-04-02" }]);
   expect(view.days).toHaveLength(10);
 

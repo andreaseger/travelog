@@ -1,5 +1,12 @@
 import { schema } from "@travelog/domain/db";
-import { moveDays, reorderStops, resizeStop, sortStops, zonedToUtc } from "@travelog/domain/rules";
+import {
+  legChanges,
+  moveDays,
+  reorderStops,
+  resizeStop,
+  sortStops,
+  zonedToUtc,
+} from "@travelog/domain/rules";
 import { and, asc, eq, inArray, or } from "drizzle-orm";
 import { type Ctx, DomainError, deleteRow, insertRow, must, patchRow, type Q } from "./core.ts";
 import type {
@@ -249,6 +256,45 @@ function renumber(q: Q, ctx: Ctx, tripId: string, stops: (typeof schema.stop.$in
   stops.forEach((stop, position) => patchRow(q, ctx, tripId, "stop", schema.stop, stop, { position }));
 }
 
+/**
+ * Which of the given Legs hold nothing: no Leg Option, no notes, no To-do written about them. Such
+ * a Leg can go without losing anything that was added (decision 39).
+ */
+function emptyLegs(q: Q, tripId: string, legs: Row<typeof schema.leg>[]): Set<string> {
+  const ids = legs.filter((l) => l.notes === "").map((l) => l.id);
+  if (ids.length === 0) return new Set();
+  const used = new Set([
+    ...q
+      .select({ id: schema.legOption.legId })
+      .from(schema.legOption)
+      .where(inArray(schema.legOption.legId, ids))
+      .all()
+      .map((o) => o.id),
+    ...q
+      .select({ id: schema.todo.linkId })
+      .from(schema.todo)
+      .where(and(eq(schema.todo.tripId, tripId), eq(schema.todo.linkType, "leg")))
+      .all()
+      .map((t) => t.id),
+  ]);
+  return new Set(ids.filter((id) => !used.has(id)));
+}
+
+/**
+ * Keeps a Leg between every pair of neighbours on the route, Home included (see `legChanges`): runs
+ * in the transaction of every change to which Stops are neighbours, so a Trip from before this rule
+ * gets its missing Legs the next time its route changes. Adding and removing are in the history.
+ */
+function syncLegs(q: Q, ctx: Ctx, tripId: string) {
+  const legs = q.select().from(schema.leg).where(eq(schema.leg.tripId, tripId)).all();
+  const empty = emptyLegs(q, tripId, legs);
+  const { add, remove } = legChanges({ stops: stopsOf(q, tripId), legs, isEmpty: (l) => empty.has(l.id) });
+  for (const leg of legs.filter((l) => remove.includes(l.id))) {
+    deleteRow(q, ctx, tripId, "leg", schema.leg, leg);
+  }
+  for (const pair of add) insertRow(q, ctx, tripId, "leg", schema.leg, { ...pair, tripId });
+}
+
 export function createStop(ctx: Ctx, tripId: string, input: In<typeof StopCreate>) {
   checkRange(input.arriveDate, input.departDate, "A Stop");
   return ctx.db.transaction((tx) => {
@@ -260,7 +306,9 @@ export function createStop(ctx: Ctx, tripId: string, input: In<typeof StopCreate
       patchRow(tx, ctx, tripId, "stop", schema.stop, later, { position: later.position + 1 });
     }
     const { position: _ignored, ...values } = input;
-    return insertRow(tx, ctx, tripId, "stop", schema.stop, { ...values, tripId, position });
+    const stop = insertRow(tx, ctx, tripId, "stop", schema.stop, { ...values, tripId, position });
+    syncLegs(tx, ctx, tripId);
+    return stop;
   });
 }
 
@@ -302,8 +350,9 @@ function refuseBooked(q: Q, tripId: string, stopId: string) {
 }
 
 /**
- * Deletes a Stop with its Stays, and the Legs to and from it (they no longer connect anything).
- * Refused while a Stay or Leg of it is booked, so no booking is lost.
+ * Deletes a Stop with its Stays, and the Legs to and from it (they no longer connect anything); its
+ * neighbours get a Leg between them. Refused while a Stay or Leg of it is booked, so no booking is
+ * lost.
  */
 export function deleteStop(ctx: Ctx, tripId: string, id: string) {
   ctx.db.transaction((tx) => {
@@ -321,6 +370,7 @@ export function deleteStop(ctx: Ctx, tripId: string, id: string) {
     for (const stay of stays) deleteRow(tx, ctx, tripId, "stay", schema.stay, stay);
     deleteRow(tx, ctx, tripId, "stop", schema.stop, stop);
     renumber(tx, ctx, tripId, stopsOf(tx, tripId));
+    syncLegs(tx, ctx, tripId);
   });
 }
 
@@ -441,6 +491,7 @@ export function reorderTripStops(ctx: Ctx, tripId: string, ids: string[]) {
     if (!result.ok) throw invalid(result.error);
     applyStopChanges(tx, ctx, tripId, route, result);
     moveDayPlans(tx, ctx, tripId, route.stops, result.stops);
+    syncLegs(tx, ctx, tripId);
     return stopsOf(tx, tripId);
   });
 }
@@ -455,6 +506,7 @@ export function resizeTripStop(ctx: Ctx, tripId: string, id: string, input: In<t
     applyStopChanges(tx, ctx, tripId, route, result);
     moveDayPlans(tx, ctx, tripId, route.stops, result.stops);
     patchRow(tx, ctx, tripId, "trip", schema.trip, route.trip, { endDate: result.tripEndDate });
+    syncLegs(tx, ctx, tripId);
     return { stops: stopsOf(tx, tripId), endDate: result.tripEndDate };
   });
 }
@@ -488,6 +540,35 @@ function checkLegEnds(q: Q, tripId: string, from: string | null, to: string | nu
   if (from === to) throw invalid("A Leg must connect two different Stops");
   if (from) getStop(q, tripId, from);
   if (to) getStop(q, tripId, to);
+}
+
+/**
+ * One Leg per pair of Stops. The route already made an empty one for every pair of neighbours: a
+ * Leg created or moved onto the pair takes its place. A Leg there that holds anything refuses.
+ */
+function makeRoomForLeg(
+  q: Q,
+  ctx: Ctx,
+  tripId: string,
+  from: string | null,
+  to: string | null,
+  legId?: string,
+) {
+  const there = q
+    .select()
+    .from(schema.leg)
+    .where(eq(schema.leg.tripId, tripId))
+    .all()
+    .filter((l) => l.fromStopId === from && l.toStopId === to && l.id !== legId);
+  const empty = emptyLegs(q, tripId, there);
+  const kept = there.find((l) => !empty.has(l.id));
+  if (kept) {
+    throw new DomainError(
+      "conflict",
+      `These Stops already have a Leg (${kept.id}): add Leg Options to it instead`,
+    );
+  }
+  for (const leg of there) deleteRow(q, ctx, tripId, "leg", schema.leg, leg);
 }
 
 export function getLegDetail(ctx: Ctx, tripId: string, id: string) {
@@ -524,6 +605,7 @@ export function getLegDetail(ctx: Ctx, tripId: string, id: string) {
 export function createLeg(ctx: Ctx, tripId: string, input: In<typeof LegCreate>) {
   return ctx.db.transaction((tx) => {
     checkLegEnds(tx, tripId, input.fromStopId, input.toStopId);
+    makeRoomForLeg(tx, ctx, tripId, input.fromStopId, input.toStopId);
     return insertRow(tx, ctx, tripId, "leg", schema.leg, { ...input, tripId });
   });
 }
@@ -531,12 +613,10 @@ export function createLeg(ctx: Ctx, tripId: string, input: In<typeof LegCreate>)
 export function updateLeg(ctx: Ctx, tripId: string, id: string, patch: In<typeof LegPatch>) {
   return ctx.db.transaction((tx) => {
     const before = getLeg(tx, tripId, id);
-    checkLegEnds(
-      tx,
-      tripId,
-      patch.fromStopId === undefined ? before.fromStopId : patch.fromStopId,
-      patch.toStopId === undefined ? before.toStopId : patch.toStopId,
-    );
+    const from = patch.fromStopId === undefined ? before.fromStopId : patch.fromStopId;
+    const to = patch.toStopId === undefined ? before.toStopId : patch.toStopId;
+    checkLegEnds(tx, tripId, from, to);
+    makeRoomForLeg(tx, ctx, tripId, from, to, id);
     return patchRow(tx, ctx, tripId, "leg", schema.leg, before, patch);
   });
 }

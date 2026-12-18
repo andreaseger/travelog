@@ -6,7 +6,7 @@ export const OWNER = "owner-1";
 /**
  * A small Trip built through the API: Seoul Apr 1–5, Busan Apr 5–7, Osaka Apr 7–10, home on Apr 10.
  * Seoul and Osaka have booked Stays, Busan has none; the KTX Seoul→Busan is booked, the ferry
- * Busan→Osaka only planned, and the Legs to and from Home are missing.
+ * Busan→Osaka only planned, and the Legs to and from Home have no Leg Option yet.
  */
 export async function routeFixture(integrations: Partial<Integrations> = {}) {
   const t = makeApp({}, {}, integrations);
@@ -49,8 +49,11 @@ export async function routeFixture(integrations: Partial<Integrations> = {}) {
       bookingStatus: "booked",
     })
   ).body;
-  const ktxLeg = (await call(OWNER, "POST", `${base}/legs`, { fromStopId: seoul.id, toStopId: busan.id }))
-    .body;
+  // Every pair of neighbours already has an empty Leg.
+  const { legs } = (await call(OWNER, "GET", base)).body;
+  const legBetween = (from: { id: string } | null, to: { id: string } | null) =>
+    legs.find((l: any) => l.fromStopId === (from?.id ?? null) && l.toStopId === (to?.id ?? null));
+  const ktxLeg = legBetween(seoul, busan);
   const ktx = (
     await call(OWNER, "POST", `${base}/legs/${ktxLeg.id}/options`, {
       title: "KTX 09:00",
@@ -76,8 +79,7 @@ export async function routeFixture(integrations: Partial<Integrations> = {}) {
       ],
     })
   ).body;
-  const ferryLeg = (await call(OWNER, "POST", `${base}/legs`, { fromStopId: busan.id, toStopId: osaka.id }))
-    .body;
+  const ferryLeg = legBetween(busan, osaka);
   await call(OWNER, "POST", `${base}/legs/${ferryLeg.id}/options`, {
     title: "Ferry",
     bookingStatus: "planned",
@@ -97,5 +99,7 @@ export async function routeFixture(integrations: Partial<Integrations> = {}) {
     ktxLeg,
     ktx,
     ferryLeg,
+    homeLeg: legBetween(null, seoul),
+    backLeg: legBetween(osaka, null),
   };
 }

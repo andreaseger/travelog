@@ -75,7 +75,7 @@ test("phone: the Route tab lists the Stops and opens a Leg in a sheet", async ({
   await expect(sheet).toBeHidden();
 });
 
-test("a new Trip from the list gets its first Stop", async ({ page }) => {
+test("a new Trip from the list gets its first Stop and its Legs", async ({ page }, info) => {
   const email = `new-${crypto.randomUUID()}@example.com`;
   expect((await page.request.post("/api/test/login", { data: { email, name: "Ana" } })).ok()).toBe(true);
   await page.goto("/");
@@ -98,6 +98,21 @@ test("a new Trip from the list gets its first Stop", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Stop 1: Lisbon, 4 nights" })).toBeVisible();
   // The new Stop is selected and still needs a Stay.
   await expect(page.getByText("No Stay yet: where will you sleep in Lisbon?")).toBeVisible();
+
+  // It came with its Legs to and from Home, waiting for a Leg Option.
+  const route = page.getByRole("list", { name: "Route" });
+  await expect(route.getByRole("button", { name: "Leg Vienna to Lisbon, no Leg Option yet" })).toBeVisible();
+  await expect(route.getByRole("button", { name: "Leg Lisbon to Vienna, no Leg Option yet" })).toBeVisible();
+  await expect(route.getByRole("button", { name: "Add a Leg", exact: true })).toHaveCount(0);
+  if (info.project.name === "phone") return;
+  await route
+    .getByRole("listitem")
+    .filter({ has: page.getByRole("button", { name: /^Leg Vienna to Lisbon/ }) })
+    .getByRole("button", { name: "Add a Leg Option" })
+    .click();
+  const detail = page.getByRole("region", { name: "Details" });
+  await expect(detail.getByRole("heading", { name: "Vienna → Lisbon" })).toBeVisible();
+  await expect(detail.getByRole("form", { name: "New Leg Option" })).toBeVisible();
 });
 
 test("picking suggested cities fills in Home's time zone and the new Destination", async ({ page }) => {

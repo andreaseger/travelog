@@ -106,3 +106,34 @@ export function selectedSegmentsByLeg<S extends RouteSegment>(
   }
   return out;
 }
+
+/** The pairs a route needs a Leg for: Home → first Stop, each Stop → the next, last Stop → Home. */
+export function routePairs(
+  stops: readonly { id: string; position: number }[],
+): [string | null, string | null][] {
+  if (stops.length === 0) return [];
+  const ids: (string | null)[] = [null, ...sortStops(stops).map((s) => s.id), null];
+  return ids.slice(1).map((to, i) => [ids[i]!, to]);
+}
+
+/**
+ * What keeps every pair of neighbours on the route connected by a Leg: the pairs without one get a
+ * new, empty Leg, and an empty Leg (no Leg Options, nothing written on it) whose Stops are no
+ * longer neighbours goes. A Leg that holds anything stays, off the route, for the user to decide.
+ */
+export function legChanges<L extends RouteLeg>(input: {
+  stops: readonly { id: string; position: number }[];
+  legs: readonly L[];
+  /** Legs with nothing added to them, so they can go without losing anything. */
+  isEmpty: (leg: L) => boolean;
+}): { add: { fromStopId: string | null; toStopId: string | null }[]; remove: string[] } {
+  const isOnRoute = onRoute(input.stops);
+  const has = (from: string | null, to: string | null) =>
+    input.legs.some((l) => l.fromStopId === from && l.toStopId === to);
+  return {
+    add: routePairs(input.stops)
+      .filter(([from, to]) => !has(from, to))
+      .map(([fromStopId, toStopId]) => ({ fromStopId, toStopId })),
+    remove: input.legs.filter((l) => !isOnRoute(l) && input.isEmpty(l)).map((l) => l.id),
+  };
+}

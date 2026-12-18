@@ -23,9 +23,7 @@ async function icsUrl(f: Awaited<ReturnType<typeof routeFixture>>) {
 test("the ICS feed holds the selected Segments and Stay check-ins/outs at the right local times", async () => {
   const f = await routeFixture();
   // A flight from Home in Vienna (summer time, UTC+2) to Seoul (UTC+9), arriving the next day.
-  const homeLeg = (await f.call(OWNER, "POST", `${f.base}/legs`, { fromStopId: null, toStopId: f.seoul.id }))
-    .body;
-  await f.call(OWNER, "POST", `${f.base}/legs/${homeLeg.id}/options`, {
+  await f.call(OWNER, "POST", `${f.base}/legs/${f.homeLeg.id}/options`, {
     title: "OS 67",
     bookingStatus: "booked",
     segments: [

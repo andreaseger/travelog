@@ -9,6 +9,7 @@ import {
   type RouteStay,
   type RouteStop,
   type RouteTrip,
+  routePairs,
   selectedSegmentsByLeg,
   sortStops,
 } from "./route.ts";
@@ -135,20 +136,16 @@ export function generateTodos(input: {
     }
   }
 
-  // Home → first Stop, each consecutive pair, last Stop → Home.
-  if (stops.length > 0) {
-    const ids: (string | null)[] = [null, ...stops.map((s) => s.id), null];
-    for (let i = 0; i + 1 < ids.length; i++) {
-      const from = ids[i]!;
-      const to = ids[i + 1]!;
-      if (!input.legs.some((l) => l.fromStopId === from && l.toStopId === to)) {
-        todos.push({
-          key: `no-leg:${from ?? "home"}:${to ?? "home"}`,
-          kind: "gap",
-          title: `Add a Leg from ${nameOf(from)} to ${nameOf(to)}`,
-          link: { type: "stop", id: (from ?? to)! },
-        });
-      }
+  // The server adds a Leg for every pair of neighbours, so a pair is only without one after the
+  // user deleted it.
+  for (const [from, to] of routePairs(stops)) {
+    if (!input.legs.some((l) => l.fromStopId === from && l.toStopId === to)) {
+      todos.push({
+        key: `no-leg:${from ?? "home"}:${to ?? "home"}`,
+        kind: "gap",
+        title: `Add a Leg from ${nameOf(from)} to ${nameOf(to)}`,
+        link: { type: "stop", id: (from ?? to)! },
+      });
     }
   }
 

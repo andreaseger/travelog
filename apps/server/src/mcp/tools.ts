@@ -48,7 +48,7 @@ export type Tool = {
 /** Shown to the agent when it connects: the conventions every tool follows. */
 export const INSTRUCTIONS = `Travelog is a planner for long multi-city trips. Vocabulary:
 - Trip: the whole journey from Home and back. Destination: a city or area (holds the idea board). Stop: one stay at a Destination with arriveDate/departDate (departDate = day you leave; nights = days between).
-- Leg: transport between two Stops (fromStopId/toStopId; null means Home). Leg Option: one way to do a Leg (e.g. "KTX 09:00"); exactly one is selected. Segment: one vehicle ride inside a Leg Option, in order.
+- Leg: transport between two Stops (fromStopId/toStopId; null means Home). Every pair of neighbouring Stops already has a Leg (Home → first Stop, each Stop → the next, last Stop → Home), made empty by the route: find its id in get_trip_overview and add Leg Options to it. Leg Option: one way to do a Leg (e.g. "KTX 09:00"); exactly one is selected. Segment: one vehicle ride inside a Leg Option, in order.
 - Stay: an accommodation booking at a Stop. Idea: something to do at a Destination. Day Plan: the ordered plan for one date; a Visit is an Idea scheduled on a date. To-do: something to do before or during the Trip. Inbox: saved links/notes not yet turned into Ideas.
 - Booking Status: idea | planned | booked | cancelled. Write "booked" only for confirmed bookings.
 Conventions:
@@ -170,21 +170,21 @@ export const TOOLS: Tool[] = [
   write(
     "create_leg",
     "Create a Leg",
-    "Adds a Leg between two Stops (null fromStopId = leaving Home, null toStopId = returning Home). Then add Leg Options with create_leg_option.",
+    "Rarely needed: every pair of neighbouring Stops already has a Leg, so add Leg Options to that one with create_leg_option. This re-creates a Leg that was deleted (null fromStopId = leaving Home, null toStopId = returning Home); an empty Leg already there is replaced, one that holds Leg Options or notes is refused.",
     { tripId, ...LegCreate.shape },
     (ctx, { tripId: t, ...input }) => (member(ctx, t), route.createLeg(ctx, t, input)),
   ),
   write(
     "update_leg",
     "Update a Leg",
-    "Changes a Leg's Stops or notes.",
+    "Changes a Leg's Stops or notes. Moving it onto a pair of Stops replaces that pair's empty Leg.",
     { tripId, legId: id("Leg"), ...LegPatch.shape },
     (ctx, { tripId: t, legId, ...patch }) => (member(ctx, t), route.updateLeg(ctx, t, legId, patch)),
   ),
   write(
     "create_leg_option",
     "Create a Leg Option",
-    'Adds one way to travel a Leg, optionally with all its Segments in order and select: true to make it the chosen option. Use bookingStatus "booked" when entering a confirmed booking.',
+    'Adds one way to travel a Leg (the Legs between neighbouring Stops already exist; their ids are in get_trip_overview), optionally with all its Segments in order and select: true to make it the chosen option. Use bookingStatus "booked" when entering a confirmed booking.',
     { tripId, legId: id("Leg"), ...LegOptionCreate.shape },
     (ctx, { tripId: t, legId, ...input }) => (member(ctx, t), route.createLegOption(ctx, t, legId, input)),
   ),
