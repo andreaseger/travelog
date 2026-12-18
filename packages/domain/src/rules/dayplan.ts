@@ -1,7 +1,15 @@
 import type { EntryStatus, HopMode } from "../schema/trip.ts";
 import { estimateHop } from "./hops.ts";
 import type { RouteSegment } from "./route.ts";
-import { computeTimes, segmentClockMinutes, type TimedItem, type TimingWarning } from "./timing.ts";
+import { minutesToTime, timeToMinutes } from "./dates.ts";
+import {
+  computeTimes,
+  latestStart,
+  segmentClockMinutes,
+  type TimedItem,
+  type TimingItem,
+  type TimingWarning,
+} from "./timing.ts";
 
 // A Day Plan is the stored entries (Visits and notes) woven around blocks derived from the route:
 // leaving or checking out of last night's Stay, the Segments of selected Leg Options departing that
@@ -134,7 +142,9 @@ export function daySequence<E extends PlanEntry, S, G>(
 
 /**
  * Builds a Day Plan with its Hops and estimated times. The day starts at the Day's own start time,
- * else (on a Travel Day) at check-out or the first Segment, else at the Trip default.
+ * else (on a Travel Day) just in time for its first Anchor (usually the first Segment) and
+ * check-out, or at the Trip default when that is earlier and the Stay is kept; else at the Trip
+ * default.
  */
 export function buildDayPlan<E extends PlanEntry, S extends PlanStay, G extends PlanSegment>(input: {
   date: string;
@@ -159,27 +169,20 @@ export function buildDayPlan<E extends PlanEntry, S extends PlanStay, G extends 
     return { item, hop, anchor: anchorOf(item) };
   });
 
-  const first = sequence[0];
-  const travelStart = !isTravelDay
-    ? null
-    : first?.kind === "checkOut"
-      ? first.stay.checkOutTime
-      : first?.kind === "segment"
-        ? first.segment.departTime
-        : null;
-  const start = input.dayStartOverride ?? travelStart ?? input.tripDayStart;
+  const timing = timed.map(({ item, hop, anchor }) => ({
+    key: item.key,
+    hopMinutes: hop?.minutes ?? 0,
+    durationMinutes: durationOf(item),
+    anchor,
+    deadline: item.kind === "checkOut" ? item.stay.checkOutTime : null,
+  }));
+  const keepsStay = sequence[0]?.key === "stay:start";
+  const start =
+    input.dayStartOverride ??
+    (isTravelDay ? travelStart(timing, keepsStay ? input.tripDayStart : null) : null) ??
+    input.tripDayStart;
 
-  const { items: times, warnings } = computeTimes({
-    start,
-    end: input.dayEnd,
-    items: timed.map(({ item, hop, anchor }) => ({
-      key: item.key,
-      hopMinutes: hop?.minutes ?? 0,
-      durationMinutes: durationOf(item),
-      anchor,
-      deadline: item.kind === "checkOut" ? item.stay.checkOutTime : null,
-    })),
-  });
+  const { items: times, warnings } = computeTimes({ start, end: input.dayEnd, items: timing });
 
   const totals = { walkMinutes: 0, walkMeters: 0, transitMinutes: 0, roadMinutes: 0 };
   for (const { hop } of timed) {
@@ -200,6 +203,18 @@ export function buildDayPlan<E extends PlanEntry, S extends PlanStay, G extends 
     warnings,
     totals,
   };
+}
+
+/**
+ * A Travel Day's start: just in time for its first Anchor and any deadline before it, such as
+ * check-out ("by 11:00" is a deadline, not a start). When you leave from a Stay you keep, no later
+ * than the usual start.
+ */
+function travelStart(items: readonly TimingItem[], usualStart: string | null): string | null {
+  const latest = latestStart(items);
+  if (latest == null) return usualStart;
+  const usual = usualStart ? timeToMinutes(usualStart) : Infinity;
+  return minutesToTime(Math.max(0, Math.min(latest, usual)));
 }
 
 function isLocated(place: Place | null | undefined): place is Place & { lat: number; lng: number } {

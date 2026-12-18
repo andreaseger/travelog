@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { minutesToTime } from "../../src/rules/dates.ts";
 import { buildDayPlan, type PlanEntry, type PlanSegment, type PlanStay } from "../../src/rules/dayplan.ts";
 import { computeTimes } from "../../src/rules/timing.ts";
 import { segment } from "./fixtures.ts";
@@ -213,23 +214,46 @@ describe("buildDayPlan", () => {
       seg("ktx-1", 0, "10:00", "11:00", seoulStation, daejeon),
     ];
 
-    test("it runs check-out → Segments → check-in and starts at check-out", () => {
+    test("it runs check-out → Segments → check-in and starts in time for the first train", () => {
+      const early = seg("early", 0, "07:30", "10:10", seoulStation, busanStation);
       const plan = buildDayPlan({
         date: "2027-04-06",
         tripDayStart: "09:00",
         stays: [hotel(), busanHotel],
-        selectedSegments: segments,
+        selectedSegments: [early],
         entries: [],
       });
-      expect(plan.items.map((i) => i.key)).toEqual(["checkOut", "segment:ktx-1", "segment:ktx-2", "checkIn"]);
-      expect(plan.start).toBe("11:00");
-      // Check-out at 11:00 is too late for the 10:00 train.
-      expect(plan.warnings).toContainEqual({
-        kind: "lateForAnchor",
-        key: "segment:ktx-1",
-        minutes: expect.any(Number),
+      expect(plan.items.map((i) => i.key)).toEqual(["checkOut", "segment:early", "checkIn"]);
+      // Check-out "by 11:00" is a deadline: you leave the hotel just in time for the 07:30 train.
+      const toStation = plan.items[1]!.hop!.minutes;
+      expect(plan.start).toBe(minutesToTime(7 * 60 + 30 - toStation));
+      expect(plan.items[0]!.arrive).toBe(plan.start);
+      expect(plan.items[1]!.arrive).toBe("07:30");
+      expect(plan.warnings).toEqual([]);
+    });
+
+    test("a later train starts the day at check-out, or at the usual time from a Stay you keep", () => {
+      const late = seg("late", 0, "14:00", "16:40", seoulStation, busanStation);
+      const checkingOut = buildDayPlan({
+        date: "2027-04-06",
+        tripDayStart: "09:00",
+        stays: [hotel(), busanHotel],
+        selectedSegments: [late],
+        entries: [],
       });
-      expect(plan.items[2]!.leave).toBe("16:10");
+      expect(checkingOut.start).toBe("11:00");
+      expect(checkingOut.warnings).toEqual([]);
+
+      // A Day Trip by train from the hotel you sleep in again tonight.
+      const dayTrip = buildDayPlan({
+        date: "2027-04-04",
+        tripDayStart: "09:00",
+        stays: [hotel()],
+        selectedSegments: [{ ...late, departDate: "2027-04-04", arriveDate: "2027-04-04" }],
+        entries: [],
+      });
+      expect(dayTrip.items.map((i) => i.key)).toEqual(["stay:start", "segment:late", "stay:end"]);
+      expect(dayTrip.start).toBe("09:00");
     });
 
     test("Visits sit before check-out, at a Stopover between Segments, or after check-in", () => {

@@ -78,6 +78,22 @@ export function computeTimes(input: { start: string; end?: string | null; items:
   return { items, warnings };
 }
 
+/**
+ * The latest start that still makes the day's first Anchor and every deadline before it, working
+ * back through the Hops and durations; null when the day has neither.
+ */
+export function latestStart(items: readonly TimingItem[]): number | null {
+  let latest: number | null = null;
+  let offset = 0;
+  for (const [i, item] of items.entries()) {
+    if (i > 0) offset += item.hopMinutes;
+    if (item.deadline) latest = Math.min(latest ?? Infinity, timeToMinutes(item.deadline) - offset);
+    if (item.anchor) return Math.min(latest ?? Infinity, timeToMinutes(item.anchor) - offset);
+    offset += item.durationMinutes;
+  }
+  return latest;
+}
+
 /** Clock minutes from a Segment's local departure to its local arrival, so later times stay local. */
 export function segmentClockMinutes(segment: {
   departDate: string;
