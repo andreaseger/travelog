@@ -37,6 +37,15 @@ const Env = z.object({
         .map((e) => e.trim().toLowerCase())
         .filter(Boolean),
     ),
+  /**
+   * Set to 1 behind a reverse proxy (k8s ingress, Tailscale serve) that sets X-Forwarded-For, so
+   * sign-in rate limits count per client instead of per proxy. Never set it without a proxy: clients
+   * could then pick their own address.
+   */
+  TRUST_PROXY: z
+    .string()
+    .optional()
+    .transform((v) => v === "1"),
   /** Set to 1 by the end-to-end tests: enables POST /api/test/login. Never set it in production. */
   E2E: z
     .string()
