@@ -481,7 +481,7 @@ export function seedDemoTrip(db: Db, userId: string, now = new Date()) {
       ["Gamcheon Culture Village", done],
       ["Jagalchi Fish Market", done],
     ]);
-    plan(19, [["Dotonbori", { ...done, blocksBefore: null }]]);
+    plan(19, [["Dotonbori", { ...done, afterBlock: null }]]);
     tx.insert(schema.planEntry)
       .values({
         id: id(),
@@ -490,7 +490,7 @@ export function seedDemoTrip(db: Db, userId: string, now = new Date()) {
         position: 1,
         kind: "note",
         note: "Taxi to the port with the luggage; the ferry check-in closes 60 minutes before departure.",
-        blocksBefore: 1,
+        afterBlock: "checkOut",
       })
       .run();
     plan(20, [

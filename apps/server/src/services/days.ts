@@ -1,6 +1,7 @@
 import { schema } from "@travelog/domain/db";
 import {
   buildDayPlan,
+  DAY_START,
   dayBlocks,
   estimateHop,
   type LatLng,
@@ -187,18 +188,18 @@ export function reorderDay(ctx: Ctx, tripId: string, date: string, ids: string[]
     if (unknown.length > 0 || listed.length !== entries.length || new Set(listed).size !== listed.length) {
       throw new DomainError("invalid", "The order must list every entry of the day exactly once");
     }
-    let blocksBefore = 0;
+    let afterBlock = DAY_START;
     let position = 0;
     const sendsBlocks = ids.some((id) => blockKeys.has(id));
     for (const id of ids) {
       const entry = byId.get(id);
       if (!entry) {
-        blocksBefore++;
+        afterBlock = id;
         continue;
       }
       patchRow(tx, ctx, tripId, "planEntry", schema.planEntry, entry, {
         position: position++,
-        ...(sendsBlocks ? { blocksBefore } : {}),
+        ...(sendsBlocks ? { afterBlock } : {}),
       });
     }
   });
@@ -215,7 +216,7 @@ export function moveEntry(ctx: Ctx, tripId: string, id: string, date: string) {
     const moved = patchRow(tx, ctx, tripId, "planEntry", schema.planEntry, entry, {
       date,
       position,
-      blocksBefore: null,
+      afterBlock: null,
     });
     renumber(tx, ctx, tripId, entriesOf(tx, tripId, entry.date));
     return moved;

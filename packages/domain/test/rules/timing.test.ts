@@ -1,6 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { minutesToTime } from "../../src/rules/dates.ts";
-import { buildDayPlan, type PlanEntry, type PlanSegment, type PlanStay } from "../../src/rules/dayplan.ts";
+import {
+  buildDayPlan,
+  DAY_START,
+  type PlanEntry,
+  type PlanSegment,
+  type PlanStay,
+} from "../../src/rules/dayplan.ts";
 import { computeTimes } from "../../src/rules/timing.ts";
 import { segment } from "./fixtures.ts";
 
@@ -110,7 +116,7 @@ describe("buildDayPlan", () => {
     id,
     kind: "visit",
     position,
-    blocksBefore: null,
+    afterBlock: null,
     anchorTime: null,
     durationMin: null,
     status: "planned",
@@ -146,7 +152,7 @@ describe("buildDayPlan", () => {
       dayStartOverride: "07:30",
       stays: [hotel()],
       selectedSegments: [],
-      entries: [visit("sunrise", 0, gyeongbokgung, { blocksBefore: 0 })],
+      entries: [visit("sunrise", 0, gyeongbokgung, { afterBlock: DAY_START })],
     });
     expect(plan.items.map((i) => i.key)).toEqual(["stay:start", "sunrise", "stay:end"]);
     expect(plan.start).toBe("07:30");
@@ -256,6 +262,33 @@ describe("buildDayPlan", () => {
       expect(dayTrip.start).toBe("09:00");
     });
 
+    test("a Visit after a Segment stays in the arrival city when blocks come or go", () => {
+      const ktx = seg("ktx", 0, "10:00", "12:40", seoulStation, busanStation);
+      const tower = visit("tower", 0, { lat: 35.1007, lng: 129.0323 }, { afterBlock: "segment:ktx" });
+      const day = (stays: PlanStay[], selectedSegments: PlanSegment[]) =>
+        buildDayPlan({
+          date: "2027-04-06",
+          tripDayStart: "09:00",
+          stays,
+          selectedSegments,
+          entries: [tower],
+        }).items.map((i) => i.key);
+
+      expect(day([busanHotel], [ktx])).toEqual(["segment:ktx", "tower", "checkIn"]);
+      // Adding the Seoul hotel adds check-out before the train; the Visit stays in Busan.
+      expect(day([hotel(), busanHotel], [ktx])).toEqual(["checkOut", "segment:ktx", "tower", "checkIn"]);
+      // Another Leg Option with two Segments: the Visit follows the last of them.
+      const fly = seg("fly", 0, "09:00", "10:05", seoulStation, [35.1795, 128.9382]);
+      const bus = seg("bus", 1, "10:30", "11:10", [35.1795, 128.9382], busanStation);
+      expect(day([hotel(), busanHotel], [fly, bus])).toEqual([
+        "checkOut",
+        "segment:fly",
+        "segment:bus",
+        "tower",
+        "checkIn",
+      ]);
+    });
+
     test("Visits sit before check-out, at a Stopover between Segments, or after check-in", () => {
       const plan = buildDayPlan({
         date: "2027-04-06",
@@ -265,8 +298,8 @@ describe("buildDayPlan", () => {
         selectedSegments: segments,
         entries: [
           visit("dinner", 0, { lat: 35.1, lng: 129.03 }),
-          visit("market", 1, { lat: 36.33, lng: 127.43 }, { blocksBefore: 2, durationMin: 120 }),
-          visit("breakfast", 2, nearby, { blocksBefore: 0, durationMin: 45 }),
+          visit("market", 1, { lat: 36.33, lng: 127.43 }, { afterBlock: "segment:ktx-1", durationMin: 120 }),
+          visit("breakfast", 2, nearby, { afterBlock: DAY_START, durationMin: 45 }),
         ],
       });
       expect(plan.items.map((i) => i.key)).toEqual([

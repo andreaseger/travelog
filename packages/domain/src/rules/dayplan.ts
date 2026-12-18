@@ -13,9 +13,12 @@ import {
 
 // A Day Plan is the stored entries (Visits and notes) woven around blocks derived from the route:
 // leaving or checking out of last night's Stay, the Segments of selected Leg Options departing that
-// date, and checking in to or returning to tonight's Stay. Entries remember how many blocks come
-// before them (`blocksBefore`), so a Visit can sit before check-out, at a Stopover between two
-// Segments, or after check-in.
+// date, and checking in to or returning to tonight's Stay. Entries remember the key of the block
+// they follow (`afterBlock`), so a Visit can sit before check-out, at a Stopover after a Segment,
+// or after check-in, and stays there when other blocks come or go.
+
+/** `afterBlock` of an entry placed before every block: the morning, before check-out. */
+export const DAY_START = "start";
 
 export type Place = { lat: number | null; lng: number | null; placeRef?: string | null };
 
@@ -39,7 +42,8 @@ export type PlanEntry = {
   id: string;
   kind: "visit" | "note";
   position: number;
-  blocksBefore: number | null;
+  /** The key of the block this entry follows; `DAY_START` for before all of them, null for after. */
+  afterBlock: string | null;
   anchorTime: string | null;
   durationMin: number | null;
   status: EntryStatus;
@@ -119,6 +123,24 @@ export function dayBlocks<S extends PlanStay, G extends PlanSegment>(
   return blocks;
 }
 
+/**
+ * How many blocks come before an entry that follows `afterBlock`. A block that is gone falls back
+ * by what it stood for: a Segment's Visits stay at the end of the day's travel (the arrival city),
+ * check-in's at the end of the day, check-out's in the morning.
+ */
+function blocksBefore(blocks: readonly PlanBlock<unknown, unknown>[], afterBlock: string | null): number {
+  if (afterBlock == null) return blocks.length;
+  if (afterBlock === DAY_START) return 0;
+  const index = blocks.findIndex((b) => b.key === afterBlock);
+  if (index >= 0) return index + 1;
+  if (afterBlock.startsWith("segment:")) {
+    const lastSegment = blocks.findLastIndex((b) => b.kind === "segment");
+    return lastSegment >= 0 ? lastSegment + 1 : blocks.length;
+  }
+  if (afterBlock === "checkIn" || afterBlock === "stay:end") return blocks.length;
+  return 0;
+}
+
 /** Orders entries around the blocks. Nothing goes before leaving the Stay or after returning to it. */
 export function daySequence<E extends PlanEntry, S, G>(
   blocks: readonly PlanBlock<S, G>[],
@@ -126,7 +148,7 @@ export function daySequence<E extends PlanEntry, S, G>(
 ): PlanItem<E, S, G>[] {
   const min = blocks[0]?.key === "stay:start" ? 1 : 0;
   const max = blocks.length - (blocks.at(-1)?.key === "stay:end" ? 1 : 0);
-  const slot = (e: E) => Math.min(max, Math.max(min, e.blocksBefore ?? max));
+  const slot = (e: E) => Math.min(max, Math.max(min, blocksBefore(blocks, e.afterBlock)));
   const sorted = [...entries].sort((a, b) => slot(a) - slot(b) || a.position - b.position);
   const items: PlanItem<E, S, G>[] = [];
   let next = 0;

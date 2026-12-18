@@ -1,4 +1,11 @@
-import { buildDayPlan, placeKey, timeToMinutes, type Place, type RouteLookup } from "@travelog/domain/rules";
+import {
+  buildDayPlan,
+  DAY_START,
+  placeKey,
+  timeToMinutes,
+  type Place,
+  type RouteLookup,
+} from "@travelog/domain/rules";
 import type { DayPlan, PlanItem } from "../../data/day.ts";
 
 // Client-side Day Plan logic: picking Next up, live times while reordering (the same domain rules
@@ -99,14 +106,14 @@ export function recomputePlan(
   const stays = new Map<string, Extract<PlanItem, { stay: unknown }>["stay"]>();
   const segments: SegmentItem["segment"][] = [];
   const entries: Entry[] = [];
-  let blocks = 0;
+  let afterBlock = DAY_START;
   for (const key of keys) {
     const item = byKey.get(key)!;
     if (isEntry(item)) {
-      entries.push({ ...item.entry, ...change.patch?.[key], position: entries.length, blocksBefore: blocks });
+      entries.push({ ...item.entry, ...change.patch?.[key], position: entries.length, afterBlock });
       continue;
     }
-    blocks++;
+    afterBlock = key;
     if (item.kind === "segment") segments.push(item.segment);
     else stays.set(item.stay.id, item.stay);
   }
