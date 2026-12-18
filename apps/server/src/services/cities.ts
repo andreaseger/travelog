@@ -130,15 +130,17 @@ export function loadCities(path: string): Promise<CityIndex> {
 // dozen Place Details), so Google is asked only when the bundled list has no good match.
 
 /**
- * Primary types that make sense as a Destination: towns and cities, counties and districts
- * (平遥县), named areas (Cinque Terre) and natural features (islands, bays). Google takes five.
+ * Primary types that make sense as a Destination, at most five. Checked against real answers:
+ * towns and cities (Hallstatt, Hakone: locality), Chinese counties under a prefecture city
+ * (Pingyao: sublocality_level_1), districts (administrative_area_level_2/3) and named areas
+ * (Cinque Terre: colloquial_area). natural_feature brought mountain peaks named like the town.
  */
 export const DESTINATION_TYPES = [
   "locality",
+  "sublocality_level_1",
   "administrative_area_level_2",
   "administrative_area_level_3",
   "colloquial_area",
-  "natural_feature",
 ];
 
 /** Google is asked from this many letters on. */
