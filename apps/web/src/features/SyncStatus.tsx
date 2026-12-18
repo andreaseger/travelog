@@ -1,6 +1,6 @@
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { Button, Dialog, ListRow, SyncPill, type SyncState } from "../components/index.ts";
+import { Button, Dialog, ListRow, SyncPill, useToast, type SyncState } from "../components/index.ts";
 import { useIsOnline } from "../data/connectivity.ts";
 import { discardWrite, retryWrite, useQueuedWrites, type FailedWrite } from "../data/offline.ts";
 import { syncPillState } from "../data/syncState.ts";
@@ -41,6 +41,7 @@ export function SyncStatus({ tripId }: { tripId: string }) {
   const [reviewing, setReviewing] = useState(false);
   const { state, failed } = useSyncState(tripId, () => setReviewing(true));
   const retryable = failed.filter((w) => w.retryable);
+  const toast = useToast();
   return (
     <>
       <SyncPill state={state} />
@@ -56,7 +57,13 @@ export function SyncStatus({ tripId }: { tripId: string }) {
               <Button
                 variant="primary"
                 icon="sync"
-                onClick={() => retryable.forEach((w) => retryWrite(w.id))}
+                onClick={() => {
+                  for (const write of retryable) {
+                    const dropped = retryWrite(write.id)?.dropped;
+                    if (dropped)
+                      toast.show({ message: `Not sent: ${dropped}. A newer one replaced it.`, icon: "info" });
+                  }
+                }}
               >
                 Retry
               </Button>

@@ -51,6 +51,7 @@ export type OfflineMutation<V, D> = {
 
 const descriptions = new Map<string, (vars: never) => string>();
 const touchers = new Map<string, (vars: never) => readonly string[]>();
+const replacers = new Map<string, (newer: never, older: never) => boolean>();
 
 /**
  * Network failures retry until they get through (paused while offline); server errors three times.
@@ -78,11 +79,18 @@ export function defineOfflineMutation<V, D>(
     onSettled?: (client: QueryClient, vars: V) => unknown;
     /** The ids of what the write changes, marked "waiting" while it is queued. */
     touches?: (vars: V) => readonly string[];
+    /**
+     * Whether a later write of this kind makes an earlier one pointless (a new order for the same
+     * day). A failed write that a later one replaced is dropped instead of retried, so it can't
+     * undo the later one.
+     */
+    replaces?: (newer: V, older: V) => boolean;
   },
 ): OfflineMutation<V, D> {
   const mutationKey = [SCOPE, name] as const;
   descriptions.set(name, options.describe as (vars: never) => string);
   if (options.touches) touchers.set(name, options.touches as (vars: never) => readonly string[]);
+  if (options.replaces) replacers.set(name, options.replaces as (newer: never, older: never) => boolean);
   queryClient.setMutationDefaults(mutationKey, {
     mutationFn: ({ input, idempotencyKey }: Queued<V>) =>
       options.mutationFn(input, { headers: { "Idempotency-Key": idempotencyKey } }),
@@ -178,10 +186,49 @@ export type FailedWrite = {
  */
 export type QueuedWrites = { waiting: number; signedOut: number; failed: FailedWrite[] };
 
+const nameOf = (mutation: Mutation) => (mutation.options.mutationKey?.[1] as string | undefined) ?? "";
+const inputOf = (mutation: Mutation) => (mutation.state.variables as Queued<never> | undefined)?.input;
+
 function describe(mutation: Mutation) {
-  const name = (mutation.options.mutationKey?.[1] as string | undefined) ?? "";
-  const input = (mutation.state.variables as Queued<never> | undefined)?.input;
+  const name = nameOf(mutation);
+  const input = inputOf(mutation);
   return input === undefined ? name : (descriptions.get(name)?.(input) ?? name);
+}
+
+/** A later write of the same kind that went through, or is queued to, and replaces this one. */
+function replacedBy(mutation: Mutation): Mutation | undefined {
+  const name = nameOf(mutation);
+  const replaces = replacers.get(name);
+  const input = inputOf(mutation);
+  if (!replaces || input === undefined) return undefined;
+  return queryClient
+    .getMutationCache()
+    .findAll({ mutationKey: [SCOPE, name] })
+    .find((later) => {
+      const laterInput = inputOf(later);
+      return (
+        later !== mutation &&
+        (later.state.status === "success" || later.state.status === "pending") &&
+        later.state.submittedAt > mutation.state.submittedAt &&
+        laterInput !== undefined &&
+        replaces(laterInput, input)
+      );
+    });
+}
+
+/**
+ * Which writes the offline copy keeps: the queued and failed ones, and a write that went through
+ * while an earlier one it replaces is still failed (so a retry after a reload still knows).
+ */
+export function shouldPersistWrite(mutation: Mutation): boolean {
+  if (mutation.options.scope?.id !== SCOPE) return false;
+  const { status } = mutation.state;
+  if (status === "pending" || status === "error") return true;
+  if (status !== "success" || !replacers.has(nameOf(mutation))) return false;
+  return queryClient
+    .getMutationCache()
+    .findAll({ mutationKey: mutation.options.mutationKey, status: "error" })
+    .some((failed) => replacedBy(failed) === mutation);
 }
 
 /**
@@ -248,10 +295,19 @@ export function discardWrite(id: number) {
   void queryClient.invalidateQueries({ queryKey: ["trip"] });
 }
 
-/** Sends a failed write again with the same Idempotency-Key, at the end of the queue. */
-export function retryWrite(id: number) {
+/**
+ * Sends a failed write again with the same Idempotency-Key, at the end of the queue. A write that
+ * a later one replaced (an older order for a day that has a newer one) is dropped instead, and
+ * its description returned, so the screen can say so.
+ */
+export function retryWrite(id: number): { dropped: string } | undefined {
   const mutation = findMutation(id);
   if (!mutation?.state.variables) return;
+  if (replacedBy(mutation)) {
+    const dropped = describe(mutation);
+    discardWrite(id);
+    return { dropped };
+  }
   const variables = mutation.state.variables;
   queryClient.getMutationCache().remove(mutation);
   void queryClient
@@ -259,6 +315,7 @@ export function retryWrite(id: number) {
     .build(queryClient, { mutationKey: mutation.options.mutationKey })
     .execute(variables)
     .catch(() => {});
+  return undefined;
 }
 
 /** After signing in again: sends the writes the server refused for want of a session, in order. */

@@ -12,6 +12,7 @@ import {
   QueryClient,
   defaultShouldDehydrateQuery,
   onlineManager,
+  type Mutation,
   type Query,
 } from "@tanstack/react-query";
 import { del, delMany, get, keys, set } from "idb-keyval";
@@ -65,9 +66,6 @@ export const queryClient = new QueryClient({
  */
 const CACHE_SCHEMA = 1;
 const buster = `schema-${CACHE_SCHEMA}`;
-
-/** Only queued writes (see offline.ts) are kept; they belong to the "offline" scope. */
-const isQueuedWrite = (m: { options: { scope?: { id: string } } }) => m.options.scope?.id === "offline";
 
 /**
  * Not stored: the session (it holds a token, and the guard copes without it offline), Google
@@ -126,7 +124,12 @@ function offlinePersister(base: Persister): Persister {
  * Restores the offline copy (cached queries and queued writes) and keeps it up to date. Resolves
  * when the app can render; queued writes are resumed then (they wait while offline).
  */
-export async function startOfflineCache() {
+export async function startOfflineCache({
+  shouldPersistWrite,
+}: {
+  /** Which writes are kept (see offline.ts): the queued ones. */
+  shouldPersistWrite: (mutation: Mutation) => boolean;
+}) {
   watchConnectivity();
   const persister = (throttleTime: number) =>
     offlinePersister(
@@ -143,8 +146,7 @@ export async function startOfflineCache() {
     maxAge: OFFLINE_MAX_AGE,
     dehydrateOptions: {
       shouldDehydrateQuery,
-      shouldDehydrateMutation: (m: Parameters<typeof isQueuedWrite>[0] & { state: { status: string } }) =>
-        isQueuedWrite(m) && (m.state.status === "pending" || m.state.status === "error"),
+      shouldDehydrateMutation: shouldPersistWrite,
     },
   };
   try {

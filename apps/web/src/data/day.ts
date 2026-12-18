@@ -123,6 +123,7 @@ const reorderDay = defineOfflineMutation("day.reorder", {
   ) => putOrder(tripId, date, ids, init),
   describe: ({ date }) => `New order for ${date}`,
   touches: ({ moved }) => moved ?? [],
+  replaces: (newer, older) => newer.tripId === older.tripId && newer.date === older.date,
   onSettled: (client, { tripId, date }) => refreshDay(client, tripId, date),
 });
 
