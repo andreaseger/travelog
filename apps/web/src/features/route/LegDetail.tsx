@@ -12,7 +12,7 @@ import { legQuery, type LegOption, type RouteMutations, type Segment } from "../
 import type { Overview } from "../../data/trip.ts";
 import { bookingStatuses, OptionForm } from "./forms.tsx";
 import { formatDate, formatDuration, formatMoney } from "./format.ts";
-import { ModePicker } from "./ModePicker.tsx";
+import { ModePicker, ModeQuickAdd } from "./ModePicker.tsx";
 import { stopName } from "./RouteTimeline.tsx";
 import { DetailHead } from "./StopDetail.tsx";
 import { legSummary, todoOwner } from "./timeline.ts";
@@ -119,7 +119,9 @@ export function LegDetail({
         <LabelTab as="h3">Leg Options</LabelTab>
         {leg.isPending && <p className={styles.muted}>Loading…</p>}
         {!leg.isPending && options.length === 0 && (
-          <p className={styles.muted}>No Leg Option yet. Add one by hand, or let the agent find some.</p>
+          <p className={styles.muted}>
+            No Leg Option yet. Pick how you'd like to travel, or let the agent find some.
+          </p>
         )}
         <div className={styles.options}>
           {options.map((option) => (
@@ -175,14 +177,27 @@ export function LegDetail({
             onCancel={() => onAddingChange(false)}
           />
         ) : (
-          <div className={styles.actions}>
-            <Button icon="add" onClick={() => onAddingChange(true)}>
-              Add a Leg Option
-            </Button>
-            <Button variant="danger" icon="delete" onClick={() => setConfirmDelete(true)}>
-              Delete Leg
-            </Button>
-          </div>
+          <>
+            <ModeQuickAdd
+              busy={
+                mutations.createOption.isPending ? (mutations.createOption.variables?.mode ?? null) : null
+              }
+              onPick={(mode) =>
+                mutations.createOption.mutate(
+                  { legId, mode, ...(options.length === 0 && { select: true }) },
+                  { onSuccess: (created) => setFocus(created.id) },
+                )
+              }
+            />
+            <div className={styles.actions}>
+              <Button icon="add" onClick={() => onAddingChange(true)}>
+                Add a Leg Option with details
+              </Button>
+              <Button variant="danger" icon="delete" onClick={() => setConfirmDelete(true)}>
+                Delete Leg
+              </Button>
+            </div>
+          </>
         ))}
       <Dialog
         open={confirmDelete}
