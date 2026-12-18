@@ -8,5 +8,6 @@ export * from "./modes.ts";
 export * from "./reorder.ts";
 export * from "./resize.ts";
 export * from "./route.ts";
+export * from "./text.ts";
 export * from "./timing.ts";
 export * from "./todos.ts";

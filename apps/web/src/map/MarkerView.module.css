@@ -39,6 +39,19 @@
 .stay::after {
   inset: -11px;
 }
+/* Not saved yet: a station ring, dashed like an Idea, over the other markers. */
+.preview {
+  z-index: 2;
+  width: 26px;
+  height: 26px;
+  border: 4px dashed var(--ink);
+  border-radius: 50%;
+  background: var(--ground);
+  outline: var(--outline) solid var(--ground);
+}
+.preview::after {
+  inset: -9px;
+}
 .nextUp {
   z-index: 1;
   width: 36px;

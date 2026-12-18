@@ -31,6 +31,7 @@ export function SchematicMap({
   fitKey,
   fitPadding: extraPadding,
   className,
+  interactive = true,
 }: MapViewProps) {
   const mode = useColourMode();
   const palette = mapStyle[mode];
@@ -125,6 +126,8 @@ export function SchematicMap({
   return (
     <section
       ref={frame}
+      // A map that only shows is one picture, named by its label.
+      role={interactive ? undefined : "img"}
       aria-label={label}
       className={className ? `${styles.map} ${className}` : styles.map}
       style={{ background: palette.ground }}
@@ -136,11 +139,13 @@ export function SchematicMap({
         width={size.width}
         height={size.height}
         aria-hidden="true"
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp}
-        onPointerCancel={() => (drag.current = null)}
-        onWheel={onWheel}
+        {...(interactive && {
+          onPointerDown,
+          onPointerMove,
+          onPointerUp,
+          onPointerCancel: () => (drag.current = null),
+          onWheel,
+        })}
       >
         <g style={{ stroke: palette.road }} strokeWidth={2}>
           {grid.map((d) => (
@@ -170,7 +175,7 @@ export function SchematicMap({
           })}
       </svg>
       {projection && (
-        <div className={styles.markers}>
+        <div className={styles.markers} inert={!interactive}>
           {markers.map((marker) => {
             const p = at(marker.position);
             return (
@@ -187,15 +192,17 @@ export function SchematicMap({
           })}
         </div>
       )}
-      <div className={styles.controls}>
-        <IconButton icon="add" label="Zoom in" onClick={() => zoomAround(1.5)} />
-        <IconButton icon="remove" label="Zoom out" onClick={() => zoomAround(1 / 1.5)} />
-        <IconButton
-          icon="fit_screen"
-          label="Fit to the map"
-          onClick={() => setView({ zoom: 1, pan: { x: 0, y: 0 } })}
-        />
-      </div>
+      {interactive && (
+        <div className={styles.controls}>
+          <IconButton icon="add" label="Zoom in" onClick={() => zoomAround(1.5)} />
+          <IconButton icon="remove" label="Zoom out" onClick={() => zoomAround(1 / 1.5)} />
+          <IconButton
+            icon="fit_screen"
+            label="Fit to the map"
+            onClick={() => setView({ zoom: 1, pan: { x: 0, y: 0 } })}
+          />
+        </div>
+      )}
       <span className={styles.attribution} style={{ color: palette.label }}>
         Schematic map · no Google key
       </span>

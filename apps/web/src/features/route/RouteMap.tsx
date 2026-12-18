@@ -3,6 +3,7 @@ import type { Overview } from "../../data/trip.ts";
 import { legFlies } from "../../map/lineStyle.ts";
 import { MapView } from "../../map/MapView.tsx";
 import type { LegLine, MapMarker } from "../../map/types.ts";
+import type { StopPreview } from "./forms.tsx";
 import type { RouteSelection } from "./RouteTimeline.tsx";
 import { destinationName } from "./RouteTimeline.tsx";
 
@@ -48,24 +49,50 @@ export function routeMapData(overview: Overview) {
   return { markers, lines };
 }
 
+const PREVIEW_ID = "preview";
+
+/**
+ * The route on the map. A `preview` (the New Stop before it is saved) is pinned too, and the view
+ * fits again so it and the route both show. `interactive={false}` is the small still map in the
+ * phone's New Stop form.
+ */
 export function RouteMap({
   overview,
-  selected,
+  selected = null,
   onSelect,
+  preview = null,
+  interactive = true,
+  className,
 }: {
   overview: Overview;
-  selected: RouteSelection;
-  onSelect: (selection: NonNullable<RouteSelection>) => void;
+  selected?: RouteSelection;
+  onSelect?: (selection: NonNullable<RouteSelection>) => void;
+  preview?: StopPreview | null;
+  interactive?: boolean;
+  className?: string;
 }) {
-  const { markers, lines } = useMemo(() => routeMapData(overview), [overview]);
+  const route = useMemo(() => routeMapData(overview), [overview]);
+  const markers: MapMarker[] = preview
+    ? [
+        ...route.markers,
+        { id: PREVIEW_ID, kind: "preview", position: preview.position, label: preview.label },
+      ]
+    : route.markers;
+  const at = preview?.position;
   return (
     <MapView
-      label={`Map of the route of ${overview.trip.name}`}
+      label={
+        interactive
+          ? `Map of the route of ${overview.trip.name}`
+          : `Map: ${preview ? `${preview.label}, not saved yet, ` : ""}on the route of ${overview.trip.name}`
+      }
       markers={markers}
-      lines={lines}
+      lines={route.lines}
       selectedId={selected?.id ?? null}
-      onMarkerClick={(id) => onSelect({ type: "stop", id })}
-      fitKey={markers.length}
+      onMarkerClick={(id) => id !== PREVIEW_ID && onSelect?.({ type: "stop", id })}
+      fitKey={`${route.markers.length}|${at ? `${at.lat},${at.lng}` : ""}`}
+      interactive={interactive}
+      className={className}
     />
   );
 }

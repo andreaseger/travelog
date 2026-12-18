@@ -13,7 +13,10 @@
   background: var(--ground);
   border: var(--outline) solid var(--ink);
   border-radius: var(--radius-m);
-  overflow: hidden;
+  /* The Trip's Destinations and the cities together can be taller than the screen. */
+  max-height: min(26rem, 60dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .list[hidden] {
   display: none;
@@ -27,8 +30,20 @@
   border-top: var(--hairline) solid var(--line);
   cursor: pointer;
 }
-.option:first-child {
+.option:first-child,
+[role="listbox"] > :first-child > .heading {
   border-top: 0;
+}
+/* "In this Trip", "Cities": a small label over its options. */
+.heading {
+  padding: var(--space-2) var(--space-3) var(--space-1);
+  border-top: var(--hairline) solid var(--line);
+  font-size: var(--text-label);
+  line-height: var(--leading-label);
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
 }
 .option:hover {
   background: var(--panel);

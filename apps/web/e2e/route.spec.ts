@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { calendarDay, pickDates, signInWithDemoTrip } from "./fixtures.ts";
 
 const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -89,7 +89,10 @@ test("a new Trip from the list gets its first Stop and its Legs", async ({ page 
   await form.getByRole("button", { name: "Create Trip" }).click();
 
   const stop = page.getByRole("form", { name: "New Stop" });
-  await stop.getByLabel("Name", { exact: true }).fill("Lisbon");
+  // A name taken as typed: the New Destination fields, filled in by hand.
+  await stop.getByRole("combobox", { name: "Destination" }).fill("Lisbon");
+  await stop.getByRole("option", { name: "New Destination “Lisbon”" }).click();
+  await expect(stop.getByLabel("Name", { exact: true })).toHaveValue("Lisbon");
   await stop.getByLabel("Local name").fill("Lisboa");
   await stop.getByLabel("Time zone").fill("Europe/Lisbon");
   await pickDates(stop, "2027-05-01", "2027-05-05");
@@ -121,7 +124,16 @@ test("a new Trip from the list gets its first Stop and its Legs", async ({ page 
   await expect(leg.getByText("train", { exact: true })).toBeVisible();
 });
 
-test("picking suggested cities fills in Home's time zone and the new Destination", async ({ page }) => {
+/** The New Stop's place on a map before it is saved: the Route map, or on the phone the form's own. */
+async function expectPreviewPin(page: Page, form: Locator, name: string, isMobile: boolean) {
+  if (isMobile) await expect(form.getByRole("img", { name: `Map: ${name}, not saved yet` })).toBeVisible();
+  else await expect(page.getByRole("button", { name: `${name}, not saved yet` })).toBeVisible();
+}
+
+test("picking suggested cities fills in Home's time zone and the new Destination", async ({
+  page,
+  isMobile,
+}) => {
   const email = `cities-${crypto.randomUUID()}@example.com`;
   expect((await page.request.post("/api/test/login", { data: { email, name: "Ana" } })).ok()).toBe(true);
   await page.goto("/");
@@ -138,7 +150,8 @@ test("picking suggested cities fills in Home's time zone and the new Destination
   await form.getByRole("button", { name: "Create Trip" }).click();
 
   const stop = page.getByRole("form", { name: "New Stop" });
-  const name = stop.getByRole("combobox", { name: "Name" });
+  const name = stop.getByRole("combobox", { name: "Destination" });
+  await expect(name).toBeFocused();
   await name.fill("Busan");
   const busan = stop.getByRole("option", { name: /^Busan 부산/ });
   await expect(busan).toBeVisible();
@@ -147,8 +160,12 @@ test("picking suggested cities fills in Home's time zone and the new Destination
   await expect(name).toHaveAttribute("aria-activedescendant", (await busan.getAttribute("id"))!);
   await name.press("Enter");
   await expect(stop.getByRole("listbox")).toBeHidden();
-  await expect(stop.getByLabel("Local name")).toHaveValue("부산");
-  await expect(stop.getByLabel("Time zone")).toHaveValue("Asia/Seoul");
+  // The city turned the field into the New Destination, filled in and still editable.
+  const fields = stop.getByRole("group", { name: "New Destination" });
+  await expect(fields.getByLabel("Name", { exact: true })).toHaveValue("Busan");
+  await expect(fields.getByLabel("Local name")).toHaveValue("부산");
+  await expect(fields.getByLabel("Time zone")).toHaveValue("Asia/Seoul");
+  await expectPreviewPin(page, stop, "Busan", isMobile);
   // The calendar suggests the Trip's first 2 nights.
   await expect(stop.getByText("Sat 1 May → Mon 3 May · 2\u00a0nights")).toBeVisible();
   await stop.getByRole("button", { name: "Add Stop" }).click();
@@ -177,7 +194,11 @@ test("a new Stop's dates are picked on one calendar that shows the other Stops a
   const { tripId, endDate } = await signInWithDemoTrip(page);
   await page.goto(`/trips/${tripId}/route?add=5`);
   const form = page.getByRole("form", { name: "New Stop" });
-  await form.getByLabel("Destination").selectOption({ label: "Busan 부산" });
+  await form.getByRole("combobox", { name: "Destination" }).fill("Busan");
+  await form
+    .getByRole("group", { name: "In this Trip" })
+    .getByRole("option", { name: /^Busan 부산/ })
+    .click();
   const calendar = form.getByRole("group", { name: "Arrive and Depart" });
   // Tokyo's last night is marked, and the day after the Trip says picking it moves the Trip.
   await expect(calendarDay(calendar, addDays(endDate, -1))).toHaveAttribute(
@@ -204,6 +225,51 @@ test("a new Stop's dates are picked on one calendar that shows the other Stops a
   expect(overview.stops.at(-1)).toMatchObject({ arriveDate: arrive, departDate: depart });
 });
 
+test("typing a Destination already in the Trip picks it, with no New Destination fields", async ({
+  page,
+  isMobile,
+}) => {
+  const { tripId } = await signInWithDemoTrip(page);
+  await page.goto(`/trips/${tripId}/route?add=5`);
+  const form = page.getByRole("form", { name: "New Stop" });
+  const field = form.getByRole("combobox", { name: "Destination" });
+  await expect(field).toBeFocused();
+  // Before typing, the Trip's Destinations are quick picks, the latest Stop first.
+  const trip = form.getByRole("group", { name: "In this Trip" });
+  await expect(trip.getByRole("option")).toHaveText([
+    /^Tokyo/,
+    /^Kyoto/,
+    /^Osaka/,
+    /^Busan/,
+    /^Seoul/,
+    // A Day Trip's Destination, with no Stop of its own.
+    /^Nara 奈良\s*In this Trip/,
+  ]);
+
+  // "o" finds the Trip's Destinations first, then cities.
+  await field.fill("o");
+  await expect(trip.getByRole("option").first()).toHaveText(/^Osaka 大阪\s*Stop 03/);
+  await expect(form.getByRole("group", { name: "Cities" }).getByRole("option").first()).toBeVisible();
+
+  await field.fill("Osa");
+  await expect(trip.getByRole("option")).toHaveText([/^Osaka/]);
+  await field.press("ArrowDown");
+  await expect(field).toHaveAttribute(
+    "aria-activedescendant",
+    (await trip.getByRole("option").getAttribute("id"))!,
+  );
+  await expectPreviewPin(page, form, "Osaka", isMobile);
+  await field.press("Enter");
+  await expect(field).toHaveValue("Osaka");
+  await expect(form.getByRole("group", { name: "New Destination" })).toHaveCount(0);
+  await expect(form.getByLabel("Time zone")).toHaveCount(0);
+  await form.getByRole("button", { name: "Add Stop" }).click();
+
+  await expect(page.getByRole("button", { name: "Stop 6: Osaka, 2 nights" })).toBeVisible();
+  const overview = await (await page.request.get(`/api/trips/${tripId}`)).json();
+  expect(overview.destinations.filter((d: { name: string }) => d.name === "Osaka")).toHaveLength(1);
+});
+
 test("desktop: the calendar restarts on an earlier day and picks with the keyboard", async ({
   page,
   isMobile,
@@ -211,6 +277,8 @@ test("desktop: the calendar restarts on an earlier day and picks with the keyboa
   test.skip(isMobile, "keyboard");
   const { tripId, endDate } = await signInWithDemoTrip(page);
   await page.goto(`/trips/${tripId}/route?add=5`);
+  // The Destination field opens with its quick picks; close them to reach the calendar.
+  await page.getByRole("combobox", { name: "Destination" }).press("Escape");
   const calendar = page.getByRole("group", { name: "Arrive and Depart" });
   const start = addDays(endDate, 2);
   await calendarDay(calendar, start).click();
