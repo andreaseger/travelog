@@ -147,7 +147,7 @@ export const TOOLS: Tool[] = [
   read(
     "get_day_plan",
     "Get a Day Plan",
-    'The Day Plan of one date: items in order (stay/checkOut/checkIn and segment blocks derived from the route, and visit/note entries), each with estimated arrive/leave times, the Hop leading to it, Anchors, plus warnings and travel totals. Entry ids and block keys (e.g. "checkOut", "segment:<id>") are what reorder_day_plan takes.',
+    'The Day Plan of one date: items in order (stay/checkOut/checkIn, segment and overnight arrival blocks derived from the route, and visit/note entries), each with estimated arrive/leave times, the Hop leading to it, Anchors, plus warnings and travel totals. Entry ids and block keys (e.g. "checkOut", "segment:<id>") are what reorder_day_plan takes.',
     { tripId, date: DateString.describe("YYYY-MM-DD within the Trip.") },
     (ctx, a) => (member(ctx, a.tripId), days.getDayPlan(ctx, a.tripId, a.date)),
   ),

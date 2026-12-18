@@ -33,7 +33,7 @@ const visit = (
   id,
   kind: "visit",
   position: 0,
-  blocksBefore: null,
+  afterBlock: null,
   anchorTime: extra.anchorTime ?? null,
   durationMin: null,
   status: extra.status ?? "planned",

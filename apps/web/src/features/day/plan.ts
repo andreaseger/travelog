@@ -1,4 +1,11 @@
-import { buildDayPlan, placeKey, timeToMinutes, type Place, type RouteLookup } from "@travelog/domain/rules";
+import {
+  buildDayPlan,
+  DAY_START,
+  placeKey,
+  timeToMinutes,
+  type Place,
+  type RouteLookup,
+} from "@travelog/domain/rules";
 import type { DayPlan, PlanItem } from "../../data/day.ts";
 
 // Client-side Day Plan logic: picking Next up, live times while reordering (the same domain rules
@@ -6,6 +13,8 @@ import type { DayPlan, PlanItem } from "../../data/day.ts";
 
 export type VisitItem = Extract<PlanItem, { kind: "visit" | "note" }>;
 export type SegmentItem = Extract<PlanItem, { kind: "segment" }>;
+/** Landing after an overnight Segment that left on an earlier date. */
+export type ArrivalItem = Extract<PlanItem, { kind: "arrival" }>;
 export type Entry = VisitItem["entry"];
 export type EntryPatch = Partial<
   Pick<Entry, "status" | "anchorTime" | "durationMin" | "hopMode" | "hopMinutes">
@@ -14,8 +23,12 @@ export type EntryPatch = Partial<
 export const isEntry = (item: PlanItem): item is VisitItem => item.kind === "visit" || item.kind === "note";
 export const isVisit = (item: PlanItem): item is VisitItem & { kind: "visit" } => item.kind === "visit";
 
-/** Leaving the Stay in the morning and coming back to it at night frame the day and never move. */
-export const isFrame = (item: PlanItem) => item.key === "stay:start" || item.key === "stay:end";
+/**
+ * Leaving the Stay in the morning or landing after an overnight Segment, and coming back to the
+ * Stay at night, frame the day and never move.
+ */
+export const isFrame = (item: PlanItem) =>
+  item.key === "stay:start" || item.key === "stay:end" || item.kind === "arrival";
 
 /**
  * The next thing to do: the first planned Visit or Segment after the last Visit marked done or
@@ -99,15 +112,15 @@ export function recomputePlan(
   const stays = new Map<string, Extract<PlanItem, { stay: unknown }>["stay"]>();
   const segments: SegmentItem["segment"][] = [];
   const entries: Entry[] = [];
-  let blocks = 0;
+  let afterBlock = DAY_START;
   for (const key of keys) {
     const item = byKey.get(key)!;
     if (isEntry(item)) {
-      entries.push({ ...item.entry, ...change.patch?.[key], position: entries.length, blocksBefore: blocks });
+      entries.push({ ...item.entry, ...change.patch?.[key], position: entries.length, afterBlock });
       continue;
     }
-    blocks++;
-    if (item.kind === "segment") segments.push(item.segment);
+    afterBlock = key;
+    if (item.kind === "segment" || item.kind === "arrival") segments.push(item.segment);
     else stays.set(item.stay.id, item.stay);
   }
   const result = buildDayPlan({
@@ -128,6 +141,10 @@ function placesOf(item: PlanItem): { arrival: Place | null; departure: Place | n
   if (item.kind === "segment") {
     const s = item.segment;
     return { arrival: { lat: s.fromLat, lng: s.fromLng }, departure: { lat: s.toLat, lng: s.toLng } };
+  }
+  if (item.kind === "arrival") {
+    const landed = { lat: item.segment.toLat, lng: item.segment.toLng };
+    return { arrival: landed, departure: landed };
   }
   if (isEntry(item)) {
     const idea = item.entry.status === "skipped" ? null : item.entry.idea;

@@ -167,6 +167,7 @@ export function sharedDayPlan(ctx: Pick<Ctx, "db">, tripId: string, date: string
         case "checkIn":
           return { ...timing, stay: publicStay(item.stay) };
         case "segment":
+        case "arrival":
           return { ...timing, segment: publicSegment(item.segment) };
         case "visit":
         case "note": {

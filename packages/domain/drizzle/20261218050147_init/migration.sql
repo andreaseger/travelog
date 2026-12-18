@@ -135,7 +135,7 @@ CREATE TABLE `plan_entry` (
 	`trip_id` text NOT NULL,
 	`date` text NOT NULL,
 	`position` integer NOT NULL,
-	`blocks_before` integer,
+	`after_block` text,
 	`kind` text DEFAULT 'visit' NOT NULL,
 	`idea_id` text,
 	`note` text,

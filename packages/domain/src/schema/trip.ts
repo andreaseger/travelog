@@ -326,10 +326,11 @@ export const planEntry = sqliteTable(
     date: text("date").notNull(),
     position: integer("position").notNull(),
     /**
-     * How many derived blocks (leaving the Stay, check-out, Segments, check-in) come before this
-     * entry; null puts it after all of them. Lets a Visit sit before check-out or at a Stopover.
+     * The key of the derived block this entry follows ("checkOut", "segment:<id>", "checkIn", …),
+     * "start" for before all of them, null for after all of them. Lets a Visit sit before
+     * check-out or at a Stopover, and keeps it there when other blocks come or go.
      */
-    blocksBefore: integer("blocks_before"),
+    afterBlock: text("after_block"),
     kind: text("kind", { enum: ENTRY_KIND }).notNull().default("visit"),
     ideaId: text("idea_id").references(() => idea.id, { onDelete: "cascade" }),
     note: text("note"),

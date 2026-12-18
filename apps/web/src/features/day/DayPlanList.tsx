@@ -1,3 +1,4 @@
+import { daysBetween } from "@travelog/domain/rules";
 import { useState, type ReactNode } from "react";
 import {
   Button,
@@ -23,6 +24,7 @@ import {
   isFrame,
   placeUrl,
   recomputePlan,
+  type ArrivalItem,
   type SegmentItem,
   type VisitItem,
 } from "./plan.ts";
@@ -86,20 +88,27 @@ export function SegmentTile({ mode }: { mode: string }) {
   );
 }
 
-/** A Segment as a ticket row: both ends with their times, the carrier and the booking reference. */
-export function SegmentRow({ item, time }: { item: SegmentItem; time: string }) {
+/**
+ * A Segment as a ticket row: both ends with their times, the carrier and the booking reference.
+ * Landing after an overnight Segment reads "Arrive · Incheon", with the flight in the meta.
+ */
+export function SegmentRow({ item, time }: { item: SegmentItem | ArrivalItem; time: string }) {
   const s = item.segment;
   const from = s.fromCode ?? s.fromName;
   const to = s.toCode ?? s.toName;
+  const service = [s.carrier, s.number].filter(Boolean).join(" ");
+  const arrival = item.kind === "arrival";
   return (
     <ListRow
       leading={<span className={styles.mono}>{time}</span>}
       media={<SegmentTile mode={s.mode} />}
-      title={[s.carrier, s.number].filter(Boolean).join(" ") || `${s.fromName} → ${s.toName}`}
+      title={arrival ? `Arrive · ${s.toName}` : service || `${s.fromName} → ${s.toName}`}
       meta={
         <span className={styles.ticketMeta}>
           <span className={styles.mono}>
+            {arrival && service && `${service} · `}
             {from} {s.departTime} → {to} {s.arriveTime}
+            {arrival && ` +${daysBetween(s.departDate, s.arriveDate)}`}
           </span>
           {s.bookingRef && <span className={styles.mono}>Ref {s.bookingRef}</span>}
         </span>
@@ -192,7 +201,7 @@ export function DayPlanList({
   const allKeys = plan.items.map((item) => item.key);
   const wanted = keys ? new Set(keys) : null;
   const items = plan.items.filter((item) => !wanted || wanted.has(item.key));
-  const start = items[0]?.key === "stay:start" ? items[0] : undefined;
+  const start = items[0] && isFrame(items[0]) && items[0].key !== "stay:end" ? items[0] : undefined;
   const end = items.at(-1)?.key === "stay:end" ? items.at(-1) : undefined;
   const movable = items.filter((item) => !isFrame(item));
 
@@ -295,7 +304,7 @@ export function DayPlanList({
   const renderRow = (item: PlanItem, index: number, handle: ReactNode) => {
     const time = timeOf(item);
     const warning = warningFor(preview ?? plan, item);
-    if (item.kind === "segment") return <SegmentRow item={item} time={time} />;
+    if (item.kind === "segment" || item.kind === "arrival") return <SegmentRow item={item} time={time} />;
     if (!isEntry(item)) return <StayRow item={item} time={time} ctx={ctx} warning={warning} />;
     const { entry } = item;
     const menu = <Menu label={`Actions for ${visitName(item)}`} items={menuFor(item, index)} />;

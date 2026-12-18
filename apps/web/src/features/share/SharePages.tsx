@@ -314,11 +314,12 @@ function ItemRow({ item, stop, lang }: { item: SharedItem; stop: number | undefi
   }
   if ("segment" in item) {
     const s = item.segment;
+    const service = [s.carrier, s.number].filter(Boolean).join(" ");
     return (
       <ListRow
-        leading={<span className={styles.mono}>{s.departTime}</span>}
+        leading={<span className={styles.mono}>{item.kind === "arrival" ? s.arriveTime : s.departTime}</span>}
         media={<SegmentTile mode={s.mode} />}
-        title={[s.carrier, s.number].filter(Boolean).join(" ") || `${s.fromName} → ${s.toName}`}
+        title={item.kind === "arrival" ? `Arrive · ${s.toName}` : service || `${s.fromName} → ${s.toName}`}
         meta={
           <span className={styles.mono}>
             {s.fromCode ?? s.fromName} {s.departTime} → {s.toCode ?? s.toName} {s.arriveTime}
