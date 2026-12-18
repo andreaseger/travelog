@@ -7,6 +7,7 @@ import { createAuth, sessionPrincipal } from "./auth/auth.ts";
 import { createSendMail } from "./auth/mail.ts";
 import { loadConfig } from "./config.ts";
 import { createIntegrations } from "./integrations/index.ts";
+import { scheduleCoordinateRefresh } from "./services/coordinates.ts";
 
 const config = loadConfig();
 mkdirSync(dirname(config.DATABASE_PATH), { recursive: true });
@@ -17,6 +18,8 @@ const integrations = createIntegrations(config);
 const app = createApp({ db, config, auth, resolvePrincipal: sessionPrincipal(auth), integrations });
 if (!integrations.places)
   console.log("GOOGLE_SERVER_API_KEY not set: place search and Google travel times are off");
+// Google allows keeping coordinates for 30 days: refresh them at startup and daily.
+const stopRefresh = integrations.places ? scheduleCoordinateRefresh(db, integrations.places) : () => {};
 
 if (existsSync(config.WEB_DIST)) {
   app.use("/*", serveStatic({ root: config.WEB_DIST }));
@@ -35,6 +38,7 @@ console.log(`travelog listening on ${server.url}`);
 // k8s stops the pod with SIGTERM: finish open requests, close the database, exit.
 for (const signal of ["SIGTERM", "SIGINT"] as const) {
   process.on(signal, async () => {
+    stopRefresh();
     await server.stop();
     db.$client.close();
     process.exit(0);
