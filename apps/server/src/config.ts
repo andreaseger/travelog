@@ -18,12 +18,18 @@ const Env = z.object({
   /** The city list for name suggestions (scripts/build-cities.ts); the container sets it. */
   CITIES_PATH: z.string().default(new URL("../data/cities.json", import.meta.url).pathname),
   /** Browser key for the Maps JavaScript API; sent to the web app, so restrict it by HTTP referrer. */
-  GOOGLE_MAPS_API_KEY: z.string().optional(),
+  GOOGLE_MAPS_API_KEY: z
+    .string()
+    .optional()
+    .transform((v) => v || undefined),
   /**
    * Server key for Places API (New) and Routes API; never leaves the server. Restrict it to those
    * two APIs (and the server's IP). Without it, place search and Google travel times are off.
    */
-  GOOGLE_SERVER_API_KEY: z.string().optional(),
+  GOOGLE_SERVER_API_KEY: z
+    .string()
+    .optional()
+    .transform((v) => v || undefined),
   /** e.g. smtps://user:pass@smtp.example.com:465. Without it, sign-in links are printed to the console. */
   SMTP_URL: z.string().optional(),
   MAIL_FROM: z.string().default("Travelog <travelog@localhost>"),

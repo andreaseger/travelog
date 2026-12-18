@@ -16,7 +16,8 @@ test("GET /api/config exposes the browser Maps key, whether place search is on, 
     placesEnabled: true,
     mcpUrl: "http://localhost:3000/mcp",
   });
-  const without = makeApp({ BASE_URL: "http://travelog.lan:3000" });
+  // An empty key (as the e2e server sets it) counts as no key.
+  const without = makeApp({ BASE_URL: "http://travelog.lan:3000", GOOGLE_MAPS_API_KEY: "" });
   expect(await (await without.app.request("/api/config")).json()).toEqual({
     googleMapsApiKey: null,
     placesEnabled: false,
