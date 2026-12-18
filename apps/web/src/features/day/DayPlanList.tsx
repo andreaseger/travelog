@@ -70,7 +70,8 @@ export function warningFor(plan: DayPlan, item: PlanItem): string | undefined {
 
 export const visitName = (item: VisitItem) => item.entry.idea?.name ?? item.entry.note ?? "Note";
 
-function SegmentTile({ mode }: { mode: string }) {
+/** A Segment's mode on an ink tile, the same size as a pictogram. */
+export function SegmentTile({ mode }: { mode: string }) {
   const icons: Record<string, string> = {
     flight: "flight",
     train: "train",

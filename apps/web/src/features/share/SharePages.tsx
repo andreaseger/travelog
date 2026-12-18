@@ -23,7 +23,7 @@ import {
 } from "../../data/share.ts";
 import { useScriptFonts } from "../../design/fonts.ts";
 import { font, transportIcons } from "../../design/tokens.ts";
-import { HopLine } from "../day/DayPlanList.tsx";
+import { HopLine, SegmentTile } from "../day/DayPlanList.tsx";
 import { formatDate, formatDuration, plural } from "../route/format.ts";
 import { legSummary } from "../route/timeline.ts";
 import { SharedDayMap, SharedRouteMap } from "./ShareMap.tsx";
@@ -314,11 +314,10 @@ function ItemRow({ item, stop, lang }: { item: SharedItem; stop: number | undefi
   }
   if ("segment" in item) {
     const s = item.segment;
-    const mode = s.mode as keyof typeof transportIcons;
     return (
       <ListRow
         leading={<span className={styles.mono}>{s.departTime}</span>}
-        media={<Icon name={transportIcons[mode] ?? "train"} filled size={24} label={s.mode} />}
+        media={<SegmentTile mode={s.mode} />}
         title={[s.carrier, s.number].filter(Boolean).join(" ") || `${s.fromName} → ${s.toName}`}
         meta={
           <span className={styles.mono}>

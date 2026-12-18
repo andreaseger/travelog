@@ -33,7 +33,8 @@ export function formatDuration(minutes: number): string {
   return rest ? `${h}\u00a0h\u00a0${String(rest).padStart(2, "0")}` : `${h}\u00a0h`;
 }
 
-export const plural = (n: number, word: string, many = `${word}s`) => `${n} ${n === 1 ? word : many}`;
+/** "1 night", "47 nights": a no-break space keeps the number with its word. */
+export const plural = (n: number, word: string, many = `${word}s`) => `${n}\u00a0${n === 1 ? word : many}`;
 
 /** How many minor units a currency has: 2 for EUR, 0 for KRW and JPY. */
 export function currencyDigits(currency: string): number {
