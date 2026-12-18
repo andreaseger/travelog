@@ -8,12 +8,12 @@ Working list while the MVP is cleaned up in PR #1 (`dev` → `main`). Andreas dr
 
 ## In progress
 
-- [ ] **City search finds small places (Pingyao, Hallstatt)**: Google Places as a fallback when the bundled GeoNames list has no good match; Destinations from Google keep a place ref and get their coordinates refreshed (ADR 0002). Agent running.
 - [ ] **Mode of transport on Leg Options**: tag an Option flight, train, bus… before anything is booked; the Leg shows it ("ideally train"), new Segments default to it. Agent running.
+
+- [ ] **New Stop: one typing field.** Start typing: the Trip's existing Destinations match first, then cities (bundled list, then Google); picking a new place turns the panel into the New Destination form, prefilled. Enter on text with no match starts a New Destination with that name. Replaces the "Choose a Destination" select. Agent running.
 
 ## Next
 
-- [ ] **New Stop: one typing field.** Start typing: the Trip's existing Destinations match first, then cities (bundled list, then Google); picking a new place turns the panel into the New Destination form, prefilled. Enter on text with no match starts a New Destination with that name. Replaces the "Choose a Destination" select. Waits for the city search fallback (same field).
 
 ## Open questions (Andreas)
 
@@ -61,7 +61,14 @@ From the logs, reviews and our own notes. "Idea" lines are a first thought, not 
 - [ ] No tools to create Stops or Destinations, and no city lookup.
 - [ ] Not tried with claude.ai (needs Tailscale Funnel) or Claude Code (`claude mcp add`, then `/mcp` to sign in).
 
+### Tests
+
+- [ ] E2E "a new Trip from the list gets its first Stop" (phone) failed about 1 in 32 runs before the calendar change: the open Home list could cover "Create Trip". Watch whether it still happens.
+
 ### Operations
+
+- [ ] Schema changes get their own migration from now on (the tailnet dev database has real data). Don't regenerate `init`.
+- [ ] Google city suggestions not yet tried against real Google: does it call Pingyao and Hallstatt `locality`, and is the local name the place itself (平遥县 has a suffix)?
 
 - [ ] Every Owner must be on `ALLOWED_EMAILS`, or they are locked out of their own Trips. Document in the README or relax.
 - [ ] Not tried with real Google keys in production; dev keys work.
@@ -72,7 +79,7 @@ From the logs, reviews and our own notes. "Idea" lines are a first thought, not 
 
 - Reviews (server, web/offline, domain) and their 28 fixes: merges `Merge the … fixes` on `dev`.
 - Versioning `YYYY.M.PATCH`, release from `main` only, image tags and labels.
-- City suggestions from GeoNames for New Stop and Home.
+- City suggestions from GeoNames for New Stop and Home, with Google as a fallback (only when the list has no good match).
 - One focus ring around text fields.
 - No demo-trip examples in form placeholders.
 - Range calendar for date pairs (New Stop, Stay, New Trip, Trip settings).
