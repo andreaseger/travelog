@@ -9,7 +9,6 @@ Working list while the MVP is cleaned up in PR #1 (`dev` → `main`). Andreas dr
 ## In progress
 
 - [ ] **New Stop: one typing field.** Start typing: the Trip's existing Destinations match first, then cities (bundled list, then Google); picking a new place turns the panel into the New Destination form, prefilled. Enter on text with no match starts a New Destination with that name. Replaces the "Choose a Destination" select. Shows a preview pin on the map before saving (small map in the phone sheet). Agent running.
-- [ ] **Delete a Destination**: only the API could; adds "Delete Destination" on its board page (says which Ideas go with it), "Also delete Pingyao" when deleting its last Stop, and an MCP `delete_destination`. Agent running.
 
 ## Next
 
@@ -28,6 +27,9 @@ From the logs, reviews and our own notes. "Idea" lines are a first thought, not 
 - [ ] **A 429 isn't remembered**: every view of a day asks Google again for the Hops that failed, and each failure logs a multi-line JSON error. Idea: back off for the rest of the day after a quota error; one log line per failure.
 
 ### Route and Day Plans
+
+- [ ] To-dos and Inbox hints linked to a deleted Destination keep pointing at it (Inbox shows "No Destination hint").
+- [ ] The delete Stop dialog says "The Stop's 0 Stays" when there are none.
 
 - [ ] Inserting a Stop between two others doesn't push the later Stops back (it fills the gap, if there is one).
 - [ ] A flight spanning two midnights marks the day in between as a Travel Day but shows nothing on it.
@@ -70,7 +72,7 @@ From the logs, reviews and our own notes. "Idea" lines are a first thought, not 
 ### Operations
 
 - [ ] Schema changes get their own migration from now on (the tailnet dev database has real data). Don't regenerate `init`.
-- [ ] Google city suggestions not yet tried against real Google: does it call Pingyao and Hallstatt `locality`, and is the local name the place itself (平遥县 has a suffix)?
+- [ ] Google city picks: the local name comes from the address and can keep a suffix (平遥县).
 
 - [ ] Every Owner must be on `ALLOWED_EMAILS`, or they are locked out of their own Trips. Document in the README or relax.
 - [ ] Not tried with real Google keys in production; dev keys work.
@@ -87,6 +89,9 @@ From the logs, reviews and our own notes. "Idea" lines are a first thought, not 
 - Range calendar for date pairs (New Stop, Stay, New Trip, Trip settings).
 - Legs created automatically between neighbouring Stops and Home.
 - New Stops default to 2 nights.
+- Delete a Destination (board page, with its last Stop, MCP `delete_destination`).
+- Google city suggestions find Chinese counties (Pingyao) and named areas (Cinque Terre).
+- Route crash after the Leg modes change: offline cache version bumped; CLAUDE.md says when to bump it.
 - Mode of transport on Leg Options (flight, train, bus, ferry, car), shown on the Route, Share link and maps.
 - Google keys guide; e2e never uses Google keys.
 - Dev server on Tailscale with hot reload (`travelog-dev`, `travelog-dev-web` user services).
