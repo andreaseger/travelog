@@ -1,5 +1,70 @@
 <img src="assets/icon.svg" width="64" height="64" alt="">
 
-# travelog
+# Travelog
 
-Created in [T3 Code](https://t3.codes).
+A self-hosted planner for long trips through many cities. "Travelog" is a working title.
+
+You plan at three levels:
+
+- **Route:** the Stops in order, with the Legs between them and the Options for each Leg.
+- **Destination board:** the Ideas for each place.
+- **Day Plans:** each day's Visits, with travel times between them.
+
+On the trip, the phone shows Today, with Next up, Navigate and Show driver. It works offline, and changes made offline are sent once you are back online. Claude and other agents can read and edit a Trip through MCP.
+
+Start with `docs/spec/product-spec.md`. The domain words are defined in `GLOSSARY.md`.
+
+## Run it locally
+
+```sh
+mise install          # Bun and Node as pinned in mise.toml
+bun install
+bun run dev           # API on :3000, web on http://localhost:5173
+```
+
+1. Open http://localhost:5173/login and enter any email. Without `SMTP_URL`, the sign-in link is printed in the server console.
+2. To get a filled-in example Trip, run `bun apps/server/src/seed.ts --user <your email>`. It creates "Korea → Japan" with the Trip already under way.
+
+The development commands are listed in `CLAUDE.md`.
+
+## Configuration
+
+Set these as environment variables. The full list, with notes, is in `apps/server/src/config.ts`.
+
+| Variable                | What it does                                                                                                                                                         |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BASE_URL`              | The address people use to open the app, e.g. `https://travelog.<tailnet>.ts.net`. Passkeys, cookies, OAuth and the MCP address all depend on it. MCP needs https.    |
+| `AUTH_SECRET`           | Required with https. Make one with `openssl rand -base64 32`.                                                                                                        |
+| `ALLOWED_EMAILS`        | Comma-separated emails that may sign in. Invited Co-editors are allowed too.                                                                                         |
+| `SMTP_URL`, `MAIL_FROM` | Sends sign-in links by email, e.g. `smtps://user:pass@smtp.example.com:465`.                                                                                         |
+| `GOOGLE_MAPS_API_KEY`   | Browser key for the Google map. Restrict it to your site's address. Without it, a simple schematic map is shown instead.                                             |
+| `GOOGLE_SERVER_API_KEY` | Server key for Places API (New) and Routes API: place search, opening hours and travel times. Without it, Ideas are added by hand or from a pasted Google Maps link. |
+| `TRUST_PROXY=1`         | Set this behind a reverse proxy (an ingress or Tailscale serve), so sign-in rate limits apply per person.                                                            |
+| `DATABASE_PATH`         | Where the SQLite database lives. The container default is `/data/travelog.sqlite`.                                                                                   |
+
+## Deploy
+
+```sh
+podman build -t travelog -f Containerfile .
+podman run -p 3000:3000 -v travelog-data:/data \
+  -e BASE_URL=https://travelog.example.ts.net -e AUTH_SECRET=… -e ALLOWED_EMAILS=you@example.com \
+  -e TRUST_PROXY=1 travelog
+```
+
+- The image runs a single process, keeps everything under the `/data` volume, and applies database migrations at startup.
+- `GET /api/health` is the health check. On SIGTERM the server finishes open requests and stops.
+- Run one replica only, because the database is SQLite.
+
+CI is in `.github/workflows/ci.yml`. It runs the checks, unit and integration tests and end-to-end tests, then builds the image. Pushes publish the image to `ghcr.io`.
+
+## Connect Claude
+
+Follow `docs/guides/connect-claude.md`. You add `BASE_URL/mcp` as a custom connector in Claude, then choose on Travelog's consent page what Claude may do: read only, or read and change. Deleting is off unless you allow it.
+
+## Docs
+
+- `docs/spec/`: the product spec and the decisions log.
+- `docs/adr/`: architecture decision records.
+- `docs/design/design-language.md`: the Transit design language.
+- `docs/research/`: research notes.
+- `docs/mockups/`: mockups.
