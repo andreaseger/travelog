@@ -5,6 +5,8 @@
 import { useEffect, useId, useState, type KeyboardEvent, type ReactNode } from "react";
 import { TextField } from "../components/Field.tsx";
 import { type City, useCitySuggestions } from "../data/cities.ts";
+import { useScriptFonts } from "../design/fonts.ts";
+import { font } from "../design/tokens.ts";
 import styles from "./CityField.module.css";
 
 export type { City } from "../data/cities.ts";
@@ -50,6 +52,12 @@ export function CityField({
   const cities = (text.trim() && suggestions.data) || [];
   const expanded = open && !picked && cities.length > 0;
   const optionId = (i: number) => `${listId}-${i}`;
+  // Local names in the list (and the one a pick fills in) need their Noto face.
+  useScriptFonts(
+    [...cities, ...(picked ? [picked] : [])].flatMap((c) =>
+      c.lang && c.lang in font.localScript ? [c.lang as keyof typeof font.localScript] : [],
+    ),
+  );
 
   const pick = (city: City) => {
     setText(city.name);
