@@ -2,6 +2,8 @@
 //   bun run --filter @travelog/server seed -- --user <userId> [--db path]
 // Places are real, everything personal (bookings, references, notes) is made up.
 
+import { mkdirSync } from "node:fs";
+import { dirname } from "node:path";
 import { parseArgs } from "node:util";
 import { openDb, schema } from "@travelog/domain/db";
 import { addDays } from "@travelog/domain/rules";
@@ -19,7 +21,9 @@ if (!values.user) {
 }
 const userId = values.user;
 const config = loadConfig();
-const db = openDb(values.db ?? config.DATABASE_PATH, config.MIGRATIONS_DIR);
+const dbPath = values.db ?? config.DATABASE_PATH;
+mkdirSync(dirname(dbPath), { recursive: true });
+const db = openDb(dbPath, config.MIGRATIONS_DIR);
 
 const now = new Date();
 const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
