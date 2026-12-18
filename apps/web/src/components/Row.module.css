@@ -56,6 +56,13 @@
   font-weight: 700;
 }
 
+/* A time a reorder just changed stays marked for 3 s. */
+.timeChanged {
+  color: var(--sign-blue);
+  text-decoration: underline var(--outline);
+  text-underline-offset: 3px;
+}
+
 .text {
   display: flex;
   flex-direction: column;

@@ -23,6 +23,8 @@ export type SortableItemContext = {
   handle: ReactNode;
   /** True while this item is the one being moved. */
   lifted: boolean;
+  /** True for the copy that follows the finger or cursor. */
+  overlay: boolean;
 };
 
 export type SortableListProps<T> = {
@@ -37,6 +39,15 @@ export type SortableListProps<T> = {
   renderItem: (item: T, context: SortableItemContext) => ReactNode;
   /** Names the list: "Day Plan, Tue 21 Apr". */
   label: string;
+  /** Items that stay put (they get no handle) but can still be dropped around. All can move by default. */
+  canDrag?: (item: T) => boolean;
+  /**
+   * A pointer drop away from the list, at viewport coordinates, e.g. onto a day in a day strip.
+   * Return true when it was handled; the list order then stays as it was.
+   */
+  onDropOutside?: (id: string, point: { x: number; y: number }) => boolean;
+  /** A row lifted by pointer (a long-press on touch) and let go without moving: open its move sheet. */
+  onDropInPlace?: (id: string) => void;
 };
 
 /**
@@ -52,6 +63,9 @@ export function SortableList<T>({
   onPreview,
   renderItem,
   label,
+  canDrag = () => true,
+  onDropOutside,
+  onDropInPlace,
 }: SortableListProps<T>) {
   const ids = items.map(getId);
   const [drag, setDragState] = useState<DragState | null>(null);
@@ -67,6 +81,7 @@ export function SortableList<T>({
     else handles.current.delete(id);
   }, []);
   const refocus = useRef<string | null>(null);
+  const listRef = useRef<HTMLUListElement>(null);
   const instructionsId = useId();
   const nameOf = (id: string) => {
     const item = items.find((x) => getId(x) === id);
@@ -89,11 +104,23 @@ export function SortableList<T>({
     refocus.current = null;
   }, [idsKey]);
 
-  const finish = (commit: boolean) => {
+  const fixed = new Set(items.filter((item) => !canDrag(item)).map(getId));
+
+  const finish = (commit: boolean, point?: { x: number; y: number }) => {
     const state = dragRef.current;
     setDrag(null);
     if (!state) return;
     const name = nameOf(state.id);
+    if (commit && point && onDropOutside && !listRef.current?.contains(pointTarget(point))) {
+      if (onDropOutside(state.id, point)) {
+        setAnnouncement(`${name} dropped outside the list.`);
+        return;
+      }
+    }
+    if (commit && state.via === "pointer" && state.to === state.from && onDropInPlace) {
+      onDropInPlace(state.id);
+      return;
+    }
     if (!commit || state.to === state.from) {
       setAnnouncement(
         commit
@@ -160,6 +187,7 @@ export function SortableList<T>({
           // The row is an activator too, so a long-press anywhere on it lifts it on touch.
           activatorElements: (source) => [source.element, source.handle],
           preventActivation: (event, source) => {
+            if (fixed.has(String(source.id))) return true;
             const target = event.target as Element;
             const onHandle = !!source.handle?.contains(target);
             if (onHandle) return false;
@@ -189,9 +217,9 @@ export function SortableList<T>({
         const to = ids.indexOf(String(target.id));
         if (to >= 0 && to !== state.to) setDrag({ ...state, to });
       }}
-      onDragEnd={(event) => finish(!event.canceled)}
+      onDragEnd={(event) => finish(!event.canceled, event.operation.position.current)}
     >
-      <ul className={styles.list} aria-label={label}>
+      <ul ref={listRef} className={styles.list} aria-label={label}>
         {items.map((item, index) => {
           const id = getId(item);
           const isSource = drag?.id === id;
@@ -209,21 +237,21 @@ export function SortableList<T>({
                     ? "after"
                     : undefined
               }
-              handleLabel={`Move ${getLabel(item)}, ${position(index)}`}
+              handleLabel={fixed.has(id) ? null : `Move ${getLabel(item)}, ${position(index)}`}
               instructionsId={instructionsId}
               onHandleKeyDown={onHandleKeyDown(id, index)}
               onHandleBlur={() => {
                 if (dragRef.current?.via === "keyboard" && dragRef.current.id === id) finish(false);
               }}
               registerHandle={registerHandle}
-              render={(handle) => renderItem(item, { handle, lifted: isSource })}
+              render={(handle) => renderItem(item, { handle, lifted: isSource, overlay: false })}
             />
           );
         })}
       </ul>
       <DragOverlay dropAnimation={null}>
         {active ? (
-          <div className={styles.overlay}>
+          <div className={styles.overlay} data-dnd-overlay="">
             {renderItem(active, {
               handle: (
                 <span className={styles.handle} aria-hidden="true">
@@ -231,6 +259,7 @@ export function SortableList<T>({
                 </span>
               ),
               lifted: true,
+              overlay: true,
             })}
           </div>
         ) : null}
@@ -243,6 +272,14 @@ export function SortableList<T>({
       </div>
     </DragDropProvider>
   );
+}
+
+/** The element under a viewport point, ignoring the drag overlay that follows the pointer. */
+function pointTarget(point: { x: number; y: number }): Element | null {
+  const under = document
+    .elementsFromPoint(point.x, point.y)
+    .find((el) => !el.closest("[data-dnd-overlay]") && !el.querySelector("[data-dnd-overlay]"));
+  return under ?? null;
 }
 
 function SortableRow({
@@ -263,7 +300,8 @@ function SortableRow({
   gap: boolean;
   lifted: boolean;
   line: "before" | "after" | undefined;
-  handleLabel: string;
+  /** null for an item that stays put: no handle. */
+  handleLabel: string | null;
   instructionsId: string;
   onHandleKeyDown: (event: KeyboardEvent<HTMLButtonElement>) => void;
   onHandleBlur: () => void;
@@ -279,7 +317,7 @@ function SortableRow({
     },
     [handleRef, registerHandle, id],
   );
-  const handle = (
+  const handle = handleLabel !== null && (
     <button
       ref={setHandle}
       type="button"

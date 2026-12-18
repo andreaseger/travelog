@@ -24,6 +24,7 @@ export function DayPager({ days, today, selected, onSelect, onAllDays, count = 3
           key={day.date}
           type="button"
           className={styles.day}
+          data-date={day.date}
           aria-pressed={day.date === selected}
           aria-label={
             day.label === "Today" || day.label === "Tomorrow" ? `${day.label}, ${day.name}` : day.name
