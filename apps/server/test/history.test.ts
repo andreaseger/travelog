@@ -54,3 +54,14 @@ test("PATCH changes only the fields sent, and every write is in the history with
   expect(history[0]).toMatchObject({ device: "mcp", fields: { name: ["Korea → Japan", "Korea & Japan"] } });
   expect(history[1].fields).toEqual({ localName: [null, "서울"] });
 });
+
+test("deleting a Trip deletes its history: a new Trip with the same id starts clean", async () => {
+  const t = makeApp();
+  const trip = (await t.call("alice", "POST", "/trips", { ...newTrip, id: "trip-1" })).body;
+  await t.call("alice", "PATCH", `/trips/${trip.id}`, { notes: "Old plans" });
+  expect((await t.call("alice", "DELETE", `/trips/${trip.id}`)).status).toBe(204);
+
+  await t.call("mallory", "POST", "/trips", { ...newTrip, id: "trip-1" });
+  const history = (await t.call("mallory", "GET", "/trips/trip-1/changes")).body;
+  expect(history.map((c: any) => [c.entity, c.action, c.actorName])).toEqual([["trip", "create", "mallory"]]);
+});
