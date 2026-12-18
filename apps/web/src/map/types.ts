@@ -1,0 +1,78 @@
+/**
+ * Our own map interface (ADR 0002): layouts and screens use these types and `MapView`, never a
+ * map library directly, so the renderer can be swapped (Google today, MapLibre or a China map later).
+ */
+
+/** WGS-84 coordinates, as stored. A provider with an offset system converts at its own edge. */
+export type LatLng = { lat: number; lng: number };
+
+export type MarkerKind =
+  /** Station dot: the Stay, where the day starts and ends; on the route map, a Stop. */
+  | "stay"
+  /** A Visit: tile in its Stop's colour with its order number. */
+  | "visit"
+  /** The next Visit or Segment: the only yellow marker on the map. */
+  | "nextUp"
+  /** A Visit marked done: grey, with a tick. */
+  | "done"
+  /** An unscheduled Idea: dashed and quiet. */
+  | "idea"
+  /** Several markers too close to tell apart: an ink square with a count. */
+  | "cluster"
+  /** The phone's own position. */
+  | "you";
+
+export type MapMarker = {
+  id: string;
+  kind: MarkerKind;
+  position: LatLng;
+  /** Screen-reader name, and the label shown beside the marker when it is selected. */
+  label: string;
+  /** The Stop it belongs to; gives the tile its line colour. */
+  stop?: number;
+  /** Material Symbols name for the pictogram, usually from `ideaCategoryIcons`. */
+  icon?: string;
+  /** The Visit's order in the Day Plan, or a cluster's count. */
+  number?: number;
+};
+
+/** The travel between two Day Plan entries, in the Stop's line colour. */
+export type HopLine = {
+  id: string;
+  kind: "hop";
+  /** walk = dots, transit = solid 6 px, car (taxi or car) = solid 4 px. */
+  mode: "walk" | "transit" | "car";
+  stop: number;
+  path: LatLng[];
+};
+
+/** Long-distance transport between Stops, in ink: booked solid, planned dashed, idea dotted. */
+export type LegLine = {
+  id: string;
+  kind: "leg";
+  status: "booked" | "planned" | "idea";
+  /** Flights are drawn as arcs so they never read as a road. */
+  flight?: boolean;
+  path: LatLng[];
+  label?: string;
+};
+
+export type MapLine = HopLine | LegLine;
+
+export type MapViewProps = {
+  /** Names the map region: "Map of Day 21". */
+  label: string;
+  markers: readonly MapMarker[];
+  lines?: readonly MapLine[];
+  /** A selected marker gets a double ring and its label; a selected Leg turns sign blue. */
+  selectedId?: string | null;
+  /** Highlighted from the list next to the map (hovering a card highlights its pin). */
+  hoveredId?: string | null;
+  onMarkerClick?: (id: string) => void;
+  onMarkerHover?: (id: string | null) => void;
+  /** Ids to fit the view to; all markers and lines when left out. */
+  fitTo?: readonly string[];
+  /** Change it to fit the view again, e.g. when the day changes. */
+  fitKey?: string | number;
+  className?: string;
+};
