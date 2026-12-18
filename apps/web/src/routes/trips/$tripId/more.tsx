@@ -42,6 +42,23 @@ function Page() {
           ))}
         </nav>
       </section>
+      {overview?.role === "owner" && (
+        <section className={styles.section} aria-label="Sharing">
+          <LabelTab as="h2">Sharing</LabelTab>
+          <nav className={styles.moreLinks} aria-label="Sharing">
+            <Link to="/trips/$tripId/settings" params={{ tripId }} className={styles.tripCard}>
+              <Icon name="share" size={24} />
+              <span className={styles.tripCardText}>
+                <strong>Sharing and settings</strong>
+                <span className={`${styles.small} ${styles.muted}`}>
+                  Co-editors, Share link, calendar, export, agents
+                </span>
+              </span>
+              <Icon name="chevron_right" size={24} />
+            </Link>
+          </nav>
+        </section>
+      )}
       <section className={styles.section} aria-label="Trip notes">
         <LabelTab as="h2">Trip notes</LabelTab>
         {overview && (

@@ -19,6 +19,7 @@ import { Route as TripsTripIdInboxRouteImport } from './routes/trips/$tripId/inb
 import { Route as TripsTripIdMapRouteImport } from './routes/trips/$tripId/map'
 import { Route as TripsTripIdMoreRouteImport } from './routes/trips/$tripId/more'
 import { Route as TripsTripIdChar91routeChar93RouteImport } from './routes/trips/$tripId/[route]'
+import { Route as TripsTripIdSettingsRouteImport } from './routes/trips/$tripId/settings'
 import { Route as TripsTripIdTodayRouteImport } from './routes/trips/$tripId/today'
 import { Route as TripsTripIdBoardIndexRouteImport } from './routes/trips/$tripId/board.index'
 import { Route as TripsTripIdBoardDestinationIdRouteImport } from './routes/trips/$tripId/board.$destinationId'
@@ -76,6 +77,11 @@ const TripsTripIdChar91routeChar93Route =
     path: '/route',
     getParentRoute: () => TripsTripIdRoute,
   } as any)
+const TripsTripIdSettingsRoute = TripsTripIdSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => TripsTripIdRoute,
+} as any)
 const TripsTripIdTodayRoute = TripsTripIdTodayRouteImport.update({
   id: '/today',
   path: '/today',
@@ -113,6 +119,7 @@ export interface FileRoutesByFullPath {
   '/trips/$tripId/map': typeof TripsTripIdMapRoute
   '/trips/$tripId/more': typeof TripsTripIdMoreRoute
   '/trips/$tripId/route': typeof TripsTripIdChar91routeChar93Route
+  '/trips/$tripId/settings': typeof TripsTripIdSettingsRoute
   '/trips/$tripId/today': typeof TripsTripIdTodayRoute
   '/trips/$tripId/': typeof TripsTripIdIndexRoute
   '/trips/$tripId/board/$destinationId': typeof TripsTripIdBoardDestinationIdRoute
@@ -129,6 +136,7 @@ export interface FileRoutesByTo {
   '/trips/$tripId/map': typeof TripsTripIdMapRoute
   '/trips/$tripId/more': typeof TripsTripIdMoreRoute
   '/trips/$tripId/route': typeof TripsTripIdChar91routeChar93Route
+  '/trips/$tripId/settings': typeof TripsTripIdSettingsRoute
   '/trips/$tripId/today': typeof TripsTripIdTodayRoute
   '/trips/$tripId': typeof TripsTripIdIndexRoute
   '/trips/$tripId/board/$destinationId': typeof TripsTripIdBoardDestinationIdRoute
@@ -147,6 +155,7 @@ export interface FileRoutesById {
   '/trips/$tripId/map': typeof TripsTripIdMapRoute
   '/trips/$tripId/more': typeof TripsTripIdMoreRoute
   '/trips/$tripId/route': typeof TripsTripIdChar91routeChar93Route
+  '/trips/$tripId/settings': typeof TripsTripIdSettingsRoute
   '/trips/$tripId/today': typeof TripsTripIdTodayRoute
   '/trips/$tripId/': typeof TripsTripIdIndexRoute
   '/trips/$tripId/board/$destinationId': typeof TripsTripIdBoardDestinationIdRoute
@@ -166,6 +175,7 @@ export interface FileRouteTypes {
     | '/trips/$tripId/map'
     | '/trips/$tripId/more'
     | '/trips/$tripId/route'
+    | '/trips/$tripId/settings'
     | '/trips/$tripId/today'
     | '/trips/$tripId/'
     | '/trips/$tripId/board/$destinationId'
@@ -182,6 +192,7 @@ export interface FileRouteTypes {
     | '/trips/$tripId/map'
     | '/trips/$tripId/more'
     | '/trips/$tripId/route'
+    | '/trips/$tripId/settings'
     | '/trips/$tripId/today'
     | '/trips/$tripId'
     | '/trips/$tripId/board/$destinationId'
@@ -199,6 +210,7 @@ export interface FileRouteTypes {
     | '/trips/$tripId/map'
     | '/trips/$tripId/more'
     | '/trips/$tripId/route'
+    | '/trips/$tripId/settings'
     | '/trips/$tripId/today'
     | '/trips/$tripId/'
     | '/trips/$tripId/board/$destinationId'
@@ -287,6 +299,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TripsTripIdChar91routeChar93RouteImport
       parentRoute: typeof TripsTripIdRoute
     }
+    '/trips/$tripId/settings': {
+      id: '/trips/$tripId/settings'
+      path: '/settings'
+      fullPath: '/trips/$tripId/settings'
+      preLoaderRoute: typeof TripsTripIdSettingsRouteImport
+      parentRoute: typeof TripsTripIdRoute
+    }
     '/trips/$tripId/today': {
       id: '/trips/$tripId/today'
       path: '/today'
@@ -330,6 +349,7 @@ interface TripsTripIdRouteChildren {
   TripsTripIdMapRoute: typeof TripsTripIdMapRoute
   TripsTripIdMoreRoute: typeof TripsTripIdMoreRoute
   TripsTripIdChar91routeChar93Route: typeof TripsTripIdChar91routeChar93Route
+  TripsTripIdSettingsRoute: typeof TripsTripIdSettingsRoute
   TripsTripIdTodayRoute: typeof TripsTripIdTodayRoute
   TripsTripIdIndexRoute: typeof TripsTripIdIndexRoute
   TripsTripIdBoardDestinationIdRoute: typeof TripsTripIdBoardDestinationIdRoute
@@ -343,6 +363,7 @@ const TripsTripIdRouteChildren: TripsTripIdRouteChildren = {
   TripsTripIdMapRoute: TripsTripIdMapRoute,
   TripsTripIdMoreRoute: TripsTripIdMoreRoute,
   TripsTripIdChar91routeChar93Route: TripsTripIdChar91routeChar93Route,
+  TripsTripIdSettingsRoute: TripsTripIdSettingsRoute,
   TripsTripIdTodayRoute: TripsTripIdTodayRoute,
   TripsTripIdIndexRoute: TripsTripIdIndexRoute,
   TripsTripIdBoardDestinationIdRoute: TripsTripIdBoardDestinationIdRoute,
