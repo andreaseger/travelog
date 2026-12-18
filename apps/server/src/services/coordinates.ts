@@ -5,7 +5,8 @@ import type { PlaceProvider } from "../integrations/types.ts";
 
 // Google allows keeping a place's coordinates for 30 days (ADR 0002). Coordinates of Ideas and Stays
 // with a place ref are refreshed once they are two weeks old, so a missed run or two still keeps
-// them inside the limit. Coordinates that could not be refreshed for 30 days are removed.
+// them inside the limit. Coordinates that could not be refreshed for 30 days are removed, and so are
+// cached travel times (route_cache) older than 30 days.
 
 const DAY = 86_400_000;
 export const REFRESH_AFTER_DAYS = 14;
@@ -66,14 +67,30 @@ export async function refreshCoordinates(
   return result;
 }
 
-/** Refreshes at startup and then once a day. Returns a function that stops it. */
-export function scheduleCoordinateRefresh(db: Db, places: PlaceProvider): () => void {
-  const run = () =>
+/** Deletes cached travel times older than 30 days; returns how many. */
+export function purgeRouteCache(db: Db, now = new Date()) {
+  const expiredBefore = new Date(now.getTime() - KEEP_DAYS * DAY).toISOString();
+  return db.delete(schema.routeCache).where(lt(schema.routeCache.fetchedAt, expiredBefore)).run().changes;
+}
+
+/**
+ * Purges old travel times and, with a place provider, refreshes coordinates: at startup and then
+ * once a day. Returns a function that stops it.
+ */
+export function scheduleGoogleRetention(db: Db, places: PlaceProvider | null): () => void {
+  const run = () => {
+    try {
+      purgeRouteCache(db);
+    } catch (err) {
+      console.error(`Purging travel times failed: ${(err as Error).message}`);
+    }
+    if (!places) return;
     refreshCoordinates(db, places)
       .then((r) => {
         if (r.refreshed || r.failed) console.log(`Coordinates refreshed: ${JSON.stringify(r)}`);
       })
       .catch((err) => console.error(`Coordinates refresh failed: ${(err as Error).message}`));
+  };
   const first = setTimeout(run, 10_000);
   const daily = setInterval(run, DAY);
   return () => {

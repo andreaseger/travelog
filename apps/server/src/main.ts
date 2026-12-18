@@ -8,7 +8,7 @@ import { CLIENT_IP_HEADER, createAuth, sessionPrincipal } from "./auth/auth.ts";
 import { createSendMail } from "./auth/mail.ts";
 import { loadConfig } from "./config.ts";
 import { createIntegrations } from "./integrations/index.ts";
-import { scheduleCoordinateRefresh } from "./services/coordinates.ts";
+import { scheduleGoogleRetention } from "./services/coordinates.ts";
 
 const config = loadConfig();
 mkdirSync(dirname(config.DATABASE_PATH), { recursive: true });
@@ -25,8 +25,8 @@ const app = createApp({
 });
 if (!integrations.places)
   console.log("GOOGLE_SERVER_API_KEY not set: place search and Google travel times are off");
-// Google allows keeping coordinates for 30 days: refresh them at startup and daily.
-const stopRefresh = integrations.places ? scheduleCoordinateRefresh(db, integrations.places) : () => {};
+// Google allows keeping coordinates and travel times for 30 days: refresh or purge them daily.
+const stopRefresh = scheduleGoogleRetention(db, integrations.places);
 
 if (existsSync(config.WEB_DIST)) {
   // Vite's hashed files never change; everything else (index.html, sw.js, the manifest, icons)
