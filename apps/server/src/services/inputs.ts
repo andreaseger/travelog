@@ -1,0 +1,234 @@
+import {
+  BOOKING_STATUS,
+  ENTRY_STATUS,
+  HOP_MODE,
+  IDEA_CATEGORY,
+  PRIORITY,
+  SEGMENT_MODE,
+} from "@travelog/domain/schema";
+import { z } from "zod";
+
+// Input schemas shared by the REST routes and (later) the MCP tools. Create schemas take an optional
+// client-made id; patch schemas are partial, and only the fields sent are changed.
+
+export const DateString = z.iso.date();
+export const TimeString = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Expected HH:MM");
+const Id = z.string().min(1).max(100);
+const Text = z.string().max(20_000);
+const Name = z.string().trim().min(1).max(200);
+const Currency = z.string().regex(/^[A-Z]{3}$/, "Expected an ISO 4217 code");
+const Money = z.number().int();
+const Lat = z.number().min(-90).max(90);
+const Lng = z.number().min(-180).max(180);
+const TimeZone = z.string().refine((tz) => {
+  try {
+    new Intl.DateTimeFormat("en", { timeZone: tz });
+    return true;
+  } catch {
+    return false;
+  }
+}, "Unknown IANA time zone");
+
+const TripFields = z.object({
+  name: Name,
+  startDate: DateString,
+  endDate: DateString,
+  homeName: Name.optional(),
+  homeTimeZone: TimeZone.optional(),
+  dayStart: TimeString.optional(),
+  currency: Currency.optional(),
+  notes: Text.optional(),
+});
+export const TripCreate = TripFields.extend({ id: Id.optional() });
+export const TripPatch = TripFields.partial();
+
+const DestinationFields = z.object({
+  name: Name,
+  localName: z.string().max(200).nullable().optional(),
+  lang: z.string().max(35).nullable().optional(),
+  countryCode: z.string().length(2).nullable().optional(),
+  lat: Lat.nullable().optional(),
+  lng: Lng.nullable().optional(),
+  timeZone: TimeZone,
+  baseDestinationId: Id.nullable().optional(),
+  notes: Text.optional(),
+});
+export const DestinationCreate = DestinationFields.extend({ id: Id.optional() });
+export const DestinationPatch = DestinationFields.partial();
+
+export const StopCreate = z.object({
+  id: Id.optional(),
+  destinationId: Id,
+  arriveDate: DateString,
+  departDate: DateString,
+  /** 0-based place in the route; the end when left out. */
+  position: z.number().int().min(0).optional(),
+});
+export const StopPatch = StopCreate.omit({ id: true, position: true }).partial();
+export const StopOrder = z.object({ ids: z.array(Id) });
+export const StopResize = z.object({
+  nights: z.number().int().min(1),
+  mode: z.enum(["shift", "shorten"]),
+});
+
+const StayFields = z.object({
+  name: Name,
+  address: z.string().max(500).nullable().optional(),
+  placeRef: z.string().max(300).nullable().optional(),
+  lat: Lat.nullable().optional(),
+  lng: Lng.nullable().optional(),
+  checkInDate: DateString,
+  checkOutDate: DateString,
+  checkInTime: TimeString.nullable().optional(),
+  checkOutTime: TimeString.nullable().optional(),
+  bookingStatus: z.enum(BOOKING_STATUS).optional(),
+  price: Money.nullable().optional(),
+  currency: Currency.nullable().optional(),
+  bookingRef: z.string().max(200).nullable().optional(),
+  notes: Text.optional(),
+});
+export const StayCreate = StayFields.extend({ id: Id.optional() });
+export const StayPatch = StayFields.partial();
+
+export const LegCreate = z.object({
+  id: Id.optional(),
+  /** null is Home. */
+  fromStopId: Id.nullable(),
+  toStopId: Id.nullable(),
+  notes: Text.optional(),
+});
+export const LegPatch = LegCreate.omit({ id: true }).partial();
+
+const SegmentFields = z.object({
+  mode: z.enum(SEGMENT_MODE),
+  carrier: z.string().max(200).nullable().optional(),
+  number: z.string().max(50).nullable().optional(),
+  fromName: Name,
+  fromCode: z.string().max(20).nullable().optional(),
+  fromLat: Lat.nullable().optional(),
+  fromLng: Lng.nullable().optional(),
+  toName: Name,
+  toCode: z.string().max(20).nullable().optional(),
+  toLat: Lat.nullable().optional(),
+  toLng: Lng.nullable().optional(),
+  departDate: DateString,
+  departTime: TimeString,
+  departTz: TimeZone,
+  arriveDate: DateString,
+  arriveTime: TimeString,
+  arriveTz: TimeZone,
+  seat: z.string().max(50).nullable().optional(),
+  coach: z.string().max(50).nullable().optional(),
+  platform: z.string().max(50).nullable().optional(),
+  bookingRef: z.string().max(200).nullable().optional(),
+  stopoverDestinationId: Id.nullable().optional(),
+  notes: Text.optional(),
+});
+export const SegmentCreate = SegmentFields.extend({
+  id: Id.optional(),
+  position: z.number().int().min(0).optional(),
+});
+export const SegmentPatch = SegmentFields.partial();
+
+const LegOptionFields = z.object({
+  title: Name,
+  bookingStatus: z.enum(BOOKING_STATUS).optional(),
+  price: Money.nullable().optional(),
+  currency: Currency.nullable().optional(),
+  notes: Text.optional(),
+});
+export const LegOptionCreate = LegOptionFields.extend({
+  id: Id.optional(),
+  /** Select this option right away. */
+  select: z.boolean().optional(),
+  /** Its Segments in order, so an agent can write a whole option in one call. */
+  segments: z.array(SegmentCreate.omit({ position: true })).optional(),
+});
+export const LegOptionPatch = LegOptionFields.partial();
+
+const IdeaFields = z.object({
+  name: Name,
+  localName: z.string().max(200).nullable().optional(),
+  category: z.enum(IDEA_CATEGORY).optional(),
+  priority: z.enum(PRIORITY).optional(),
+  durationMin: z
+    .number()
+    .int()
+    .min(0)
+    .max(24 * 60)
+    .optional(),
+  placeRef: z.string().max(300).nullable().optional(),
+  lat: Lat.nullable().optional(),
+  lng: Lng.nullable().optional(),
+  address: z.string().max(500).nullable().optional(),
+  notes: Text.optional(),
+  links: z.array(z.url()).max(50).optional(),
+});
+export const IdeaCreate = IdeaFields.extend({ id: Id.optional() });
+export const IdeaPatch = IdeaFields.extend({ destinationId: Id }).partial();
+
+const EntryFields = z.object({
+  anchorTime: TimeString.nullable().optional(),
+  durationMin: z
+    .number()
+    .int()
+    .min(0)
+    .max(24 * 60)
+    .nullable()
+    .optional(),
+  hopMode: z.enum(HOP_MODE).nullable().optional(),
+  hopMinutes: z
+    .number()
+    .int()
+    .min(0)
+    .max(24 * 60)
+    .nullable()
+    .optional(),
+  price: Money.nullable().optional(),
+  currency: Currency.nullable().optional(),
+  note: z.string().max(2000).nullable().optional(),
+});
+export const EntryCreate = z.discriminatedUnion("kind", [
+  EntryFields.extend({ id: Id.optional(), kind: z.literal("visit"), ideaId: Id }),
+  EntryFields.extend({ id: Id.optional(), kind: z.literal("note"), note: z.string().min(1).max(2000) }),
+]);
+export const EntryPatch = EntryFields.extend({ status: z.enum(ENTRY_STATUS) }).partial();
+/** Entry ids and derived block keys ("checkOut", "segment:<id>", …) in the new order. */
+export const DayOrder = z.object({ ids: z.array(z.string().min(1)) });
+export const EntryMove = z.object({ date: DateString });
+export const DaySettings = z.object({
+  startTime: TimeString.nullable().optional(),
+  endTime: TimeString.nullable().optional(),
+  notes: Text.optional(),
+});
+
+const RelativeDue = z.discriminatedUnion("before", [
+  z.object({ days: z.number().int().min(0), before: z.literal("trip_start") }),
+  z.object({ days: z.number().int().min(0), before: z.literal("day"), day: z.number().int().min(1) }),
+]);
+const TodoFields = z.object({
+  title: Name,
+  notes: Text.optional(),
+  linkType: z.enum(["stop", "leg", "stay", "destination", "idea"]).nullable().optional(),
+  linkId: Id.nullable().optional(),
+  dueDate: DateString.nullable().optional(),
+  dueRelative: RelativeDue.nullable().optional(),
+});
+export const TodoCreate = TodoFields.extend({ id: Id.optional() });
+export const TodoPatch = TodoFields.extend({ done: z.boolean() }).partial();
+
+const InboxFields = z.object({
+  url: z.url().nullable().optional(),
+  title: z.string().max(500).nullable().optional(),
+  text: z.string().max(20_000).nullable().optional(),
+  destinationHintId: Id.nullable().optional(),
+});
+export const InboxCreate = InboxFields.extend({ id: Id.optional() });
+export const InboxPatch = InboxFields.partial();
+export const InboxConvert = IdeaFields.partial().extend({
+  ideaId: Id.optional(),
+  /** Defaults to the item's Destination hint. */
+  destinationId: Id.optional(),
+});
+
+export type In<T extends z.ZodType> = z.output<T>;

@@ -36,5 +36,20 @@ export function makeApp(
     ...init,
     headers: { "content-type": "application/json", "x-test-user": userId, ...init.headers },
   });
-  return { app, db, config, auth, outbox, as };
+  /** JSON request as a user; returns the status and the parsed body (null for 204). */
+  const call = async <T = any>(
+    userId: string,
+    method: string,
+    path: string,
+    body?: unknown,
+    headers: Record<string, string> = {},
+  ): Promise<{ status: number; body: T }> => {
+    const res = await app.request(
+      `/api${path}`,
+      as(userId, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) }),
+    );
+    const text = await res.text();
+    return { status: res.status, body: text ? JSON.parse(text) : null };
+  };
+  return { app, db, config, auth, outbox, as, call };
 }

@@ -1,0 +1,199 @@
+import { schema } from "@travelog/domain/db";
+import { buildDayPlan, dayBlocks, estimateHop, placeKey, type RouteLookup } from "@travelog/domain/rules";
+import { and, asc, eq, gte } from "drizzle-orm";
+import { type Ctx, DomainError, deleteRow, insertRow, must, notFound, patchRow, type Q } from "./core.ts";
+import { getIdea } from "./ideas.ts";
+import type { DaySettings, EntryCreate, EntryPatch, In } from "./inputs.ts";
+import { getTrip, loadRoute, type Route, routeDays } from "./trips.ts";
+
+/** Google allows keeping route results for 30 days. */
+const ROUTE_CACHE_DAYS = 30;
+
+function checkDate(q: Q, tripId: string, date: string) {
+  const trip = getTrip(q, tripId);
+  if (date < trip.startDate || date > trip.endDate) throw notFound("Day");
+  return trip;
+}
+
+function getEntry(q: Q, tripId: string, id: string) {
+  const row = q
+    .select()
+    .from(schema.planEntry)
+    .where(and(eq(schema.planEntry.id, id), eq(schema.planEntry.tripId, tripId)))
+    .get();
+  return must(row, "Day Plan entry");
+}
+
+function entriesOf(q: Q, tripId: string, date: string) {
+  return q
+    .select()
+    .from(schema.planEntry)
+    .where(and(eq(schema.planEntry.tripId, tripId), eq(schema.planEntry.date, date)))
+    .orderBy(asc(schema.planEntry.position))
+    .all();
+}
+
+function selectedSegments(route: Route) {
+  const selected = new Set(route.legs.map((l) => l.selectedOptionId).filter(Boolean));
+  return route.segments.filter((s) => selected.has(s.legOptionId));
+}
+
+function cachedRoutes(q: Q): RouteLookup {
+  const since = new Date(Date.now() - ROUTE_CACHE_DAYS * 86_400_000).toISOString();
+  return (from, to, mode) => {
+    const fromKey = placeKey(from);
+    const toKey = placeKey(to);
+    if (!fromKey || !toKey || from.lat == null || from.lng == null || to.lat == null || to.lng == null) {
+      return null;
+    }
+    const wanted = mode ?? estimateHop({ lat: from.lat, lng: from.lng }, { lat: to.lat, lng: to.lng }).mode;
+    const row = q
+      .select()
+      .from(schema.routeCache)
+      .where(
+        and(
+          eq(schema.routeCache.fromKey, fromKey),
+          eq(schema.routeCache.toKey, toKey),
+          eq(schema.routeCache.mode, wanted),
+          gte(schema.routeCache.fetchedAt, since),
+        ),
+      )
+      .get();
+    return row ? { mode: row.mode, minutes: row.minutes, meters: row.meters, source: row.source } : null;
+  };
+}
+
+/**
+ * One Day Plan: the derived blocks and the entries (with their Ideas) in order, each with its Hop
+ * and estimated times, plus warnings and the day's travel totals.
+ */
+export function getDayPlan(ctx: Ctx, tripId: string, date: string) {
+  checkDate(ctx.db, tripId, date);
+  const route = loadRoute(ctx.db, tripId);
+  const day = routeDays(route).find((d) => d.date === date)!;
+  const settings = ctx.db
+    .select()
+    .from(schema.dayPlan)
+    .where(and(eq(schema.dayPlan.tripId, tripId), eq(schema.dayPlan.date, date)))
+    .get();
+  const rows = ctx.db
+    .select({ entry: schema.planEntry, idea: schema.idea })
+    .from(schema.planEntry)
+    .leftJoin(schema.idea, eq(schema.idea.id, schema.planEntry.ideaId))
+    .where(and(eq(schema.planEntry.tripId, tripId), eq(schema.planEntry.date, date)))
+    .all();
+  const plan = buildDayPlan({
+    date,
+    tripDayStart: route.trip.dayStart,
+    dayStartOverride: settings?.startTime,
+    dayEnd: settings?.endTime,
+    stays: route.stays,
+    selectedSegments: selectedSegments(route),
+    entries: rows.map(({ entry, idea }) => ({ ...entry, idea })),
+    lookupRoute: cachedRoutes(ctx.db),
+  });
+  return {
+    ...day,
+    settings: {
+      startTime: settings?.startTime ?? null,
+      endTime: settings?.endTime ?? null,
+      notes: settings?.notes ?? "",
+    },
+    ...plan,
+  };
+}
+
+export function updateDaySettings(ctx: Ctx, tripId: string, date: string, patch: In<typeof DaySettings>) {
+  return ctx.db.transaction((tx) => {
+    checkDate(tx, tripId, date);
+    const existing = tx
+      .select()
+      .from(schema.dayPlan)
+      .where(and(eq(schema.dayPlan.tripId, tripId), eq(schema.dayPlan.date, date)))
+      .get();
+    if (!existing) return insertRow(tx, ctx, tripId, "dayPlan", schema.dayPlan, { ...patch, tripId, date });
+    return patchRow(tx, ctx, tripId, "dayPlan", schema.dayPlan, existing, patch);
+  });
+}
+
+/** Adds a Visit or note at the end of the day. */
+export function addEntry(ctx: Ctx, tripId: string, date: string, input: In<typeof EntryCreate>) {
+  return ctx.db.transaction((tx) => {
+    checkDate(tx, tripId, date);
+    if (input.kind === "visit") getIdea(tx, tripId, input.ideaId);
+    const position = entriesOf(tx, tripId, date).length;
+    return insertRow(tx, ctx, tripId, "planEntry", schema.planEntry, { ...input, tripId, date, position });
+  });
+}
+
+/** Changes an entry, including marking a Visit done or skipped. */
+export function updateEntry(ctx: Ctx, tripId: string, id: string, patch: In<typeof EntryPatch>) {
+  return ctx.db.transaction((tx) =>
+    patchRow(tx, ctx, tripId, "planEntry", schema.planEntry, getEntry(tx, tripId, id), patch),
+  );
+}
+
+/** Removes a Visit from the day; the Idea stays on its board. */
+export function deleteEntry(ctx: Ctx, tripId: string, id: string) {
+  ctx.db.transaction((tx) => {
+    const entry = getEntry(tx, tripId, id);
+    deleteRow(tx, ctx, tripId, "planEntry", schema.planEntry, entry);
+    renumber(tx, ctx, tripId, entriesOf(tx, tripId, entry.date));
+  });
+}
+
+function renumber(q: Q, ctx: Ctx, tripId: string, entries: (typeof schema.planEntry.$inferSelect)[]) {
+  entries.forEach((e, position) => patchRow(q, ctx, tripId, "planEntry", schema.planEntry, e, { position }));
+}
+
+/**
+ * New order of a day. `ids` lists every entry of the date once, and may include the keys of the
+ * derived blocks ("checkOut", "segment:<id>", …) to say which entries go before or after them.
+ * Blocks themselves keep their time order.
+ */
+export function reorderDay(ctx: Ctx, tripId: string, date: string, ids: string[]) {
+  ctx.db.transaction((tx) => {
+    checkDate(tx, tripId, date);
+    const entries = entriesOf(tx, tripId, date);
+    const route = loadRoute(tx, tripId);
+    const blockKeys = new Set(dayBlocks(date, route.stays, selectedSegments(route)).map((b) => b.key));
+    const byId = new Map(entries.map((e) => [e.id, e]));
+    const listed = ids.filter((id) => byId.has(id));
+    const unknown = ids.filter((id) => !byId.has(id) && !blockKeys.has(id));
+    if (unknown.length > 0 || listed.length !== entries.length || new Set(listed).size !== listed.length) {
+      throw new DomainError("invalid", "The order must list every entry of the day exactly once");
+    }
+    let blocksBefore = 0;
+    let position = 0;
+    const sendsBlocks = ids.some((id) => blockKeys.has(id));
+    for (const id of ids) {
+      const entry = byId.get(id);
+      if (!entry) {
+        blocksBefore++;
+        continue;
+      }
+      patchRow(tx, ctx, tripId, "planEntry", schema.planEntry, entry, {
+        position: position++,
+        ...(sendsBlocks ? { blocksBefore } : {}),
+      });
+    }
+  });
+  return getDayPlan(ctx, tripId, date);
+}
+
+/** Moves an entry to the end of another day; it keeps its Anchor, and both days' times recompute. */
+export function moveEntry(ctx: Ctx, tripId: string, id: string, date: string) {
+  return ctx.db.transaction((tx) => {
+    checkDate(tx, tripId, date);
+    const entry = getEntry(tx, tripId, id);
+    if (entry.date === date) return entry;
+    const position = entriesOf(tx, tripId, date).length;
+    const moved = patchRow(tx, ctx, tripId, "planEntry", schema.planEntry, entry, {
+      date,
+      position,
+      blocksBefore: null,
+    });
+    renumber(tx, ctx, tripId, entriesOf(tx, tripId, entry.date));
+    return moved;
+  });
+}
