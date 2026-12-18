@@ -14,7 +14,6 @@ export function stopRowHeight(nights: number, { min = 72, max = 168, perNight = 
 }
 
 type SegmentTimes = {
-  mode: string;
   departDate: string;
   departTime: string;
   departTz: string;
@@ -24,7 +23,6 @@ type SegmentTimes = {
 };
 
 export type LegSummary = {
-  modes: string[];
   /** "10:00 → 12:40", with "+1" when it arrives on a later date (local times at each end). */
   times: string;
   /** Door to door, from the first departure to the last arrival, across time zones. */
@@ -32,7 +30,7 @@ export type LegSummary = {
   departDate: string;
 };
 
-/** What a Leg row shows for a Leg Option: its Segments' modes, times and duration. */
+/** What a Leg row shows for a Leg Option's Segments: times and duration. */
 export function legSummary(segments: readonly SegmentTimes[]): LegSummary | null {
   const first = segments[0];
   const last = segments.at(-1);
@@ -43,11 +41,16 @@ export function legSummary(segments: readonly SegmentTimes[]): LegSummary | null
       zonedToUtc(first.departDate, first.departTime, first.departTz)) /
     60_000;
   return {
-    modes: segments.map((s) => s.mode),
     times: `${first.departTime} → ${last.arriveTime}${days > 0 ? `+${days}` : ""}`,
     minutes,
     departDate: first.departDate,
   };
+}
+
+/** "train or bus": the modes a Leg shows, in words. */
+export function modeWords(modes: readonly string[], joiner: "or" | "and" = "or"): string {
+  if (modes.length < 2) return modes.join("");
+  return `${modes.slice(0, -1).join(", ")} ${joiner} ${modes.at(-1)}`;
 }
 
 /** "+2 options" when a Leg has alternatives besides the selected one. */

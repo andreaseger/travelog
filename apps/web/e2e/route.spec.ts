@@ -112,7 +112,13 @@ test("a new Trip from the list gets its first Stop and its Legs", async ({ page 
     .click();
   const detail = page.getByRole("region", { name: "Details" });
   await expect(detail.getByRole("heading", { name: "Vienna → Lisbon" })).toBeVisible();
-  await expect(detail.getByRole("form", { name: "New Leg Option" })).toBeVisible();
+  // Nothing booked yet, but the train is the plan: one tap on the mode is enough.
+  const option = detail.getByRole("form", { name: "New Leg Option" });
+  await option.getByRole("button", { name: "Train" }).click();
+  await option.getByRole("button", { name: "Add Leg Option" }).click();
+  await expect(detail.getByRole("article", { name: "Train, selected" })).toBeVisible();
+  const leg = route.getByRole("button", { name: "Leg Vienna to Lisbon: Train, by train" });
+  await expect(leg.getByText("train", { exact: true })).toBeVisible();
 });
 
 test("picking suggested cities fills in Home's time zone and the new Destination", async ({ page }) => {

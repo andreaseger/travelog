@@ -267,7 +267,17 @@
 }
 .modes {
   display: inline-flex;
+  align-items: center;
   gap: 2px;
+}
+/* No Leg Option chosen yet: the modes its Leg Options would take, "train or bus". */
+.modes[data-tentative] {
+  gap: 4px;
+  color: var(--muted);
+}
+.modeOr {
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
 }
 .homeRow {
   display: flex;

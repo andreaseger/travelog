@@ -1,0 +1,51 @@
+.picker {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.legend {
+  padding: 0;
+  margin-bottom: var(--space-1);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  font-weight: 800;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 var(--space-3) 0 var(--space-2);
+  background: var(--ground);
+  color: var(--ink);
+  border: var(--outline) solid var(--ink);
+  border-radius: var(--radius-s);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+}
+/* 36 px to look like a chip, 44 px to hit. */
+.chip::after {
+  content: "";
+  position: absolute;
+  inset: -4px -2px;
+}
+.chip:hover {
+  background: var(--panel);
+}
+.chip[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--ground);
+}

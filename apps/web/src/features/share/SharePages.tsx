@@ -25,7 +25,7 @@ import { useScriptFonts } from "../../design/fonts.ts";
 import { font, transportIcons } from "../../design/tokens.ts";
 import { HopLine, SegmentTile } from "../day/DayPlanList.tsx";
 import { formatDate, formatDuration, plural } from "../route/format.ts";
-import { legSummary } from "../route/timeline.ts";
+import { legSummary, modeWords } from "../route/timeline.ts";
 import { SharedDayMap, SharedRouteMap } from "./ShareMap.tsx";
 import styles from "./Share.module.css";
 
@@ -124,19 +124,32 @@ function LegRow({
   const route = `${stopName(trip, from)} → ${stopName(trip, to)}`;
   const segments = leg?.selected?.segments ?? [];
   const summary = legSummary(segments);
-  const mode = (segments[0]?.mode ?? "train") as keyof typeof transportIcons;
+  const modes = leg?.modes ?? [];
+  const mode = modes[0];
   if (!summary)
     return (
       <ListRow
-        leading={<Icon name="more_vert" size={20} />}
+        leading={
+          mode ? (
+            <Icon name={transportIcons[mode]} size={20} label={mode} />
+          ) : (
+            <Icon name="more_vert" size={20} />
+          )
+        }
         title={<span className={styles.muted}>{route}</span>}
-        meta="Travel not decided yet"
+        meta={
+          modes.length === 0
+            ? "Travel not decided yet"
+            : leg?.modesTentative
+              ? `Ideally ${modeWords(modes)}, not decided yet`
+              : `By ${modeWords(modes, "and")}, not booked yet`
+        }
       />
     );
   const names = segments.map((s) => [s.carrier, s.number].filter(Boolean).join(" ")).filter(Boolean);
   return (
     <ListRow
-      leading={<Icon name={transportIcons[mode] ?? "train"} size={20} label={mode} />}
+      leading={<Icon name={transportIcons[mode ?? "train"]} size={20} label={mode} />}
       title={leg?.selected?.title || route}
       meta={
         <Separated

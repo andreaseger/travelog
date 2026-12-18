@@ -25,3 +25,12 @@ export function lineStyle(line: MapLine, mode: ColourMode, selected = false): Li
   if (line.status === "idea") return { colour: ink, width, dash: [0, 8] };
   return { colour: ink, width };
 }
+
+/**
+ * Whether a Leg is drawn as a flight arc: its selected Leg Option flies somewhere, or, with none
+ * chosen yet, every Leg Option it has would fly.
+ */
+export function legFlies(leg: { modes: readonly string[]; modesTentative: boolean }): boolean {
+  if (leg.modesTentative) return leg.modes.length > 0 && leg.modes.every((m) => m === "flight");
+  return leg.modes.includes("flight");
+}

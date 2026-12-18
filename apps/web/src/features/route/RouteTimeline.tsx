@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, type ReactNode } from "react";
 import { Button } from "../../components/Button.tsx";
 import { StatusChip, StopCode, type BookingStatus } from "../../components/Chip.tsx";
 import { Icon } from "../../components/Icon.tsx";
@@ -8,6 +8,7 @@ import type { Overview } from "../../data/trip.ts";
 import { formatDate, formatDuration, formatShortDate, plural } from "./format.ts";
 import {
   legSummary,
+  modeWords,
   moreOptionsText,
   stopRowHeight,
   timelineRows,
@@ -241,6 +242,22 @@ function LegRow({
   const status = option ? option.bookingStatus : "none";
   const more = leg ? moreOptionsText(leg.optionCount, !!option) : null;
   const empty = leg?.optionCount === 0;
+  const modes = leg?.modes ?? [];
+  const modesText = modes.length
+    ? leg?.modesTentative
+      ? `, ideally ${modeWords(modes)}`
+      : `, by ${modeWords(modes, "and")}`
+    : "";
+  const modeIcons = modes.length > 0 && (
+    <span className={styles.modes} data-tentative={leg?.modesTentative || undefined}>
+      {modes.map((mode, i) => (
+        <Fragment key={mode}>
+          {leg?.modesTentative && i > 0 && <span className={styles.modeOr}>or</span>}
+          <Icon name={transportIcons[mode] ?? "commute"} size={18} />
+        </Fragment>
+      ))}
+    </span>
+  );
 
   let content: ReactNode;
   let trailing: ReactNode = null;
@@ -257,20 +274,12 @@ function LegRow({
         type="button"
         className={`${styles.rowButton} ${styles.legMain}`}
         aria-current={selected || undefined}
-        aria-label={`Leg ${from} to ${to}${option ? `: ${option.title}` : empty ? ", no Leg Option yet" : ", no Leg Option chosen"}`}
+        aria-label={`Leg ${from} to ${to}${option ? `: ${option.title}` : empty ? ", no Leg Option yet" : ", no Leg Option chosen"}${modesText}`}
         onClick={() => onSelect({ type: "leg", id: leg.id })}
       >
+        {modeIcons}
         {summary ? (
           <>
-            <span className={styles.modes}>
-              {summary.modes.map((mode, i) => (
-                <Icon
-                  key={`${mode}-${i}`}
-                  name={transportIcons[mode as keyof typeof transportIcons] ?? "commute"}
-                  size={18}
-                />
-              ))}
-            </span>
             <span className={styles.mono}>{summary.times}</span>
             <span className={styles.meta}>{formatDuration(summary.minutes)}</span>
           </>
