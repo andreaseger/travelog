@@ -76,6 +76,20 @@ function Consent() {
   );
 }
 
+/**
+ * Where the app sends the browser back: the redirect URI's host (or its scheme for a native app).
+ * The provider has checked it against the app's registration, and anyone can register an app
+ * named "Claude", so this is what tells the user who is really asking.
+ */
+function redirectHost(uri: string | null) {
+  try {
+    const url = new URL(uri ?? "");
+    return url.host || url.protocol.replace(/:$/, "");
+  } catch {
+    return "an unknown address";
+  }
+}
+
 function ConsentForm({ query }: { query: string }) {
   const params = new URLSearchParams(query);
   const requested = new Set((params.get("scope") ?? Object.values(SCOPE).join(" ")).split(" "));
@@ -95,6 +109,7 @@ function ConsentForm({ query }: { query: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const name = client.data?.client_name || "An app";
+  const host = redirectHost(params.get("redirect_uri"));
 
   async function answer(accept: boolean, e?: FormEvent) {
     e?.preventDefault();
@@ -128,8 +143,11 @@ function ConsentForm({ query }: { query: string }) {
     <form className={l.form} onSubmit={(e) => void answer(true, e)}>
       <h1 id="consent-title">Connect {name}</h1>
       <p>
-        <strong>{name}</strong> wants to use your Trips as an agent. Everything it changes is recorded in each
-        Trip's history under its name.
+        <strong>{name}</strong> at <strong>{host}</strong> wants to use your Trips as an agent. Everything it
+        changes is recorded in each Trip's history under its name.
+      </p>
+      <p className="muted">
+        You'll be sent back to {host}. Only allow this if that is where you started connecting.
       </p>
       {error && (
         <p className={l.error} role="alert">

@@ -38,6 +38,8 @@ test("connect Claude: consent with read and write, deleting off, then back to Cl
 
   await page.goto(authorize);
   await expect(page.getByRole("heading", { name: "Connect Claude" })).toBeVisible();
+  // Anyone can name an app "Claude": where it sends you back is shown next to the name.
+  await expect(page.getByText("Claude at claude.ai wants to use your Trips")).toBeVisible();
   await expect(page.getByLabel(/Read and change/)).toBeChecked();
   await expect(page.getByLabel(/Also allow deleting/)).not.toBeChecked();
   await page.getByRole("button", { name: "Allow" }).click();
