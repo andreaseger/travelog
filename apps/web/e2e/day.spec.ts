@@ -30,6 +30,23 @@ test("phone: Today shows Next up with Navigate, and marking it done moves on", a
   await expect(page.getByRole("article", { name: "Next up" })).toContainText("Teamwork okonomiyaki dinner");
 });
 
+test.describe("on a device whose clock is still on another time zone", () => {
+  test.use({ timezoneId: "America/Los_Angeles" });
+
+  test("Today is the date in Osaka, not on the device", async ({ page }, info) => {
+    const { tripId, today } = await signInWithDemoTrip(page);
+    // 08:00 on Day 21 in Osaka is 15:00 the day before in California.
+    await page.clock.setFixedTime(new Date(`${today}T08:00:00+09:00`));
+    await page.goto(`/trips/${tripId}/today`);
+    if (info.project.name === "phone") {
+      await expect(page.getByText("Day 21 · Osaka")).toBeVisible();
+      await expect(page.getByRole("article", { name: "Next up" })).toContainText("Shinsekai kushikatsu");
+    } else {
+      await expect(page).toHaveURL(`/trips/${tripId}/days/${today}`);
+    }
+  });
+});
+
 test("phone: the day pager switches to Tomorrow", async ({ page }, info) => {
   phoneOnly(info.project.name);
   const { tripId } = await signInWithDemoTrip(page);

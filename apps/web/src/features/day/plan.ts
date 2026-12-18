@@ -7,6 +7,7 @@ import {
   type RouteLookup,
 } from "@travelog/domain/rules";
 import type { DayPlan, PlanItem } from "../../data/day.ts";
+import { localNow } from "../tripClock.ts";
 
 // Client-side Day Plan logic: picking Next up, live times while reordering (the same domain rules
 // the server uses, fed with the Hops the server already resolved), and links to Google Maps.
@@ -242,9 +243,9 @@ export function weekdayOf(date: string): string {
   return weekdays[parts(date).weekday]!;
 }
 
-/** Minutes since midnight on the device clock, to compare with a day's times. */
-export function nowMinutes(now = new Date()): number {
-  return now.getHours() * 60 + now.getMinutes();
+/** Minutes since midnight where the traveller is (`DayContext.timeZone`), to compare with a day's times. */
+export function nowMinutes(timeZone: string | undefined, now = new Date()): number {
+  return localNow(now, timeZone).minutes;
 }
 
 /** "19:00" → minutes, tolerating the "+1" the domain adds past midnight. */

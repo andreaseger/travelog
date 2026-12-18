@@ -88,7 +88,7 @@ export function PhoneDay({ ctx }: { ctx: DayContext }) {
   if (!plan) {
     content = <DayMissing ctx={ctx} query={query} />;
   } else {
-    const now = isToday ? nowMinutes() : undefined;
+    const now = isToday ? nowMinutes(ctx.timeZone) : undefined;
     const next = isToday ? pickNextUp(plan.items, now) : null;
     const nextIndex = next ? plan.items.indexOf(next) : -1;
     const ticket: SegmentItem | null =

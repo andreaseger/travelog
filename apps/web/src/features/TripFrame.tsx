@@ -9,12 +9,12 @@ import { DesktopShell, type Crumb, type ZoomLevel } from "../layouts/DesktopShel
 import { PhoneShell, type PhoneTab } from "../layouts/PhoneShell.tsx";
 import { RouteStrip } from "../layouts/RouteStrip.tsx";
 import { SyncStatus } from "./SyncStatus.tsx";
+import { tripClock } from "./tripClock.ts";
 import { useIsPhone } from "../lib/useMediaQuery.ts";
 
-/** Today's date in the Trip's current time zone is close enough to the device's local date. */
-export function todayIso(): string {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+/** Today's date where the traveller is (see tripClock.ts); the device's date until the Trip loads. */
+export function todayIso(overview: Overview | undefined): string {
+  return tripClock(overview).date;
 }
 
 /** The Stop whose dates contain `date` (the arriving one on a Travel Day), or undefined. */
@@ -60,7 +60,7 @@ export function TripFrame(props: TripFrameProps) {
   const navigate = useNavigate();
   const pathname = useLocation({ select: (l) => l.pathname });
   const isPhone = useIsPhone();
-  const today = todayIso();
+  const today = todayIso(overview);
   // Place names in local script need their Noto face; load the ones this Trip uses.
   useScriptFonts(
     (overview?.destinations ?? []).flatMap((d) =>

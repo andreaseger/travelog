@@ -71,7 +71,7 @@ export function DesktopDay({ ctx }: { ctx: DayContext }) {
 
   const goDay = (to: string) =>
     void navigate({ to: "/trips/$tripId/days/$date", params: { tripId, date: to } });
-  const nextUp = plan && date === ctx.today ? pickNextUp(plan.items, nowMinutes()) : null;
+  const nextUp = plan && date === ctx.today ? pickNextUp(plan.items, nowMinutes(ctx.timeZone)) : null;
   const dayLabel = ctx.dayName(date).split(" · ")[0]!;
 
   const selectedItem = plan?.items.find((i) => i.key === selectedId);

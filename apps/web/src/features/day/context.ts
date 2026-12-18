@@ -1,6 +1,7 @@
 import type { IdeaCategory, LocalName } from "../../components/index.ts";
 import { useOverview, type Overview } from "../../data/trip.ts";
-import { destinationOf, stopOn, todayIso } from "../TripFrame.tsx";
+import { destinationOf, stopOn } from "../TripFrame.tsx";
+import { tripClock } from "../tripClock.ts";
 import { shortDate, type Entry } from "./plan.ts";
 
 export type TripDay = Overview["days"][number];
@@ -9,7 +10,10 @@ export type TripDay = Overview["days"][number];
 export type DayContext = {
   tripId: string;
   date: string;
+  /** Today where the traveller is (see tripClock.ts). */
   today: string;
+  /** The time zone the traveller is in, for the time of day (`nowMinutes`). */
+  timeZone: string | undefined;
   overview: Overview;
   day: TripDay | undefined;
   /** Every date of the Trip, in order. */
@@ -33,7 +37,7 @@ export type DayContext = {
 
 /** Today if it is part of the Trip, else its first or last day. */
 export function tripToday(overview: Overview): string {
-  const today = todayIso();
+  const today = tripClock(overview).date;
   const { startDate, endDate } = overview.trip;
   return today < startDate ? startDate : today > endDate ? endDate : today;
 }
@@ -47,10 +51,12 @@ export function dayContext(tripId: string, date: string, overview: Overview): Da
     ? days.filter((d) => d.date >= stop.arriveDate && d.date <= stop.departDate)
     : homeRun(days, date);
   const langOf = (destinationId: string) => destinationOf(overview, destinationId)?.lang ?? undefined;
+  const clock = tripClock(overview);
   return {
     tripId,
     date,
-    today: todayIso(),
+    today: clock.date,
+    timeZone: clock.timeZone,
     overview,
     day,
     dates: days.map((d) => d.date),

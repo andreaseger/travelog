@@ -69,7 +69,7 @@ export function prefetchForOffline(client: QueryClient, tripId: string, overview
   const now = Date.now();
   if (now - (lastPrefetch.get(tripId) ?? 0) < PREFETCH_EVERY_MS) return;
   lastPrefetch.set(tripId, now);
-  const today = todayIso();
+  const today = todayIso(overview);
   const stop = stopOn(overview, today);
   const queries = [
     ...offlineDates(
