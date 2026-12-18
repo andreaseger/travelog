@@ -287,6 +287,7 @@ export function DayPlanList({
     return <HopLine hop={hop} action={change} />;
   };
 
+  // On the phone a long-press drags the row; the handle would crowd out the name.
   const renderRow = (item: PlanItem, index: number, handle: ReactNode) => {
     const time = timeOf(item);
     const warning = warningFor(preview ?? plan, item);
@@ -305,7 +306,7 @@ export function DayPlanList({
           }
           title={<span className={styles.noteText}>{entry.note}</span>}
           trailing={menu}
-          handle={handle}
+          handle={phone ? undefined : handle}
         />
       );
     }
@@ -337,7 +338,7 @@ export function DayPlanList({
           phone ? () => actions.status(item, entry.status === "done" ? "planned" : "done") : undefined
         }
         trailing={menu}
-        handle={handle}
+        handle={phone ? undefined : handle}
       />
     );
   };

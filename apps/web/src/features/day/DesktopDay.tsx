@@ -4,7 +4,7 @@ import { useState, type DragEvent } from "react";
 import { Banner, EmptyState, LabelTab, TextField } from "../../components/index.ts";
 import { ideasQuery, useDayPlan, useDaySettings, type DayPlan } from "../../data/day.ts";
 import { TripFrame } from "../TripFrame.tsx";
-import type { DayContext } from "./context.ts";
+import { useTripScriptFonts, type DayContext } from "./context.ts";
 import { DayMap } from "./DayMap.tsx";
 import { DayPlanList, DayTotals } from "./DayPlanList.tsx";
 import { dropDateAt, DayStrip } from "./DayStrip.tsx";
@@ -55,6 +55,7 @@ function DaySettings({ plan, ctx }: { plan: DayPlan; ctx: DayContext }) {
  */
 export function DesktopDay({ ctx }: { ctx: DayContext }) {
   const { tripId, date } = ctx;
+  useTripScriptFonts(ctx.overview);
   const navigate = useNavigate();
   const query = useDayPlan(tripId, date);
   const plan = query.data;

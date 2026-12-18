@@ -1,5 +1,6 @@
 import type { IdeaCategory, LocalName } from "../../components/index.ts";
 import { useOverview, type Overview } from "../../data/trip.ts";
+import { useScriptFonts } from "../../design/fonts.ts";
 import { destinationOf, stopOn, todayIso } from "../TripFrame.tsx";
 import { shortDate, type Entry } from "./plan.ts";
 
@@ -86,6 +87,17 @@ function homeRun(days: readonly TripDay[], date: string): TripDay[] {
   while (first > 0 && days[first - 1]!.isHome) first--;
   while (last < days.length - 1 && days[last + 1]!.isHome) last++;
   return days.slice(first, last + 1);
+}
+
+/** Loads the Noto faces for the local scripts of the Trip's Destinations. */
+export function useTripScriptFonts(overview: Overview) {
+  const scripts = new Set<"ja" | "ko" | "zh-Hans">();
+  for (const d of overview.destinations) {
+    const base = d.lang?.split("-")[0];
+    if (base === "ja" || base === "ko") scripts.add(base);
+    if (base === "zh") scripts.add("zh-Hans");
+  }
+  useScriptFonts([...scripts]);
 }
 
 export function useDayContext(tripId: string, date: string): DayContext | undefined {

@@ -118,12 +118,10 @@ export function TicketCard({ item, nextUp }: { item: SegmentItem; nextUp: boolea
       </div>
       <h2 className={styles.nextName}>{[s.carrier, s.number].filter(Boolean).join(" ") || s.mode}</h2>
       <p className={`${styles.mono} ${styles.ticketRoute}`}>
-        <span>
-          {s.fromCode ?? s.fromName} {s.departTime}
-        </span>
+        <span>{[s.fromCode, s.departTime].filter(Boolean).join(" ")}</span>
         <span aria-hidden="true">→</span>
         <span>
-          {s.toCode ?? s.toName} {s.arriveTime}
+          {[s.toCode, s.arriveTime].filter(Boolean).join(" ")}
           {s.arriveDate !== s.departDate && " +1"}
         </span>
       </p>

@@ -4,7 +4,7 @@ import { EmptyState, LabelTab } from "../../components/index.ts";
 import { useDayPlan, type DayPlan } from "../../data/day.ts";
 import { DayPager } from "../../layouts/DayPager.tsx";
 import { TripFrame } from "../TripFrame.tsx";
-import type { DayContext } from "./context.ts";
+import { useTripScriptFonts, type DayContext } from "./context.ts";
 import { DayPlanList, DayTotals } from "./DayPlanList.tsx";
 import { dropDateAt } from "./DayStrip.tsx";
 import { AllDaysSheet } from "./MoveSheet.tsx";
@@ -67,6 +67,7 @@ export function usePhonePager(ctx: DayContext, go: (date: string) => void) {
  */
 export function PhoneDay({ ctx }: { ctx: DayContext }) {
   const { tripId, date } = ctx;
+  useTripScriptFonts(ctx.overview);
   const query = useDayPlan(tripId, date);
   const plan = query.data;
   const actions = useDayActions(ctx, plan);

@@ -3,10 +3,9 @@ import { useEffect, useRef, useState } from "react";
 import { Sheet, VisitRow, type IdeaCategory, type SheetDetent } from "../../components/index.ts";
 import { useDayPlan } from "../../data/day.ts";
 import { TripFrame } from "../TripFrame.tsx";
-import type { DayContext } from "./context.ts";
 import { DayMap } from "./DayMap.tsx";
 import { usePhonePager } from "./PhoneDay.tsx";
-import { categoryLabel } from "./context.ts";
+import { categoryLabel, useTripScriptFonts, type DayContext } from "./context.ts";
 import { formatDuration, isVisit, nowMinutes, pickNextUp } from "./plan.ts";
 import styles from "./day.module.css";
 
@@ -16,6 +15,7 @@ import styles from "./day.module.css";
  */
 export function PhoneMap({ ctx }: { ctx: DayContext }) {
   const { tripId, date } = ctx;
+  useTripScriptFonts(ctx.overview);
   const navigate = useNavigate();
   const plan = useDayPlan(tripId, date).data;
   const go = (to: string) =>

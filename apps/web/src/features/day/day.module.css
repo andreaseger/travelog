@@ -486,9 +486,21 @@
   line-height: var(--leading-h1);
   font-weight: 700;
 }
+/* "Full ink screen" means dark in both modes: in dark mode ink turns light, so use the ground. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .driver,
+  :root:not([data-theme="light"]) .driver::backdrop {
+    background: var(--ground);
+    color: var(--ink);
+  }
+}
+:root[data-theme="dark"] .driver,
+:root[data-theme="dark"] .driver::backdrop {
+  background: var(--ground);
+  color: var(--ink);
+}
 .driverEnglish {
   margin: 0;
-  color: var(--line);
   font-size: var(--text-small);
   line-height: var(--leading-small);
 }
