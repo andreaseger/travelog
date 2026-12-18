@@ -18,7 +18,7 @@ import type {
   StopPatch,
   StopResize,
 } from "./inputs.ts";
-import { loadRoute } from "./trips.ts";
+import { loadRoute, routeDays, routeTodos } from "./trips.ts";
 
 // Loaders: each finds a row only inside the given Trip, so an id from another Trip is a 404.
 
@@ -148,6 +148,33 @@ export function deleteDestination(ctx: Ctx, tripId: string, id: string) {
 }
 
 // Stops
+
+/**
+ * One Stop in full: its Destination, Stays, the Legs that arrive and leave with all their Leg Options
+ * and Segments, its Days, and the generated To-dos that concern it.
+ */
+export function getStopDetail(ctx: Ctx, tripId: string, id: string) {
+  const route = loadRoute(ctx.db, tripId);
+  const index = route.stops.findIndex((s) => s.id === id);
+  const stop = must(route.stops[index], "Stop");
+  const legOf = (legId: string | undefined) => (legId ? getLegDetail(ctx, tripId, legId) : null);
+  const stays = route.stays.filter((s) => s.stopId === id);
+  const arriving = route.legs.find((l) => l.toStopId === id);
+  const departing = route.legs.find((l) => l.fromStopId === id);
+  const related = new Set([id, ...stays.map((s) => s.id), arriving?.id, departing?.id]);
+  return {
+    ...stop,
+    number: index + 1,
+    destination: route.destinations.find((d) => d.id === stop.destinationId)!,
+    stays,
+    arrivingLeg: legOf(arriving?.id),
+    departingLeg: legOf(departing?.id),
+    days: routeDays(route)
+      .filter((d) => d.stopIds.includes(id))
+      .map(({ date, dayNumber, isTravelDay }) => ({ date, dayNumber, isTravelDay })),
+    todos: routeTodos(route).filter((t) => related.has(t.link.id)),
+  };
+}
 
 function stopsOf(q: Q, tripId: string) {
   return sortStops(q.select().from(schema.stop).where(eq(schema.stop.tripId, tripId)).all());

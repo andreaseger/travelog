@@ -1,12 +1,14 @@
+import { oauthProviderAuthServerMetadata } from "@better-auth/oauth-provider";
 import { zValidator } from "@hono/zod-validator";
 import { Hono } from "hono";
 import { z } from "zod";
 import type { Db } from "@travelog/domain/db";
 import type { MemberRole } from "@travelog/domain/schema";
-import type { Auth } from "./auth/auth.ts";
+import { type Auth, mcpAvailable } from "./auth/auth.ts";
 import { type Principal, requireAuth, type ResolvePrincipal } from "./auth/principal.ts";
 import { meRoutes, testLoginRoutes } from "./auth/routes.ts";
 import type { Config } from "./config.ts";
+import { createMcpHandler } from "./mcp/server.ts";
 import { idempotency, permission, tripMember } from "./routes/middleware.ts";
 import { planRoutes } from "./routes/plan.ts";
 import { routeRoutes } from "./routes/route.ts";
@@ -46,9 +48,22 @@ export function createApp(deps: AppDeps) {
     return c.json({ error: "Internal error" }, 500);
   });
 
-  // better-auth: magic link, passkeys, session (see src/auth/auth.ts).
+  // better-auth: magic link, passkeys, session, and the OAuth server for MCP (see src/auth/auth.ts).
   app.on(["GET", "POST"], "/api/auth/*", (c) => deps.auth.handler(c.req.raw));
   if (deps.config.E2E) app.route("/api/test", testLoginRoutes(deps.auth));
+
+  // MCP: the server itself, and the discovery documents a client like Claude reads to sign in
+  // (RFC 9728 protected resource metadata, RFC 8414 authorization server metadata at the issuer
+  // /api/auth). The OAuth endpoints themselves live under /api/auth/oauth2/*.
+  if (mcpAvailable(deps.config)) {
+    const mcp = createMcpHandler(deps);
+    app.on(["GET", "POST", "DELETE"], "/mcp", (c) => mcp(c.req.raw));
+    app.get("/.well-known/oauth-protected-resource/*", (c) => deps.auth.handler(c.req.raw));
+    const authServerMetadata = oauthProviderAuthServerMetadata(deps.auth);
+    app.get("/.well-known/oauth-authorization-server/*", (c) => authServerMetadata(c.req.raw));
+  } else {
+    console.warn("MCP is off: BASE_URL must be https (or http on localhost) for OAuth.");
+  }
 
   // The ICS feed: no login, the secret token in the URL is the key.
   app.get("/ics/:file", (c) => {

@@ -8,26 +8,35 @@ import {
 } from "@travelog/domain/schema";
 import { z } from "zod";
 
-// Input schemas shared by the REST routes and (later) the MCP tools. Create schemas take an optional
+// Input schemas shared by the REST routes and the MCP tools. Create schemas take an optional
 // client-made id; patch schemas are partial, and only the fields sent are changed.
 
-export const DateString = z.iso.date();
-export const TimeString = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Expected HH:MM");
+export const DateString = z.iso.date().describe("Local calendar date YYYY-MM-DD");
+export const TimeString = z
+  .string()
+  .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Expected HH:MM")
+  .describe("Local 24-hour time HH:MM");
 const Id = z.string().min(1).max(100);
 const Text = z.string().max(20_000);
 const Name = z.string().trim().min(1).max(200);
-const Currency = z.string().regex(/^[A-Z]{3}$/, "Expected an ISO 4217 code");
-const Money = z.number().int();
+const Currency = z
+  .string()
+  .regex(/^[A-Z]{3}$/, "Expected an ISO 4217 code")
+  .describe("ISO 4217 code, e.g. EUR");
+const Money = z.number().int().describe("Integer amount in minor units (cents), e.g. 8950 for 89.50");
 const Lat = z.number().min(-90).max(90);
 const Lng = z.number().min(-180).max(180);
-const TimeZone = z.string().refine((tz) => {
-  try {
-    new Intl.DateTimeFormat("en", { timeZone: tz });
-    return true;
-  } catch {
-    return false;
-  }
-}, "Unknown IANA time zone");
+const TimeZone = z
+  .string()
+  .describe("IANA time zone, e.g. Asia/Seoul")
+  .refine((tz) => {
+    try {
+      new Intl.DateTimeFormat("en", { timeZone: tz });
+      return true;
+    } catch {
+      return false;
+    }
+  }, "Unknown IANA time zone");
 
 const TripFields = z.object({
   name: Name,
@@ -188,10 +197,13 @@ const EntryFields = z.object({
   currency: Currency.nullable().optional(),
   note: z.string().max(2000).nullable().optional(),
 });
-export const EntryCreate = z.discriminatedUnion("kind", [
-  EntryFields.extend({ id: Id.optional(), kind: z.literal("visit"), ideaId: Id }),
-  EntryFields.extend({ id: Id.optional(), kind: z.literal("note"), note: z.string().min(1).max(2000) }),
-]);
+export const VisitCreate = EntryFields.extend({ id: Id.optional(), kind: z.literal("visit"), ideaId: Id });
+export const NoteCreate = EntryFields.extend({
+  id: Id.optional(),
+  kind: z.literal("note"),
+  note: z.string().min(1).max(2000),
+});
+export const EntryCreate = z.discriminatedUnion("kind", [VisitCreate, NoteCreate]);
 export const EntryPatch = EntryFields.extend({ status: z.enum(ENTRY_STATUS) }).partial();
 /** Entry ids and derived block keys ("checkOut", "segment:<id>", …) in the new order. */
 export const DayOrder = z.object({ ids: z.array(z.string().min(1)) });
