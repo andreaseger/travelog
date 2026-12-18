@@ -13,6 +13,12 @@ export function mercator({ lat, lng }: LatLng): Point {
   };
 }
 
+/** The inverse of `mercator`. */
+export function unmercator({ x, y }: Point): LatLng {
+  const n = Math.PI * (1 - 2 * y);
+  return { lat: (Math.atan(Math.sinh(n)) * 180) / Math.PI, lng: x * 360 - 180 };
+}
+
 export function boundsOf(points: readonly LatLng[]): Bounds | null {
   if (points.length === 0) return null;
   let north = -Infinity;
@@ -76,6 +82,9 @@ export function fitProjection(bounds: Bounds, width: number, height: number, pad
       const p = mercator(position);
       return { x: midX + (p.x - centre.x) * scale, y: midY + (p.y - centre.y) * scale };
     },
+    /** The coordinates under a point in the box, e.g. where the map was clicked. */
+    unproject: (point: Point): LatLng =>
+      unmercator({ x: centre.x + (point.x - midX) / scale, y: centre.y + (point.y - midY) / scale }),
   };
 }
 

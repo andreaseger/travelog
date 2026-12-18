@@ -16,6 +16,9 @@
 .canvas:active {
   cursor: grabbing;
 }
+.canvas[data-pick] {
+  cursor: crosshair;
+}
 .markers {
   position: absolute;
   inset: 0;
