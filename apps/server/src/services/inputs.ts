@@ -114,8 +114,9 @@ export const LegCreate = z.object({
 });
 export const LegPatch = LegCreate.omit({ id: true }).partial();
 
+const Mode = z.enum(SEGMENT_MODE);
 const SegmentFields = z.object({
-  mode: z.enum(SEGMENT_MODE),
+  mode: Mode,
   carrier: z.string().max(200).nullable().optional(),
   number: z.string().max(50).nullable().optional(),
   fromName: Name,
@@ -143,12 +144,16 @@ const SegmentFields = z.object({
 });
 export const SegmentCreate = SegmentFields.extend({
   id: Id.optional(),
+  /** The Leg Option's mode when left out. */
+  mode: Mode.optional(),
   position: z.number().int().min(0).optional(),
 });
 export const SegmentPatch = SegmentFields.partial();
 
 const LegOptionFields = z.object({
   title: Name,
+  /** How you mean to travel, even before anything is booked; null clears it. */
+  mode: Mode.nullable().optional(),
   bookingStatus: z.enum(BOOKING_STATUS).optional(),
   price: Money.nullable().optional(),
   currency: Currency.nullable().optional(),
@@ -156,6 +161,8 @@ const LegOptionFields = z.object({
 });
 export const LegOptionCreate = LegOptionFields.extend({
   id: Id.optional(),
+  /** The mode's name ("Train") when left out. */
+  title: Name.optional(),
   /** Select this option right away. */
   select: z.boolean().optional(),
   /** Its Segments in order, so an agent can write a whole option in one call. */

@@ -1,5 +1,5 @@
 import { schema } from "@travelog/domain/db";
-import { deriveDays, generateTodos, nightsOf, sortStops } from "@travelog/domain/rules";
+import { deriveDays, generateTodos, legModes, nightsOf, sortStops } from "@travelog/domain/rules";
 import type { MemberRole } from "@travelog/domain/schema";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { type Ctx, DomainError, must, notFound, patchRow, type Q, recordSnapshot } from "./core.ts";
@@ -236,39 +236,44 @@ export function tripOverview(ctx: Ctx, tripId: string, role: MemberRole) {
         })),
     })),
     legs: route.legs.map((leg) => {
-      const options = route.options.filter((o) => o.legId === leg.id);
+      const options = route.options
+        .filter((o) => o.legId === leg.id)
+        .map((o) => ({ ...o, segments: route.segments.filter((sg) => sg.legOptionId === o.id) }));
       const selected = options.find((o) => o.id === leg.selectedOptionId);
+      const { modes, tentative } = legModes(options, leg.selectedOptionId);
       return {
         id: leg.id,
         fromStopId: leg.fromStopId,
         toStopId: leg.toStopId,
         optionCount: options.length,
+        /** The selected Leg Option's modes; without one, the modes its Leg Options show (tentative). */
+        modes,
+        modesTentative: tentative,
         selected: selected
           ? {
               id: selected.id,
               title: selected.title,
+              mode: selected.mode,
               bookingStatus: selected.bookingStatus,
               price: selected.price,
               currency: selected.currency,
-              segments: route.segments
-                .filter((sg) => sg.legOptionId === selected.id)
-                .map((sg) => ({
-                  id: sg.id,
-                  mode: sg.mode,
-                  carrier: sg.carrier,
-                  number: sg.number,
-                  fromName: sg.fromName,
-                  fromCode: sg.fromCode,
-                  toName: sg.toName,
-                  toCode: sg.toCode,
-                  departDate: sg.departDate,
-                  departTime: sg.departTime,
-                  departTz: sg.departTz,
-                  arriveDate: sg.arriveDate,
-                  arriveTime: sg.arriveTime,
-                  arriveTz: sg.arriveTz,
-                  stopoverDestinationId: sg.stopoverDestinationId,
-                })),
+              segments: selected.segments.map((sg) => ({
+                id: sg.id,
+                mode: sg.mode,
+                carrier: sg.carrier,
+                number: sg.number,
+                fromName: sg.fromName,
+                fromCode: sg.fromCode,
+                toName: sg.toName,
+                toCode: sg.toCode,
+                departDate: sg.departDate,
+                departTime: sg.departTime,
+                departTz: sg.departTz,
+                arriveDate: sg.arriveDate,
+                arriveTime: sg.arriveTime,
+                arriveTz: sg.arriveTz,
+                stopoverDestinationId: sg.stopoverDestinationId,
+              })),
             }
           : null,
       };

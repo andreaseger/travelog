@@ -351,6 +351,51 @@ describe("route", () => {
       body: { error: "A Segment can't arrive before it departs" },
     });
   });
+
+  test("a Leg Option tagged with a mode needs no Segments or title, and its new Segments take the mode", async () => {
+    const f = await routeFixture();
+    const created = await f.call(OWNER, "POST", `${f.base}/legs/${f.backLeg.id}/options`, { mode: "train" });
+    expect(created.status).toBe(201);
+    expect(created.body).toMatchObject({ title: "Train", mode: "train" });
+    const overview = (await f.call(OWNER, "GET", f.base)).body;
+    expect(overview.legs.find((l: any) => l.id === f.backLeg.id)).toMatchObject({
+      modes: ["train"],
+      modesTentative: false,
+      selected: { title: "Train", mode: "train", segments: [] },
+    });
+
+    const ride = {
+      fromName: "Osaka",
+      toName: "Tokyo",
+      departDate: "2027-04-10",
+      departTime: "09:00",
+      departTz: "Asia/Tokyo",
+      arriveDate: "2027-04-10",
+      arriveTime: "11:30",
+      arriveTz: "Asia/Tokyo",
+    };
+    const segment = await f.call(OWNER, "POST", `${f.base}/leg-options/${created.body.id}/segments`, ride);
+    expect(segment).toMatchObject({ status: 201, body: { mode: "train" } });
+    const nested = await f.call(OWNER, "POST", `${f.base}/legs/${f.backLeg.id}/options`, {
+      mode: "bus",
+      segments: [ride, { ...ride, mode: "ferry" }],
+    });
+    const detail = (await f.call(OWNER, "GET", `${f.base}/legs/${f.backLeg.id}`)).body;
+    const bus = detail.options.find((o: any) => o.id === nested.body.id);
+    expect(bus).toMatchObject({ title: "Bus", mode: "bus" });
+    expect(bus.segments.map((s: any) => s.mode)).toEqual(["bus", "ferry"]);
+
+    // The tag can be cleared; then nothing tells a new Segment or title what to be.
+    await f.call(OWNER, "PATCH", `${f.base}/leg-options/${created.body.id}`, { mode: null });
+    expect(await f.call(OWNER, "POST", `${f.base}/leg-options/${created.body.id}/segments`, ride)).toEqual({
+      status: 400,
+      body: { error: "A Segment needs a mode (its Leg Option has none to take)" },
+    });
+    expect(await f.call(OWNER, "POST", `${f.base}/legs/${f.backLeg.id}/options`, {})).toEqual({
+      status: 400,
+      body: { error: "A Leg Option needs a title or a mode" },
+    });
+  });
 });
 
 describe("a Leg between every pair of neighbours", () => {

@@ -1,5 +1,5 @@
 import { schema } from "@travelog/domain/db";
-import { nightsOf } from "@travelog/domain/rules";
+import { legModes, nightsOf } from "@travelog/domain/rules";
 import { and, asc, eq, isNotNull } from "drizzle-orm";
 import type { Principal } from "../auth/principal.ts";
 import { type Ctx, notFound } from "./core.ts";
@@ -114,19 +114,26 @@ export function sharedOverview(ctx: Pick<Ctx, "db">, tripId: string) {
       stays: live.filter((st) => st.stopId === s.id).map(publicStay),
     })),
     legs: route.legs.map((leg) => {
-      const selected = route.options.find((o) => o.id === leg.selectedOptionId);
+      const options = route.options
+        .filter((o) => o.legId === leg.id)
+        .map((o) => ({ ...o, segments: route.segments.filter((sg) => sg.legOptionId === o.id) }));
+      const selected = options.find((o) => o.id === leg.selectedOptionId);
+      const shown = selected && selected.bookingStatus !== "cancelled" ? selected : null;
+      const { modes, tentative } = legModes(options, shown?.id ?? null);
       return {
         id: leg.id,
         fromStopId: leg.fromStopId,
         toStopId: leg.toStopId,
-        selected:
-          selected && selected.bookingStatus !== "cancelled"
-            ? {
-                title: selected.title,
-                bookingStatus: selected.bookingStatus,
-                segments: route.segments.filter((sg) => sg.legOptionId === selected.id).map(publicSegment),
-              }
-            : null,
+        modes,
+        modesTentative: tentative,
+        selected: shown
+          ? {
+              title: shown.title,
+              mode: shown.mode,
+              bookingStatus: shown.bookingStatus,
+              segments: shown.segments.map(publicSegment),
+            }
+          : null,
       };
     }),
     days: routeDays(route).map(({ date, dayNumber, stopIds, isTravelDay, isHome }) => ({
