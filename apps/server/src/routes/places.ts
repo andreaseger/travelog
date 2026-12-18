@@ -1,0 +1,81 @@
+import { zValidator } from "@hono/zod-validator";
+import { Hono } from "hono";
+import { z } from "zod";
+import type { AppEnv } from "../app.ts";
+import type { LatLng } from "../integrations/types.ts";
+import { IdeaFromPlace } from "../services/inputs.ts";
+import { checkRef, createIdeaFromPlace, requirePlaces } from "../services/places.ts";
+import { ctxOf } from "./middleware.ts";
+
+/** "lat,lng" → coordinates. */
+const Near = z
+  .string()
+  .regex(/^-?\d+(\.\d+)?,-?\d+(\.\d+)?$/, "Expected near=lat,lng")
+  .transform((s): LatLng => {
+    const [lat, lng] = s.split(",").map(Number) as [number, number];
+    return { lat, lng };
+  })
+  .refine((p) => Math.abs(p.lat) <= 90 && Math.abs(p.lng) <= 180, "Coordinates out of range")
+  .optional();
+
+/**
+ * Place search and live details (mounted at /places, signed-in users only). Results are shown,
+ * not stored: only an Idea made from a place keeps its ref and coordinates.
+ */
+export const placeRoutes = new Hono<AppEnv>()
+  .get(
+    "/search",
+    zValidator("query", z.object({ q: z.string().trim().min(1).max(200), near: Near })),
+    async (c) => {
+      const { q, near } = c.req.valid("query");
+      return c.json({ results: await requirePlaces(c.var.integrations.places).search(q, near) });
+    },
+  )
+  .get(
+    "/autocomplete",
+    zValidator(
+      "query",
+      z.object({
+        input: z.string().trim().min(1).max(200),
+        /** A client-made token (a UUID) shared by the keystrokes of one search and the pick. */
+        session: z.string().min(1).max(200),
+        near: Near,
+      }),
+    ),
+    async (c) => {
+      const { input, session, near } = c.req.valid("query");
+      const places = requirePlaces(c.var.integrations.places);
+      return c.json({ suggestions: await places.autocomplete(input, session, near) });
+    },
+  )
+  .get(
+    "/:ref",
+    zValidator(
+      "query",
+      z.object({ lang: z.string().max(35).optional(), session: z.string().max(200).optional() }),
+    ),
+    async (c) => {
+      const places = requirePlaces(c.var.integrations.places);
+      const ref = c.req.param("ref");
+      checkRef(places, ref);
+      const { lang, session } = c.req.valid("query");
+      return c.json(await places.details(ref, { language: lang, session }));
+    },
+  );
+
+/** Ideas from places (mounted at /trips/:tripId). */
+export const placeIdeaRoutes = new Hono<AppEnv>().post(
+  "/destinations/:id/ideas/from-place",
+  zValidator("json", IdeaFromPlace),
+  async (c) =>
+    c.json(
+      await createIdeaFromPlace(
+        ctxOf(c),
+        c.var.integrations,
+        c.var.tripId,
+        c.req.param("id"),
+        c.req.valid("json"),
+      ),
+      201,
+    ),
+);

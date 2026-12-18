@@ -1,3 +1,4 @@
+import type { Integrations } from "../src/integrations/types.ts";
 import { makeApp } from "./helpers.ts";
 
 export const OWNER = "owner-1";
@@ -7,8 +8,8 @@ export const OWNER = "owner-1";
  * Seoul and Osaka have booked Stays, Busan has none; the KTX Seoul→Busan is booked, the ferry
  * Busan→Osaka only planned, and the Legs to and from Home are missing.
  */
-export async function routeFixture() {
-  const t = makeApp();
+export async function routeFixture(integrations: Partial<Integrations> = {}) {
+  const t = makeApp({}, {}, integrations);
   const { call } = t;
   const trip = (
     await call(OWNER, "POST", "/trips", {
