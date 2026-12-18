@@ -137,6 +137,15 @@
   }
 }
 
+/* Just above 1024 there is no room for 360 | 400 | 360: the side panes give way to the map. */
+@container shell (min-width: 1024px) and (max-width: 1119.98px) {
+  .panes {
+    --pane-list: 320px;
+    --pane-detail: 320px;
+    --pane-map-min: 360px;
+  }
+}
+
 /* Wide: the same three panes at 400 | flexible | 400. */
 @container shell (min-width: 1440px) {
   .panes {

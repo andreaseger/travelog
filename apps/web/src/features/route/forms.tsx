@@ -1,0 +1,609 @@
+import { useId, useState, type FormEvent, type ReactNode } from "react";
+import { Button } from "../../components/Button.tsx";
+import { Select, TextArea, TextField } from "../../components/Field.tsx";
+import type {
+  BookingStatusValue,
+  OptionInput,
+  RouteMutations,
+  SegmentMode,
+  Stay,
+  StayInput,
+} from "../../data/route.ts";
+import type { Overview } from "../../data/trip.ts";
+import { moneyInput, parseMoney } from "./format.ts";
+import { newStopDates } from "./timeline.ts";
+import styles from "./Route.module.css";
+
+export const bookingStatuses: { value: BookingStatusValue; label: string }[] = [
+  { value: "idea", label: "Idea" },
+  { value: "planned", label: "Planned" },
+  { value: "booked", label: "Booked" },
+  { value: "cancelled", label: "Cancelled" },
+];
+
+const segmentModes: { value: SegmentMode; label: string }[] = [
+  { value: "flight", label: "Flight" },
+  { value: "train", label: "Train" },
+  { value: "bus", label: "Bus" },
+  { value: "ferry", label: "Ferry" },
+  { value: "car", label: "Car" },
+];
+
+const languages = [
+  { value: "", label: "None" },
+  { value: "ko", label: "Korean" },
+  { value: "ja", label: "Japanese" },
+  { value: "zh-Hans", label: "Chinese (simplified)" },
+  { value: "zh-Hant", label: "Chinese (traditional)" },
+  { value: "th", label: "Thai" },
+];
+
+/** Every IANA zone the browser knows, for the time zone fields. */
+function TimeZoneList({ id }: { id: string }) {
+  const zones = Intl.supportedValuesOf("timeZone");
+  return (
+    <datalist id={id}>
+      {zones.map((zone) => (
+        <option key={zone} value={zone}>
+          {zone}
+        </option>
+      ))}
+    </datalist>
+  );
+}
+
+export const browserTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+export const formText = (data: FormData, name: string) => {
+  const value = data.get(name);
+  return typeof value === "string" ? value.trim() : "";
+};
+const text = formText;
+const optional = (data: FormData, name: string) => text(data, name) || null;
+
+function FormShell({
+  onSubmit,
+  onCancel,
+  submitLabel,
+  busy,
+  error,
+  children,
+  label,
+}: {
+  onSubmit: (data: FormData) => void;
+  onCancel: () => void;
+  submitLabel: string;
+  busy: boolean;
+  error?: string | null;
+  children: ReactNode;
+  label: string;
+}) {
+  return (
+    <form
+      className={styles.form}
+      aria-label={label}
+      onSubmit={(event: FormEvent<HTMLFormElement>) => {
+        event.preventDefault();
+        onSubmit(new FormData(event.currentTarget));
+      }}
+    >
+      {children}
+      {error && (
+        <p className={styles.error} role="alert">
+          {error}
+        </p>
+      )}
+      <div className={styles.formActions}>
+        <Button variant="quiet" onClick={onCancel}>
+          Cancel
+        </Button>
+        <Button type="submit" variant="primary" busy={busy}>
+          {submitLabel}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+/** A new Stop at `position`: an existing Destination or a new one (name, local name, language, time zone). */
+export function StopForm({
+  overview,
+  position,
+  mutations,
+  onDone,
+  onCancel,
+}: {
+  overview: Overview;
+  position: number;
+  mutations: RouteMutations;
+  onDone: (stopId: string) => void;
+  onCancel: () => void;
+}) {
+  const hasDestinations = overview.destinations.length > 0;
+  const [destination, setDestination] = useState(hasDestinations ? "" : "new");
+  const [error, setError] = useState<string | null>(null);
+  const zonesId = useId();
+  const dates = newStopDates(overview, position);
+  const before = overview.stops[position - 1];
+  const defaultZone =
+    overview.destinations.find((d) => d.id === before?.destinationId)?.timeZone ?? browserTimeZone();
+  const busy = mutations.createDestination.isPending || mutations.createStop.isPending;
+
+  const submit = async (data: FormData) => {
+    setError(null);
+    const arriveDate = text(data, "arriveDate");
+    const departDate = text(data, "departDate");
+    if (departDate <= arriveDate) return setError("The Stop must end after it starts.");
+    try {
+      let destinationId = destination;
+      if (destination === "new") {
+        destinationId = crypto.randomUUID();
+        await mutations.createDestination.mutateAsync({
+          id: destinationId,
+          name: text(data, "name"),
+          localName: optional(data, "localName"),
+          lang: optional(data, "lang"),
+          timeZone: text(data, "timeZone"),
+        });
+      }
+      const id = crypto.randomUUID();
+      await mutations.createStop.mutateAsync({ id, destinationId, arriveDate, departDate, position });
+      onDone(id);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+
+  return (
+    <FormShell
+      label="New Stop"
+      onSubmit={(d) => void submit(d)}
+      onCancel={onCancel}
+      submitLabel="Add Stop"
+      busy={busy}
+      error={error}
+    >
+      {hasDestinations && (
+        <Select
+          label="Destination"
+          required
+          value={destination}
+          onChange={(e) => setDestination(e.target.value)}
+        >
+          <option value="" disabled>
+            Choose a Destination
+          </option>
+          {overview.destinations.map((d) => (
+            <option key={d.id} value={d.id}>
+              {d.localName ? `${d.name} ${d.localName}` : d.name}
+            </option>
+          ))}
+          <option value="new">New Destination…</option>
+        </Select>
+      )}
+      {destination === "new" && (
+        <fieldset className={styles.fieldset}>
+          <legend>New Destination</legend>
+          <TextField label="Name" name="name" required autoComplete="off" placeholder="Seoul" />
+          <div className={styles.fieldRow}>
+            <TextField label="Local name" name="localName" autoComplete="off" placeholder="서울" />
+            <Select label="Script" name="lang" defaultValue="">
+              {languages.map((l) => (
+                <option key={l.value} value={l.value}>
+                  {l.label}
+                </option>
+              ))}
+            </Select>
+          </div>
+          <TextField
+            label="Time zone"
+            name="timeZone"
+            required
+            list={zonesId}
+            defaultValue={defaultZone}
+            autoComplete="off"
+            hint="IANA name, e.g. Asia/Seoul"
+          />
+          <TimeZoneList id={zonesId} />
+        </fieldset>
+      )}
+      <div className={styles.fieldRow}>
+        <TextField label="Arrive" name="arriveDate" type="date" required defaultValue={dates.arriveDate} />
+        <TextField label="Depart" name="departDate" type="date" required defaultValue={dates.departDate} />
+      </div>
+    </FormShell>
+  );
+}
+
+/** Add or edit a Stay. */
+export function StayForm({
+  stop,
+  stay,
+  currency,
+  busy,
+  onSubmit,
+  onCancel,
+}: {
+  stop: { arriveDate: string; departDate: string };
+  stay?: Stay;
+  currency: string;
+  busy: boolean;
+  onSubmit: (values: StayInput) => Promise<unknown>;
+  onCancel: () => void;
+}) {
+  const [error, setError] = useState<string | null>(null);
+  const stayCurrency = stay?.currency ?? currency;
+  const submit = async (data: FormData) => {
+    setError(null);
+    const checkInDate = text(data, "checkInDate");
+    const checkOutDate = text(data, "checkOutDate");
+    if (checkOutDate <= checkInDate) return setError("Check-out must be after check-in.");
+    const cur = text(data, "currency").toUpperCase() || currency;
+    const priceText = text(data, "price");
+    const price = priceText ? parseMoney(priceText, cur) : null;
+    if (priceText && price === null) return setError("The price must be a number.");
+    try {
+      await onSubmit({
+        name: text(data, "name"),
+        checkInDate,
+        checkOutDate,
+        checkInTime: optional(data, "checkInTime"),
+        checkOutTime: optional(data, "checkOutTime"),
+        bookingStatus: text(data, "bookingStatus") as BookingStatusValue,
+        address: optional(data, "address"),
+        bookingRef: optional(data, "bookingRef"),
+        price,
+        currency: price === null ? null : cur,
+      });
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+  return (
+    <FormShell
+      label={stay ? `Edit ${stay.name}` : "New Stay"}
+      onSubmit={(d) => void submit(d)}
+      onCancel={onCancel}
+      submitLabel={stay ? "Save Stay" : "Add Stay"}
+      busy={busy}
+      error={error}
+    >
+      <TextField label="Name" name="name" required defaultValue={stay?.name} autoComplete="off" />
+      <div className={styles.fieldRow}>
+        <TextField
+          label="Check-in"
+          name="checkInDate"
+          type="date"
+          required
+          defaultValue={stay?.checkInDate ?? stop.arriveDate}
+        />
+        <TextField
+          label="Check-out"
+          name="checkOutDate"
+          type="date"
+          required
+          defaultValue={stay?.checkOutDate ?? stop.departDate}
+        />
+        <TextField
+          label="Check-in time"
+          name="checkInTime"
+          type="time"
+          mono
+          defaultValue={stay?.checkInTime ?? ""}
+        />
+        <TextField
+          label="Check-out time"
+          name="checkOutTime"
+          type="time"
+          mono
+          defaultValue={stay?.checkOutTime ?? ""}
+        />
+      </div>
+      <Select label="Booking Status" name="bookingStatus" defaultValue={stay?.bookingStatus ?? "planned"}>
+        {bookingStatuses.map((s) => (
+          <option key={s.value} value={s.value}>
+            {s.label}
+          </option>
+        ))}
+      </Select>
+      <TextField label="Address" name="address" defaultValue={stay?.address ?? ""} autoComplete="off" />
+      <div className={styles.fieldRow}>
+        <TextField
+          label="Price"
+          name="price"
+          inputMode="decimal"
+          mono
+          defaultValue={moneyInput(stay?.price, stayCurrency)}
+        />
+        <TextField label="Currency" name="currency" mono maxLength={3} defaultValue={stayCurrency} />
+      </div>
+      <TextField
+        label="Booking reference"
+        name="bookingRef"
+        mono
+        defaultValue={stay?.bookingRef ?? ""}
+        autoComplete="off"
+      />
+    </FormShell>
+  );
+}
+
+type Place = { name: string; timeZone: string; date: string };
+
+/** A Leg Option entered by hand: title, Booking Status, price and its Segments in order. */
+export function OptionForm({
+  from,
+  to,
+  currency,
+  busy,
+  onSubmit,
+  onCancel,
+}: {
+  /** Where the Leg starts and ends, for sensible defaults. */
+  from: Place;
+  to: Place;
+  currency: string;
+  busy: boolean;
+  onSubmit: (values: OptionInput) => Promise<unknown>;
+  onCancel: () => void;
+}) {
+  const [segmentKeys, setSegmentKeys] = useState([crypto.randomUUID()]);
+  const [error, setError] = useState<string | null>(null);
+  const zonesId = useId();
+
+  const submit = async (data: FormData) => {
+    setError(null);
+    const cur = text(data, "currency").toUpperCase() || currency;
+    const priceText = text(data, "price");
+    const price = priceText ? parseMoney(priceText, cur) : null;
+    if (priceText && price === null) return setError("The price must be a number.");
+    const segments = segmentKeys.map((key) => {
+      const f = (name: string) => text(data, `${key}.${name}`);
+      const o = (name: string) => optional(data, `${key}.${name}`);
+      return {
+        mode: f("mode") as SegmentMode,
+        carrier: o("carrier"),
+        number: o("number"),
+        fromName: f("fromName"),
+        fromCode: o("fromCode"),
+        toName: f("toName"),
+        toCode: o("toCode"),
+        departDate: f("departDate"),
+        departTime: f("departTime"),
+        departTz: f("departTz"),
+        arriveDate: f("arriveDate"),
+        arriveTime: f("arriveTime"),
+        arriveTz: f("arriveTz"),
+        seat: o("seat"),
+        coach: o("coach"),
+        platform: o("platform"),
+        bookingRef: o("bookingRef"),
+      };
+    });
+    if (segments.some((s) => s.arriveDate < s.departDate))
+      return setError("A Segment can't arrive before it departs.");
+    try {
+      await onSubmit({
+        id: crypto.randomUUID(),
+        title: text(data, "title"),
+        bookingStatus: text(data, "bookingStatus") as BookingStatusValue,
+        price,
+        currency: price === null ? null : cur,
+        segments,
+      });
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+
+  return (
+    <FormShell
+      label="New Leg Option"
+      onSubmit={(d) => void submit(d)}
+      onCancel={onCancel}
+      submitLabel="Add Leg Option"
+      busy={busy}
+      error={error}
+    >
+      <TextField label="Title" name="title" required autoComplete="off" placeholder="KTX 10:00" />
+      <div className={styles.fieldRow3}>
+        <Select label="Booking Status" name="bookingStatus" defaultValue="idea">
+          {bookingStatuses.map((s) => (
+            <option key={s.value} value={s.value}>
+              {s.label}
+            </option>
+          ))}
+        </Select>
+        <TextField label="Price" name="price" inputMode="decimal" mono />
+        <TextField label="Currency" name="currency" mono maxLength={3} defaultValue={currency} />
+      </div>
+      <TimeZoneList id={zonesId} />
+      {segmentKeys.map((key, index) => (
+        <fieldset key={key} className={styles.fieldset}>
+          <legend>Segment {index + 1}</legend>
+          <div className={styles.fieldRow3}>
+            <Select label="Mode" name={`${key}.mode`} defaultValue="train">
+              {segmentModes.map((m) => (
+                <option key={m.value} value={m.value}>
+                  {m.label}
+                </option>
+              ))}
+            </Select>
+            <TextField label="Carrier" name={`${key}.carrier`} autoComplete="off" />
+            <TextField label="Number" name={`${key}.number`} mono autoComplete="off" />
+          </div>
+          <div className={styles.fieldRow}>
+            <TextField
+              label="From"
+              name={`${key}.fromName`}
+              required
+              defaultValue={index === 0 ? from.name : ""}
+            />
+            <TextField label="From code" name={`${key}.fromCode`} mono maxLength={20} />
+            <TextField
+              label="Depart date"
+              name={`${key}.departDate`}
+              type="date"
+              required
+              defaultValue={from.date}
+            />
+            <TextField label="Depart time" name={`${key}.departTime`} type="time" mono required />
+          </div>
+          <TextField
+            label="Departure time zone"
+            name={`${key}.departTz`}
+            required
+            list={zonesId}
+            defaultValue={index === 0 ? from.timeZone : to.timeZone}
+            autoComplete="off"
+          />
+          <div className={styles.fieldRow}>
+            <TextField
+              label="To"
+              name={`${key}.toName`}
+              required
+              defaultValue={index === segmentKeys.length - 1 ? to.name : ""}
+            />
+            <TextField label="To code" name={`${key}.toCode`} mono maxLength={20} />
+            <TextField
+              label="Arrive date"
+              name={`${key}.arriveDate`}
+              type="date"
+              required
+              defaultValue={from.date}
+            />
+            <TextField label="Arrive time" name={`${key}.arriveTime`} type="time" mono required />
+          </div>
+          <TextField
+            label="Arrival time zone"
+            name={`${key}.arriveTz`}
+            required
+            list={zonesId}
+            defaultValue={to.timeZone}
+            autoComplete="off"
+          />
+          <div className={styles.fieldRow}>
+            <TextField label="Coach" name={`${key}.coach`} mono autoComplete="off" />
+            <TextField label="Seat" name={`${key}.seat`} mono autoComplete="off" />
+            <TextField label="Platform" name={`${key}.platform`} mono autoComplete="off" />
+            <TextField label="Booking reference" name={`${key}.bookingRef`} mono autoComplete="off" />
+          </div>
+          {segmentKeys.length > 1 && (
+            <Button
+              variant="danger"
+              icon="delete"
+              onClick={() => setSegmentKeys((keys) => keys.filter((k) => k !== key))}
+            >
+              Remove Segment {index + 1}
+            </Button>
+          )}
+        </fieldset>
+      ))}
+      <Button icon="add" onClick={() => setSegmentKeys((keys) => [...keys, crypto.randomUUID()])}>
+        Add a Segment
+      </Button>
+    </FormShell>
+  );
+}
+
+/** Markdown notes: shown as written, edited in a text area. */
+export function NotesEditor({
+  label,
+  value,
+  busy,
+  onSave,
+}: {
+  label: string;
+  value: string;
+  busy: boolean;
+  onSave: (value: string) => Promise<unknown>;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(value);
+  if (!editing)
+    return (
+      <div className={styles.section}>
+        {value.trim() ? <Markdown text={value} /> : <p className={styles.muted}>No notes yet.</p>}
+        <div className={styles.actions}>
+          <Button
+            icon="edit"
+            onClick={() => {
+              setDraft(value);
+              setEditing(true);
+            }}
+          >
+            Edit notes
+          </Button>
+        </div>
+      </div>
+    );
+  return (
+    <form
+      className={styles.form}
+      onSubmit={(event) => {
+        event.preventDefault();
+        void onSave(draft).then(() => setEditing(false));
+      }}
+    >
+      <TextArea
+        label={label}
+        rows={12}
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        hint="Markdown: ## for a heading, - for a list."
+      />
+      <div className={styles.formActions}>
+        <Button variant="quiet" onClick={() => setEditing(false)}>
+          Cancel
+        </Button>
+        <Button type="submit" variant="primary" busy={busy}>
+          Save notes
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+/**
+ * Just enough Markdown for notes: "#" headings, "-" or "*" lists and paragraphs, as plain text
+ * (nothing is interpreted as HTML).
+ */
+export function Markdown({ text: source }: { text: string }) {
+  const blocks: ReactNode[] = [];
+  let list: string[] = [];
+  let paragraph: string[] = [];
+  const flush = () => {
+    if (paragraph.length) blocks.push(<p key={blocks.length}>{paragraph.join("\n")}</p>);
+    if (list.length)
+      blocks.push(
+        <ul key={blocks.length}>
+          {list.map((item, i) => (
+            <li key={i}>{item}</li>
+          ))}
+        </ul>,
+      );
+    paragraph = [];
+    list = [];
+  };
+  for (const line of source.split("\n")) {
+    const heading = /^#{1,6}\s+(.*)$/.exec(line);
+    const item = /^\s*[-*]\s+(.*)$/.exec(line);
+    if (heading) {
+      flush();
+      blocks.push(
+        <h4 key={blocks.length} className={styles.h3}>
+          {heading[1]}
+        </h4>,
+      );
+    } else if (item) {
+      if (paragraph.length) flush();
+      list.push(item[1]!);
+    } else if (line.trim() === "") flush();
+    else {
+      if (list.length) flush();
+      paragraph.push(line);
+    }
+  }
+  flush();
+  return <div className={styles.notes}>{blocks}</div>;
+}

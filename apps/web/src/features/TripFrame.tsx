@@ -1,4 +1,6 @@
 import { useNavigate } from "@tanstack/react-router";
+import { useScriptFonts } from "../design/fonts.ts";
+import { font } from "../design/tokens.ts";
 import type { ReactNode } from "react";
 import { SyncPill } from "../components/SyncPill.tsx";
 import { useOverview, type Overview } from "../data/trip.ts";
@@ -55,6 +57,12 @@ export function TripFrame(props: TripFrameProps) {
   const navigate = useNavigate();
   const isPhone = useIsPhone();
   const today = todayIso();
+  // Place names in local script need their Noto face; load the ones this Trip uses.
+  useScriptFonts(
+    (overview?.destinations ?? []).flatMap((d) =>
+      d.lang && d.lang in font.localScript ? [d.lang as keyof typeof font.localScript] : [],
+    ),
+  );
 
   const goView = (view: ZoomLevel) => {
     if (view === "route") void navigate({ to: "/trips/$tripId/route", params: { tripId } });
