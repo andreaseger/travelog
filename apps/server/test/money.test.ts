@@ -80,3 +80,20 @@ test("past prices use their own date's rate; no provider means missing rates, ne
     missingRates: [{ currency: "JPY", date: "2024-02-01" }],
   });
 });
+
+test("Visits on dates outside the Trip don't count in the total", async () => {
+  const f = await routeFixture();
+  const idea = (await f.call(OWNER, "POST", `${f.base}/destinations/${f.osakaD.id}/ideas`, { name: "USJ" }))
+    .body;
+  await f.call(OWNER, "PATCH", f.base, { endDate: "2027-04-11" });
+  await f.call(OWNER, "POST", `${f.base}/days/2027-04-11/entries`, {
+    kind: "visit",
+    ideaId: idea.id,
+    price: 9_000,
+    currency: "EUR",
+  });
+  expect((await f.call(OWNER, "GET", f.base)).body.totals.eur).toBe(9_000);
+  // Back home a day earlier: the Visit is kept, but no longer part of the Trip.
+  await f.call(OWNER, "PATCH", f.base, { endDate: "2027-04-10" });
+  expect((await f.call(OWNER, "GET", f.base)).body.totals.eur).toBe(0);
+});
