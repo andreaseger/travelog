@@ -1,4 +1,6 @@
+import { zValidator } from "@hono/zod-validator";
 import { Hono } from "hono";
+import { z } from "zod";
 import type { Db } from "@travelog/domain/db";
 import type { MemberRole } from "@travelog/domain/schema";
 import type { Auth } from "./auth/auth.ts";
@@ -11,6 +13,8 @@ import { routeRoutes } from "./routes/route.ts";
 import { shareRoutes, sharingRoutes } from "./routes/sharing.ts";
 import { tripRoutes } from "./routes/trips.ts";
 import { DomainError } from "./services/core.ts";
+import { tripCalendar, tripIdForIcsToken } from "./services/ics.ts";
+import { tripKml } from "./services/kml.ts";
 
 export type AppDeps = { db: Db; config: Config; auth: Auth; resolvePrincipal: ResolvePrincipal };
 export type AppEnv = {
@@ -46,6 +50,17 @@ export function createApp(deps: AppDeps) {
   app.on(["GET", "POST"], "/api/auth/*", (c) => deps.auth.handler(c.req.raw));
   if (deps.config.E2E) app.route("/api/test", testLoginRoutes(deps.auth));
 
+  // The ICS feed: no login, the secret token in the URL is the key.
+  app.get("/ics/:file", (c) => {
+    const file = c.req.param("file");
+    if (!file.endsWith(".ics")) return c.notFound();
+    const tripId = tripIdForIcsToken(deps, file.slice(0, -".ics".length));
+    return c.body(tripCalendar(deps, tripId, deps.config.BASE_URL), 200, {
+      "content-type": "text/calendar; charset=utf-8",
+      "cache-control": "private, max-age=300",
+    });
+  });
+
   const api = new Hono<AppEnv>()
     .get("/health", (c) => c.json({ ok: true }))
     // Public settings the web app needs at runtime. Nothing secret here: the Maps key is a browser key.
@@ -59,7 +74,19 @@ export function createApp(deps: AppDeps) {
     .route("/trips", tripRoutes)
     .route("/trips/:tripId", routeRoutes)
     .route("/trips/:tripId", planRoutes)
-    .route("/trips/:tripId", sharingRoutes);
+    .route("/trips/:tripId", sharingRoutes)
+    .get(
+      "/trips/:tripId/export.kml",
+      zValidator("query", z.object({ by: z.enum(["day", "destination"]).default("day") })),
+      (c) => {
+        const { by } = c.req.valid("query");
+        const kml = tripKml({ db: c.var.db, principal: c.var.principal }, c.var.tripId, by);
+        return c.body(kml, 200, {
+          "content-type": "application/vnd.google-earth.kml+xml; charset=utf-8",
+          "content-disposition": `attachment; filename="trip-by-${by}.kml"`,
+        });
+      },
+    );
 
   const routes = app.route("/api", api);
   return routes;
