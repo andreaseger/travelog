@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { fakeRates } from "../src/integrations/fakes.ts";
 import { OWNER, routeFixture } from "./route-fixture.ts";
 
 const keys = (todos: { key: string }[]) => todos.map((t) => t.key).sort();
@@ -247,6 +248,24 @@ describe("route", () => {
     });
     expect((await f.call(OWNER, "PATCH", f.base, { endDate: "2027-04-12" })).status).toBe(200);
     expect((await f.call(OWNER, "PATCH", `${f.base}/stops/${f.osaka.id}`, longer)).status).toBe(200);
+  });
+
+  test("Legs left off the route by a reorder are flagged, and their Segments stop counting", async () => {
+    const f = await routeFixture({ rates: fakeRates({ KRW: 1500 }) });
+    await f.call(OWNER, "PATCH", `${f.base}/leg-options/${f.ktx.id}`, { price: 59_800, currency: "KRW" });
+    await f.call(OWNER, "PUT", `${f.base}/stops/order`, { ids: [f.seoul.id, f.osaka.id, f.busan.id] });
+
+    const overview = (await f.call(OWNER, "GET", f.base)).body;
+    const offRoute = overview.todos.filter((t: any) => t.key.startsWith("leg-off-route:"));
+    expect(offRoute.map((t: any) => [t.link.id, t.kind])).toEqual([
+      [f.ktxLeg.id, "conflict"],
+      [f.ferryLeg.id, "gap"],
+    ]);
+    // The booked KTX on Apr 5 makes no Travel Day, no calendar event and no part of the total.
+    expect(overview.days[4].isTravelDay).toBe(false);
+    expect(overview.totals.eur).toBe(0);
+    const { icsUrl } = (await f.call(OWNER, "GET", `${f.base}/sharing`)).body;
+    expect(await (await f.app.request(new URL(icsUrl).pathname)).text()).not.toContain("KTX 101");
   });
 
   test("a Segment's arrival is checked against its departure as instants, across time zones", async () => {

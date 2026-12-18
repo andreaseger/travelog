@@ -1,6 +1,7 @@
 import { addDays, zonedToUtc } from "./dates.ts";
 import {
   nightsOf,
+  onRoute,
   type RouteLeg,
   type RouteLegOption,
   type RouteSegment,
@@ -21,8 +22,9 @@ export type GeneratedTodo = {
 
 /**
  * The To-dos the route generates: gaps (no Stay, nights without a bed, no Leg, a Leg not chosen or
- * not booked) and Conflicts (booked things that no longer match the route). They disappear as soon
- * as the gap is fixed, because they are computed, never stored.
+ * not booked, a Leg whose Stops are no longer next to each other) and Conflicts (booked things that
+ * no longer match the route).
+ * They disappear as soon as the gap is fixed, because they are computed, never stored.
  */
 export function generateTodos(input: {
   trip: RouteTrip & { homeName: string };
@@ -33,20 +35,23 @@ export function generateTodos(input: {
   options: readonly RouteLegOption[];
   segments: readonly RouteSegment[];
 }): GeneratedTodo[] {
+  const { trip } = input;
   const stops = sortStops(input.stops);
+  const destinationName = (id: string) => input.destinationNames.get(id) ?? "?";
   const nameOf = (stopId: string | null) =>
     stopId === null
-      ? input.trip.homeName
-      : (input.destinationNames.get(stops.find((s) => s.id === stopId)?.destinationId ?? "") ?? "?");
+      ? trip.homeName
+      : destinationName(stops.find((s) => s.id === stopId)?.destinationId ?? "");
+  const isOnRoute = onRoute(stops);
   const segmentsByLeg = selectedSegmentsByLeg(input.legs, input.segments);
+  const travelled = input.legs.filter(isOnRoute).flatMap((l) => segmentsByLeg.get(l.id) ?? []);
   const optionById = new Map(input.options.map((o) => [o.id, o]));
   const todos: GeneratedTodo[] = [];
 
   // Nights spent on an overnight Segment need no bed.
   const nightsOnBoard = new Set<string>();
-  for (const segs of segmentsByLeg.values()) {
-    for (const s of segs)
-      for (let d = s.departDate; d < s.arriveDate; d = addDays(d, 1)) nightsOnBoard.add(d);
+  for (const s of travelled) {
+    for (let d = s.departDate; d < s.arriveDate; d = addDays(d, 1)) nightsOnBoard.add(d);
   }
 
   for (const stop of stops) {
@@ -106,6 +111,18 @@ export function generateTodos(input: {
   for (const leg of input.legs) {
     const route = `${nameOf(leg.fromStopId)} → ${nameOf(leg.toStopId)}`;
     const selected = leg.selectedOptionId ? optionById.get(leg.selectedOptionId) : undefined;
+    if (!isOnRoute(leg)) {
+      const booked = input.options.some((o) => o.legId === leg.id && o.bookingStatus === "booked");
+      todos.push({
+        key: `leg-off-route:${leg.id}`,
+        kind: booked ? "conflict" : "gap",
+        title: booked
+          ? `${route} is booked, but these Stops are no longer next to each other on the route`
+          : `Change or delete the Leg ${route}: these Stops are no longer next to each other on the route`,
+        link: legLink(leg),
+      });
+      continue;
+    }
     if (!selected) {
       todos.push({
         key: `leg-unselected:${leg.id}`,
@@ -121,7 +138,7 @@ export function generateTodos(input: {
     const segs = segmentsByLeg.get(leg.id) ?? [];
     const first = segs[0];
     const fromStop = stops.find((s) => s.id === leg.fromStopId);
-    const expected = leg.fromStopId === null ? input.trip.startDate : fromStop?.departDate;
+    const expected = leg.fromStopId === null ? trip.startDate : fromStop?.departDate;
     if (selected.bookingStatus === "booked" && first && expected && first.departDate !== expected) {
       todos.push({
         key: `leg-date:${leg.id}`,
@@ -146,6 +163,7 @@ export function generateTodos(input: {
       }
     }
   }
+
   return todos;
 }
 

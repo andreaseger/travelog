@@ -144,8 +144,21 @@ describe("generateTodos", () => {
   });
 });
 
-describe("resolveDueDate", () => {
-  const trip = { startDate: "2027-04-01" };
+describe("generateTodos: Legs off the route", () => {
+  test("a Leg whose Stops are no longer next to each other is a To-do, or a Conflict when booked", () => {
+    const input = complete();
+    input.legs.push(leg("stale", "seoul", "osaka"), leg("old", "busan", "seoul"));
+    input.options.push(option("stale", "planned"), option("old", "booked"));
+    const todos = generateTodos(input);
+    expect(todos.map((t) => [t.key, t.kind])).toEqual([
+      ["leg-off-route:stale", "gap"],
+      ["leg-off-route:old", "conflict"],
+    ]);
+    expect(todos[1]!.title).toBe(
+      "Busan → Seoul is booked, but these Stops are no longer next to each other on the route",
+    );
+  });
+
   test("a fixed date stays fixed", () => {
     expect(resolveDueDate({ dueDate: "2027-02-01", dueRelative: null }, trip)).toBe("2027-02-01");
   });

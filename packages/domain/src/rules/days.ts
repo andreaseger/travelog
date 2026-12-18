@@ -1,5 +1,6 @@
 import { dateRange, daysBetween } from "./dates.ts";
 import {
+  onRoute,
   type RouteLeg,
   type RouteSegment,
   type RouteStop,
@@ -13,7 +14,7 @@ export type Day = {
   dayNumber: number;
   /** The Stop(s) the date belongs to, in route order. A departure date belongs to both Stops. */
   stopIds: string[];
-  /** Legs whose selected Leg Option has a Segment departing on this date. */
+  /** Legs on the route whose selected Leg Option has a Segment departing on this date. */
   travelLegIds: string[];
   isTravelDay: boolean;
   /** A date outside every Stop: leaving Home before the first Stop, or coming back after the last. */
@@ -29,10 +30,11 @@ export function deriveDays(input: {
   segments: readonly RouteSegment[];
 }): Day[] {
   const stops = sortStops(input.stops);
-  const segmentsByLeg = selectedSegmentsByLeg(input.legs, input.segments);
+  const legs = input.legs.filter(onRoute(stops));
+  const segmentsByLeg = selectedSegmentsByLeg(legs, input.segments);
   return dateRange(input.startDate, input.endDate).map((date, i) => {
     const stopIds = stops.filter((s) => s.arriveDate <= date && date <= s.departDate).map((s) => s.id);
-    const travelLegIds = input.legs
+    const travelLegIds = legs
       .filter((leg) => segmentsByLeg.get(leg.id)?.some((s) => s.departDate === date))
       .map((leg) => leg.id);
     return {

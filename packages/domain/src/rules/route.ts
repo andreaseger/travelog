@@ -56,6 +56,27 @@ export function nightsOf(stop: { arriveDate: string; departDate: string }): stri
   return nights;
 }
 
+/**
+ * Whether a Leg still connects two consecutive Stops of the route (Home counts at both ends). A Leg
+ * left behind by a reorder is off the route: it generates a To-do, and its Segments no longer make
+ * Travel Days, Day Plan blocks, calendar events or count in the total.
+ */
+export function onRoute(stops: readonly { id: string; position: number }[]): (leg: RouteLeg) => boolean {
+  const ids: (string | null)[] = [null, ...sortStops(stops).map((s) => s.id), null];
+  const pairs = new Set(ids.slice(1).map((to, i) => `${ids[i]}|${to}`));
+  return (leg) => pairs.has(`${leg.fromStopId}|${leg.toStopId}`);
+}
+
+/** The Segments people actually travel: those of the selected Leg Option of each Leg on the route. */
+export function travelSegments<S extends RouteSegment>(input: {
+  stops: readonly RouteStop[];
+  legs: readonly RouteLeg[];
+  segments: readonly S[];
+}): S[] {
+  const legs = input.legs.filter(onRoute(input.stops));
+  return [...selectedSegmentsByLeg(legs, input.segments).values()].flat();
+}
+
 /** Segments of each Leg's selected Leg Option, in order. */
 export function selectedSegmentsByLeg<S extends RouteSegment>(
   legs: readonly RouteLeg[],

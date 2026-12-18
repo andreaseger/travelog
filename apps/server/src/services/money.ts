@@ -1,5 +1,6 @@
 import type { Db } from "@travelog/domain/db";
 import { schema } from "@travelog/domain/db";
+import { onRoute } from "@travelog/domain/rules";
 import { and, eq, inArray, ne } from "drizzle-orm";
 import type { RatesProvider } from "../integrations/types.ts";
 import type { Ctx } from "./core.ts";
@@ -125,8 +126,8 @@ export async function sumInEur(
 
 /**
  * Every price of a Trip with the date it applies to: Stays (check-in date) unless cancelled, the
- * selected Leg Options (their first departure), and Visits unless skipped. A price without a
- * currency is in the Trip's currency.
+ * selected Leg Options of the Legs on the route (their first departure), and Visits unless skipped.
+ * A price without a currency is in the Trip's currency.
  */
 export function tripPrices(ctx: Ctx, tripId: string): Price[] {
   const route = loadRoute(ctx.db, tripId);
@@ -139,7 +140,7 @@ export function tripPrices(ctx: Ctx, tripId: string): Price[] {
   for (const stay of route.stays) {
     if (stay.bookingStatus !== "cancelled") add(stay.price, stay.currency, stay.checkInDate);
   }
-  for (const leg of route.legs) {
+  for (const leg of route.legs.filter(onRoute(route.stops))) {
     const option = route.options.find((o) => o.id === leg.selectedOptionId);
     if (!option) continue;
     const firstSegment = route.segments

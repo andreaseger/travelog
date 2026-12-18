@@ -51,4 +51,15 @@ describe("deriveDays", () => {
     expect(days[1]!.isTravelDay).toBe(false);
     expect(days[4]!.travelLegIds).toEqual(["ktx"]);
   });
+
+  test("a Leg whose Stops are no longer next to each other makes no Travel Day", () => {
+    const stale = deriveDays({
+      startDate: "2027-04-01",
+      endDate: "2027-04-08",
+      stops,
+      legs: [...legs, leg("back", "busan", "seoul")],
+      segments: [...segments, segment("back", "back-o", ["2027-04-03", "09:00"], ["2027-04-03", "11:40"])],
+    });
+    expect(stale[2]!.isTravelDay).toBe(false);
+  });
 });
