@@ -996,6 +996,16 @@
     },
     {
       "table": "leg_option",
+      "name": "mode",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "leg_option",
       "name": "position",
       "type": "integer",
       "notNull": true,

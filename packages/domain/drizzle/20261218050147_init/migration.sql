@@ -120,6 +120,7 @@ CREATE TABLE `leg_option` (
 	`id` text PRIMARY KEY,
 	`leg_id` text NOT NULL,
 	`title` text NOT NULL,
+	`mode` text,
 	`position` integer DEFAULT 0 NOT NULL,
 	`booking_status` text DEFAULT 'idea' NOT NULL,
 	`price` integer,

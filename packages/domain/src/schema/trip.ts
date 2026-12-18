@@ -213,6 +213,8 @@ export const legOption = sqliteTable(
       .notNull()
       .references(() => leg.id, { onDelete: "cascade" }),
     title: text("title").notNull(),
+    /** How you mean to travel, before (or instead of) any Segment says so. */
+    mode: text("mode", { enum: SEGMENT_MODE }),
     position: integer("position").notNull().default(0),
     bookingStatus: text("booking_status", { enum: BOOKING_STATUS }).notNull().default("idea"),
     price: integer("price"),
