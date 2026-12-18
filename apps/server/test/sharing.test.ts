@@ -95,6 +95,34 @@ test("only the Owner, in person, manages access", async () => {
   expect((await t.call("claude", "POST", `${base}/sharing/link`)).status).toBe(403);
 });
 
+test("Co-editors never see the Trip's secret tokens, and a removed one's calendar feed stops working", async () => {
+  const t = makeApp();
+  const trip = (
+    await t.call(OWNER, "POST", "/trips", { name: "Japan", startDate: "2027-04-01", endDate: "2027-04-03" })
+  ).body;
+  const base = `/trips/${trip.id}`;
+  expect(trip).not.toHaveProperty("icsToken");
+  await t.call(OWNER, "POST", `${base}/sharing/link`);
+  t.db.$client.run("INSERT INTO trip_member (trip_id, user_id, role) VALUES (?, 'ed', 'coeditor')", [
+    trip.id,
+  ]);
+
+  const patched = await t.call("ed", "PATCH", base, { notes: "JR pass?" });
+  expect(patched.status).toBe(200);
+  expect(patched.body).not.toHaveProperty("shareToken");
+  expect(patched.body).not.toHaveProperty("icsToken");
+  const { shareToken, icsUrl } = (await t.call(OWNER, "GET", `${base}/sharing`)).body;
+  const icsToken = new URL(icsUrl).pathname.slice("/ics/".length, -".ics".length);
+  const history = JSON.stringify((await t.call("ed", "GET", `${base}/changes`)).body);
+  expect(history).not.toContain(icsToken);
+  expect(history).not.toContain(shareToken);
+
+  // Say ed copied the feed URL anyway: removing ed gives the feed a new one.
+  expect((await t.app.request(new URL(icsUrl).pathname)).status).toBe(200);
+  expect((await t.call(OWNER, "DELETE", `${base}/sharing/members/ed`)).status).toBe(204);
+  expect((await t.app.request(new URL(icsUrl).pathname)).status).toBe(404);
+});
+
 test("the Share link shows route, dates and Day Plans without private details, and 404s once revoked", async () => {
   const f = await routeFixture();
   const { call, base, seoulD, seoulHotel, ktx, ktxLeg } = f;

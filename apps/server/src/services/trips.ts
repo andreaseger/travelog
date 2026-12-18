@@ -36,6 +36,21 @@ export function listTrips(ctx: Ctx) {
     .all();
 }
 
+/** The Trip's own fields as every member sees them; the Share link and ICS tokens are the Owner's. */
+function tripFields(trip: typeof schema.trip.$inferSelect) {
+  return {
+    id: trip.id,
+    name: trip.name,
+    startDate: trip.startDate,
+    endDate: trip.endDate,
+    homeName: trip.homeName,
+    homeTimeZone: trip.homeTimeZone,
+    dayStart: trip.dayStart,
+    currency: trip.currency,
+    notes: trip.notes,
+  };
+}
+
 function checkDates(start: string, end: string) {
   if (end < start) throw new DomainError("invalid", "The Trip can't end before it starts");
 }
@@ -48,7 +63,7 @@ export function createTrip(ctx: Ctx, input: In<typeof TripCreate>) {
     tx.insert(schema.tripMember)
       .values({ tripId: trip.id, userId: ctx.principal.userId, role: "owner" })
       .run();
-    return trip;
+    return tripFields(trip);
   });
 }
 
@@ -56,7 +71,7 @@ export function updateTrip(ctx: Ctx, tripId: string, patch: In<typeof TripPatch>
   return ctx.db.transaction((tx) => {
     const before = getTrip(tx, tripId);
     checkDates(patch.startDate ?? before.startDate, patch.endDate ?? before.endDate);
-    return patchRow(tx, ctx, tripId, "trip", schema.trip, before, patch);
+    return tripFields(patchRow(tx, ctx, tripId, "trip", schema.trip, before, patch));
   });
 }
 
@@ -151,17 +166,7 @@ export function tripOverview(ctx: Ctx, tripId: string, role: MemberRole) {
     .where(and(eq(schema.todo.tripId, tripId), isNull(schema.todo.doneAt)))
     .get();
   return {
-    trip: {
-      id: trip.id,
-      name: trip.name,
-      startDate: trip.startDate,
-      endDate: trip.endDate,
-      homeName: trip.homeName,
-      homeTimeZone: trip.homeTimeZone,
-      dayStart: trip.dayStart,
-      currency: trip.currency,
-      notes: trip.notes,
-    },
+    trip: tripFields(trip),
     role,
     destinations: route.destinations.map((d) => ({
       id: d.id,

@@ -66,7 +66,10 @@ export function inviteCoeditor(ctx: Ctx, tripId: string, rawEmail: string) {
   });
 }
 
-/** Removes a Co-editor or withdraws a pending invite. The Owner can't be removed. */
+/**
+ * Removes a Co-editor. The Owner can't be removed. The ICS feed gets a new secret URL, so a copy
+ * the Co-editor kept stops working.
+ */
 export function removeMember(ctx: Ctx, tripId: string, userId: string) {
   ctx.db.transaction((tx) => {
     const member = tx
@@ -79,6 +82,7 @@ export function removeMember(ctx: Ctx, tripId: string, userId: string) {
     tx.delete(schema.tripMember)
       .where(and(eq(schema.tripMember.tripId, tripId), eq(schema.tripMember.userId, userId)))
       .run();
+    tx.update(schema.trip).set({ icsToken: newToken() }).where(eq(schema.trip.id, tripId)).run();
   });
 }
 
