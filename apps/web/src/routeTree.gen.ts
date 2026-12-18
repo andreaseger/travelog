@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as KitRouteImport } from './routes/kit'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as ShareTargetRouteImport } from './routes/share-target'
 import { Route as OauthConsentRouteImport } from './routes/oauth/consent'
 import { Route as TripsTripIdRouteImport } from './routes/trips/$tripId'
 import { Route as TripsTripIdIndexRouteImport } from './routes/trips/$tripId/index'
@@ -38,6 +39,11 @@ const KitRoute = KitRouteImport.update({
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ShareTargetRoute = ShareTargetRouteImport.update({
+  id: '/share-target',
+  path: '/share-target',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OauthConsentRoute = OauthConsentRouteImport.update({
@@ -107,6 +113,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/kit': typeof KitRoute
   '/login': typeof LoginRoute
+  '/share-target': typeof ShareTargetRoute
   '/oauth/consent': typeof OauthConsentRoute
   '/trips/$tripId': typeof TripsTripIdRouteWithChildren
   '/trips/$tripId/inbox': typeof TripsTripIdInboxRoute
@@ -124,6 +131,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/kit': typeof KitRoute
   '/login': typeof LoginRoute
+  '/share-target': typeof ShareTargetRoute
   '/oauth/consent': typeof OauthConsentRoute
   '/trips/$tripId/inbox': typeof TripsTripIdInboxRoute
   '/trips/$tripId/map': typeof TripsTripIdMapRoute
@@ -141,6 +149,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/kit': typeof KitRoute
   '/login': typeof LoginRoute
+  '/share-target': typeof ShareTargetRoute
   '/oauth/consent': typeof OauthConsentRoute
   '/trips/$tripId': typeof TripsTripIdRouteWithChildren
   '/trips/$tripId/inbox': typeof TripsTripIdInboxRoute
@@ -160,6 +169,7 @@ export interface FileRouteTypes {
     | '/'
     | '/kit'
     | '/login'
+    | '/share-target'
     | '/oauth/consent'
     | '/trips/$tripId'
     | '/trips/$tripId/inbox'
@@ -177,6 +187,7 @@ export interface FileRouteTypes {
     | '/'
     | '/kit'
     | '/login'
+    | '/share-target'
     | '/oauth/consent'
     | '/trips/$tripId/inbox'
     | '/trips/$tripId/map'
@@ -193,6 +204,7 @@ export interface FileRouteTypes {
     | '/'
     | '/kit'
     | '/login'
+    | '/share-target'
     | '/oauth/consent'
     | '/trips/$tripId'
     | '/trips/$tripId/inbox'
@@ -211,6 +223,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   KitRoute: typeof KitRoute
   LoginRoute: typeof LoginRoute
+  ShareTargetRoute: typeof ShareTargetRoute
   OauthConsentRoute: typeof OauthConsentRoute
   TripsTripIdRoute: typeof TripsTripIdRouteWithChildren
 }
@@ -236,6 +249,13 @@ declare module '@tanstack/react-router' {
       path: '/login'
       fullPath: '/login'
       preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/share-target': {
+      id: '/share-target'
+      path: '/share-target'
+      fullPath: '/share-target'
+      preLoaderRoute: typeof ShareTargetRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/oauth/consent': {
@@ -359,6 +379,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   KitRoute: KitRoute,
   LoginRoute: LoginRoute,
+  ShareTargetRoute: ShareTargetRoute,
   OauthConsentRoute: OauthConsentRoute,
   TripsTripIdRoute: TripsTripIdRouteWithChildren,
 }
