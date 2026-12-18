@@ -1,0 +1,43 @@
+.strip {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.stop {
+  display: flex;
+  align-items: center;
+}
+.segment {
+  width: 40px;
+  height: 6px;
+  margin: 0 -2px;
+}
+/* Station dots: the one round shape in the language. */
+.dot {
+  position: relative;
+  z-index: 1;
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 3px solid var(--ink);
+  border-radius: 50%;
+  background: var(--ground);
+}
+.dot[data-current] {
+  background: var(--sign-yellow);
+}
+button.dot {
+  cursor: pointer;
+}
+button.dot::after {
+  content: "";
+  position: absolute;
+  inset: -14px;
+}
+button.dot:hover {
+  background: var(--panel);
+}
+button.dot[data-current]:hover {
+  background: var(--sign-yellow);
+}

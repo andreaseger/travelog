@@ -1,0 +1,28 @@
+.banner {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 52px;
+  padding: var(--space-1) var(--space-4);
+  border-bottom: var(--outline) solid var(--ink);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  font-weight: 700;
+}
+.text {
+  flex: 1;
+}
+.neutral {
+  background: var(--panel);
+  color: var(--ink);
+}
+.info {
+  background: var(--info-tint);
+  border-color: var(--sign-blue);
+  color: var(--sign-blue);
+}
+.conflict {
+  background: var(--conflict-tint);
+  border-color: var(--conflict);
+  color: var(--conflict);
+}

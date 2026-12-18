@@ -1,0 +1,168 @@
+/* Breakpoints mirror `breakpoints` in tokens.ts: tablet 600, desktop 1024, wide 1440. */
+.shell {
+  container: shell / inline-size;
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  background: var(--ground);
+  color: var(--ink);
+}
+.embedded {
+  height: 100%;
+}
+
+.topBar {
+  position: relative;
+  z-index: var(--z-sticky);
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  flex-shrink: 0;
+  min-height: 60px;
+  padding: var(--space-2) var(--space-4);
+  border-bottom: var(--outline) solid var(--ink);
+  background: var(--ground);
+}
+.mark {
+  display: flex;
+  flex-shrink: 0;
+}
+/* The mark is a square ink tile, never rounded. */
+.mark img {
+  display: block;
+  width: 30px;
+  height: 30px;
+}
+.crumbs {
+  min-width: 0;
+}
+.crumbs ol {
+  display: flex;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 15px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.crumbs li {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.crumbs li + li::before {
+  content: "›";
+  margin: 0 6px;
+  color: var(--muted);
+}
+.crumbs a {
+  color: var(--ink);
+  text-decoration: none;
+}
+.crumbs a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.strip {
+  display: flex;
+  flex: 1;
+  justify-content: center;
+  min-width: 0;
+}
+.actions {
+  display: flex;
+  gap: var(--space-2);
+}
+.subBar {
+  position: relative;
+  z-index: var(--z-sticky);
+  flex-shrink: 0;
+  border-bottom: var(--hairline) solid var(--line);
+  background: var(--ground);
+}
+
+/* Tablet: list 360 | map; details slide over the map from the right. */
+.panes {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: var(--pane-list) minmax(0, 1fr);
+}
+.panes:not([data-map]) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.list,
+.detail {
+  min-height: 0;
+  overflow: auto;
+  background: var(--ground);
+}
+.map {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  border-left: var(--outline) solid var(--ink);
+}
+.detail {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: var(--z-sheet);
+  width: var(--pane-detail);
+  border-left: var(--outline) solid var(--ink);
+  animation: slide var(--dur-panel) var(--ease-enter);
+}
+
+/* Below desktop width the route strip gives its room to the breadcrumb. */
+@container shell (max-width: 1023.98px) {
+  .topBar .strip > * {
+    display: none;
+  }
+}
+
+/* Desktop: three panes; without a selection the detail pane closes and the map grows. */
+@container shell (min-width: 1024px) {
+  .panes[data-map][data-detail] {
+    grid-template-columns: var(--pane-list) minmax(var(--pane-map-min), 1fr) var(--pane-detail);
+  }
+  .panes[data-detail]:not([data-map]) {
+    grid-template-columns: minmax(0, 1fr) var(--pane-detail);
+  }
+  .detail {
+    position: static;
+    width: auto;
+    animation: none;
+  }
+}
+
+/* Wide: the same three panes at 400 | flexible | 400. */
+@container shell (min-width: 1440px) {
+  .panes {
+    --pane-list: 400px;
+    --pane-detail: 400px;
+  }
+}
+
+/* Foldables: with two screen segments side by side, the list | map split sits on the fold. */
+@media (horizontal-viewport-segments: 2) {
+  .panes[data-map] {
+    grid-template-columns: env(viewport-segment-width 0 0) minmax(0, 1fr);
+    column-gap: calc(env(viewport-segment-left 1 0) - env(viewport-segment-right 0 0));
+  }
+  .panes[data-map] .map {
+    border-left: 0;
+  }
+  .detail {
+    position: absolute;
+    width: env(viewport-segment-width 1 0);
+  }
+}
+
+@keyframes slide {
+  from {
+    translate: 24px 0;
+    opacity: 0;
+  }
+}

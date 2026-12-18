@@ -1,0 +1,189 @@
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--target-min);
+  padding: 0 var(--space-4);
+  border: var(--outline) solid transparent;
+  border-radius: var(--radius-m);
+  font: inherit;
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-press) var(--ease-enter),
+    color var(--dur-press) var(--ease-enter);
+}
+.large {
+  min-height: 48px;
+  padding: 0 var(--space-6);
+}
+.full {
+  display: flex;
+  width: 100%;
+}
+
+.primary {
+  background: var(--sign-blue);
+  border-color: var(--sign-blue);
+  color: var(--on-sign-blue);
+}
+.primary:hover {
+  background: var(--sign-blue-hover);
+  border-color: var(--sign-blue-hover);
+}
+.primary:active {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--ground);
+}
+
+.secondary {
+  background: var(--ground);
+  border-color: var(--ink);
+  color: var(--ink);
+}
+.secondary:hover {
+  background: var(--panel);
+}
+.secondary:active {
+  background: var(--line);
+}
+
+.quiet {
+  background: transparent;
+  color: var(--sign-blue);
+  padding: 0 var(--space-3);
+}
+.quiet:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.quiet:active {
+  background: var(--info-tint);
+}
+
+.danger {
+  background: var(--ground);
+  border-color: var(--conflict);
+  color: var(--conflict);
+}
+.danger:hover {
+  background: var(--conflict);
+  color: var(--on-conflict);
+}
+.danger:active {
+  background: color-mix(in srgb, var(--conflict) 80%, var(--ink));
+  border-color: color-mix(in srgb, var(--conflict) 80%, var(--ink));
+  color: var(--on-conflict);
+}
+
+/* Disabled and busy: aria-disabled keeps the button focusable so its reason can be read. */
+.button[aria-disabled="true"],
+.iconButton[aria-disabled="true"] {
+  cursor: not-allowed;
+}
+.button[aria-disabled="true"]:not([aria-busy]) {
+  background: var(--ground);
+  border-color: var(--line);
+  color: var(--muted);
+  text-decoration: none;
+}
+.primary[aria-disabled="true"]:not([aria-busy]) {
+  background: var(--panel);
+  border-color: var(--panel);
+}
+.quiet[aria-disabled="true"]:not([aria-busy]) {
+  border-color: transparent;
+  background: transparent;
+}
+.button[aria-busy] {
+  cursor: progress;
+}
+
+.withReason {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+}
+.reason {
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  color: var(--muted);
+}
+
+.iconButton {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: var(--target-min);
+  height: var(--target-min);
+  padding: 0;
+  background: var(--ground);
+  color: var(--ink);
+  border: var(--outline) solid var(--ink);
+  border-radius: var(--radius-m);
+  cursor: pointer;
+  transition: background-color var(--dur-press) var(--ease-enter);
+}
+.iconButton:hover {
+  background: var(--panel);
+}
+.iconButton:active,
+.iconButton[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--ground);
+}
+.iconButton[aria-disabled="true"] {
+  border-color: var(--line);
+  color: var(--muted);
+  background: var(--ground);
+}
+
+.tip {
+  position: absolute;
+  top: calc(100% + var(--space-2));
+  left: 50%;
+  translate: -50% 0;
+  z-index: var(--z-toast);
+  padding: 4px 8px;
+  border-radius: var(--radius-s);
+  background: var(--ink);
+  color: var(--ground);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--dur-fade) var(--ease-exit);
+}
+@media (hover: hover) {
+  .hasTip:hover .tip,
+  .hasTip:focus-visible .tip {
+    opacity: 1;
+    transition-delay: 400ms;
+    transition-timing-function: var(--ease-enter);
+  }
+}
+
+.spinner {
+  animation: spin 900ms linear infinite;
+}
+@keyframes spin {
+  to {
+    rotate: 1turn;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation-duration: 3s;
+  }
+}

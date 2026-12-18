@@ -1,0 +1,139 @@
+/* Square markers with 4 px corners; only the station dot and you-are-here are round. */
+.marker {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  translate: -50% -50%;
+  border: var(--outline) solid var(--ground);
+  border-radius: var(--radius-m);
+  background: var(--ink);
+  color: var(--on-stop);
+  font: inherit;
+  cursor: pointer;
+}
+/* Small to look at, 44 px to hit. */
+.marker::after {
+  content: "";
+  position: absolute;
+  inset: -8px;
+}
+.marker:focus-visible {
+  z-index: 3;
+}
+.hovered {
+  z-index: 2;
+  outline: var(--outline) solid var(--ink);
+}
+
+.stay {
+  width: 22px;
+  height: 22px;
+  border: 5px solid var(--ink);
+  border-radius: 50%;
+  background: var(--ground);
+}
+.stay::after {
+  inset: -11px;
+}
+.nextUp {
+  z-index: 1;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  outline: 3px solid var(--ink);
+  background: var(--sign-yellow);
+  color: var(--on-sign-yellow);
+}
+.done {
+  width: 28px;
+  height: 28px;
+  border-color: transparent;
+  background: var(--muted);
+  color: var(--ground);
+}
+.idea {
+  width: 28px;
+  height: 28px;
+  border: var(--outline) dashed var(--muted);
+  background: var(--ground);
+  color: var(--muted);
+}
+.cluster {
+  min-width: 32px;
+  width: auto;
+  padding: 0 6px;
+  border-color: var(--ground);
+  background: var(--ink);
+  color: var(--ground);
+}
+.count {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: 14px;
+}
+.you {
+  width: 18px;
+  height: 18px;
+  border: 3px solid var(--ground);
+  border-radius: 50%;
+  background: var(--sign-blue);
+  outline: 12px solid color-mix(in srgb, var(--sign-blue) 22%, transparent);
+}
+
+/* Selected: bigger, a ground-coloured gap and an ink ring. */
+.selected {
+  z-index: 2;
+  width: 40px;
+  height: 40px;
+  border-width: 3px;
+  border-style: solid;
+  border-color: var(--ground);
+  outline: 3px solid var(--ink);
+}
+.selected.idea {
+  background: var(--ground);
+  color: var(--ink);
+}
+
+.side {
+  position: absolute;
+  left: calc(100% + 6px);
+  top: 50%;
+  translate: 0 -50%;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  pointer-events: none;
+}
+.selected .side {
+  left: calc(100% + 8px);
+}
+.number {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 4px;
+  border-radius: var(--radius-s);
+  background: var(--ink);
+  color: var(--ground);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+}
+.label {
+  padding: 2px 6px 1px;
+  border: var(--outline) solid var(--ink);
+  border-radius: var(--radius-s);
+  background: var(--ground);
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 800;
+  white-space: nowrap;
+}
