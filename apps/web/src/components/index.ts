@@ -1,5 +1,13 @@
 export { Banner, type BannerTone } from "./Banner.tsx";
-export { Button, IconButton, type ButtonProps, type ButtonVariant, type IconButtonProps } from "./Button.tsx";
+export {
+  Button,
+  IconButton,
+  LinkButton,
+  type ButtonProps,
+  type ButtonVariant,
+  type IconButtonProps,
+  type LinkButtonProps,
+} from "./Button.tsx";
 export {
   FilterChip,
   LabelTab,

@@ -1,4 +1,11 @@
-import { useId, type ButtonHTMLAttributes, type MouseEvent, type ReactNode, type Ref } from "react";
+import {
+  useId,
+  type AnchorHTMLAttributes,
+  type ButtonHTMLAttributes,
+  type MouseEvent,
+  type ReactNode,
+  type Ref,
+} from "react";
 import { Icon } from "./Icon.tsx";
 import styles from "./Button.module.css";
 
@@ -70,6 +77,36 @@ export function Button({
         {disabledReason}
       </span>
     </span>
+  );
+}
+
+export type LinkButtonProps = AnchorHTMLAttributes<HTMLAnchorElement> & {
+  href: string;
+  variant?: ButtonVariant;
+  size?: "default" | "large";
+  icon?: string;
+  fullWidth?: boolean;
+  children: ReactNode;
+};
+
+/** A link that looks like a Button, for actions that open another app or page: Navigate, Open in Google Maps. */
+export function LinkButton({
+  variant = "secondary",
+  size = "default",
+  icon,
+  fullWidth,
+  className,
+  children,
+  ...rest
+}: LinkButtonProps) {
+  const classes = [styles.button, styles[variant], size === "large" && styles.large, fullWidth && styles.full]
+    .filter(Boolean)
+    .join(" ");
+  return (
+    <a {...rest} className={className ? `${classes} ${className}` : classes}>
+      {icon && <Icon name={icon} size={20} />}
+      <span>{children}</span>
+    </a>
   );
 }
 

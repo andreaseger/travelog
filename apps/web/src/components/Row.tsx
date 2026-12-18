@@ -101,6 +101,8 @@ export type VisitRowProps = {
   state?: VisitState;
   /** A fixed time: a reservation, a timed ticket, a departure. */
   anchor?: boolean;
+  /** The time just changed (a reorder moved it); marked for a few seconds. */
+  timeChanged?: boolean;
   /** Shown instead of the meta line, in red: "Arrives 10 min before it closes". */
   warning?: string;
   /** An offline edit that the server doesn't have yet. */
@@ -123,6 +125,7 @@ export function VisitRow({
   meta,
   state = "default",
   anchor,
+  timeChanged,
   warning,
   waiting,
   selected,
@@ -137,7 +140,7 @@ export function VisitRow({
     time === undefined ? undefined : state === "nextUp" ? (
       <span className={styles.timeNow}>{time}</span>
     ) : (
-      <span className={styles.time}>{time}</span>
+      <span className={timeChanged ? `${styles.time} ${styles.timeChanged}` : styles.time}>{time}</span>
     );
   const title = (
     <span className={skipped ? styles.struck : undefined}>

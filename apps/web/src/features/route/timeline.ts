@@ -1,0 +1,157 @@
+import { addDays, daysBetween, zonedToUtc } from "@travelog/domain/rules";
+import type { Overview } from "../../data/trip.ts";
+
+export type OverviewStop = Overview["stops"][number];
+export type OverviewLeg = Overview["legs"][number];
+export type OverviewTodo = Overview["todos"][number];
+
+/**
+ * A Stop row grows with its nights, within reason: a 1-night Stop is a compact row and a 17-night
+ * Stop is taller, but no row takes over the list.
+ */
+export function stopRowHeight(nights: number, { min = 72, max = 168, perNight = 6 } = {}): number {
+  return Math.min(max, Math.max(min, 60 + Math.max(0, nights) * perNight));
+}
+
+type SegmentTimes = {
+  mode: string;
+  departDate: string;
+  departTime: string;
+  departTz: string;
+  arriveDate: string;
+  arriveTime: string;
+  arriveTz: string;
+};
+
+export type LegSummary = {
+  modes: string[];
+  /** "10:00 → 12:40", with "+1" when it arrives on a later date (local times at each end). */
+  times: string;
+  /** Door to door, from the first departure to the last arrival, across time zones. */
+  minutes: number;
+  departDate: string;
+};
+
+/** What a Leg row shows for a Leg Option: its Segments' modes, times and duration. */
+export function legSummary(segments: readonly SegmentTimes[]): LegSummary | null {
+  const first = segments[0];
+  const last = segments.at(-1);
+  if (!first || !last) return null;
+  const days = daysBetween(first.departDate, last.arriveDate);
+  const minutes =
+    (zonedToUtc(last.arriveDate, last.arriveTime, last.arriveTz) -
+      zonedToUtc(first.departDate, first.departTime, first.departTz)) /
+    60_000;
+  return {
+    modes: segments.map((s) => s.mode),
+    times: `${first.departTime} → ${last.arriveTime}${days > 0 ? `+${days}` : ""}`,
+    minutes,
+    departDate: first.departDate,
+  };
+}
+
+/** "+2 options" when a Leg has alternatives besides the selected one. */
+export function moreOptionsText(optionCount: number, hasSelection: boolean): string | null {
+  const others = hasSelection ? optionCount - 1 : optionCount;
+  if (others <= 0) return null;
+  return `+${others} option${others === 1 ? "" : "s"}`;
+}
+
+export type LegSlot = {
+  kind: "leg";
+  /** The Stops it connects; null is Home. */
+  fromStopId: string | null;
+  toStopId: string | null;
+  leg: OverviewLeg | undefined;
+  /**
+   * Nights between the two Stops that neither a Stop nor the selected Leg Option covers (an
+   * overnight flight covers its night); negative when the Stops overlap.
+   */
+  gapNights: number;
+  todos: OverviewTodo[];
+};
+
+export type StopSlot = { kind: "stop"; stop: OverviewStop; todos: OverviewTodo[] };
+export type HomeSlot = { kind: "home"; end: "start" | "end"; date: string };
+export type TimelineRow = HomeSlot | LegSlot | StopSlot;
+
+/** Which Stop or Leg each generated To-do belongs to (a Stay's goes to its Stop, a Segment's to its Leg). */
+export function todoOwner(
+  overview: Overview,
+  todo: OverviewTodo,
+): { type: "stop" | "leg"; id: string } | null {
+  const { type, id } = todo.link;
+  if (type === "stop" || type === "leg") return { type, id };
+  if (type === "stay") {
+    const stop = overview.stops.find((s) => s.stays.some((st) => st.id === id));
+    return stop ? { type: "stop", id: stop.id } : null;
+  }
+  const leg = overview.legs.find((l) => l.selected?.segments.some((sg) => sg.id === id));
+  return leg ? { type: "leg", id: leg.id } : null;
+}
+
+/**
+ * The timeline top to bottom: Home, then each Stop with the Leg slot before it, the Leg back,
+ * and Home again. A "no Leg" To-do sits on the slot it is about, all others on their Stop or Leg.
+ */
+export function timelineRows(overview: Overview): TimelineRow[] {
+  const { trip, stops, legs, todos } = overview;
+  const ownTodos = (type: "stop" | "leg", id: string) =>
+    todos.filter((t) => {
+      if (t.key.startsWith("no-leg:")) return false;
+      const owner = todoOwner(overview, t);
+      return owner?.type === type && owner.id === id;
+    });
+  const slot = (from: OverviewStop | null, to: OverviewStop | null): LegSlot => {
+    const leg = legs.find((l) => l.fromStopId === (from?.id ?? null) && l.toStopId === (to?.id ?? null));
+    const start = from ? from.departDate : trip.startDate;
+    const end = to ? to.arriveDate : trip.endDate;
+    const noLegKey = `no-leg:${from?.id ?? "home"}:${to?.id ?? "home"}`;
+    const segments = leg?.selected?.segments ?? [];
+    const onBoard =
+      segments.length > 0 && segments[0]!.departDate <= start && segments.at(-1)!.arriveDate >= end;
+    const gap = daysBetween(start, end);
+    return {
+      kind: "leg",
+      fromStopId: from?.id ?? null,
+      toStopId: to?.id ?? null,
+      leg,
+      gapNights: gap > 0 && onBoard ? 0 : gap,
+      todos: [...todos.filter((t) => t.key === noLegKey), ...(leg ? ownTodos("leg", leg.id) : [])],
+    };
+  };
+
+  const rows: TimelineRow[] = [{ kind: "home", end: "start", date: trip.startDate }];
+  if (stops.length === 0) {
+    rows.push({ kind: "home", end: "end", date: trip.endDate });
+    return rows;
+  }
+  stops.forEach((stop, index) => {
+    rows.push(slot(stops[index - 1] ?? null, stop));
+    rows.push({ kind: "stop", stop, todos: ownTodos("stop", stop.id) });
+  });
+  rows.push(slot(stops.at(-1)!, null));
+  rows.push({ kind: "home", end: "end", date: trip.endDate });
+  return rows;
+}
+
+/** Legs whose Stops are no longer next to each other (after a reorder): they show up apart. */
+export function offRouteLegs(overview: Overview): OverviewLeg[] {
+  const ids: (string | null)[] = [null, ...overview.stops.map((s) => s.id), null];
+  const onRoute = (l: OverviewLeg) =>
+    ids.some((id, i) => i + 1 < ids.length && id === l.fromStopId && ids[i + 1] === l.toStopId);
+  return overview.legs.filter((l) => !onRoute(l));
+}
+
+/** Sensible dates for a new Stop at `position`: right after the Stop before it, for 3 nights. */
+export function newStopDates(
+  overview: Overview,
+  position: number,
+): { arriveDate: string; departDate: string } {
+  const before = overview.stops[position - 1];
+  const after = overview.stops[position];
+  const arriveDate = before?.departDate ?? overview.trip.startDate;
+  const room = after ? daysBetween(arriveDate, after.arriveDate) : 0;
+  const nights = room >= 1 ? room : 3;
+  return { arriveDate, departDate: addDays(arriveDate, nights) };
+}

@@ -155,4 +155,17 @@ describe("route", () => {
     expect((await f.call(OWNER, "DELETE", `${f.base}/destinations/${f.osakaD.id}`)).status).toBe(409);
     expect((await f.call(OWNER, "DELETE", `${f.base}/destinations/${nara.id}`)).status).toBe(204);
   });
+  test("a Stop's detail has its Stays in full, and only inside its own Trip", async () => {
+    const f = await routeFixture();
+    const { status, body } = await f.call(OWNER, "GET", `${f.base}/stops/${f.seoul.id}`);
+    expect(status).toBe(200);
+    expect(body).toMatchObject({ id: f.seoul.id, arriveDate: "2027-04-01", departDate: "2027-04-05" });
+    expect(body.stays).toEqual([
+      expect.objectContaining({ name: "Hotel Myeongdong", checkInTime: "15:00", bookingStatus: "booked" }),
+    ]);
+    const other = (
+      await f.call(OWNER, "POST", "/trips", { name: "Other", startDate: "2027-05-01", endDate: "2027-05-02" })
+    ).body;
+    expect((await f.call(OWNER, "GET", `/trips/${other.id}/stops/${f.seoul.id}`)).status).toBe(404);
+  });
 });

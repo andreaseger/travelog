@@ -36,6 +36,7 @@ export const routeRoutes = new Hono<AppEnv>()
     return c.body(null, 204);
   })
 
+  .get("/stops/:id", (c) => c.json(route.getStopDetail(ctxOf(c), c.var.tripId, c.req.param("id"))))
   .post("/stops", zValidator("json", StopCreate), (c) =>
     c.json(route.createStop(ctxOf(c), c.var.tripId, c.req.valid("json")), 201),
   )

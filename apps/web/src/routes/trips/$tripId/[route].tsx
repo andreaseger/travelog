@@ -1,19 +1,20 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { EmptyState } from "../../../components/EmptyState.tsx";
-import { TripFrame } from "../../../features/TripFrame.tsx";
+import { RouteView, validateRouteSearch, type RouteSearch } from "../../../features/route/RouteView.tsx";
 
 export const Route = createFileRoute("/trips/$tripId/route")({
+  validateSearch: validateRouteSearch,
   component: Page,
 });
 
 function Page() {
   const { tripId } = Route.useParams();
+  const search = Route.useSearch();
+  const navigate = Route.useNavigate();
   return (
-    <TripFrame
+    <RouteView
       tripId={tripId}
-      view="route"
-      list={<EmptyState icon="construction" title="Route" />}
-      phone={{ tab: "route", title: "Route" }}
+      search={search}
+      setSearch={(next: RouteSearch) => void navigate({ search: next })}
     />
   );
 }
