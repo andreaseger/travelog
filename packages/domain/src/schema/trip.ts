@@ -216,7 +216,10 @@ export const legOption = sqliteTable(
     legId: text("leg_id")
       .notNull()
       .references(() => leg.id, { onDelete: "cascade" }),
+    /** Shown everywhere. Unless `titleCustom`, it is the mode's name and follows the mode. */
     title: text("title").notNull(),
+    /** Whether someone gave the title; otherwise it was derived from the mode ("Train"). */
+    titleCustom: integer("title_custom", { mode: "boolean" }).notNull().default(false),
     /** How you mean to travel, before (or instead of) any Segment says so. */
     mode: text("mode", { enum: SEGMENT_MODE }),
     position: integer("position").notNull().default(0),

@@ -164,7 +164,15 @@ export function seedDemoTrip(db: Db, userId: string, now = new Date()) {
     ) => {
       const optionId = id();
       tx.insert(schema.legOption)
-        .values({ id: optionId, legId, title, bookingStatus, price: price?.[0], currency: price?.[1] })
+        .values({
+          id: optionId,
+          legId,
+          title,
+          titleCustom: true,
+          bookingStatus,
+          price: price?.[0],
+          currency: price?.[1],
+        })
         .run();
       segments.forEach((s, position) =>
         tx

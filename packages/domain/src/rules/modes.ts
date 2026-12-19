@@ -19,6 +19,15 @@ export function legOptionModes(option: ModeOption): SegmentMode[] {
 }
 
 /**
+ * The title a Leg Option gets when nobody gave it one: its modes' names ("Train", "Ferry + Train"),
+ * or null when it has no mode to name.
+ */
+export function defaultOptionTitle(option: ModeOption): string | null {
+  const modes = [...new Set(legOptionModes(option))];
+  return modes.length ? modes.map((m) => SEGMENT_MODE_LABEL[m]).join(" + ") : null;
+}
+
+/**
  * The modes a Leg shows: its selected Leg Option's. With none selected, every mode its Leg Options
  * show (once each, cancelled ones left out) as `tentative`, so an undecided Leg reads "train or bus".
  */

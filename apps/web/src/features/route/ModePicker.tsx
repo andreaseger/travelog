@@ -7,22 +7,24 @@ import styles from "./ModePicker.module.css";
 const modes = Object.keys(SEGMENT_MODE_LABEL) as SegmentMode[];
 
 /**
- * How a Leg Option means to travel, picked with one tap: a row of pictogram chips. Tapping the
- * pressed one clears it again, so "none" is one tap away too.
+ * A Leg Option's mode, picked with one tap: a row of pictogram chips. With `clearable`, tapping
+ * the pressed one clears it again.
  */
 export function ModePicker({
   value,
   onChange,
   label = "Mode",
+  clearable = false,
 }: {
   value: SegmentMode | null;
   onChange: (mode: SegmentMode | null) => void;
-  /** For screen readers, when more than one picker shows: "Mode of KTX 09:00". */
+  /** The visible legend, and the group's name for screen readers. */
   label?: string;
+  clearable?: boolean;
 }) {
   return (
-    <fieldset className={styles.picker} aria-label={label}>
-      <legend className={styles.legend}>Mode</legend>
+    <fieldset className={styles.picker}>
+      <legend className={styles.legend}>{label}</legend>
       <div className={styles.chips}>
         {modes.map((mode) => (
           <button
@@ -30,7 +32,7 @@ export function ModePicker({
             type="button"
             className={styles.chip}
             aria-pressed={mode === value}
-            onClick={() => onChange(mode === value ? null : mode)}
+            onClick={() => onChange(mode === value ? (clearable ? null : mode) : mode)}
           >
             <Icon name={transportIcons[mode]} filled size={18} />
             <span>{SEGMENT_MODE_LABEL[mode]}</span>
@@ -42,20 +44,22 @@ export function ModePicker({
 }
 
 /**
- * One tap adds a Leg Option travelling by that mode ("Train"), before anything is known about
- * it. The full form stays for Options with a title, price or Segments.
+ * One tap adds a Leg Option travelling by that mode ("Train"), before anything is known about it.
  */
 export function ModeQuickAdd({
+  label,
   onPick,
   busy,
 }: {
+  /** "How do you plan to travel?" */
+  label: string;
   onPick: (mode: SegmentMode) => void;
   /** The mode being added, while its request runs. */
   busy?: SegmentMode | null;
 }) {
   return (
-    <fieldset className={styles.picker} aria-label="Add a Leg Option by mode">
-      <legend className={styles.legend}>Add a Leg Option by</legend>
+    <fieldset className={styles.picker}>
+      <legend className={styles.legend}>{label}</legend>
       <div className={styles.chips}>
         {modes.map((mode) => (
           <button

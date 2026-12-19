@@ -649,4 +649,82 @@ describe("a Leg between every pair of neighbours", () => {
     expect(refused.status).toBe(409);
     expect(refused.body.error).toContain("add Leg Options to it");
   });
+  test("a Leg Option's title follows its mode until someone names it", async () => {
+    const f = await routeFixture();
+    const url = (id: string) => `${f.base}/leg-options/${id}`;
+    const train = (await f.call(OWNER, "POST", `${f.base}/legs/${f.backLeg.id}/options`, { mode: "train" }))
+      .body;
+    expect(await f.call(OWNER, "PATCH", url(train.id), { mode: "ferry" })).toMatchObject({
+      status: 200,
+      body: { title: "Ferry", titleCustom: false, mode: "ferry" },
+    });
+
+    // A title given by hand stays when the mode changes, until it is set back to null.
+    await f.call(OWNER, "PATCH", url(train.id), { title: "Night ferry" });
+    expect((await f.call(OWNER, "PATCH", url(train.id), { mode: "bus" })).body).toMatchObject({
+      title: "Night ferry",
+      titleCustom: true,
+      mode: "bus",
+    });
+    expect((await f.call(OWNER, "PATCH", url(train.id), { title: null })).body).toMatchObject({
+      title: "Bus",
+      titleCustom: false,
+    });
+    const named = (
+      await f.call(OWNER, "POST", `${f.base}/legs/${f.backLeg.id}/options`, {
+        title: "JR Pass",
+        mode: "train",
+      })
+    ).body;
+    expect((await f.call(OWNER, "PATCH", url(named.id), { mode: "flight" })).body).toMatchObject({
+      title: "JR Pass",
+      titleCustom: true,
+    });
+  });
+
+  test("a booking on a Leg Option makes its one Segment, by its mode, between the Leg's Stops", async () => {
+    const f = await routeFixture();
+    const option = (await f.call(OWNER, "POST", `${f.base}/legs/${f.ferryLeg.id}/options`, { mode: "ferry" }))
+      .body;
+    const booking = {
+      departDate: "2027-04-07",
+      departTime: "15:00",
+      arriveDate: "2027-04-08",
+      arriveTime: "10:00",
+      bookingRef: "PANSTAR-77",
+      seat: "B12",
+      booked: true,
+    };
+    const put = await f.call(OWNER, "PUT", `${f.base}/leg-options/${option.id}/booking`, booking);
+    expect(put.status).toBe(200);
+    expect(put.body).toMatchObject({ bookingStatus: "booked" });
+    const detail = (await f.call(OWNER, "GET", `${f.base}/legs/${f.ferryLeg.id}`)).body;
+    const saved = detail.options.find((o: any) => o.id === option.id);
+    expect(saved).toMatchObject({ title: "Ferry", bookingStatus: "booked" });
+    expect(saved.segments).toEqual([
+      expect.objectContaining({
+        mode: "ferry",
+        fromName: "Busan",
+        departTz: "Asia/Seoul",
+        toName: "Osaka",
+        arriveTz: "Asia/Tokyo",
+        departTime: "15:00",
+        arriveDate: "2027-04-08",
+        bookingRef: "PANSTAR-77",
+        seat: "B12",
+      }),
+    ]);
+
+    // Saving again changes that Segment rather than adding one; unticking Booked goes back to planned.
+    const again = await f.call(OWNER, "PUT", `${f.base}/leg-options/${option.id}/booking`, {
+      ...booking,
+      departTime: "16:00",
+      seat: null,
+      booked: false,
+    });
+    expect(again.body).toMatchObject({ bookingStatus: "planned" });
+    expect(again.body.segments).toEqual([
+      expect.objectContaining({ id: saved.segments[0].id, departTime: "16:00", seat: null }),
+    ]);
+  });
 });

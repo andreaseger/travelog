@@ -30,8 +30,6 @@ export type RouteTab = "route" | "todos" | "notes";
 export type RouteSearch = {
   stop?: string;
   leg?: string;
-  /** With `leg`: open the form for a new Leg Option. */
-  newOption?: boolean;
   /** Open the new-Stop form at this 0-based position. */
   add?: number;
   /** Open the Trip's dates. */
@@ -46,7 +44,6 @@ export function validateRouteSearch(search: Record<string, unknown>): RouteSearc
   return {
     stop: str(search.stop),
     leg: str(search.leg),
-    newOption: search.newOption === true ? true : undefined,
     add: Number.isInteger(add) && add >= 0 ? add : undefined,
     dates: search.dates === true ? true : undefined,
     tab,
@@ -80,7 +77,7 @@ export function RouteView({
   const close = () => setSearch({ tab: search.tab });
   const insertStop = (position: number) => setSearch({ tab: search.tab, add: position });
   const editDates = () => setSearch({ tab: search.tab, dates: true });
-  // Opens the Leg, where one tap on a mode adds a Leg Option; the full form is one more tap.
+  // Opens the Leg, where one tap on a mode adds a Leg Option.
   const addOption = (legId: string) => setSearch({ tab: search.tab, leg: legId });
   /** Re-creates a Leg the user deleted; the route makes every other Leg itself. */
   const addLeg = (fromStopId: string | null, toStopId: string | null) => {
@@ -154,11 +151,10 @@ export function RouteView({
     detail = (
       <LegDetail
         key={leg.id}
-        {...detailProps}
+        tripId={tripId}
+        overview={overview}
+        mutations={mutations}
         legId={leg.id}
-        adding={!!search.newOption}
-        onAddingChange={(on) => setSearch({ tab: search.tab, leg: leg.id, newOption: on || undefined })}
-        editable={!isPhone}
         onClose={isPhone ? undefined : close}
       />
     );

@@ -1,12 +1,11 @@
 import { schema } from "@travelog/domain/db";
 import {
+  defaultOptionTitle,
   legChanges,
-  legOptionModes,
   moveDays,
   moveTrip,
   reorderStops,
   resizeStop,
-  SEGMENT_MODE_LABEL,
   shiftDates,
   sortStops,
   zonedToUtc,
@@ -19,6 +18,7 @@ import type {
   DestinationPatch,
   In,
   LegCreate,
+  LegOptionBooking,
   LegOptionCreate,
   LegOptionPatch,
   LegPatch,
@@ -731,12 +731,13 @@ export function createLegOption(ctx: Ctx, tripId: string, legId: string, input: 
     const leg = getLeg(tx, tripId, legId);
     const { segments: inputSegments = [], select, title, ...values } = input;
     const segments = inputSegments.map((s) => newSegment(s, values.mode));
-    const modes = legOptionModes({ mode: values.mode ?? null, segments });
-    if (!title && modes.length === 0) throw invalid("A Leg Option needs a title or a mode");
+    const fallback = defaultOptionTitle({ mode: values.mode ?? null, segments });
+    if (!title && !fallback) throw invalid("A Leg Option needs a title or a mode");
     const count = tx.select().from(schema.legOption).where(eq(schema.legOption.legId, legId)).all().length;
     const option = insertRow(tx, ctx, tripId, "legOption", schema.legOption, {
       ...values,
-      title: title ?? [...new Set(modes)].map((m) => SEGMENT_MODE_LABEL[m]).join(" + "),
+      title: title ?? fallback!,
+      titleCustom: !!title,
       legId,
       position: count,
     });
@@ -755,10 +756,43 @@ export function createLegOption(ctx: Ctx, tripId: string, legId: string, input: 
   });
 }
 
+/**
+ * Changes a Leg Option. A title nobody gave follows the mode (and, without one, the Segments'
+ * modes): "Train" becomes "Ferry". A given title stays until it is set back to null.
+ */
 export function updateLegOption(ctx: Ctx, tripId: string, id: string, patch: In<typeof LegOptionPatch>) {
-  return ctx.db.transaction((tx) =>
-    patchRow(tx, ctx, tripId, "legOption", schema.legOption, getOption(tx, tripId, id), patch),
-  );
+  return ctx.db.transaction((tx) => {
+    const before = getOption(tx, tripId, id);
+    const { title, ...rest } = patch;
+    const mode = rest.mode === undefined ? before.mode : rest.mode;
+    if (title === null && !defaultOptionTitle({ mode, segments: segmentModes(tx, id) }))
+      throw invalid("A Leg Option needs a title or a mode");
+    const option = patchRow(tx, ctx, tripId, "legOption", schema.legOption, before, {
+      ...rest,
+      ...(title !== undefined && { titleCustom: title !== null }),
+      ...(title && { title }),
+    });
+    return followMode(tx, ctx, tripId, option);
+  });
+}
+
+function segmentModes(q: Q, optionId: string) {
+  return q
+    .select({ mode: schema.segment.mode })
+    .from(schema.segment)
+    .where(eq(schema.segment.legOptionId, optionId))
+    .orderBy(asc(schema.segment.position))
+    .all();
+}
+
+/**
+ * Gives a Leg Option without a title of its own the name of its modes, after they changed. With
+ * no mode left to name, it keeps the title it had.
+ */
+function followMode(q: Q, ctx: Ctx, tripId: string, option: Row<typeof schema.legOption>) {
+  if (option.titleCustom) return option;
+  const title = defaultOptionTitle({ mode: option.mode, segments: segmentModes(q, option.id) });
+  return title ? patchRow(q, ctx, tripId, "legOption", schema.legOption, option, { title }) : option;
 }
 
 export function selectLegOption(ctx: Ctx, tripId: string, id: string) {
@@ -786,16 +820,14 @@ export function createSegment(ctx: Ctx, tripId: string, optionId: string, input:
     const option = getOption(tx, tripId, optionId);
     const zoned = newSegment(input, option.mode);
     checkSegment(tx, tripId, zoned);
-    const count = tx
-      .select()
-      .from(schema.segment)
-      .where(eq(schema.segment.legOptionId, optionId))
-      .all().length;
-    return insertRow(tx, ctx, tripId, "segment", schema.segment, {
+    const count = segmentModes(tx, optionId).length;
+    const segment = insertRow(tx, ctx, tripId, "segment", schema.segment, {
       ...zoned,
       legOptionId: optionId,
       position: input.position ?? count,
     });
+    followMode(tx, ctx, tripId, option);
+    return segment;
   });
 }
 
@@ -803,12 +835,75 @@ export function updateSegment(ctx: Ctx, tripId: string, id: string, patch: In<ty
   return ctx.db.transaction((tx) => {
     const before = getSegment(tx, tripId, id);
     checkSegment(tx, tripId, { ...before, ...patch });
-    return patchRow(tx, ctx, tripId, "segment", schema.segment, before, patch);
+    const segment = patchRow(tx, ctx, tripId, "segment", schema.segment, before, patch);
+    if (segment.mode !== before.mode) followMode(tx, ctx, tripId, getOption(tx, tripId, segment.legOptionId));
+    return segment;
   });
 }
 
 export function deleteSegment(ctx: Ctx, tripId: string, id: string) {
-  ctx.db.transaction((tx) =>
-    deleteRow(tx, ctx, tripId, "segment", schema.segment, getSegment(tx, tripId, id)),
-  );
+  ctx.db.transaction((tx) => {
+    const segment = getSegment(tx, tripId, id);
+    deleteRow(tx, ctx, tripId, "segment", schema.segment, segment);
+    followMode(tx, ctx, tripId, getOption(tx, tripId, segment.legOptionId));
+  });
+}
+
+/** Where a Leg starts or ends: its Stop's Destination, or Home. */
+function legEnd(q: Q, tripId: string, stopId: string | null) {
+  if (stopId) {
+    const destination = getDestination(q, tripId, getStop(q, tripId, stopId).destinationId);
+    return { name: destination.name, tz: destination.timeZone, lat: destination.lat, lng: destination.lng };
+  }
+  const trip = getTrip(q, tripId);
+  return { name: trip.homeName, tz: trip.homeTimeZone, lat: null, lng: null };
+}
+
+/**
+ * The booking of a Leg Option that is one ride: creates its Segment (by the Leg Option's mode,
+ * from the Leg's first Stop to its second, in their time zones) or changes the one it has, and
+ * marks it booked or not. A Leg Option of several Segments is changed Segment by Segment.
+ */
+export function bookLegOption(ctx: Ctx, tripId: string, id: string, input: In<typeof LegOptionBooking>) {
+  return ctx.db.transaction((tx) => {
+    let option = getOption(tx, tripId, id);
+    const { booked, ...fields } = input;
+    const segments = tx.select().from(schema.segment).where(eq(schema.segment.legOptionId, id)).all();
+    if (segments.length > 1)
+      throw invalid(`This Leg Option has ${segments.length} Segments: change them one by one`);
+    const [before] = segments;
+    let segment;
+    if (before) {
+      checkSegment(tx, tripId, { ...before, ...fields });
+      segment = patchRow(tx, ctx, tripId, "segment", schema.segment, before, fields);
+    } else {
+      if (!option.mode) throw invalid("Pick the Leg Option's mode first");
+      const leg = getLeg(tx, tripId, option.legId);
+      const from = legEnd(tx, tripId, leg.fromStopId);
+      const to = legEnd(tx, tripId, leg.toStopId);
+      const values = {
+        ...fields,
+        mode: option.mode,
+        fromName: from.name,
+        fromLat: from.lat,
+        fromLng: from.lng,
+        departTz: from.tz,
+        toName: to.name,
+        toLat: to.lat,
+        toLng: to.lng,
+        arriveTz: to.tz,
+      };
+      checkSegment(tx, tripId, values);
+      segment = insertRow(tx, ctx, tripId, "segment", schema.segment, {
+        ...values,
+        legOptionId: id,
+        position: 0,
+      });
+    }
+    const bookingStatus =
+      booked === true ? "booked" : booked === false && option.bookingStatus === "booked" ? "planned" : null;
+    if (bookingStatus)
+      option = patchRow(tx, ctx, tripId, "legOption", schema.legOption, option, { bookingStatus });
+    return { ...option, segments: [segment] };
+  });
 }
