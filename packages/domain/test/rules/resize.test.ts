@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { reorderStops } from "../../src/rules/reorder.ts";
 import { resizeStop } from "../../src/rules/resize.ts";
+import { generateTodos } from "../../src/rules/todos.ts";
 import { leg, option, segment, stay, stop } from "./fixtures.ts";
 
 // Seoul Apr 1–5 (4 nights), Busan Apr 5–7 (2), Osaka Apr 7–10 (3).
@@ -25,11 +26,22 @@ const base = {
   ],
 };
 
+const names = new Map([
+  ["d-seoul", "Seoul"],
+  ["d-busan", "Busan"],
+  ["d-osaka", "Osaka"],
+]);
+
 describe("resizeStop", () => {
-  test("shift: later Stops and the Trip end move; only unbooked things move with them", () => {
-    const result = resizeStop({ ...base, stopId: "seoul", nights: 6, mode: "shift" });
+  test("shift: later Stops move into the free nights before the Trip end; only unbooked things move with them", () => {
+    const result = resizeStop({
+      ...base,
+      trip: { endDate: "2027-04-12" },
+      stopId: "seoul",
+      nights: 6,
+      mode: "shift",
+    });
     if (!result.ok) throw new Error(result.error);
-    expect(result.tripEndDate).toBe("2027-04-13");
     expect(result.stops).toEqual([
       { id: "seoul", arriveDate: "2027-04-01", departDate: "2027-04-07" },
       { id: "busan", arriveDate: "2027-04-07", departDate: "2027-04-09" },
@@ -43,10 +55,44 @@ describe("resizeStop", () => {
     expect(result.segments).toEqual([{ id: "ktx", departDate: "2027-04-07", arriveDate: "2027-04-07" }]);
   });
 
-  test("shorten: the next Stop absorbs the change and the Trip end stays", () => {
+  test("shift: a Stop pushed past the Trip end is refused, naming it", () => {
+    // One free night before the end (Apr 10–11), two nights more in Seoul.
+    const result = resizeStop({
+      ...base,
+      destinationNames: names,
+      stopId: "seoul",
+      nights: 6,
+      mode: "shift",
+    });
+    expect(result).toEqual({
+      ok: false,
+      error:
+        "Osaka would end on 12 Apr, after the Trip ends on 11 Apr: shorten a later Stop or move the Trip end",
+    });
+  });
+
+  test("shift: a shorter Stop pulls the later ones earlier and leaves nights without a Stop at the end", () => {
+    const result = resizeStop({ ...base, stopId: "seoul", nights: 3, mode: "shift" });
+    if (!result.ok) throw new Error(result.error);
+    expect(result.stops.at(-1)).toEqual({ id: "osaka", arriveDate: "2027-04-06", departDate: "2027-04-09" });
+    const moved = stops.map((s) => ({ ...s, ...result.stops.find((m) => m.id === s.id) }));
+    const gaps = generateTodos({
+      trip: { ...base.trip, startDate: "2027-04-01", homeName: "Vienna" },
+      stops: moved,
+      destinationNames: names,
+      stays: [],
+      legs: [],
+      options: [],
+      segments: [],
+    }).filter((t) => t.key.startsWith("night-gap:"));
+    expect(gaps.map((t) => t.title)).toEqual([
+      "No Stop for 2 nights between Osaka and Vienna (2027-04-09, 2027-04-10)",
+    ]);
+  });
+
+  test("shorten: the next Stop absorbs the change", () => {
     const result = resizeStop({ ...base, stopId: "busan", nights: 1, mode: "shorten" });
     if (!result.ok) throw new Error(result.error);
-    expect(result.tripEndDate).toBe("2027-04-11");
     expect(result.stops).toEqual([
       { id: "busan", arriveDate: "2027-04-05", departDate: "2027-04-06" },
       { id: "osaka", arriveDate: "2027-04-06", departDate: "2027-04-10" },
@@ -64,11 +110,19 @@ describe("resizeStop", () => {
     expect(result).toEqual({ ok: false, error: "The next Stop would have no nights left" });
   });
 
-  test("the last Stop has no next Stop, so shorten moves the Trip end like shift", () => {
-    const result = resizeStop({ ...base, stopId: "osaka", nights: 2, mode: "shorten" });
-    if (!result.ok) throw new Error(result.error);
-    expect(result.tripEndDate).toBe("2027-04-10");
-    expect(result.stops).toEqual([{ id: "osaka", arriveDate: "2027-04-07", departDate: "2027-04-09" }]);
+  test("the last Stop has no next Stop: it grows into the free nights, never past the Trip end", () => {
+    const longer = resizeStop({ ...base, stopId: "osaka", nights: 4, mode: "shorten" });
+    if (!longer.ok) throw new Error(longer.error);
+    expect(longer.stops).toEqual([{ id: "osaka", arriveDate: "2027-04-07", departDate: "2027-04-11" }]);
+    expect(
+      resizeStop({ ...base, destinationNames: names, stopId: "osaka", nights: 5, mode: "shift" }),
+    ).toEqual({
+      ok: false,
+      error: "Osaka would end on 12 Apr, after the Trip ends on 11 Apr: move the Trip end first",
+    });
+    const shorter = resizeStop({ ...base, stopId: "osaka", nights: 2, mode: "shorten" });
+    if (!shorter.ok) throw new Error(shorter.error);
+    expect(shorter.stops).toEqual([{ id: "osaka", arriveDate: "2027-04-07", departDate: "2027-04-09" }]);
   });
 
   test("a Stop keeps at least one night", () => {

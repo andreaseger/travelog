@@ -3,6 +3,7 @@ import { Banner } from "../../components/Banner.tsx";
 import { Button } from "../../components/Button.tsx";
 import { LabelTab, StopCode } from "../../components/Chip.tsx";
 import { EmptyState } from "../../components/EmptyState.tsx";
+import { Icon } from "../../components/Icon.tsx";
 import { Segmented } from "../../components/Segmented.tsx";
 import { Sheet } from "../../components/Sheet.tsx";
 import { SortableList } from "../../components/SortableList.tsx";
@@ -12,6 +13,7 @@ import { useOverview, type Overview } from "../../data/trip.ts";
 import { useIsPhone } from "../../lib/useMediaQuery.ts";
 import { TripFrame } from "../TripFrame.tsx";
 import { NotesEditor, StopForm, type StopPreview } from "./forms.tsx";
+import { TripDatesForm } from "./TripDatesForm.tsx";
 import { formatDate, formatMoney, plural } from "./format.ts";
 import { LegDetail } from "./LegDetail.tsx";
 import { RouteMap } from "./RouteMap.tsx";
@@ -32,6 +34,8 @@ export type RouteSearch = {
   newOption?: boolean;
   /** Open the new-Stop form at this 0-based position. */
   add?: number;
+  /** Open the Trip's dates. */
+  dates?: boolean;
   tab?: RouteTab;
 };
 
@@ -44,6 +48,7 @@ export function validateRouteSearch(search: Record<string, unknown>): RouteSearc
     leg: str(search.leg),
     newOption: search.newOption === true ? true : undefined,
     add: Number.isInteger(add) && add >= 0 ? add : undefined,
+    dates: search.dates === true ? true : undefined,
     tab,
   };
 }
@@ -74,6 +79,7 @@ export function RouteView({
     setSearch({ tab: search.tab, [s.type]: s.id } as RouteSearch);
   const close = () => setSearch({ tab: search.tab });
   const insertStop = (position: number) => setSearch({ tab: search.tab, add: position });
+  const editDates = () => setSearch({ tab: search.tab, dates: true });
   // Opens the Leg, where one tap on a mode adds a Leg Option; the full form is one more tap.
   const addOption = (legId: string) => setSearch({ tab: search.tab, leg: legId });
   /** Re-creates a Leg the user deleted; the route makes every other Leg itself. */
@@ -105,7 +111,15 @@ export function RouteView({
   const detailProps = { tripId, overview, mutations, onDeleted: close };
   let detail: React.ReactNode = null;
   let detailTitle = "";
-  if (search.add !== undefined) {
+  if (search.dates) {
+    detailTitle = "Trip dates";
+    detail = (
+      <div className={styles.pane}>
+        {!isPhone && <DetailHead label="Trip dates" onClose={close} />}
+        <TripDatesForm overview={overview} mutations={mutations} onDone={close} />
+      </div>
+    );
+  } else if (search.add !== undefined) {
     detailTitle = "New Stop";
     detail = (
       <div className={styles.pane}>
@@ -159,6 +173,7 @@ export function RouteView({
       onAddLeg={addLeg}
       onAddOption={addOption}
       onInsertStop={insertStop}
+      onEditDates={editDates}
       compact={isPhone}
     />
   );
@@ -246,6 +261,7 @@ function RouteList({
   onAddLeg,
   onAddOption,
   onInsertStop,
+  onEditDates,
   compact,
 }: {
   overview: Overview;
@@ -255,6 +271,7 @@ function RouteList({
   onAddLeg: (from: string | null, to: string | null) => void;
   onAddOption: (legId: string) => void;
   onInsertStop: (position: number) => void;
+  onEditDates: () => void;
   compact: boolean;
 }) {
   const toast = useToast();
@@ -284,9 +301,18 @@ function RouteList({
         <p className={styles.summary}>
           <Separated
             parts={[
-              <span key="dates" className={styles.mono}>
-                {formatDate(trip.startDate)} – {formatDate(trip.endDate)}
-              </span>,
+              <button
+                key="dates"
+                type="button"
+                className={styles.datesButton}
+                aria-label={`Trip dates ${formatDate(trip.startDate)} to ${formatDate(trip.endDate)}: change`}
+                onClick={onEditDates}
+              >
+                <span className={styles.mono}>
+                  {formatDate(trip.startDate)} – {formatDate(trip.endDate)}
+                </span>
+                <Icon name="edit_calendar" size={16} />
+              </button>,
               plural(overview.days.length, "day"),
               plural(stops.length, "Stop"),
               plural(nights, "night"),

@@ -3,14 +3,8 @@ import { Hono } from "hono";
 import { z } from "zod";
 import type { AppEnv } from "../app.ts";
 import { TripCreate, TripPatch } from "../services/inputs.ts";
-import {
-  createTrip,
-  deleteTrip,
-  listChanges,
-  listTrips,
-  tripOverview,
-  updateTrip,
-} from "../services/trips.ts";
+import { updateTrip } from "../services/route.ts";
+import { createTrip, deleteTrip, listChanges, listTrips, tripOverview } from "../services/trips.ts";
 import { tripTotals } from "../services/money.ts";
 import { ctxOf } from "./middleware.ts";
 

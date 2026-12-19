@@ -2,8 +2,8 @@ import { schema } from "@travelog/domain/db";
 import { deriveDays, generateTodos, legModes, nightsOf, sortStops } from "@travelog/domain/rules";
 import type { MemberRole } from "@travelog/domain/schema";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
-import { type Ctx, DomainError, must, notFound, patchRow, type Q, recordSnapshot } from "./core.ts";
-import type { In, TripCreate, TripPatch } from "./inputs.ts";
+import { type Ctx, DomainError, must, notFound, type Q, recordSnapshot } from "./core.ts";
+import type { In, TripCreate } from "./inputs.ts";
 
 /** The member's role, or a 404 for everyone else: a Trip you can't see doesn't exist for you. */
 export function requireMember(q: Q, tripId: string, userId: string): MemberRole {
@@ -37,7 +37,7 @@ export function listTrips(ctx: Ctx) {
 }
 
 /** The Trip's own fields as every member sees them; the Share link and ICS tokens are the Owner's. */
-function tripFields(trip: typeof schema.trip.$inferSelect) {
+export function tripFields(trip: typeof schema.trip.$inferSelect) {
   return {
     id: trip.id,
     name: trip.name,
@@ -51,7 +51,7 @@ function tripFields(trip: typeof schema.trip.$inferSelect) {
   };
 }
 
-function checkDates(start: string, end: string) {
+export function checkDates(start: string, end: string) {
   if (end < start) throw new DomainError("invalid", "The Trip can't end before it starts");
 }
 
@@ -64,28 +64,6 @@ export function createTrip(ctx: Ctx, input: In<typeof TripCreate>) {
       .values({ tripId: trip.id, userId: ctx.principal.userId, role: "owner" })
       .run();
     return tripFields(trip);
-  });
-}
-
-export function updateTrip(ctx: Ctx, tripId: string, patch: In<typeof TripPatch>) {
-  return ctx.db.transaction((tx) => {
-    const before = getTrip(tx, tripId);
-    const startDate = patch.startDate ?? before.startDate;
-    const endDate = patch.endDate ?? before.endDate;
-    checkDates(startDate, endDate);
-    const stops = tx.select().from(schema.stop).where(eq(schema.stop.tripId, tripId)).all();
-    const first = stops.map((s) => s.arriveDate).sort()[0];
-    const last = stops
-      .map((s) => s.departDate)
-      .sort()
-      .at(-1);
-    if (first && last && (first < startDate || last > endDate)) {
-      throw new DomainError(
-        "invalid",
-        `The Stops run from ${first} to ${last}, so the Trip must start by ${first} and end on ${last} or later. Move or shorten the Stops first.`,
-      );
-    }
-    return tripFields(patchRow(tx, ctx, tripId, "trip", schema.trip, before, patch));
   });
 }
 

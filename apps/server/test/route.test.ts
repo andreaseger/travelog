@@ -98,20 +98,40 @@ describe("route", () => {
     expect(bad.status).toBe(400);
   });
 
-  test("resizing with shift moves later Stops, and booked things that no longer fit become Conflicts", async () => {
+  test("resizing with shift moves later Stops into the free nights; the Trip end stays and booked things become Conflicts", async () => {
     const f = await routeFixture();
+    // Two free nights before home.
+    await f.call(OWNER, "PATCH", f.base, { endDate: "2027-04-12" });
     const { status, body } = await f.call(OWNER, "POST", `${f.base}/stops/${f.seoul.id}/resize`, {
       nights: 5,
       mode: "shift",
     });
     expect(status).toBe(200);
-    expect(body.endDate).toBe("2027-04-11");
     expect(body.stops.map((s: any) => s.arriveDate)).toEqual(["2027-04-01", "2027-04-06", "2027-04-08"]);
     const overview = (await f.call(OWNER, "GET", f.base)).body;
-    expect(overview.trip.endDate).toBe("2027-04-11");
+    expect(overview.trip).toMatchObject({ startDate: "2027-04-01", endDate: "2027-04-12" });
     const conflicts = overview.todos.filter((t: any) => t.kind === "conflict").map((t: any) => t.key);
     // The booked KTX still leaves on Apr 5, and the booked Osaka hotel still starts on Apr 7.
     expect(conflicts.sort()).toEqual([`leg-date:${f.ktxLeg.id}`, `stay-dates:${f.osakaHotel.id}`].sort());
+  });
+
+  test("a shift that would push a Stop past the Trip end is refused, and nothing moves", async () => {
+    const f = await routeFixture();
+    await f.call(OWNER, "PATCH", f.base, { endDate: "2027-04-12" });
+    const refused = await f.call(OWNER, "POST", `${f.base}/stops/${f.seoul.id}/resize`, {
+      nights: 7,
+      mode: "shift",
+    });
+    expect(refused).toEqual({
+      status: 400,
+      body: {
+        error:
+          "Osaka would end on 13 Apr, after the Trip ends on 12 Apr: shorten a later Stop or move the Trip end",
+      },
+    });
+    const overview = (await f.call(OWNER, "GET", f.base)).body;
+    expect(overview.trip.endDate).toBe("2027-04-12");
+    expect(overview.stops.map((s: any) => s.nights)).toEqual([4, 2, 3]);
   });
 
   test("resizing with shorten lets the next Stop absorb the change", async () => {
@@ -120,7 +140,6 @@ describe("route", () => {
       nights: 3,
       mode: "shorten",
     });
-    expect(body.endDate).toBe("2027-04-10");
     expect(body.stops.map((s: any) => [s.arriveDate, s.departDate])).toEqual([
       ["2027-04-01", "2027-04-04"],
       ["2027-04-04", "2027-04-07"],
@@ -242,6 +261,7 @@ describe("route", () => {
     await schedule(f, f.seoulD.id, "Gyeongbokgung", "2027-04-03");
     await schedule(f, f.osakaD.id, "Osaka Castle", "2027-04-08");
     await f.call(OWNER, "PATCH", `${f.base}/days/2027-04-08`, { notes: "Castle at opening time" });
+    await f.call(OWNER, "PATCH", f.base, { endDate: "2027-04-12" });
 
     await f.call(OWNER, "POST", `${f.base}/stops/${f.seoul.id}/resize`, { nights: 6, mode: "shift" });
     // Osaka is now Apr 9–12: its day moves along by two days; Seoul's own day stays.
@@ -269,7 +289,12 @@ describe("route", () => {
     await f.call(OWNER, "POST", `${f.base}/stops/${f.seoul.id}/resize`, { nights: 2, mode: "shift" });
     // Seoul is now Apr 1–3 and Busan Apr 3–5: the Visit is still there, on a Busan day.
     expect((await day(f, "2027-04-04")).visits).toEqual(["Gyeongbokgung"]);
-    const todos = (await f.call(OWNER, "GET", f.base)).body.todos;
+    const { trip, todos } = (await f.call(OWNER, "GET", f.base)).body;
+    // The Trip end stays: the two freed nights are nights without a Stop.
+    expect(trip.endDate).toBe("2027-04-10");
+    expect(todos.find((t: any) => t.key === "night-gap:2027-04-08")?.title).toBe(
+      "No Stop for 2 nights between Osaka and Home (2027-04-08, 2027-04-09)",
+    );
     expect(todos.find((t: any) => t.key === `entry-date:${visit.id}`)).toEqual({
       key: `entry-date:${visit.id}`,
       kind: "conflict",
@@ -302,8 +327,103 @@ describe("route", () => {
           "The Stops run from 2027-04-01 to 2027-04-10, so the Trip must start by 2027-04-01 and end on 2027-04-10 or later. Move or shorten the Stops first.",
       },
     });
+    // Adding or changing a Stop never moves the Trip's dates.
+    expect((await f.call(OWNER, "GET", f.base)).body.trip).toMatchObject({
+      startDate: "2027-04-01",
+      endDate: "2027-04-10",
+    });
     expect((await f.call(OWNER, "PATCH", f.base, { endDate: "2027-04-12" })).status).toBe(200);
     expect((await f.call(OWNER, "PATCH", `${f.base}/stops/${f.osaka.id}`, longer)).status).toBe(200);
+  });
+
+  test("moving the Trip's start with everything moves Stops, Stays, Segments and Visits; booked ones stay as Conflicts", async () => {
+    const f = await routeFixture();
+    const visit = await schedule(f, f.busanD.id, "Haeundae", "2027-04-06");
+    await f.call(OWNER, "PATCH", `${f.base}/days/2027-04-06`, { notes: "Beach day" });
+    const bus = (
+      await f.call(OWNER, "POST", `${f.base}/legs/${f.ferryLeg.id}/options`, {
+        title: "Bus",
+        select: true,
+        segments: [
+          {
+            mode: "bus",
+            fromName: "Busan",
+            toName: "Osaka",
+            departDate: "2027-04-07",
+            departTime: "08:00",
+            departTz: "Asia/Seoul",
+            arriveDate: "2027-04-07",
+            arriveTime: "20:00",
+            arriveTz: "Asia/Tokyo",
+          },
+        ],
+      })
+    ).body;
+    const busanHotel = (
+      await f.call(OWNER, "POST", `${f.base}/stops/${f.busan.id}/stays`, {
+        name: "Haeundae Guesthouse",
+        checkInDate: "2027-04-05",
+        checkOutDate: "2027-04-07",
+        bookingStatus: "planned",
+      })
+    ).body;
+
+    const moved = await f.call(OWNER, "PATCH", f.base, { startDate: "2027-04-08", moveEverything: true });
+    expect(moved.status).toBe(200);
+    // A week later, the same length.
+    expect(moved.body).toMatchObject({ startDate: "2027-04-08", endDate: "2027-04-17" });
+
+    const overview = (await f.call(OWNER, "GET", f.base)).body;
+    expect(overview.stops.map((s: any) => [s.arriveDate, s.departDate])).toEqual([
+      ["2027-04-08", "2027-04-12"],
+      ["2027-04-12", "2027-04-14"],
+      ["2027-04-14", "2027-04-17"],
+    ]);
+    const stayDates = (stopIndex: number, name: string) => {
+      const s = overview.stops[stopIndex].stays.find((st: any) => st.name === name);
+      return [s.checkInDate, s.checkOutDate];
+    };
+    // The planned Stay moves; the booked hotels keep their dates.
+    expect(stayDates(1, busanHotel.name)).toEqual(["2027-04-12", "2027-04-14"]);
+    expect(stayDates(0, "Hotel Myeongdong")).toEqual(["2027-04-01", "2027-04-05"]);
+    const leg = (id: string) => overview.legs.find((l: any) => l.id === id);
+    expect(leg(f.ferryLeg.id).selected).toMatchObject({ id: bus.id });
+    expect(leg(f.ferryLeg.id).selected.segments[0].departDate).toBe("2027-04-14");
+    expect(leg(f.ktxLeg.id).selected.segments[0].departDate).toBe("2027-04-05");
+    // The Visit and the day's notes moved with Busan.
+    expect(await day(f, "2027-04-13")).toEqual({ visits: ["Haeundae"], notes: "Beach day" });
+    const keys = overview.todos.filter((t: any) => t.kind === "conflict").map((t: any) => t.key);
+    expect(keys.sort()).toEqual(
+      [`leg-date:${f.ktxLeg.id}`, `stay-dates:${f.seoulHotel.id}`, `stay-dates:${f.osakaHotel.id}`].sort(),
+    );
+    expect(keys).not.toContain(`entry-date:${visit.id}`);
+  });
+
+  test("moving the start with a new end keeps that end, and refuses one the moved Stops don't fit", async () => {
+    const f = await routeFixture();
+    expect(
+      await f.call(OWNER, "PATCH", f.base, {
+        startDate: "2027-04-03",
+        endDate: "2027-04-10",
+        moveEverything: true,
+      }),
+    ).toEqual({
+      status: 400,
+      body: {
+        error:
+          "Osaka would end on 12 Apr, after the Trip ends on 10 Apr: pick a later end or shorten the Stops first",
+      },
+    });
+    const later = await f.call(OWNER, "PATCH", f.base, {
+      startDate: "2027-04-03",
+      endDate: "2027-04-15",
+      moveEverything: true,
+    });
+    expect(later.body).toMatchObject({ startDate: "2027-04-03", endDate: "2027-04-15" });
+    const { stops } = (await f.call(OWNER, "GET", f.base)).body;
+    expect(stops[0].arriveDate).toBe("2027-04-03");
+    // Without it, a new start leaves the Stops where they are, and must not leave one out.
+    expect((await f.call(OWNER, "PATCH", f.base, { startDate: "2027-04-04" })).status).toBe(400);
   });
 
   test("Legs left off the route by a reorder are flagged, and their Segments stop counting", async () => {

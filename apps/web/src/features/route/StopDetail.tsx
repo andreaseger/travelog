@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
+import { resizeStop, type ResizeMode } from "@travelog/domain/rules";
 import { Button, IconButton } from "../../components/Button.tsx";
 import { LabelTab, StatusChip, StopCode, type BookingStatus } from "../../components/Chip.tsx";
 import { Dialog } from "../../components/Dialog.tsx";
@@ -82,7 +83,28 @@ export function StopDetail({
   const stays = detail.data?.stays ?? [];
   const conflictStays = new Set(generated.filter((t) => t.kind === "conflict").map((t) => t.link.id));
 
-  const resize = (mode: "shift" | "shorten") => {
+  // The server's own rule, run here first, so a change it would refuse says why before it is sent.
+  const refusal = (mode: ResizeMode) => {
+    if (delta === 0) return undefined;
+    const result = resizeStop({
+      trip: overview.trip,
+      stops: overview.stops.map((s) => ({ ...s, position: s.number - 1 })),
+      destinationNames: new Map(overview.destinations.map((d) => [d.id, d.name])),
+      stays: [],
+      legs: [],
+      options: [],
+      segments: [],
+      stopId: stop.id,
+      nights,
+      mode,
+    });
+    return result.ok ? undefined : result.error;
+  };
+  const shiftRefused = refusal("shift");
+  const days = plural(Math.abs(delta), "day");
+  const freed = plural(Math.abs(delta), "night");
+
+  const resize = (mode: ResizeMode) => {
     const before = stop.nights;
     mutations.resizeStop.mutate(
       { id: stop.id, nights, mode },
@@ -153,18 +175,22 @@ export function StopDetail({
                 <Button
                   variant="primary"
                   busy={mutations.resizeStop.isPending}
+                  disabledReason={shiftRefused}
                   onClick={() => resize("shift")}
                 >
                   Shift later Stops
                 </Button>
-                <span className={`${styles.small} ${styles.muted}`}>
-                  Every later Stop moves {plural(Math.abs(delta), "day")} {delta > 0 ? "later" : "earlier"},
-                  and so does the Trip's end.
-                </span>
+                {!shiftRefused && (
+                  <span className={`${styles.small} ${styles.muted}`}>
+                    {delta > 0
+                      ? `Every later Stop moves ${days} later, into the free nights before the Trip's end.`
+                      : `Every later Stop moves ${days} earlier. The Trip's end stays, so ${freed} before it have no Stop.`}
+                  </span>
+                )}
                 <Button
                   busy={mutations.resizeStop.isPending}
                   disabledReason={
-                    next.nights - delta < 1 ? `${nextName} would have no nights left` : undefined
+                    next.nights - delta < 1 ? `${nextName} would have no nights left` : refusal("shorten")
                   }
                   onClick={() => resize("shorten")}
                 >
@@ -176,9 +202,23 @@ export function StopDetail({
                 </span>
               </>
             ) : (
-              <Button variant="primary" busy={mutations.resizeStop.isPending} onClick={() => resize("shift")}>
-                Change the Trip's end
-              </Button>
+              <>
+                <Button
+                  variant="primary"
+                  busy={mutations.resizeStop.isPending}
+                  disabledReason={shiftRefused}
+                  onClick={() => resize("shift")}
+                >
+                  {`Change to ${plural(nights, "night")}`}
+                </Button>
+                {!shiftRefused && (
+                  <span className={`${styles.small} ${styles.muted}`}>
+                    {delta > 0
+                      ? `${name} takes ${plural(delta, "free night")} before the Trip's end.`
+                      : `The Trip's end stays, so ${freed} before it have no Stop.`}
+                  </span>
+                )}
+              </>
             )}
             <span className={`${styles.small} ${styles.muted}`}>
               Booked Legs and Stays never move; any that no longer fit become Conflicts.

@@ -50,12 +50,12 @@ export type RangeCalendarProps = {
   /** Days outside these can't be picked. */
   min?: string;
   max?: string;
-  /** The Trip's dates: days outside them are drawn hatched and named `outside`. They can be picked. */
+  /** The Trip's dates: days outside them are drawn hatched and named `outside`; `min` and `max` say whether they can be picked. */
   trip?: { start: string; end: string; outside: string };
   bands?: CalendarBand[];
   /** What the bands are, for the key under the calendar: "Nights at other Stops". */
   bandsLabel?: string;
-  /** A line under the summary, e.g. that the picked dates move the Trip. */
+  /** A line under the summary, e.g. the Trip's dates. */
   note?: ReactNode;
   error?: string | null;
 };

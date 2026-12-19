@@ -4,7 +4,7 @@ import { reorderStops } from "../../src/rules/reorder.ts";
 import { resizeStop } from "../../src/rules/resize.ts";
 import { stop } from "./fixtures.ts";
 
-// Seoul Apr 1–5, Busan Apr 5–7, Osaka Apr 7–10, home on Apr 10.
+// Seoul Apr 1–5, Busan Apr 5–7, Osaka Apr 7–10, home on Apr 12 (two free nights).
 const stops = [
   stop("seoul", 0, "2027-04-01", "2027-04-05"),
   stop("busan", 1, "2027-04-05", "2027-04-07"),
@@ -12,7 +12,7 @@ const stops = [
 ];
 const resized = (stopId: string, nights: number, mode: "shift" | "shorten") => {
   const result = resizeStop({
-    trip: { endDate: "2027-04-10" },
+    trip: { endDate: "2027-04-12" },
     stops,
     stays: [],
     legs: [],

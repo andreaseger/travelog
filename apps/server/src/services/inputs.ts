@@ -54,7 +54,10 @@ const TripFields = z.object({
   notes: Text.optional(),
 });
 export const TripCreate = TripFields.extend({ id: Id.optional() });
-export const TripPatch = TripFields.partial();
+export const TripPatch = TripFields.partial().extend({
+  /** With a new start: move every Stop, Stay, Segment and Day Plan along (booked ones excepted). */
+  moveEverything: z.boolean().optional(),
+});
 
 const DestinationFields = z.object({
   name: Name,

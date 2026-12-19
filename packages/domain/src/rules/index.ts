@@ -11,3 +11,4 @@ export * from "./route.ts";
 export * from "./text.ts";
 export * from "./timing.ts";
 export * from "./todos.ts";
+export * from "./tripdates.ts";

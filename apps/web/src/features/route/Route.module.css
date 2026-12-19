@@ -26,6 +26,27 @@
   font-size: var(--text-small);
   line-height: var(--leading-small);
 }
+/* The Trip's dates in the summary line open their editor. */
+.datesButton {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--sign-blue);
+  font: inherit;
+  cursor: pointer;
+}
+.datesButton:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@media (pointer: coarse) {
+  .datesButton {
+    min-height: 44px;
+  }
+}
 .actions {
   display: flex;
   flex-wrap: wrap;
