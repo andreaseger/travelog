@@ -43,6 +43,37 @@ export function useAutocomplete(input: string, session: string, near: LatLng | n
   });
 }
 
+/** Stay suggestions start here: shorter searches would spend the Autocomplete quota on noise. */
+export const STAY_SEARCH_MIN = 3;
+
+/**
+ * Hotels and other lodging near a Destination for what has been typed so far; every keystroke of
+ * one search shares `session`, which saving the Stay with a picked place ends.
+ */
+export function useStayPlaces(
+  tripId: string,
+  destinationId: string,
+  input: string,
+  session: string,
+  enabled: boolean,
+) {
+  return useQuery({
+    queryKey: ["live", "stay-places", destinationId, session, input],
+    queryFn: async () =>
+      (
+        await send(
+          tripApi.destinations[":id"]["stay-places"].$get({
+            param: { tripId, id: destinationId },
+            query: { input, session },
+          }),
+        )
+      ).suggestions,
+    enabled: enabled && input.trim().length >= STAY_SEARCH_MIN,
+    staleTime: 60_000,
+    retry: false,
+  });
+}
+
 /** Live details (address, opening hours) for an Idea's place; kept in memory only. */
 export const placeDetailsQuery = (ref: string, lang?: string | null) =>
   queryOptions({

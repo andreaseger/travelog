@@ -1,0 +1,48 @@
+/* The Stay form's own parts and the Stays list. Tokens only: see docs/design/design-language.md. */
+
+.nameField {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+/* The linked Google place under the name: quiet, with Unlink at the end. */
+.linked {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  color: var(--muted);
+}
+
+/* The dates folded into one line, like a field: label above, the range in mono. */
+.dates {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.datesLabel {
+  padding: 0;
+  margin-bottom: var(--space-1);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  font-weight: 800;
+}
+.datesLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-2);
+  min-height: var(--target-min);
+  padding-left: var(--space-3);
+  border: var(--outline) solid var(--ink);
+  border-radius: var(--radius-m);
+}
+.datesValue {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
