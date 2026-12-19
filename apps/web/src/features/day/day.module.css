@@ -138,7 +138,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  border-top: var(--outline) solid var(--ink);
+  border-top: var(--outline-quiet) solid var(--line-strong);
   padding-top: var(--space-3);
 }
 .drawerHead {
@@ -201,7 +201,7 @@
   gap: 2px;
   min-height: var(--target-min);
   padding: var(--space-1) var(--space-3);
-  border: var(--outline) solid var(--ink);
+  border: var(--outline-quiet) solid var(--line-strong);
   border-radius: var(--radius-m);
   background: var(--ground);
   color: var(--ink);
@@ -213,9 +213,11 @@
 }
 .stripDay:hover {
   background: var(--panel);
+  border-color: var(--ink);
 }
 .stripDay[aria-current="date"] {
   background: var(--ink);
+  border-color: var(--ink);
   color: var(--ground);
 }
 .stripDay[data-dragging] {
@@ -259,7 +261,7 @@
   align-items: flex-start;
   min-height: var(--target-min);
   padding: var(--space-1) var(--space-2);
-  border: var(--outline) solid var(--ink);
+  border: var(--outline-quiet) solid var(--line-strong);
   border-radius: var(--radius-m);
   background: var(--ground);
   color: var(--ink);
@@ -270,6 +272,7 @@
 }
 .dayCell:hover {
   background: var(--panel);
+  border-color: var(--ink);
 }
 .dayCell:disabled {
   border-color: var(--line);
@@ -355,7 +358,7 @@
 .dayDone {
   margin: 0;
   padding: var(--space-4);
-  border: var(--outline) solid var(--ink);
+  border: var(--outline-quiet) solid var(--line-strong);
   border-radius: var(--radius-l);
   font-weight: 700;
 }

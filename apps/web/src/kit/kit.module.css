@@ -33,7 +33,7 @@
   flex-direction: column;
   gap: var(--space-4);
   padding: var(--space-8) 0;
-  border-top: var(--outline) solid var(--ink);
+  border-top: var(--outline-quiet) solid var(--line-strong);
 }
 .title {
   margin: 0;
@@ -121,7 +121,7 @@
   column-gap: var(--space-3);
   min-height: var(--target-min);
   padding: var(--space-3);
-  border: var(--outline) solid var(--line);
+  border: var(--outline-quiet) solid var(--line-strong);
   border-radius: var(--radius-m);
   cursor: pointer;
 }
@@ -146,7 +146,7 @@
 .mapPair {
   display: grid;
   grid-template-columns: minmax(0, 360px) minmax(0, 1fr);
-  border: var(--outline) solid var(--ink);
+  border: var(--outline-quiet) solid var(--line-strong);
   border-radius: var(--radius-l);
   overflow: hidden;
 }
@@ -159,7 +159,7 @@
   margin: 0;
   padding: var(--space-2) var(--space-4);
   list-style: none;
-  border-right: var(--outline) solid var(--ink);
+  border-right: var(--outline-quiet) solid var(--line-strong);
 }
 .mapBox {
   min-height: 420px;
@@ -199,7 +199,7 @@
 }
 .frame {
   overflow: hidden;
-  border: var(--outline) solid var(--ink);
+  border: var(--outline-quiet) solid var(--line-strong);
   border-radius: var(--radius-l);
 }
 .phoneFrame {
@@ -247,7 +247,7 @@
   flex-shrink: 0;
   min-height: var(--target-min);
   padding: 0 var(--space-3);
-  border: var(--outline) solid var(--ink);
+  border: var(--outline-quiet) solid var(--line-strong);
   border-radius: var(--radius-m);
   background: var(--ground);
   color: var(--ink);
@@ -258,6 +258,7 @@
 }
 .dayChip[aria-pressed="true"] {
   background: var(--ink);
+  border-color: var(--ink);
   color: var(--ground);
 }
 

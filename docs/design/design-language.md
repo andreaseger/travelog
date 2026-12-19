@@ -1,6 +1,6 @@
 # Design language: Transit
 
-Travelog looks like station signage: flat surfaces, square corners, 2 px ink outlines, one blue for actions and one yellow for "now". Each Stop on the trip has its own line colour, the way a metro line does, so a colour or a two-digit code tells you where something belongs without reading.
+Travelog looks like station signage: flat surfaces, square corners, strong ink outlines only where they mean something, one blue for actions and one yellow for "now". Each Stop on the trip has its own line colour, the way a metro line does, so a colour or a two-digit code tells you where something belongs without reading.
 
 - **Drawings:** the design canvas ([Transit page](https://claude.ai/artifact/L1g2DYnkF8vZUyK2mnVSoU)) has a board for each section below, plus key screens. It is private to the owner.
 - **Tokens:** [`apps/web/src/design/tokens.css`](../../apps/web/src/design/tokens.css) (CSS variables, for components) and [`tokens.ts`](../../apps/web/src/design/tokens.ts) (raw values for the map style, canvas drawing and tests). Change both together.
@@ -34,9 +34,10 @@ Colours have roles, and a role is only used for its job.
 |---|---|---|---|
 | ground | `#FFFFFF` | `#0B0D10` | Page background |
 | panel | `#F2F4F6` | `#171B21` | Cards, sheets, side panels |
-| ink | `#0F1216` | `#F2F4F7` | Text, 2 px outlines, label tabs |
+| ink | `#0F1216` | `#F2F4F7` | Text, strong 2 px outlines, label tabs |
 | muted | `#4E5662` | `#A3ACB8` | Secondary text, durations, hints |
 | line | `#D8DDE3` | `#2A3039` | Hairlines between rows |
+| line strong | `#7D8590` | `#636C79` | Quiet 1 px outlines: fields, secondary controls, cards, pane edges. 3.7:1 on ground and 3.4 / 3.3:1 on panel, so a field's edge meets WCAG 1.4.11 in both modes |
 | sign blue | `#0050AA` | `#62A8FF` | Actions and links: primary buttons, selection |
 | sign yellow | `#FFC20E` | `#FFC20E` | **Only** Now and Next up: the current Visit, the next Segment |
 | focus | `#0050AA` | `#FFC20E` | 3 px focus ring, 2 px away from the element |
@@ -98,7 +99,10 @@ Idea categories: Food, Café, Bar, Temple, Museum, Park, Hike, Diving (scuba and
 ## Layout
 
 - **Spacing:** a 4 px scale: 2, 4, 8, 12, 16, 24, 32, 48, 64.
-- **Strokes:** 1 px hairlines between rows. 2 px ink outlines on anything you can press, on pane edges and on things floating over the map. No shadows anywhere; separation comes from outlines and a scrim.
+- **Strokes:** three weights, so a screen full of fields stays calm, in dark mode too. No shadows anywhere; separation comes from outlines and a scrim.
+  - **Strong**, 2 px ink (`--outline`): primary buttons, pressed and selected states, focus rings, the metro line and its stations, map markers, status chips, and things that must read as objects: the ticket card, menus, dialogs, sheets and the City list floating over a form.
+  - **Quiet**, 1 px line strong (`--outline-quiet`, `--line-strong`): text fields, selects and the calendar, secondary and icon buttons, filter chips, segmented switches, cards in lists, section and pane edges, dashed empty states. Hover raises a quiet outline to ink; pressing or selecting fills it with ink.
+  - **Hairline**, 1 px line (`--hairline`, `--line`): between rows.
 - **Corners:** 2 px for chips, tabs and codes; 4 px for buttons, inputs and markers; 6 px for panels and sheets. Round only for station dots.
 - **Touch targets:** 44 px minimum everywhere. Rows are 56 px on the phone and 40 px on the desktop.
 - **Layers:** page, sticky bars, map controls, sheets (over a 40 % ink scrim on the phone), dialogs, toasts.
@@ -118,9 +122,9 @@ The desktop top bar has: the app mark, a breadcrumb (Trip › Destination), a sw
 
 - **Buttons:**
   - Primary: sign blue fill, at most one per view.
-  - Secondary: ink outline.
+  - Secondary: quiet outline, ink on hover.
   - Quiet: blue text.
-  - Danger: red outline.
+  - Danger: quiet-weight red outline.
   - Disabled buttons say why, and offer an alternative when there is one.
 - **Inputs:** 44 px high, with the label above.
 - **Chips:**

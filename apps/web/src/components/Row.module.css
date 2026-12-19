@@ -163,7 +163,7 @@
   width: var(--target-min);
   height: var(--target-min);
   padding: 0;
-  border: var(--outline) solid var(--ink);
+  border: var(--outline-quiet) solid var(--line-strong);
   border-radius: var(--radius-m);
   background: var(--ground);
   color: var(--ink);
@@ -171,9 +171,11 @@
 }
 .tick:hover {
   background: var(--panel);
+  border-color: var(--ink);
 }
 .tick[aria-pressed="true"] {
   background: var(--ink);
+  border-color: var(--ink);
   color: var(--ground);
 }
 

@@ -14,6 +14,7 @@
   --ink: #0f1216;
   --muted: #4e5662;
   --line: #d8dde3;
+  --line-strong: #7d8590; /* quiet outlines: 3.7:1 on ground, 3.4:1 on panel */
   --sign-blue: #0050aa;
   --sign-blue-hover: #003a7d;
   --on-sign-blue: #ffffff;
@@ -83,9 +84,12 @@
   --space-12: 48px;
   --space-16: 64px;
 
-  /* Strokes and corners. No shadows anywhere. */
+  /* Strokes and corners. No shadows anywhere.
+   * Strong: --outline in ink, for objects and states. Quiet: --outline-quiet in --line-strong,
+   * for fields, secondary controls, cards and pane edges. Hairline in --line between rows. */
   --hairline: 1px;
   --outline: 2px;
+  --outline-quiet: 1px;
   --focus-ring: 3px;
   --focus-offset: 2px;
   --radius-s: 2px; /* chips, tabs, line codes */
@@ -128,6 +132,7 @@
     --ink: #f2f4f7;
     --muted: #a3acb8;
     --line: #2a3039;
+    --line-strong: #636c79;
     --sign-blue: #62a8ff;
     --sign-blue-hover: #8cc0ff;
     --on-sign-blue: #03101f;
@@ -151,6 +156,7 @@
   --ink: #f2f4f7;
   --muted: #a3acb8;
   --line: #2a3039;
+  --line-strong: #636c79; /* 3.7:1 on ground, 3.3:1 on panel */
   --sign-blue: #62a8ff;
   --sign-blue-hover: #8cc0ff;
   --on-sign-blue: #03101f;
