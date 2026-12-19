@@ -2,9 +2,13 @@ import { useEffect, useEffectEvent, useId, useState, type FormEvent, type ReactN
 import { Button } from "../../components/Button.tsx";
 import { Select, TextArea, TextField } from "../../components/Field.tsx";
 import type {
+  BookingInput,
   BookingStatusValue,
-  OptionInput,
+  LegOption,
+  OptionPatch,
   RouteMutations,
+  Segment,
+  SegmentInput,
   SegmentMode,
   Stay,
   StayInput,
@@ -497,197 +501,399 @@ export function StayForm({
   );
 }
 
-type Place = { name: string; timeZone: string; date: string };
+/** Where a Leg starts or ends: the place, its time zone, and the day you'd leave or arrive. */
+export type LegPlace = { name: string; timeZone: string; date: string };
 
 /**
- * A Leg Option entered by hand: its mode, title, Booking Status, price and its Segments in order.
- * Picking a mode is enough ("ideally the train"): the title then defaults to the mode's name, and
- * Segments are added only once there is something booked or looked up.
+ * A Leg Option's mode and title. An empty title is the mode's name ("Train"), which then follows
+ * the mode; the server keeps track of which titles were given.
  */
-export function OptionForm({
+export function OptionEditForm({
+  option,
+  busy,
+  full = false,
+  onSubmit,
+  onCancel,
+}: {
+  option: LegOption;
+  busy: boolean;
+  /** Also its Booking Status, price and notes: the Leg's All details page. */
+  full?: boolean;
+  onSubmit: (patch: OptionPatch) => Promise<unknown>;
+  onCancel: () => void;
+}) {
+  const [mode, setMode] = useState<SegmentMode | null>(option.mode);
+  const [error, setError] = useState<string | null>(null);
+  const currency = option.currency ?? "EUR";
+  const submit = async (data: FormData) => {
+    setError(null);
+    const title = text(data, "title");
+    if (!title && !mode && option.segments.length === 0) return setError("Pick a mode or give it a title.");
+    let more: OptionPatch = {};
+    if (full) {
+      const cur = text(data, "currency").toUpperCase() || currency;
+      const priceText = text(data, "price");
+      const price = priceText ? parseMoney(priceText, cur) : null;
+      if (priceText && price === null) return setError("The price must be a number.");
+      more = {
+        bookingStatus: text(data, "bookingStatus") as BookingStatusValue,
+        price,
+        currency: price === null ? null : cur,
+        notes: text(data, "notes"),
+      };
+    }
+    try {
+      await onSubmit({ mode, title: title || null, ...more });
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+  return (
+    <FormShell
+      label={`Edit ${option.title}`}
+      onSubmit={(d) => void submit(d)}
+      onCancel={onCancel}
+      submitLabel="Save"
+      busy={busy}
+      error={error}
+    >
+      <ModePicker value={mode} onChange={setMode} clearable={full} />
+      <TextField
+        label="Title"
+        name="title"
+        autoComplete="off"
+        defaultValue={option.titleCustom ? option.title : ""}
+        placeholder={mode ? SEGMENT_MODE_LABEL[mode] : "e.g. KTX 09:00"}
+        hint={mode ? "Leave it empty and the title follows the mode." : undefined}
+      />
+      {full && (
+        <>
+          <div className={styles.fieldRow3}>
+            <Select label="Booking Status" name="bookingStatus" defaultValue={option.bookingStatus}>
+              {bookingStatuses.map((s) => (
+                <option key={s.value} value={s.value}>
+                  {s.label}
+                </option>
+              ))}
+            </Select>
+            <TextField
+              label="Price"
+              name="price"
+              inputMode="decimal"
+              mono
+              defaultValue={moneyInput(option.price, currency)}
+            />
+            <TextField label="Currency" name="currency" mono maxLength={3} defaultValue={currency} />
+          </div>
+          <TextArea label="Notes" name="notes" rows={3} defaultValue={option.notes} />
+        </>
+      )}
+    </FormShell>
+  );
+}
+
+/**
+ * The booking of a Leg Option that is one ride: when it leaves and arrives, the booking reference
+ * and seat, and the carrier and number if you like. The mode is the Leg Option's, and the times
+ * are local at the Leg's two ends. A booking reference ticks Booked, until you untick it.
+ */
+export function BookingForm({
+  option,
   from,
   to,
-  currency,
   busy,
   onSubmit,
   onCancel,
 }: {
-  /** Where the Leg starts and ends, for sensible defaults. */
-  from: Place;
-  to: Place;
-  currency: string;
+  option: LegOption;
+  from: LegPlace;
+  to: LegPlace;
   busy: boolean;
-  onSubmit: (values: OptionInput) => Promise<unknown>;
+  onSubmit: (values: BookingInput) => Promise<unknown>;
   onCancel: () => void;
 }) {
-  const [mode, setMode] = useState<SegmentMode | null>(null);
-  const [segmentKeys, setSegmentKeys] = useState<string[]>([]);
+  const segment = option.segments[0];
+  const [departDate, setDepartDate] = useState(segment?.departDate ?? from.date);
+  const [arriveDate, setArriveDate] = useState<string | null>(segment?.arriveDate ?? null);
+  const [booked, setBooked] = useState(option.bookingStatus === "booked");
+  const [bookedTouched, setBookedTouched] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const zonesId = useId();
-
   const submit = async (data: FormData) => {
     setError(null);
-    const cur = text(data, "currency").toUpperCase() || currency;
-    const priceText = text(data, "price");
-    const price = priceText ? parseMoney(priceText, cur) : null;
-    if (priceText && price === null) return setError("The price must be a number.");
-    const segments = segmentKeys.map((key) => {
-      const f = (name: string) => text(data, `${key}.${name}`);
-      const o = (name: string) => optional(data, `${key}.${name}`);
-      return {
-        mode: f("mode") as SegmentMode,
-        carrier: o("carrier"),
-        number: o("number"),
-        fromName: f("fromName"),
-        fromCode: o("fromCode"),
-        toName: f("toName"),
-        toCode: o("toCode"),
-        departDate: f("departDate"),
-        departTime: f("departTime"),
-        departTz: f("departTz"),
-        arriveDate: f("arriveDate"),
-        arriveTime: f("arriveTime"),
-        arriveTz: f("arriveTz"),
-        seat: o("seat"),
-        coach: o("coach"),
-        platform: o("platform"),
-        bookingRef: o("bookingRef"),
-      };
-    });
-    if (segments.some((s) => s.arriveDate < s.departDate))
-      return setError("A Segment can't arrive before it departs.");
-    const title = text(data, "title");
-    if (!title && !mode && segments.length === 0) return setError("Pick a mode or give it a title.");
     try {
       await onSubmit({
-        id: crypto.randomUUID(),
-        ...(title ? { title } : {}),
-        mode,
-        bookingStatus: text(data, "bookingStatus") as BookingStatusValue,
-        price,
-        currency: price === null ? null : cur,
-        segments,
+        departDate: text(data, "departDate"),
+        departTime: text(data, "departTime"),
+        arriveDate: text(data, "arriveDate"),
+        arriveTime: text(data, "arriveTime"),
+        bookingRef: optional(data, "bookingRef"),
+        seat: optional(data, "seat"),
+        carrier: optional(data, "carrier"),
+        number: optional(data, "number"),
+        booked,
       });
     } catch (e) {
       setError((e as Error).message);
     }
   };
-
   return (
     <FormShell
-      label="New Leg Option"
+      label={`Booking for ${option.title}`}
       onSubmit={(d) => void submit(d)}
       onCancel={onCancel}
-      submitLabel="Add Leg Option"
+      submitLabel="Save booking"
       busy={busy}
       error={error}
     >
-      <ModePicker value={mode} onChange={setMode} />
-      <TextField
-        label="Title"
-        name="title"
-        autoComplete="off"
-        placeholder={mode ? SEGMENT_MODE_LABEL[mode] : "e.g. KTX 09:00"}
-      />
-      <div className={styles.fieldRow3}>
-        <Select label="Booking Status" name="bookingStatus" defaultValue="idea">
-          {bookingStatuses.map((s) => (
-            <option key={s.value} value={s.value}>
-              {s.label}
-            </option>
-          ))}
-        </Select>
-        <TextField label="Price" name="price" inputMode="decimal" mono />
-        <TextField label="Currency" name="currency" mono maxLength={3} defaultValue={currency} />
+      <div className={styles.fieldRow}>
+        <TextField
+          label="Depart"
+          name="departDate"
+          type="date"
+          required
+          value={departDate}
+          onChange={(e) => setDepartDate(e.target.value)}
+        />
+        <TextField
+          label="Time"
+          name="departTime"
+          type="time"
+          mono
+          required
+          defaultValue={segment?.departTime}
+          hint={`Local time in ${segment?.fromName ?? from.name}`}
+        />
       </div>
-      <TimeZoneList id={zonesId} />
-      {segmentKeys.map((key, index) => (
-        <fieldset key={key} className={styles.fieldset}>
-          <legend>Segment {index + 1}</legend>
-          <div className={styles.fieldRow3}>
-            <Select label="Mode" name={`${key}.mode`} defaultValue={mode ?? "train"}>
-              {segmentModes.map((m) => (
-                <option key={m.value} value={m.value}>
-                  {m.label}
-                </option>
-              ))}
-            </Select>
-            <TextField label="Carrier" name={`${key}.carrier`} autoComplete="off" />
-            <TextField label="Number" name={`${key}.number`} mono autoComplete="off" />
-          </div>
-          <div className={styles.fieldRow}>
-            <TextField
-              label="From"
-              name={`${key}.fromName`}
-              required
-              defaultValue={index === 0 ? from.name : ""}
-            />
-            <TextField label="From code" name={`${key}.fromCode`} mono maxLength={20} />
-            <TextField
-              label="Depart date"
-              name={`${key}.departDate`}
-              type="date"
-              required
-              defaultValue={from.date}
-            />
-            <TextField label="Depart time" name={`${key}.departTime`} type="time" mono required />
-          </div>
-          <TextField
-            label="Departure time zone"
-            name={`${key}.departTz`}
-            required
-            list={zonesId}
-            defaultValue={index === 0 ? from.timeZone : to.timeZone}
-            autoComplete="off"
-          />
-          <div className={styles.fieldRow}>
-            <TextField
-              label="To"
-              name={`${key}.toName`}
-              required
-              defaultValue={index === segmentKeys.length - 1 ? to.name : ""}
-            />
-            <TextField label="To code" name={`${key}.toCode`} mono maxLength={20} />
-            <TextField
-              label="Arrive date"
-              name={`${key}.arriveDate`}
-              type="date"
-              required
-              defaultValue={from.date}
-            />
-            <TextField label="Arrive time" name={`${key}.arriveTime`} type="time" mono required />
-          </div>
-          <TextField
-            label="Arrival time zone"
-            name={`${key}.arriveTz`}
-            required
-            list={zonesId}
-            defaultValue={to.timeZone}
-            autoComplete="off"
-          />
-          <div className={styles.fieldRow}>
-            <TextField label="Coach" name={`${key}.coach`} mono autoComplete="off" />
-            <TextField label="Seat" name={`${key}.seat`} mono autoComplete="off" />
-            <TextField label="Platform" name={`${key}.platform`} mono autoComplete="off" />
-            <TextField label="Booking reference" name={`${key}.bookingRef`} mono autoComplete="off" />
-          </div>
-          {segmentKeys.length > 1 && (
-            <Button
-              variant="danger"
-              icon="delete"
-              onClick={() => setSegmentKeys((keys) => keys.filter((k) => k !== key))}
-            >
-              Remove Segment {index + 1}
-            </Button>
-          )}
-        </fieldset>
-      ))}
-      <Button icon="add" onClick={() => setSegmentKeys((keys) => [...keys, crypto.randomUUID()])}>
-        Add a Segment
-      </Button>
+      <div className={styles.fieldRow}>
+        <TextField
+          label="Arrive"
+          name="arriveDate"
+          type="date"
+          required
+          value={arriveDate ?? departDate}
+          onChange={(e) => setArriveDate(e.target.value)}
+        />
+        <TextField
+          label="Time"
+          name="arriveTime"
+          type="time"
+          mono
+          required
+          defaultValue={segment?.arriveTime}
+          hint={`Local time in ${segment?.toName ?? to.name}`}
+        />
+      </div>
+      <div className={styles.fieldRow}>
+        <TextField
+          label="Booking reference"
+          name="bookingRef"
+          mono
+          autoComplete="off"
+          defaultValue={segment?.bookingRef ?? ""}
+          onChange={(e) => {
+            if (!bookedTouched && e.target.value.trim()) setBooked(true);
+          }}
+        />
+        <TextField label="Seat" name="seat" mono autoComplete="off" defaultValue={segment?.seat ?? ""} />
+      </div>
+      <div className={styles.fieldRow}>
+        <TextField label="Carrier" name="carrier" autoComplete="off" defaultValue={segment?.carrier ?? ""} />
+        <TextField
+          label="Number"
+          name="number"
+          mono
+          autoComplete="off"
+          defaultValue={segment?.number ?? ""}
+        />
+      </div>
+      <label className={styles.check}>
+        <input
+          type="checkbox"
+          name="booked"
+          checked={booked}
+          onChange={(e) => {
+            setBookedTouched(true);
+            setBooked(e.target.checked);
+          }}
+        />
+        <span>
+          Booked
+          <small>{booked ? "Marks it booked." : "Leaves it as planned, without a ticket yet."}</small>
+        </span>
+      </label>
     </FormShell>
   );
 }
+
+/**
+ * One Segment with every field: the Leg's All details page, where Stopovers and changes of mode
+ * are entered, and where an agent's extra fields (platform, coach, codes) can be seen and fixed.
+ */
+export function SegmentForm({
+  segment,
+  defaults,
+  destinations,
+  busy,
+  onSubmit,
+  onCancel,
+}: {
+  segment?: Segment;
+  /** For a new Segment: its mode and where it starts and ends. */
+  defaults: { mode: SegmentMode; from: LegPlace; to: LegPlace };
+  /** The Trip's Destinations, for the Stopover after this Segment. */
+  destinations: readonly { id: string; name: string }[];
+  busy: boolean;
+  onSubmit: (values: SegmentFormValues) => Promise<unknown>;
+  onCancel: () => void;
+}) {
+  const [error, setError] = useState<string | null>(null);
+  const zonesId = useId();
+  const submit = async (data: FormData) => {
+    setError(null);
+    const values = {
+      mode: text(data, "mode") as SegmentMode,
+      carrier: optional(data, "carrier"),
+      number: optional(data, "number"),
+      fromName: text(data, "fromName"),
+      fromCode: optional(data, "fromCode"),
+      toName: text(data, "toName"),
+      toCode: optional(data, "toCode"),
+      departDate: text(data, "departDate"),
+      departTime: text(data, "departTime"),
+      departTz: text(data, "departTz"),
+      arriveDate: text(data, "arriveDate"),
+      arriveTime: text(data, "arriveTime"),
+      arriveTz: text(data, "arriveTz"),
+      seat: optional(data, "seat"),
+      coach: optional(data, "coach"),
+      platform: optional(data, "platform"),
+      bookingRef: optional(data, "bookingRef"),
+      stopoverDestinationId: optional(data, "stopoverDestinationId"),
+      notes: text(data, "notes"),
+    };
+    if (values.arriveDate < values.departDate) return setError("A Segment can't arrive before it departs.");
+    try {
+      await onSubmit(values);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+  const s = segment;
+  return (
+    <FormShell
+      label={s ? "Edit Segment" : "New Segment"}
+      onSubmit={(d) => void submit(d)}
+      onCancel={onCancel}
+      submitLabel={s ? "Save Segment" : "Add Segment"}
+      busy={busy}
+      error={error}
+    >
+      <TimeZoneList id={zonesId} />
+      <div className={styles.fieldRow3}>
+        <Select label="Mode" name="mode" defaultValue={s?.mode ?? defaults.mode}>
+          {segmentModes.map((m) => (
+            <option key={m.value} value={m.value}>
+              {m.label}
+            </option>
+          ))}
+        </Select>
+        <TextField label="Carrier" name="carrier" autoComplete="off" defaultValue={s?.carrier ?? ""} />
+        <TextField label="Number" name="number" mono autoComplete="off" defaultValue={s?.number ?? ""} />
+      </div>
+      <div className={styles.fieldRow}>
+        <TextField label="From" name="fromName" required defaultValue={s?.fromName ?? defaults.from.name} />
+        <TextField label="From code" name="fromCode" mono maxLength={20} defaultValue={s?.fromCode ?? ""} />
+      </div>
+      <div className={styles.fieldRow3}>
+        <TextField
+          label="Depart date"
+          name="departDate"
+          type="date"
+          required
+          defaultValue={s?.departDate ?? defaults.from.date}
+        />
+        <TextField
+          label="Depart time"
+          name="departTime"
+          type="time"
+          mono
+          required
+          defaultValue={s?.departTime}
+        />
+        <TextField
+          label="Time zone"
+          name="departTz"
+          required
+          list={zonesId}
+          autoComplete="off"
+          defaultValue={s?.departTz ?? defaults.from.timeZone}
+        />
+      </div>
+      <div className={styles.fieldRow}>
+        <TextField label="To" name="toName" required defaultValue={s?.toName ?? defaults.to.name} />
+        <TextField label="To code" name="toCode" mono maxLength={20} defaultValue={s?.toCode ?? ""} />
+      </div>
+      <div className={styles.fieldRow3}>
+        <TextField
+          label="Arrive date"
+          name="arriveDate"
+          type="date"
+          required
+          defaultValue={s?.arriveDate ?? defaults.from.date}
+        />
+        <TextField
+          label="Arrive time"
+          name="arriveTime"
+          type="time"
+          mono
+          required
+          defaultValue={s?.arriveTime}
+        />
+        <TextField
+          label="Time zone"
+          name="arriveTz"
+          required
+          list={zonesId}
+          autoComplete="off"
+          defaultValue={s?.arriveTz ?? defaults.to.timeZone}
+        />
+      </div>
+      <div className={styles.fieldRow}>
+        <TextField
+          label="Booking reference"
+          name="bookingRef"
+          mono
+          autoComplete="off"
+          defaultValue={s?.bookingRef ?? ""}
+        />
+        <TextField label="Seat" name="seat" mono autoComplete="off" defaultValue={s?.seat ?? ""} />
+        <TextField label="Coach" name="coach" mono autoComplete="off" defaultValue={s?.coach ?? ""} />
+        <TextField
+          label="Platform"
+          name="platform"
+          mono
+          autoComplete="off"
+          defaultValue={s?.platform ?? ""}
+        />
+      </div>
+      <Select
+        label="Stopover after this Segment"
+        name="stopoverDestinationId"
+        defaultValue={s?.stopoverDestinationId ?? ""}
+      >
+        <option value="">None</option>
+        {destinations.map((d) => (
+          <option key={d.id} value={d.id}>
+            {d.name}
+          </option>
+        ))}
+      </Select>
+      <TextArea label="Notes" name="notes" rows={3} defaultValue={s?.notes ?? ""} />
+    </FormShell>
+  );
+}
+
+export type SegmentFormValues = Omit<SegmentInput, "id" | "position"> & { mode: SegmentMode };
 
 /** Markdown notes: shown as written, edited in a text area. */
 export function NotesEditor({

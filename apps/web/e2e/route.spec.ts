@@ -39,6 +39,46 @@ test.describe("desktop", () => {
     );
   });
 
+  test("another Leg Option gets a booking, its title follows its mode, and selecting it shows its times", async ({
+    page,
+  }) => {
+    const { tripId } = await signInWithDemoTrip(page);
+    await page.goto(`/trips/${tripId}/route`);
+    await page.getByRole("button", { name: "Leg Seoul to Busan: KTX 10:00" }).click();
+    const detail = page.getByRole("region", { name: "Details" });
+    await detail.getByRole("button", { name: "Another option" }).click();
+    await detail
+      .getByRole("group", { name: "Another option by" })
+      .getByRole("button", { name: "Car" })
+      .click();
+    const car = detail.getByRole("article", { name: "Car" });
+    await expect(car).toBeVisible();
+
+    // The title was only the mode's name, so it follows the mode.
+    await car.getByRole("button", { name: "Change the mode of Car" }).click();
+    await car.getByRole("button", { name: "Bus" }).click();
+    await car.getByRole("button", { name: "Save" }).click();
+    const bus = detail.getByRole("article", { name: "Bus", exact: true });
+    await expect(bus).toBeVisible();
+
+    await bus.getByRole("button", { name: "Add booking" }).click();
+    const form = bus.getByRole("form", { name: "Booking for Bus" });
+    await form.getByLabel("Time").first().fill("08:10");
+    await form.getByLabel("Time").last().fill("12:35");
+    await form.getByLabel("Booking reference").fill("KOBUS-4711");
+    // A booking reference ticks Booked.
+    await expect(form.getByRole("checkbox", { name: /Booked/ })).toBeChecked();
+    await form.getByRole("button", { name: "Save booking" }).click();
+
+    await expect(bus.getByText("08:10 → 12:35")).toBeVisible();
+    await expect(bus.getByText("Ref KOBUS-4711")).toBeVisible();
+    await expect(bus.getByText("Booked", { exact: true })).toBeVisible();
+    await bus.getByRole("button", { name: "Select Bus" }).click();
+    await expect(page.getByRole("button", { name: "Leg Seoul to Busan: Bus" })).toContainText(
+      "08:10 → 12:35",
+    );
+  });
+
   test("adding a night with 'shorten the next Stop' moves only the next Stop's arrival", async ({ page }) => {
     const { tripId, startDate } = await signInWithDemoTrip(page);
     await page.goto(`/trips/${tripId}/route`);
@@ -117,7 +157,7 @@ test("a new Trip from the list gets its first Stop and its Legs", async ({ page 
   await expect(detail.getByRole("heading", { name: "Vienna → Lisbon" })).toBeVisible();
   // Nothing booked yet, but the train is the plan: one tap on the mode adds the Leg Option.
   await detail
-    .getByRole("group", { name: "Add a Leg Option by mode" })
+    .getByRole("group", { name: "How do you plan to travel?" })
     .getByRole("button", { name: "Train" })
     .click();
   await expect(detail.getByRole("article", { name: "Train, selected" })).toBeVisible();

@@ -22,6 +22,14 @@ export type StayInput = InferRequestType<(typeof tripApi.stops)[":id"]["stays"][
 export type StayPatch = InferRequestType<(typeof tripApi.stays)[":id"]["$patch"]>["json"];
 export type OptionInput = InferRequestType<(typeof tripApi.legs)[":id"]["options"]["$post"]>["json"];
 export type OptionPatch = InferRequestType<(typeof tripApi)["leg-options"][":id"]["$patch"]>["json"];
+export type BookingInput = InferRequestType<
+  (typeof tripApi)["leg-options"][":id"]["booking"]["$put"]
+>["json"];
+export type SegmentInput = InferRequestType<
+  (typeof tripApi)["leg-options"][":id"]["segments"]["$post"]
+>["json"];
+export type SegmentPatch = InferRequestType<(typeof tripApi.segments)[":id"]["$patch"]>["json"];
+export type LegPatch = InferRequestType<(typeof tripApi.legs)[":id"]["$patch"]>["json"];
 export type TodoInput = InferRequestType<typeof tripApi.todos.$post>["json"];
 export type TodoPatch = InferRequestType<(typeof tripApi.todos)[":id"]["$patch"]>["json"];
 export type TripInput = InferRequestType<typeof api.api.trips.$post>["json"];
@@ -129,6 +137,9 @@ export function useRouteMutations(tripId: string) {
     createLeg: useAction((json: { id?: string; fromStopId: string | null; toStopId: string | null }) =>
       send(tripApi.legs.$post({ param, json })),
     ),
+    updateLeg: useAction(({ id, ...json }: LegPatch & { id: string }) =>
+      send(tripApi.legs[":id"].$patch({ param: { tripId, id }, json })),
+    ),
     deleteLeg: useAction((id: string) => send(tripApi.legs[":id"].$delete({ param: { tripId, id } }))),
     createOption: useAction(({ legId, ...json }: OptionInput & { legId: string }) =>
       send(tripApi.legs[":id"].options.$post({ param: { tripId, id: legId }, json })),
@@ -141,6 +152,18 @@ export function useRouteMutations(tripId: string) {
     ),
     deleteOption: useAction((id: string) =>
       send(tripApi["leg-options"][":id"].$delete({ param: { tripId, id } })),
+    ),
+    bookOption: useAction(({ id, ...json }: BookingInput & { id: string }) =>
+      send(tripApi["leg-options"][":id"].booking.$put({ param: { tripId, id }, json })),
+    ),
+    createSegment: useAction(({ optionId, ...json }: SegmentInput & { optionId: string }) =>
+      send(tripApi["leg-options"][":id"].segments.$post({ param: { tripId, id: optionId }, json })),
+    ),
+    updateSegment: useAction(({ id, ...json }: SegmentPatch & { id: string }) =>
+      send(tripApi.segments[":id"].$patch({ param: { tripId, id }, json })),
+    ),
+    deleteSegment: useAction((id: string) =>
+      send(tripApi.segments[":id"].$delete({ param: { tripId, id } })),
     ),
     createTodo: useAction((json: TodoInput) => send(tripApi.todos.$post({ param, json }))),
     updateTodo: useAction(({ id, ...json }: TodoPatch & { id: string }) =>

@@ -1,29 +1,29 @@
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { legOptionModes } from "@travelog/domain/rules";
 import { useState } from "react";
 import { Button } from "../../components/Button.tsx";
 import { LabelTab, StatusChip, type BookingStatus } from "../../components/Chip.tsx";
-import { Dialog } from "../../components/Dialog.tsx";
 import { Icon } from "../../components/Icon.tsx";
 import { Menu } from "../../components/Menu.tsx";
+import { Separated, separated } from "../../components/Separated.tsx";
 import { useToast } from "../../components/Toast.tsx";
 import { transportIcons } from "../../design/tokens.ts";
 import { legQuery, type LegOption, type RouteMutations, type Segment } from "../../data/route.ts";
 import type { Overview } from "../../data/trip.ts";
-import { bookingStatuses, OptionForm } from "./forms.tsx";
+import { BookingForm, bookingStatuses, type LegPlace, OptionEditForm } from "./forms.tsx";
 import { formatDate, formatDuration, formatMoney } from "./format.ts";
-import { ModePicker, ModeQuickAdd } from "./ModePicker.tsx";
+import { ModeQuickAdd } from "./ModePicker.tsx";
 import { stopName } from "./RouteTimeline.tsx";
 import { DetailHead } from "./StopDetail.tsx";
 import { legSummary, todoOwner } from "./timeline.ts";
 import { LinkedTodos } from "./TodoPanel.tsx";
 import styles from "./Route.module.css";
-import { separated } from "../../components/Separated.tsx";
 
-const modeIcon = (mode: string) => transportIcons[mode as keyof typeof transportIcons] ?? "commute";
+export const modeIcon = (mode: string) => transportIcons[mode as keyof typeof transportIcons] ?? "commute";
 
-/** Where a Leg starts or ends, for the new-Option form's defaults. */
-function place(overview: Overview, stopId: string | null, end: "from" | "to") {
+/** Where a Leg starts or ends: its Stop's Destination, or Home. */
+export function legPlace(overview: Overview, stopId: string | null, end: "from" | "to"): LegPlace {
   const stop = overview.stops.find((s) => s.id === stopId);
   const destination = overview.destinations.find((d) => d.id === stop?.destinationId);
   if (!stop || !destination)
@@ -35,71 +35,75 @@ function place(overview: Overview, stopId: string | null, end: "from" | "to") {
   return { name: destination.name, timeZone: destination.timeZone, date: stop.departDate };
 }
 
+/** Puts a deleted Leg Option back, Segments and all (the Undo of its toast). */
+export function restoreOption(mutations: RouteMutations, legId: string, option: LegOption) {
+  mutations.createOption.mutate({
+    legId,
+    id: option.id,
+    ...(option.titleCustom && { title: option.title }),
+    mode: option.mode,
+    bookingStatus: option.bookingStatus,
+    price: option.price,
+    currency: option.currency,
+    notes: option.notes,
+    select: option.selected,
+    segments: option.segments.map(
+      ({ legOptionId: _l, position: _p, createdAt: _c, updatedAt: _u, ...s }) => s,
+    ),
+  });
+}
+
+type OpenForm = { kind: "edit" | "booking"; optionId: string } | null;
+
 /**
- * A Leg: its Leg Options side by side (times, duration, price, Booking Status, Select), the
- * Segments of the one in focus, the To-dos about it, and a form for another Option.
+ * A Leg in the detail pane or the phone's sheet: one card per Leg Option (mode, title, Booking
+ * Status, and once booked its times, reference and seat), with Add booking for the usual single
+ * ride. Without a Leg Option, one tap on a mode makes one. Everything else (several Segments,
+ * Stopovers, platforms, notes) is on the Leg's All details page.
  */
 export function LegDetail({
   tripId,
   overview,
   legId,
   mutations,
-  adding = false,
-  onAddingChange,
-  editable = true,
   onClose,
-  onDeleted,
 }: {
   tripId: string;
   overview: Overview;
   legId: string;
   mutations: RouteMutations;
-  /** Whether the form for a new Leg Option is open (kept in the URL, so the timeline can open it). */
-  adding?: boolean;
-  onAddingChange: (adding: boolean) => void;
-  /** The phone keeps to the essentials: Booking Status, Select, and the Segments. */
-  editable?: boolean;
   onClose?: () => void;
-  onDeleted: () => void;
 }) {
   const toast = useToast();
   const leg = useQuery(legQuery(tripId, legId));
-  const [focus, setFocus] = useState<string | null>(null);
-  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [form, setForm] = useState<OpenForm>(null);
+  const [adding, setAdding] = useState(false);
   const summary = overview.legs.find((l) => l.id === legId);
   if (!summary) return null;
 
   const from = stopName(overview, summary.fromStopId);
   const to = stopName(overview, summary.toStopId);
   const options = leg.data?.options ?? [];
-  const shown = options.find((o) => o.id === focus) ?? options.find((o) => o.selected) ?? options[0];
   const generated = overview.todos.filter((t) => {
     const owner = todoOwner(overview, t);
     return owner?.type === "leg" && owner.id === legId;
   });
   const conflict = generated.some((t) => t.kind === "conflict");
   const travelDate = summary.selected?.segments[0]?.departDate;
+  const fromPlace = legPlace(overview, summary.fromStopId, "from");
+  const toPlace = legPlace(overview, summary.toStopId, "to");
 
+  const addOption = (mode: NonNullable<LegOption["mode"]>) =>
+    mutations.createOption.mutate(
+      { legId, mode, ...(options.length === 0 && { select: true }) },
+      { onSuccess: () => setAdding(false) },
+    );
   const deleteOption = (option: LegOption) =>
     mutations.deleteOption.mutate(option.id, {
       onSuccess: () =>
-        toast.undoable(`${option.title} deleted`, () =>
-          mutations.createOption.mutate({
-            legId,
-            id: option.id,
-            title: option.title,
-            mode: option.mode,
-            bookingStatus: option.bookingStatus,
-            price: option.price,
-            currency: option.currency,
-            notes: option.notes,
-            select: option.selected,
-            segments: option.segments.map(
-              ({ legOptionId: _l, position: _p, createdAt: _c, updatedAt: _u, ...s }) => s,
-            ),
-          }),
-        ),
+        toast.undoable(`${option.title} deleted`, () => restoreOption(mutations, legId, option)),
     });
+  const busyMode = mutations.createOption.isPending ? (mutations.createOption.variables?.mode ?? null) : null;
 
   return (
     <div className={styles.pane}>
@@ -119,265 +123,230 @@ export function LegDetail({
         <LabelTab as="h3">Leg Options</LabelTab>
         {leg.isPending && <p className={styles.muted}>Loading…</p>}
         {!leg.isPending && options.length === 0 && (
-          <p className={styles.muted}>
-            No Leg Option yet. Pick how you'd like to travel, or let the agent find some.
-          </p>
+          <ModeQuickAdd label="How do you plan to travel?" busy={busyMode} onPick={addOption} />
         )}
-        <div className={styles.options}>
-          {options.map((option) => (
+        {options.map((option) => {
+          const open = form?.optionId === option.id ? form.kind : null;
+          const close = () => setForm(null);
+          return (
             <OptionCard
               key={option.id}
               option={option}
               conflict={option.selected && conflict}
-              focused={option.id === shown?.id}
+              alone={options.length === 1}
               busy={mutations.selectOption.isPending && mutations.selectOption.variables === option.id}
-              onFocus={() => setFocus(option.id)}
               onSelect={() =>
                 mutations.selectOption.mutate(option.id, {
                   onSuccess: () => toast.show({ message: `${option.title} selected`, icon: "check" }),
                 })
               }
               onStatus={(bookingStatus) => mutations.updateOption.mutate({ id: option.id, bookingStatus })}
-              onDelete={editable ? () => deleteOption(option) : undefined}
-            />
-          ))}
-        </div>
-      </section>
-
-      {shown && (
-        <section className={styles.section} aria-label={`Segments of ${shown.title}`}>
-          <LabelTab as="h3">Segments · {shown.title}</LabelTab>
-          {editable && (
-            <ModePicker
-              label={`Mode of ${shown.title}`}
-              value={shown.mode}
-              onChange={(mode) => mutations.updateOption.mutate({ id: shown.id, mode })}
-            />
-          )}
-          {shown.segments.length === 0 && <p className={styles.muted}>No Segments yet.</p>}
-          {shown.segments.map((s) => (
-            <SegmentRow key={s.id} segment={s} />
-          ))}
-        </section>
-      )}
-
-      {editable &&
-        (adding ? (
-          <OptionForm
-            from={place(overview, summary.fromStopId, "from")}
-            to={place(overview, summary.toStopId, "to")}
-            currency={overview.trip.currency}
-            busy={mutations.createOption.isPending}
-            onSubmit={(values) =>
-              mutations.createOption.mutateAsync({ ...values, legId }).then((created) => {
-                onAddingChange(false);
-                setFocus(created.id);
-              })
-            }
-            onCancel={() => onAddingChange(false)}
-          />
-        ) : (
-          <>
-            <ModeQuickAdd
-              busy={
-                mutations.createOption.isPending ? (mutations.createOption.variables?.mode ?? null) : null
-              }
-              onPick={(mode) =>
-                mutations.createOption.mutate(
-                  { legId, mode, ...(options.length === 0 && { select: true }) },
-                  { onSuccess: (created) => setFocus(created.id) },
-                )
-              }
-            />
-            <div className={styles.actions}>
-              <Button icon="add" onClick={() => onAddingChange(true)}>
-                Add a Leg Option with details
-              </Button>
-              <Button variant="danger" icon="delete" onClick={() => setConfirmDelete(true)}>
-                Delete Leg
-              </Button>
-            </div>
-          </>
-        ))}
-      <Dialog
-        open={confirmDelete}
-        onClose={() => setConfirmDelete(false)}
-        label="Delete Leg"
-        title={`Delete the Leg ${from} → ${to}?`}
-        actions={
-          <>
-            <Button variant="quiet" onClick={() => setConfirmDelete(false)}>
+              onEdit={() => setForm({ kind: "edit", optionId: option.id })}
+              onBook={() => setForm({ kind: "booking", optionId: option.id })}
+              onDelete={() => deleteOption(option)}
+            >
+              {open === "edit" ? (
+                <OptionEditForm
+                  option={option}
+                  busy={mutations.updateOption.isPending}
+                  onSubmit={(patch) =>
+                    mutations.updateOption.mutateAsync({ id: option.id, ...patch }).then(close)
+                  }
+                  onCancel={close}
+                />
+              ) : open === "booking" ? (
+                <BookingForm
+                  option={option}
+                  from={fromPlace}
+                  to={toPlace}
+                  busy={mutations.bookOption.isPending}
+                  onSubmit={(values) =>
+                    mutations.bookOption.mutateAsync({ id: option.id, ...values }).then(close)
+                  }
+                  onCancel={close}
+                />
+              ) : undefined}
+            </OptionCard>
+          );
+        })}
+        {adding && (
+          <div className={styles.addOption}>
+            <ModeQuickAdd label="Another option by" busy={busyMode} onPick={addOption} />
+            <Button variant="quiet" onClick={() => setAdding(false)}>
               Cancel
             </Button>
-            <Button
-              variant="danger"
-              icon="delete"
-              busy={mutations.deleteLeg.isPending}
-              onClick={() =>
-                mutations.deleteLeg.mutate(legId, {
-                  onSuccess: () => {
-                    setConfirmDelete(false);
-                    onDeleted();
-                  },
-                })
-              }
-            >
-              Delete
-            </Button>
-          </>
-        }
-      >
-        <p>
-          Its{" "}
-          {options.length === 1
-            ? "Leg Option and its Segments go"
-            : `${options.length} Leg Options and their Segments go`}{" "}
-          too.
-        </p>
-      </Dialog>
+          </div>
+        )}
+      </section>
+
+      <div className={styles.legFoot}>
+        {options.length > 0 && !adding && (
+          <Button variant="quiet" icon="add" onClick={() => setAdding(true)}>
+            Another option
+          </Button>
+        )}
+        <Link to="/trips/$tripId/legs/$legId" params={{ tripId, legId }} className={styles.linkButton}>
+          All details →
+        </Link>
+      </div>
     </div>
   );
 }
 
+/**
+ * One Leg Option, compact: its mode and title, Booking Status, and when it has Segments their times,
+ * booking reference and seat. The mode tile and the menu open its edit form; `children` is the
+ * form that is open, shown in place of the details.
+ */
 function OptionCard({
   option,
   conflict,
-  focused,
+  alone,
   busy,
-  onFocus,
   onSelect,
   onStatus,
+  onEdit,
+  onBook,
   onDelete,
+  children,
 }: {
   option: LegOption;
   conflict: boolean;
-  focused: boolean;
+  /** The Leg's only Leg Option: nothing to choose between, so no Select. */
+  alone: boolean;
   busy: boolean;
-  onFocus: () => void;
   onSelect: () => void;
   onStatus: (status: LegOption["bookingStatus"]) => void;
-  onDelete?: () => void;
+  onEdit: () => void;
+  onBook: () => void;
+  onDelete: () => void;
+  children?: React.ReactNode;
 }) {
   const summary = legSummary(option.segments);
   const modes = legOptionModes(option);
+  const [only] = option.segments;
+  const single = option.segments.length === 1 ? only : undefined;
   return (
     <article
-      className={styles.card}
+      className={styles.optionCard}
       data-selected={option.selected || undefined}
       aria-label={`${option.title}${option.selected ? ", selected" : ""}`}
     >
-      <div className={styles.cardHead}>
-        <h4 className={styles.cardTitle}>
-          <button
-            type="button"
-            className={styles.linkButton}
-            aria-pressed={focused}
-            aria-label={`Show the Segments of ${option.title}`}
-            onClick={onFocus}
-          >
-            {option.title}
-          </button>
-        </h4>
+      <div className={styles.optionHead}>
+        <button
+          type="button"
+          className={styles.modeTile}
+          aria-label={`Change the mode of ${option.title}`}
+          onClick={onEdit}
+        >
+          {modes.length ? (
+            [...new Set(modes)].map((mode) => <Icon key={mode} name={modeIcon(mode)} filled size={20} />)
+          ) : (
+            <Icon name="commute" size={20} />
+          )}
+        </button>
+        <h4 className={styles.cardTitle}>{option.title}</h4>
+        <StatusChip status={(conflict ? "conflict" : option.bookingStatus) as BookingStatus} size="s" />
         <Menu
           label={`Actions for ${option.title}`}
           items={[
-            ...bookingStatuses.map((s) => ({
+            { id: "edit", label: "Change mode or title", icon: "edit", onSelect: onEdit },
+            ...bookingStatuses.map((s, i) => ({
               id: s.value,
               label: `Mark as ${s.label.toLowerCase()}`,
               disabled: s.value === option.bookingStatus,
+              separated: i === 0,
               onSelect: () => onStatus(s.value),
             })),
-            ...(onDelete
-              ? [
-                  {
-                    id: "delete",
-                    label: "Delete Leg Option",
-                    icon: "delete",
-                    danger: true,
-                    separated: true,
-                    onSelect: onDelete,
-                  },
-                ]
-              : []),
+            {
+              id: "delete",
+              label: "Delete Leg Option",
+              icon: "delete",
+              danger: true,
+              separated: true,
+              onSelect: onDelete,
+            },
           ]}
         />
       </div>
-      <span>
-        <StatusChip status={(conflict ? "conflict" : option.bookingStatus) as BookingStatus} size="s" />
-      </span>
-      {modes.length > 0 && (
-        <span className={styles.modes}>
-          {modes.map((mode, i) => (
-            <Icon key={`${mode}-${i}`} name={modeIcon(mode)} size={18} label={mode} />
-          ))}
-        </span>
-      )}
-      {summary ? (
+      {children ?? (
         <>
-          <span className={styles.mono}>{summary.times}</span>
-          <span className={`${styles.small} ${styles.muted}`}>
-            {separated([
-              formatDuration(summary.minutes),
-              option.segments.length > 1 &&
-                `${option.segments.length - 1} change${option.segments.length > 2 ? "s" : ""}`,
-            ])}
-          </span>
+          {summary && (
+            <p className={styles.optionTimes}>
+              <span className={styles.mono}>{summary.times}</span>
+              <span className={`${styles.small} ${styles.muted}`}>
+                {separated([
+                  formatDuration(summary.minutes),
+                  option.segments.length > 1 &&
+                    `${option.segments.length - 1} change${option.segments.length > 2 ? "s" : ""}`,
+                  option.price !== null && option.currency && formatMoney(option.price, option.currency),
+                ])}
+              </span>
+            </p>
+          )}
+          {single ? (
+            <Ticket segment={single} />
+          ) : (
+            option.segments.map((s) => <SegmentLine key={s.id} segment={s} />)
+          )}
+          <div className={styles.optionActions}>
+            {alone && option.selected ? (
+              <span />
+            ) : option.selected ? (
+              <span className={styles.selectedTag}>
+                <Icon name="check_circle" filled size={18} /> Selected
+              </span>
+            ) : (
+              <Button busy={busy} onClick={onSelect} aria-label={`Select ${option.title}`}>
+                Select
+              </Button>
+            )}
+            {option.segments.length <= 1 && (
+              <Button variant="quiet" icon={single ? "edit" : "add"} onClick={onBook}>
+                {single ? "Edit booking" : "Add booking"}
+              </Button>
+            )}
+          </div>
         </>
-      ) : (
-        <span className={`${styles.small} ${styles.muted}`}>No Segments yet</span>
-      )}
-      <span className={styles.mono}>
-        {option.price !== null && option.currency ? formatMoney(option.price, option.currency) : "–"}
-      </span>
-      {option.selected ? (
-        <span className={styles.selectedTag}>
-          <Icon name="check_circle" filled size={18} /> Selected
-        </span>
-      ) : (
-        <Button busy={busy} onClick={onSelect} aria-label={`Select ${option.title}`}>
-          Select
-        </Button>
       )}
     </article>
   );
 }
 
-function SegmentRow({ segment: s }: { segment: Segment }) {
-  const ticket = [
-    s.coach && (/^\d/.test(s.coach) ? `Car ${s.coach}` : s.coach),
-    s.seat && `Seat ${s.seat}`,
-    s.platform && `Platform ${s.platform}`,
-    s.bookingRef && `Ref ${s.bookingRef}`,
-  ].filter(Boolean);
-  const nextDay =
-    s.arriveDate > s.departDate
-      ? `+${Math.round((Date.parse(s.arriveDate) - Date.parse(s.departDate)) / 86_400_000)}`
-      : "";
+/** "Korail KTX 101 · Car 4 · Seat 12A · Ref X7Q2": what you need to find your seat. */
+function Ticket({ segment: s }: { segment: Segment }) {
+  const mono = (text: string | false | null) =>
+    text && (
+      <span key={text} className={styles.mono}>
+        {text}
+      </span>
+    );
+  const parts = [
+    [s.carrier, s.number].filter(Boolean).join(" "),
+    mono(s.coach && (/^\d/.test(s.coach) ? `Car ${s.coach}` : s.coach)),
+    mono(s.seat && `Seat ${s.seat}`),
+    mono(s.platform && `Platform ${s.platform}`),
+    mono(s.bookingRef && `Ref ${s.bookingRef}`),
+  ];
+  if (!parts.some(Boolean)) return null;
   return (
-    <div className={styles.segment}>
-      <Icon name={modeIcon(s.mode)} size={20} label={s.mode} />
-      <div className={styles.segmentText}>
-        <strong>{[s.carrier, s.number].filter(Boolean).join(" ") || s.mode}</strong>
-        <span className={styles.small}>
-          <span className={styles.mono}>dep {s.departTime}</span> {s.fromName}
-          {s.fromCode && <span className={styles.mono}> {s.fromCode}</span>}
-        </span>
-        <span className={styles.small}>
-          <span className={styles.mono}>
-            arr {s.arriveTime}
-            {nextDay}
-          </span>{" "}
-          {s.toName}
-          {s.toCode && <span className={styles.mono}> {s.toCode}</span>}
-        </span>
-        {ticket.length > 0 && (
-          <span className={`${styles.ticket} ${styles.small} ${styles.mono}`}>
-            {ticket.map((t) => (
-              <span key={t as string}>{t}</span>
-            ))}
-          </span>
-        )}
-      </div>
+    <p className={`${styles.small} ${styles.muted}`}>
+      <Separated parts={parts} />
+    </p>
+  );
+}
+
+/** One of several Segments: its mode, times and ticket on one line. */
+function SegmentLine({ segment: s }: { segment: Segment }) {
+  const times = legSummary([s])!.times;
+  return (
+    <div className={styles.segmentLine}>
+      <Icon name={modeIcon(s.mode)} size={18} label={s.mode} />
+      <span className={styles.mono}>{times}</span>
+      <span className={`${styles.small} ${styles.muted}`}>
+        {s.fromName} → {s.toName}
+      </span>
+      <Ticket segment={s} />
     </div>
   );
 }
