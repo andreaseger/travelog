@@ -203,8 +203,9 @@ test("an agent tags a Leg Option with a mode before anything is booked", async (
     modes: ["train"],
     selected: { mode: "train" },
   });
+  // Nobody named it, so its title follows the mode, as it does in the app.
   const detail = await call(client, "get_leg", { tripId: trip.id, legId: leg.id });
-  expect(detail.options[0]).toMatchObject({ title: "Bus", mode: "train" });
+  expect(detail.options[0]).toMatchObject({ title: "Train", mode: "train" });
 });
 
 test("a write tool with the same idempotencyKey runs once and returns the first result", async () => {

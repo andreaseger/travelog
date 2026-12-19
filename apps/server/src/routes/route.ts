@@ -5,6 +5,7 @@ import {
   DestinationCreate,
   DestinationPatch,
   LegCreate,
+  LegOptionBooking,
   LegOptionCreate,
   LegOptionPatch,
   LegPatch,
@@ -82,6 +83,9 @@ export const routeRoutes = new Hono<AppEnv>()
   )
   .patch("/leg-options/:id", zValidator("json", LegOptionPatch), (c) =>
     c.json(route.updateLegOption(ctxOf(c), c.var.tripId, c.req.param("id"), c.req.valid("json"))),
+  )
+  .put("/leg-options/:id/booking", zValidator("json", LegOptionBooking), (c) =>
+    c.json(route.bookLegOption(ctxOf(c), c.var.tripId, c.req.param("id"), c.req.valid("json"))),
   )
   .post("/leg-options/:id/select", (c) =>
     c.json(route.selectLegOption(ctxOf(c), c.var.tripId, c.req.param("id"))),

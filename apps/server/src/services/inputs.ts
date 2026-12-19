@@ -170,7 +170,26 @@ export const LegOptionCreate = LegOptionFields.extend({
   /** Its Segments in order, so an agent can write a whole option in one call. */
   segments: z.array(SegmentCreate.omit({ position: true })).optional(),
 });
-export const LegOptionPatch = LegOptionFields.partial();
+export const LegOptionPatch = LegOptionFields.extend({
+  /** null goes back to the mode's name, which then follows the mode. */
+  title: Name.nullable(),
+}).partial();
+/**
+ * The booking of a Leg Option that is one ride: its times, reference and seat. The Leg's Stops
+ * give the places and time zones, and the Leg Option its mode.
+ */
+export const LegOptionBooking = z.object({
+  departDate: DateString,
+  departTime: TimeString,
+  arriveDate: DateString,
+  arriveTime: TimeString,
+  bookingRef: z.string().trim().max(200).nullable().optional(),
+  seat: z.string().trim().max(50).nullable().optional(),
+  carrier: z.string().trim().max(200).nullable().optional(),
+  number: z.string().trim().max(50).nullable().optional(),
+  /** true marks the Leg Option booked; false takes a booked one back to planned. */
+  booked: z.boolean().optional(),
+});
 
 const IdeaFields = z.object({
   name: Name,
