@@ -79,7 +79,7 @@
   padding: 0 var(--space-3);
   background: var(--ground);
   color: var(--ink);
-  border: var(--outline) solid var(--ink);
+  border: var(--outline-quiet) solid var(--line-strong);
   border-radius: var(--radius-s);
   font: inherit;
   font-size: 14px;
@@ -95,9 +95,11 @@
 }
 .filter:hover {
   background: var(--panel);
+  border-color: var(--ink);
 }
 .filter[aria-pressed="true"] {
   background: var(--ink);
+  border-color: var(--ink);
   color: var(--ground);
 }
 .count {

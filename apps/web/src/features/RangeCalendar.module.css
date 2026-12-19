@@ -19,7 +19,7 @@
   gap: var(--space-3);
   padding: var(--space-2) var(--space-3) var(--space-3);
   background: var(--ground);
-  border: var(--outline) solid var(--ink);
+  border: var(--outline-quiet) solid var(--line-strong);
   border-radius: var(--radius-m);
 }
 .box[data-invalid] {

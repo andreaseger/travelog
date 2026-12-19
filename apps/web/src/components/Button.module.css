@@ -46,12 +46,14 @@ a.button {
 }
 
 .secondary {
+  border-width: var(--outline-quiet);
   background: var(--ground);
-  border-color: var(--ink);
+  border-color: var(--line-strong);
   color: var(--ink);
 }
 .secondary:hover {
   background: var(--panel);
+  border-color: var(--ink);
 }
 .secondary:active {
   background: var(--line);
@@ -71,6 +73,7 @@ a.button {
 }
 
 .danger {
+  border-width: var(--outline-quiet);
   background: var(--ground);
   border-color: var(--conflict);
   color: var(--conflict);
@@ -131,17 +134,19 @@ a.button {
   padding: 0;
   background: var(--ground);
   color: var(--ink);
-  border: var(--outline) solid var(--ink);
+  border: var(--outline-quiet) solid var(--line-strong);
   border-radius: var(--radius-m);
   cursor: pointer;
   transition: background-color var(--dur-press) var(--ease-enter);
 }
 .iconButton:hover {
   background: var(--panel);
+  border-color: var(--ink);
 }
 .iconButton:active,
 .iconButton[aria-pressed="true"] {
   background: var(--ink);
+  border-color: var(--ink);
   color: var(--ground);
 }
 .iconButton[aria-disabled="true"] {

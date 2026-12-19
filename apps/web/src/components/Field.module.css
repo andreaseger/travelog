@@ -17,8 +17,11 @@
   min-height: var(--target-min);
   padding: 0 var(--space-3);
   background: var(--ground);
-  border: var(--outline) solid var(--ink);
+  border: var(--outline-quiet) solid var(--line-strong);
   border-radius: var(--radius-m);
+}
+.box:hover {
+  border-color: var(--ink);
 }
 .box:focus-within {
   outline: var(--focus-ring) solid var(--focus);

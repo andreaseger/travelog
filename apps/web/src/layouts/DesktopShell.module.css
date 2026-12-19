@@ -20,7 +20,7 @@
   flex-shrink: 0;
   min-height: 60px;
   padding: var(--space-2) var(--space-4);
-  border-bottom: var(--outline) solid var(--ink);
+  border-bottom: var(--outline-quiet) solid var(--line-strong);
   background: var(--ground);
 }
 .mark {
@@ -102,7 +102,7 @@
   position: relative;
   min-width: 0;
   min-height: 0;
-  border-left: var(--outline) solid var(--ink);
+  border-left: var(--outline-quiet) solid var(--line-strong);
 }
 .detail {
   position: absolute;
@@ -111,7 +111,7 @@
   bottom: 0;
   z-index: var(--z-sheet);
   width: var(--pane-detail);
-  border-left: var(--outline) solid var(--ink);
+  border-left: var(--outline-quiet) solid var(--line-strong);
   animation: slide var(--dur-panel) var(--ease-enter);
 }
 

@@ -4,7 +4,7 @@
   padding: 0;
   display: inline-flex;
   flex-shrink: 0;
-  border: var(--outline) solid var(--ink);
+  border: var(--outline-quiet) solid var(--line-strong);
   border-radius: var(--radius-m);
   overflow: hidden;
 }
@@ -20,7 +20,7 @@
   cursor: pointer;
 }
 .option + .option {
-  border-left: var(--outline) solid var(--ink);
+  border-left: var(--outline-quiet) solid var(--line-strong);
 }
 .option:hover {
   background: var(--panel);
