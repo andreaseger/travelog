@@ -1,4 +1,4 @@
-import { addDays, daysBetween } from "./dates.ts";
+import { addDays, daysBetween, dayMonth } from "./dates.ts";
 import {
   type RouteLeg,
   type RouteLegOption,
@@ -14,7 +14,6 @@ export type ResizeMode = "shift" | "shorten";
 export type ResizeResult =
   | {
       ok: true;
-      tripEndDate: string;
       stops: { id: string; arriveDate: string; departDate: string }[];
       stays: { id: string; checkInDate: string; checkOutDate: string }[];
       segments: { id: string; departDate: string; arriveDate: string }[];
@@ -24,11 +23,15 @@ export type ResizeResult =
 /**
  * Changes a Stop's number of nights. Stays and Leg Options that are not booked move along with
  * their Stops; booked ones never move, and whatever no longer fits shows up as a Conflict. The
- * last Stop has no next Stop to absorb the change, so both modes move the Trip's end.
+ * Trip's dates never change: free nights before its end take up a shift, a shift past the end is
+ * refused, and nights freed at the end are left without a Stop. The last Stop has no next Stop to
+ * absorb the change, so both modes shift it.
  */
 export function resizeStop(input: {
   trip: { endDate: string };
   stops: readonly RouteStop[];
+  /** Names Stops in the refusal ("Hong Kong would end on 5 Oct…"). */
+  destinationNames?: ReadonlyMap<string, string>;
   stays: readonly RouteStay[];
   legs: readonly RouteLeg[];
   options: readonly RouteLegOption[];
@@ -60,6 +63,20 @@ export function resizeStop(input: {
     const arriveDate = addDays(next.arriveDate, delta);
     if (arriveDate >= next.departDate) return { ok: false, error: "The next Stop would have no nights left" };
     moved.set(next.id, { arriveDate, departDate: next.departDate });
+  }
+
+  const late = stops
+    .map((s) => ({ stop: s, departDate: moved.get(s.id)?.departDate ?? s.departDate }))
+    .filter((m) => moved.has(m.stop.id) && m.departDate > input.trip.endDate)
+    .at(-1);
+  if (late) {
+    const name = input.destinationNames?.get(late.stop.destinationId) ?? "A Stop";
+    const fix =
+      late.stop.id === stop.id ? "move the Trip end first" : "shorten a later Stop or move the Trip end";
+    return {
+      ok: false,
+      error: `${name} would end on ${dayMonth(late.departDate)}, after the Trip ends on ${dayMonth(input.trip.endDate)}: ${fix}`,
+    };
   }
 
   const changedStops = stops
@@ -108,7 +125,6 @@ export function resizeStop(input: {
 
   return {
     ok: true,
-    tripEndDate: shift ? addDays(input.trip.endDate, delta) : input.trip.endDate,
     stops: changedStops,
     stays,
     segments,

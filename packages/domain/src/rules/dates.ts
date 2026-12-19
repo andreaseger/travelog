@@ -24,6 +24,13 @@ export function dateRange(start: string, end: string): string[] {
   return out;
 }
 
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** "5 Oct": a date in a message, where the year goes without saying. */
+export function dayMonth(date: string): string {
+  return `${+date.slice(8, 10)} ${MONTHS[+date.slice(5, 7) - 1]}`;
+}
+
 export function timeToMinutes(time: string): number {
   const [h, m] = time.split(":").map(Number);
   return h! * 60 + m!;
