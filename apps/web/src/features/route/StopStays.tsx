@@ -8,14 +8,16 @@ import { useToast } from "../../components/Toast.tsx";
 import { stopQuery, type RouteMutations, type Stay } from "../../data/route.ts";
 import type { Overview } from "../../data/trip.ts";
 import { bookingStatuses, StayForm } from "./forms.tsx";
-import { formatDate, formatMoney } from "./format.ts";
+import { formatDate, formatMoney, formatShortDate } from "./format.ts";
 import { destinationName } from "./RouteTimeline.tsx";
 import { todoOwner } from "./timeline.ts";
 import styles from "./Route.module.css";
+import stayStyles from "./Stay.module.css";
 
 /**
  * A Stop's Stays with their dates, times and Booking Status: Edit opens the Stay form in place,
- * and "Add a Stay" opens a new one. Used by the Route's Stop detail and the Destination board.
+ * and "Add a Stay" opens a new one. The Route's Stop detail shows them as cards with everything;
+ * the Destination board as compact rows (`rows`), to keep its Ideas in view.
  */
 export function StopStays({
   tripId,
@@ -23,12 +25,14 @@ export function StopStays({
   stop,
   mutations,
   editable,
+  rows = false,
 }: {
   tripId: string;
   overview: Overview;
   stop: Overview["stops"][number];
   mutations: RouteMutations;
   editable: boolean;
+  rows?: boolean;
 }) {
   const toast = useToast();
   const detail = useQuery(stopQuery(tripId, stop.id));
@@ -76,6 +80,13 @@ export function StopStays({
             }
             onCancel={() => setStayForm(null)}
           />
+        ) : rows ? (
+          <StayRow
+            key={stay.id}
+            stay={stay}
+            conflict={conflictStays.has(stay.id)}
+            onEdit={editable ? () => setStayForm(stay.id) : undefined}
+          />
         ) : (
           <StayCard
             key={stay.id}
@@ -104,12 +115,36 @@ export function StopStays({
           />
         ) : (
           <div className={styles.actions}>
-            <Button icon="add" onClick={() => setStayForm("new")}>
+            <Button variant={rows ? "quiet" : "secondary"} icon="add" onClick={() => setStayForm("new")}>
               Add a Stay
             </Button>
           </div>
         ))}
     </>
+  );
+}
+
+/** "17 Dec 15:00 → 24 Dec 11:00", each end kept on one line. */
+const stayDates = (stay: Stay) => {
+  const end = (date: string, time: string | null) =>
+    `${formatShortDate(date)}${time ? ` ${time}` : ""}`.replaceAll(" ", "\u00a0");
+  return `${end(stay.checkInDate, stay.checkInTime)} → ${end(stay.checkOutDate, stay.checkOutTime)}`;
+};
+
+/** One Stay in two lines: name and Booking Status, then dates and times, and Edit. */
+function StayRow({ stay, conflict, onEdit }: { stay: Stay; conflict: boolean; onEdit?: () => void }) {
+  return (
+    <article className={stayStyles.row} aria-label={stay.name}>
+      <Icon name="bed" size={20} className={stayStyles.rowIcon} />
+      <h4 className={stayStyles.rowName}>{stay.name}</h4>
+      <StatusChip status={(conflict ? "conflict" : stay.bookingStatus) as BookingStatus} size="s" />
+      <span className={stayStyles.rowDates}>{stayDates(stay)}</span>
+      {onEdit && (
+        <Button variant="quiet" icon="edit" aria-label={`Edit ${stay.name}`} onClick={onEdit}>
+          Edit
+        </Button>
+      )}
+    </article>
   );
 }
 

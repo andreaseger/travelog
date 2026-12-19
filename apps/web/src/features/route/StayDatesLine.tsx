@@ -16,15 +16,20 @@ export function StayDatesLine({
   children: ReactNode;
 }) {
   return (
-    <fieldset className={styles.dates}>
-      <legend className={styles.datesLabel}>Check-in and Check-out</legend>
-      <div className={styles.datesLine}>
-        <span className={styles.datesValue}>{summary}</span>
-        <Button variant="quiet" icon="edit_calendar" onClick={onChange}>
+    <div className={styles.dates}>
+      <div className={styles.datesHead}>
+        <span className={styles.datesLabel}>Check-in and Check-out</span>
+        <Button
+          variant="quiet"
+          icon="edit_calendar"
+          aria-label={`Change check-in and check-out: ${summary}`}
+          onClick={onChange}
+        >
           Change
         </Button>
       </div>
+      <span className={styles.datesValue}>{summary}</span>
       {children}
-    </fieldset>
+    </div>
   );
 }
