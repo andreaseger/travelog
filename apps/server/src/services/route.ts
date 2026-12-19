@@ -54,7 +54,7 @@ export function getStop(q: Q, tripId: string, id: string) {
   return must(row, "Stop");
 }
 
-function getStay(q: Q, tripId: string, id: string) {
+export function getStay(q: Q, tripId: string, id: string) {
   const row = q
     .select({ stay: schema.stay })
     .from(schema.stay)
@@ -592,7 +592,15 @@ export function updateTrip(ctx: Ctx, tripId: string, input: In<typeof TripPatch>
 
 // Stays
 
-export function createStay(ctx: Ctx, tripId: string, stopId: string, input: In<typeof StayCreate>) {
+/** When a Stay's coordinates came from its place ref (see `withStayPlace`). */
+type CoordsStamp = { coordsFetchedAt?: string | null };
+
+export function createStay(
+  ctx: Ctx,
+  tripId: string,
+  stopId: string,
+  input: In<typeof StayCreate> & CoordsStamp,
+) {
   checkRange(input.checkInDate, input.checkOutDate, "A Stay");
   return ctx.db.transaction((tx) => {
     getStop(tx, tripId, stopId);
@@ -600,7 +608,7 @@ export function createStay(ctx: Ctx, tripId: string, stopId: string, input: In<t
   });
 }
 
-export function updateStay(ctx: Ctx, tripId: string, id: string, patch: In<typeof StayPatch>) {
+export function updateStay(ctx: Ctx, tripId: string, id: string, patch: In<typeof StayPatch> & CoordsStamp) {
   return ctx.db.transaction((tx) => {
     const before = getStay(tx, tripId, id);
     checkRange(patch.checkInDate ?? before.checkInDate, patch.checkOutDate ?? before.checkOutDate, "A Stay");

@@ -5,7 +5,7 @@ import type { AppEnv } from "../app.ts";
 import type { LatLng } from "../integrations/types.ts";
 import { cityFromPlace, loadCities, searchCities } from "../services/cities.ts";
 import { IdeaFromPlace } from "../services/inputs.ts";
-import { checkRef, createIdeaFromPlace, requirePlaces } from "../services/places.ts";
+import { checkRef, createIdeaFromPlace, requirePlaces, staySuggestions } from "../services/places.ts";
 import { ctxOf } from "./middleware.ts";
 
 /** "lat,lng" → coordinates. */
@@ -103,11 +103,9 @@ export const placeRoutes = new Hono<AppEnv>()
     },
   );
 
-/** Ideas from places (mounted at /trips/:tripId). */
-export const placeIdeaRoutes = new Hono<AppEnv>().post(
-  "/destinations/:id/ideas/from-place",
-  zValidator("json", IdeaFromPlace),
-  async (c) =>
+/** Ideas from places, and place search for Stays (mounted at /trips/:tripId). */
+export const placeIdeaRoutes = new Hono<AppEnv>()
+  .post("/destinations/:id/ideas/from-place", zValidator("json", IdeaFromPlace), async (c) =>
     c.json(
       await createIdeaFromPlace(
         ctxOf(c),
@@ -118,4 +116,22 @@ export const placeIdeaRoutes = new Hono<AppEnv>().post(
       ),
       201,
     ),
-);
+  )
+  /** Hotels and other lodging near the Destination, for a Stay's name. Shown, not stored. */
+  .get(
+    "/destinations/:id/stay-places",
+    zValidator(
+      "query",
+      z.object({ input: z.string().trim().min(3).max(200), session: z.string().min(1).max(200) }),
+    ),
+    async (c) =>
+      c.json({
+        suggestions: await staySuggestions(
+          ctxOf(c),
+          c.var.integrations.places,
+          c.var.tripId,
+          c.req.param("id"),
+          c.req.valid("query"),
+        ),
+      }),
+  );

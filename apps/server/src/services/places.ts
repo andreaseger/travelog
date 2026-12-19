@@ -99,3 +99,65 @@ export async function createIdeaFromPlace(
     insertRow(tx, ctx, tripId, "idea", schema.idea, { ...values, destinationId }),
   );
 }
+
+// Stays from places: the name is the user's (picked from a suggestion, then theirs to change); the
+// Stay keeps the place ref and coordinates stamped with `coordsFetchedAt` (refreshed within 30
+// days, like Ideas). Google's address is not stored.
+
+/**
+ * Where people sleep, as Autocomplete primary types (Google takes at most five). `lodging` covers
+ * the rest of the family (motels, inns, campgrounds…) where Google files them under it.
+ */
+export const LODGING_TYPES = ["lodging", "hotel", "hostel", "guest_house", "japanese_inn"];
+
+/** Hotels and other lodging for a Stay at this Destination, biased to its coordinates. */
+export function staySuggestions(
+  ctx: Ctx,
+  places: PlaceProvider | null,
+  tripId: string,
+  destinationId: string,
+  query: { input: string; session: string },
+) {
+  const provider = requirePlaces(places);
+  const destination = getDestination(ctx.db, tripId, destinationId);
+  const near =
+    destination.lat !== null && destination.lng !== null
+      ? { lat: destination.lat, lng: destination.lng }
+      : undefined;
+  return provider.autocomplete(query.input, query.session, near, LODGING_TYPES);
+}
+
+type StayPlaceFields = {
+  placeRef?: string | null;
+  lat?: number | null;
+  lng?: number | null;
+  /** The Autocomplete session the pick ends; not stored. */
+  session?: string;
+};
+
+/**
+ * A Stay's fields with coordinates for a new place ref: one lookup (Place Details Essentials),
+ * which ends the Autocomplete session. Without a provider, or when the lookup fails, the ref is
+ * kept without coordinates and the daily refresh fills them in. Dropping the ref drops the
+ * coordinates that came with it. An unchanged ref costs nothing.
+ */
+export async function withStayPlace<T extends StayPlaceFields>(
+  places: PlaceProvider | null,
+  input: T,
+  before: { placeRef: string | null } | null,
+): Promise<Omit<T, "session"> & { coordsFetchedAt?: string | null }> {
+  const { session, ...fields } = input;
+  const ref = fields.placeRef;
+  if (ref === undefined || ref === (before?.placeRef ?? null)) return fields;
+  if (ref === null) return { lat: null, lng: null, ...fields, coordsFetchedAt: null };
+  if (!places) return { ...fields, coordsFetchedAt: null };
+  checkRef(places, ref);
+  let location: LatLng | null = null;
+  try {
+    location = await places.coordinates(ref, { session });
+  } catch (err) {
+    console.error(`Coordinates of ${ref}: ${(err as Error).message}`);
+  }
+  if (!location) return { ...fields, coordsFetchedAt: null };
+  return { ...fields, lat: location.lat, lng: location.lng, coordsFetchedAt: new Date().toISOString() };
+}

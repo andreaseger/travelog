@@ -17,6 +17,7 @@ import { MapView, type LatLng, type MapMarker } from "../../map/index.ts";
 import { mapFallback } from "../route/RouteMap.tsx";
 import { TripFrame } from "../TripFrame.tsx";
 import { useVisitActions } from "./AddToDay.tsx";
+import { BoardDays, BoardStays } from "./BoardStops.tsx";
 import { DeleteDestination, DestinationNotes, DestinationTodos } from "./BoardSections.tsx";
 import { IdeaDetail } from "./IdeaDetail.tsx";
 import { IdeaForm } from "./IdeaForm.tsx";
@@ -222,6 +223,8 @@ export function BoardPage({ tripId, destinationId }: { tripId: string; destinati
   const list = (
     <div className={styles.pane}>
       <BoardHeader tripId={tripId} destination={dest} overview={overview} />
+      <BoardDays tripId={tripId} overview={overview} destinationId={destinationId} />
+      <BoardStays tripId={tripId} overview={overview} destinationId={destinationId} />
       <div>
         <Button icon="add" onClick={() => openNew()}>
           Add an Idea

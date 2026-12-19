@@ -178,3 +178,49 @@ test("a Destination without Stops is deleted from its board, with its Ideas", as
   await expect(page.getByRole("status").filter({ hasText: "Nara deleted" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Nara", exact: true })).toHaveCount(0);
 });
+
+const nextDay = (date: string) =>
+  new Date(Date.parse(`${date}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+
+test("the board's day chips open that day's Day Plan", async ({ page }) => {
+  const { tripId, today } = await signInWithDemoTrip(page);
+  await page.goto(`/trips/${tripId}/board`);
+  await expect(page.getByRole("heading", { level: 1, name: /Osaka/ })).toBeVisible();
+
+  const days = page.getByRole("list", { name: "Days" });
+  await expect(days.getByRole("link", { name: /· Day 21: Today, 3\sVisits$/ })).toBeVisible();
+  await days.getByRole("link", { name: /· Day 22:/ }).click();
+  await expect(page).toHaveURL(`/trips/${tripId}/days/${nextDay(today)}`);
+  await expect(page.getByRole("list", { name: /^Day Plan/ })).toContainText("Todai-ji");
+});
+
+test("add a Stay from the board: the Stop's dates on one line, check-in 14:00, check-out 10:00", async ({
+  page,
+}) => {
+  const { tripId } = await signInWithDemoTrip(page);
+  await page.goto(`/trips/${tripId}/board`);
+  const stays = page.getByRole("region", { name: "Stays" });
+  await expect(stays.getByRole("article", { name: "Namba Lantern Inn" })).toBeVisible();
+
+  await stays.getByRole("button", { name: "Add a Stay" }).click();
+  const form = stays.getByRole("form", { name: "New Stay" });
+  // The calendar stays folded until Change: the Stop's 7 nights are already filled in.
+  await expect(form.getByText(/^Thu \d+ \w+ → Thu \d+ \w+ · 7\u00a0nights$/)).toBeVisible();
+  await expect(form.getByRole("grid")).toHaveCount(0);
+  await expect(form.getByLabel("Check-in time")).toHaveValue("14:00");
+  await expect(form.getByLabel("Check-out time")).toHaveValue("10:00");
+  // The e2e server has no Google key: the name is a plain field.
+  await form.getByRole("combobox", { name: "Name" }).fill("Hotel Ukiyo");
+  await form.getByRole("button", { name: "Add Stay" }).click();
+
+  const added = stays.getByRole("article", { name: "Hotel Ukiyo" });
+  await expect(added).toContainText(/14:00 → .*10:00/);
+  await expect(added).toContainText("Planned");
+
+  // Editing keeps its own dates and times; Change opens the calendar.
+  await added.getByRole("button", { name: "Edit Hotel Ukiyo" }).click();
+  const edit = stays.getByRole("form", { name: "Edit Hotel Ukiyo" });
+  await expect(edit.getByLabel("Check-in time")).toHaveValue("14:00");
+  await edit.getByRole("button", { name: /^Change check-in and check-out/ }).click();
+  await expect(edit.getByRole("grid").first()).toBeVisible();
+});

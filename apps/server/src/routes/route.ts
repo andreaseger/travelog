@@ -1,5 +1,6 @@
 import { zValidator } from "@hono/zod-validator";
 import { Hono } from "hono";
+import { z } from "zod";
 import type { AppEnv } from "../app.ts";
 import {
   DestinationCreate,
@@ -18,8 +19,12 @@ import {
   StopPatch,
   StopResize,
 } from "../services/inputs.ts";
+import { withStayPlace } from "../services/places.ts";
 import * as route from "../services/route.ts";
 import { ctxOf } from "./middleware.ts";
+
+/** The Autocomplete session that picking a place ends; never stored. */
+const PlaceSession = { session: z.string().max(200).optional() };
 
 /** Destinations, Stops, Stays, Legs, Leg Options and Segments of one Trip (mounted at /trips/:tripId). */
 export const routeRoutes = new Hono<AppEnv>()
@@ -55,12 +60,17 @@ export const routeRoutes = new Hono<AppEnv>()
     return c.body(null, 204);
   })
 
-  .post("/stops/:id/stays", zValidator("json", StayCreate), (c) =>
-    c.json(route.createStay(ctxOf(c), c.var.tripId, c.req.param("id"), c.req.valid("json")), 201),
-  )
-  .patch("/stays/:id", zValidator("json", StayPatch), (c) =>
-    c.json(route.updateStay(ctxOf(c), c.var.tripId, c.req.param("id"), c.req.valid("json"))),
-  )
+  // A Stay with a new place ref gets that place's coordinates (see withStayPlace).
+  .post("/stops/:id/stays", zValidator("json", StayCreate.extend(PlaceSession)), async (c) => {
+    const input = await withStayPlace(c.var.integrations.places, c.req.valid("json"), null);
+    return c.json(route.createStay(ctxOf(c), c.var.tripId, c.req.param("id"), input), 201);
+  })
+  .patch("/stays/:id", zValidator("json", StayPatch.extend(PlaceSession)), async (c) => {
+    const ctx = ctxOf(c);
+    const before = route.getStay(ctx.db, c.var.tripId, c.req.param("id"));
+    const patch = await withStayPlace(c.var.integrations.places, c.req.valid("json"), before);
+    return c.json(route.updateStay(ctx, c.var.tripId, c.req.param("id"), patch));
+  })
   .delete("/stays/:id", (c) => {
     route.deleteStay(ctxOf(c), c.var.tripId, c.req.param("id"));
     return c.body(null, 204);

@@ -18,7 +18,7 @@ import {
 // - basics (making an Idea): Place Details Pro
 // - details (shown live, with opening hours): Place Details Enterprise
 // - area (making a Destination from a city suggestion): Place Details Essentials
-// - coordinates (the 30-day refresh): Place Details Essentials
+// - coordinates (the 30-day refresh, a Stay from a suggestion): Place Details Essentials
 
 const BASE = "https://places.googleapis.com/v1";
 const SERVICE = "Google Places";
@@ -186,9 +186,9 @@ export function createGooglePlaces(apiKey: string, fetchFn: typeof fetch = fetch
       };
     },
 
-    async coordinates(placeRef) {
+    async coordinates(placeRef, options) {
       try {
-        return toLatLng((await get(placeRef, COORDINATES_MASK)).location);
+        return toLatLng((await get(placeRef, COORDINATES_MASK, options)).location);
       } catch (err) {
         // A place that closed or merged: its id is gone.
         if (err instanceof IntegrationError && err.upstreamStatus === 404) return null;

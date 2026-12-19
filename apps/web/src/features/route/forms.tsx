@@ -19,6 +19,9 @@ import { addDays, SEGMENT_MODE_LABEL } from "@travelog/domain/rules";
 import { type City, CityField, type Row } from "../CityField.tsx";
 import type { DateRange } from "../dateRange.ts";
 import { type CalendarBand, RangeCalendar } from "../RangeCalendar.tsx";
+import { rangeSummary } from "../dateRange.ts";
+import { StayDatesLine } from "./StayDatesLine.tsx";
+import { StayNameField, type StayPlace } from "./StayNameField.tsx";
 import { formatDate, moneyInput, parseMoney } from "./format.ts";
 import { ModePicker } from "./ModePicker.tsx";
 import type { LatLng } from "../../map/types.ts";
@@ -362,12 +365,21 @@ function stopPreview(overview: Overview, choice: Choice, highlight: Row | null):
   return null;
 }
 
-/** Add or edit a Stay. */
+/** A new Stay's times, which most hotels use; editing keeps the stored ones. */
+export const DEFAULT_CHECK_IN = "14:00";
+export const DEFAULT_CHECK_OUT = "10:00";
+
+/**
+ * Add or edit a Stay. Its dates start as the Stop's (or the Stay's own) on one line, and Change
+ * opens the calendar. The name searches hotels near the Destination when `search` is given and
+ * the server has a Google key; a picked place is linked by its ref.
+ */
 export function StayForm({
   stop,
   stay,
   currency,
   busy,
+  search,
   onSubmit,
   onCancel,
 }: {
@@ -376,6 +388,8 @@ export function StayForm({
   stay?: Stay;
   currency: string;
   busy: boolean;
+  /** Where the name's place search looks: the Stop's Destination. */
+  search?: { tripId: string; destinationId: string };
   onSubmit: (values: StayInput) => Promise<unknown>;
   onCancel: () => void;
 }) {
@@ -384,11 +398,19 @@ export function StayForm({
     start: stay?.checkInDate ?? stop.arriveDate,
     end: stay?.checkOutDate ?? stop.departDate,
   });
+  const [calendar, setCalendar] = useState(false);
+  const [name, setName] = useState(stay?.name ?? "");
+  const [place, setPlace] = useState<StayPlace | null>(
+    stay?.placeRef ? { ref: stay.placeRef, where: null } : null,
+  );
+  // One Autocomplete session from the first keystroke to saving the picked place.
+  const [session] = useState(() => crypto.randomUUID());
   const stayCurrency = stay?.currency ?? currency;
   // Two weeks either side of the Stop, and wherever the Stay already is.
   const near = { min: addDays(stop.arriveDate, -14), max: addDays(stop.departDate, 14) };
   const min = stay && stay.checkInDate < near.min ? stay.checkInDate : near.min;
   const max = stay && stay.checkOutDate > near.max ? stay.checkOutDate : near.max;
+  const prompts = { start: "Pick the check-in day", end: "pick the check-out day" };
   const submit = async (data: FormData) => {
     setError(null);
     const checkInDate = text(data, "checkInDate");
@@ -402,7 +424,9 @@ export function StayForm({
     if (priceText && price === null) return setError("The price must be a number.");
     try {
       await onSubmit({
-        name: text(data, "name"),
+        name: name.trim(),
+        placeRef: place?.ref ?? null,
+        ...(place && place.ref !== stay?.placeRef ? { session } : {}),
         checkInDate,
         checkOutDate,
         checkInTime: optional(data, "checkInTime"),
@@ -426,34 +450,47 @@ export function StayForm({
       busy={busy}
       error={error}
     >
-      <TextField label="Name" name="name" required defaultValue={stay?.name} autoComplete="off" />
-      <RangeCalendar
-        label="Check-in and Check-out"
-        unit="nights"
-        value={dates}
-        onChange={setDates}
-        names={{ start: "checkInDate", end: "checkOutDate" }}
-        ends={{ start: "Check-in", end: "Check-out" }}
-        prompts={{ start: "Pick the check-in day", end: "pick the check-out day" }}
-        min={min}
-        max={max}
-        bands={[stopBand(stop, stop.name)]}
-        bandsLabel="Nights at this Stop"
+      <StayNameField
+        value={name}
+        onChange={setName}
+        place={place}
+        onPlace={setPlace}
+        search={search ? { ...search, session } : null}
       />
+      {calendar ? (
+        <RangeCalendar
+          label="Check-in and Check-out"
+          unit="nights"
+          value={dates}
+          onChange={setDates}
+          names={{ start: "checkInDate", end: "checkOutDate" }}
+          ends={{ start: "Check-in", end: "Check-out" }}
+          prompts={prompts}
+          min={min}
+          max={max}
+          bands={[stopBand(stop, stop.name)]}
+          bandsLabel="Nights at this Stop"
+        />
+      ) : (
+        <StayDatesLine summary={rangeSummary(dates, "nights", prompts)} onChange={() => setCalendar(true)}>
+          <input type="hidden" name="checkInDate" value={dates.start ?? ""} />
+          <input type="hidden" name="checkOutDate" value={dates.end ?? ""} />
+        </StayDatesLine>
+      )}
       <div className={styles.fieldRow}>
         <TextField
           label="Check-in time"
           name="checkInTime"
           type="time"
           mono
-          defaultValue={stay?.checkInTime ?? ""}
+          defaultValue={stay ? (stay.checkInTime ?? "") : DEFAULT_CHECK_IN}
         />
         <TextField
           label="Check-out time"
           name="checkOutTime"
           type="time"
           mono
-          defaultValue={stay?.checkOutTime ?? ""}
+          defaultValue={stay ? (stay.checkOutTime ?? "") : DEFAULT_CHECK_OUT}
         />
       </div>
       <Select label="Booking Status" name="bookingStatus" defaultValue={stay?.bookingStatus ?? "planned"}>
@@ -463,7 +500,13 @@ export function StayForm({
           </option>
         ))}
       </Select>
-      <TextField label="Address" name="address" defaultValue={stay?.address ?? ""} autoComplete="off" />
+      <TextField
+        label="Address"
+        name="address"
+        defaultValue={stay?.address ?? ""}
+        autoComplete="off"
+        hint={place ? "Your own copy, for the driver: Google's address isn't stored." : undefined}
+      />
       <div className={styles.fieldRow}>
         <TextField
           label="Price"
