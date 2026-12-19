@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import type { Overview } from "../../data/trip.ts";
 import { legFlies } from "../../map/lineStyle.ts";
 import { MapView } from "../../map/MapView.tsx";
-import type { LegLine, MapMarker } from "../../map/types.ts";
+import type { LatLng, LegLine, MapMarker } from "../../map/types.ts";
 import type { StopPreview } from "./forms.tsx";
 import type { RouteSelection } from "./RouteTimeline.tsx";
 import { destinationName } from "./RouteTimeline.tsx";
@@ -49,6 +49,23 @@ export function routeMapData(overview: Overview) {
   return { markers, lines };
 }
 
+/**
+ * Where a map of the Trip looks while nothing on it has a position: the given Destination, else
+ * the first Stop's that has coordinates. Home has no position yet.
+ */
+export function mapFallback(overview: Overview, destinationId?: string | null): LatLng | null {
+  const at = (id: string | null | undefined) => {
+    const d = overview.destinations.find((x) => x.id === id);
+    return d && d.lat !== null && d.lng !== null ? { lat: d.lat, lng: d.lng } : null;
+  };
+  const ids = [destinationId, ...overview.stops.map((s) => s.destinationId)];
+  for (const id of ids) {
+    const found = at(id);
+    if (found) return found;
+  }
+  return null;
+}
+
 const PREVIEW_ID = "preview";
 
 /**
@@ -91,6 +108,7 @@ export function RouteMap({
       selectedId={selected?.id ?? null}
       onMarkerClick={(id) => id !== PREVIEW_ID && onSelect?.({ type: "stop", id })}
       fitKey={`${route.markers.length}|${at ? `${at.lat},${at.lng}` : ""}`}
+      fallback={mapFallback(overview)}
       interactive={interactive}
       className={className}
     />

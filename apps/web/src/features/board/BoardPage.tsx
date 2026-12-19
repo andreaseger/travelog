@@ -14,6 +14,7 @@ import { useOverview, type Overview } from "../../data/trip.ts";
 import { ideaCategoryIcons } from "../../design/tokens.ts";
 import { useIsPhone } from "../../lib/useMediaQuery.ts";
 import { MapView, type LatLng, type MapMarker } from "../../map/index.ts";
+import { mapFallback } from "../route/RouteMap.tsx";
 import { TripFrame } from "../TripFrame.tsx";
 import { useVisitActions } from "./AddToDay.tsx";
 import { DeleteDestination, DestinationNotes, DestinationTodos } from "./BoardSections.tsx";
@@ -297,6 +298,7 @@ export function BoardPage({ tripId, destinationId }: { tripId: string; destinati
             : undefined
         }
         fitKey={destinationId}
+        fallback={mapFallback(overview, destinationId)}
       />
       <div className={styles.mapTools}>
         <IconButton
