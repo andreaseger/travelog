@@ -33,12 +33,15 @@ export type FakePlace = {
 export type FakePlaces = PlaceProvider & {
   places: Map<string, FakePlace>;
   calls: { method: string; arg: string }[];
+  /** Every Autocomplete request in full: where it was biased to and which types it asked for. */
+  autocompletes: { input: string; session: string; near?: LatLng; types?: string[] }[];
 };
 
 /** Places matched by a case-insensitive substring of the name. Short links resolve via `links`. */
 export function fakePlaces(places: FakePlace[], links: Record<string, string> = {}): FakePlaces {
   const byRef = new Map(places.map((p) => [p.ref, p]));
   const calls: { method: string; arg: string }[] = [];
+  const autocompletes: FakePlaces["autocompletes"] = [];
   const find = (ref: string) => {
     const place = byRef.get(ref);
     if (!place) throw new IntegrationError(`Google Places answered 404: ${ref} not found`, 502, 404);
@@ -65,9 +68,11 @@ export function fakePlaces(places: FakePlace[], links: Record<string, string> = 
     id: "google",
     places: byRef,
     calls,
+    autocompletes,
     search,
-    async autocomplete(input, _session, _near, types) {
+    async autocomplete(input, session, near, types) {
       calls.push({ method: "autocomplete", arg: input });
+      autocompletes.push({ input, session, near, types });
       return match(input)
         .filter((p) => !types?.length || p.types.some((t) => types.includes(t)))
         .map((p) => ({

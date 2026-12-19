@@ -88,8 +88,11 @@ export interface PlaceProvider {
   basics(ref: PlaceRef, options?: LookupOptions): Promise<PlaceBasics>;
   /** Coordinates, country and local name, to make a Destination from a city suggestion. */
   area(ref: PlaceRef, options?: LookupOptions): Promise<PlaceArea>;
-  /** Current coordinates only (for the 30-day refresh); null when the place no longer exists. */
-  coordinates(ref: PlaceRef): Promise<LatLng | null>;
+  /**
+   * Current coordinates only (the 30-day refresh, and a Stay picked from a suggestion, whose
+   * `session` it ends); null when the place no longer exists.
+   */
+  coordinates(ref: PlaceRef, options?: LookupOptions): Promise<LatLng | null>;
   /** Resolves a pasted map link; null when it points at nothing usable. */
   resolveLink(url: string): Promise<LinkTarget | null>;
 }
