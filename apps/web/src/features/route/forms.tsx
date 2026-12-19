@@ -87,16 +87,6 @@ export function stopBand(
   };
 }
 
-/** Where a new Stop's dates leave the Trip's: the start or end they move it to. */
-function tripMoveNote(trip: { startDate: string; endDate: string }, range: DateRange): string {
-  const moves = [
-    range.start && range.start < trip.startDate && `the Trip start to ${formatDate(range.start)}`,
-    range.end && range.end > trip.endDate && `the Trip end to ${formatDate(range.end)}`,
-  ].filter(Boolean);
-  if (moves.length) return `Adding this Stop moves ${moves.join(" and ")}.`;
-  return `The Trip runs ${formatDate(trip.startDate)} → ${formatDate(trip.endDate)}; days outside it move it.`;
-}
-
 const optional = (data: FormData, name: string) => text(data, name) || null;
 
 function FormShell({
@@ -156,8 +146,8 @@ type Choice =
  * A new Stop at `position`. One Destination field: typing lists the Trip's Destinations that
  * match, then cities. Picking a Destination is all it needs; picking a city, or Enter on a name
  * nothing matches, opens the New Destination fields (name, local name, language, time zone),
- * filled in from the city. A Stop has to be within the Trip's dates, so dates past them move the
- * Trip's start or end. `onPreview` gets the place to pin on the map; `showMap` draws that map in
+ * filled in from the city. A Stop has to be within the Trip's dates: days outside them can't be
+ * picked, and adding a Stop never moves them. `onPreview` gets the place to pin on the map; `showMap` draws that map in
  * the form, for the phone, where the Route map is hidden behind the sheet.
  */
 export function StopForm({
@@ -199,8 +189,7 @@ export function StopForm({
     setChoice({ kind: "new", name, city });
     setHighlight(null);
   };
-  const busy =
-    mutations.createDestination.isPending || mutations.createStop.isPending || mutations.patchTrip.isPending;
+  const busy = mutations.createDestination.isPending || mutations.createStop.isPending;
 
   const preview = stopPreview(overview, choice, highlight);
   const previewKey = preview && `${preview.label}|${preview.position.lat}|${preview.position.lng}`;
@@ -220,14 +209,7 @@ export function StopForm({
     if (!arriveDate) return setError("Pick the day you arrive on the calendar.");
     if (!departDate) return setError("Pick the day you leave on the calendar.");
     if (departDate <= arriveDate) return setError("The Stop must end after it starts.");
-    const { trip } = overview;
     try {
-      if (arriveDate < trip.startDate || departDate > trip.endDate) {
-        await mutations.patchTrip.mutateAsync({
-          startDate: arriveDate < trip.startDate ? arriveDate : trip.startDate,
-          endDate: departDate > trip.endDate ? departDate : trip.endDate,
-        });
-      }
       let destinationId: string;
       if (choice.kind === "known") destinationId = choice.id;
       else {
@@ -346,13 +328,15 @@ export function StopForm({
         names={{ start: "arriveDate", end: "departDate" }}
         ends={{ start: "Arrive", end: "Depart" }}
         prompts={{ start: "Pick the day you arrive", end: "pick the day you leave" }}
+        min={overview.trip.startDate}
+        max={overview.trip.endDate}
         trip={{
           start: overview.trip.startDate,
           end: overview.trip.endDate,
-          outside: "Outside the Trip: picking it moves the Trip's dates",
+          outside: "Outside the Trip: change the Trip's dates first",
         }}
         bands={overview.stops.map((s) => stopBand(s, destinationName(overview, s.destinationId).name))}
-        note={tripMoveNote(overview.trip, dates)}
+        note={`The Trip runs ${formatDate(overview.trip.startDate)} → ${formatDate(overview.trip.endDate)}.`}
       />
     </FormShell>
   );

@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { calendarDay, pickDates, signInWithDemoTrip } from "./fixtures.ts";
+import { calendarDay, pickDates, showDay, signInWithDemoTrip } from "./fixtures.ts";
 
 const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 /** "16 Dec" for Day n of a Trip starting on `start`. */
@@ -189,10 +189,10 @@ test("picking suggested cities fills in Home's time zone and the new Destination
 const addDays = (date: string, days: number) =>
   new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 
-test("a new Stop's dates are picked on one calendar that shows the other Stops and the Trip end", async ({
+test("a new Stop's dates are picked on one calendar within the Trip, which adding the Stop never moves", async ({
   page,
 }) => {
-  const { tripId, endDate } = await signInWithDemoTrip(page);
+  const { tripId, startDate, endDate } = await signInWithDemoTrip(page);
   await page.goto(`/trips/${tripId}/route?add=5`);
   const form = page.getByRole("form", { name: "New Stop" });
   await form.getByRole("combobox", { name: "Destination" }).fill("Busan");
@@ -201,29 +201,69 @@ test("a new Stop's dates are picked on one calendar that shows the other Stops a
     .getByRole("option", { name: /^Busan 부산/ })
     .click();
   const calendar = form.getByRole("group", { name: "Arrive and Depart" });
-  // Tokyo's last night is marked, and the day after the Trip says picking it moves the Trip.
+  // Tokyo runs to the Trip end, so the suggestion is the Trip's last 2 nights, overlapping it.
+  await expect(calendar.getByText(/ · 2\u00a0nights$/)).toBeVisible();
+  await expect(calendarDay(calendar, addDays(endDate, -2))).toHaveAttribute("aria-label", /Arrive/);
   await expect(calendarDay(calendar, addDays(endDate, -1))).toHaveAttribute(
     "aria-label",
     /Stop 05 Tokyo night/,
   );
-  await expect(calendarDay(calendar, addDays(endDate, 1))).toHaveAttribute("aria-label", /Outside the Trip/);
+  // The day after the Trip can't be picked (it is in the month shown unless the Trip ends on a
+  // month's last day; the calendar never pages past the Trip).
+  const dayAfter = addDays(endDate, 1);
+  if (dayAfter.slice(0, 7) === endDate.slice(0, 7)) {
+    const after = calendarDay(calendar, dayAfter);
+    await expect(after).toHaveAttribute("aria-label", /Outside the Trip: change the Trip's dates first/);
+    await expect(after).toHaveAttribute("aria-disabled", "true");
+    await after.click({ force: true });
+    await expect(calendarDay(calendar, addDays(endDate, -2))).toHaveAttribute("aria-label", /Arrive/);
+  }
 
-  const arrive = addDays(endDate, 1);
-  const depart = addDays(endDate, 3);
-  await calendarDay(calendar, arrive).click();
+  const arrive = addDays(endDate, -5);
+  const depart = addDays(endDate, -3);
+  await (await showDay(calendar, arrive)).click();
   await expect(calendarDay(calendar, arrive)).toHaveAttribute("aria-label", /Arrive/);
   // Hovering a later day previews the range up to it.
-  await calendarDay(calendar, depart).hover();
-  await expect(calendarDay(calendar, addDays(endDate, 2))).toHaveAttribute("data-range", "");
+  await (await showDay(calendar, depart)).hover();
+  await expect(calendarDay(calendar, addDays(endDate, -4))).toHaveAttribute("data-range", "");
   await calendarDay(calendar, depart).click();
   await expect(calendar.getByText(/ · 2\u00a0nights$/)).toBeVisible();
-  await expect(form.getByText(/moves the Trip end/)).toBeVisible();
   await form.getByRole("button", { name: "Add Stop" }).click();
 
   await expect(page.getByRole("button", { name: "Stop 6: Busan, 2 nights" })).toBeVisible();
   const overview = await (await page.request.get(`/api/trips/${tripId}`)).json();
-  expect(overview.trip.endDate).toBe(depart);
+  expect(overview.trip).toMatchObject({ startDate, endDate });
   expect(overview.stops.at(-1)).toMatchObject({ arriveDate: arrive, departDate: depart });
+});
+
+test("the Trip's dates open from the Route header, and moving the start moves everything with it", async ({
+  page,
+}) => {
+  const { tripId, startDate, endDate } = await signInWithDemoTrip(page);
+  await page.goto(`/trips/${tripId}/route`);
+  await page.getByRole("button", { name: /^Trip dates .*: change$/ }).click();
+  const form = page.getByRole("form", { name: "Trip dates" });
+  const calendar = form.getByRole("group", { name: "Leave home and Back home" });
+  await (await showDay(calendar, addDays(startDate, 7))).click();
+
+  const move = form.getByRole("checkbox", { name: /Move everything with it/ });
+  await expect(move).toBeChecked();
+  await expect(form.getByText(/Every Stop, Stay, Leg and Day Plan moves 7\u00a0days later/)).toBeVisible();
+  await expect(form.getByText(/booked Stays and Legs keep their dates and become Conflicts/)).toBeVisible();
+  await expect(form.getByText(/keeping its 49\u00a0days, or pick another day/)).toBeVisible();
+  await form.getByRole("button", { name: "Save dates" }).click();
+
+  await expect(
+    page.getByRole("status").filter({ hasText: "Everything moved 7\u00a0days later" }),
+  ).toBeVisible();
+  // Seoul was Day 2 to Day 14: now a week later.
+  const seoul = page
+    .getByRole("listitem")
+    .filter({ has: page.getByRole("button", { name: /^Stop 1: Seoul/ }) });
+  await expect(seoul).toContainText(`${dayLabel(startDate, 9)} → ${dayLabel(startDate, 21)}`);
+  const overview = await (await page.request.get(`/api/trips/${tripId}`)).json();
+  expect(overview.trip).toMatchObject({ startDate: addDays(startDate, 7), endDate: addDays(endDate, 7) });
+  expect(overview.stops[0]).toMatchObject({ arriveDate: addDays(startDate, 8) });
 });
 
 test("typing a Destination already in the Trip picks it, with no New Destination fields", async ({
@@ -276,13 +316,13 @@ test("desktop: the calendar restarts on an earlier day and picks with the keyboa
   isMobile,
 }) => {
   test.skip(isMobile, "keyboard");
-  const { tripId, endDate } = await signInWithDemoTrip(page);
+  const { tripId, startDate } = await signInWithDemoTrip(page);
   await page.goto(`/trips/${tripId}/route?add=5`);
   // The Destination field opens with its quick picks; close them to reach the calendar.
   await page.getByRole("combobox", { name: "Destination" }).press("Escape");
   const calendar = page.getByRole("group", { name: "Arrive and Depart" });
-  const start = addDays(endDate, 2);
-  await calendarDay(calendar, start).click();
+  const start = addDays(startDate, 3);
+  await (await showDay(calendar, start)).click();
   // An earlier day starts again from there.
   await calendarDay(calendar, addDays(start, -1)).click();
   await expect(calendarDay(calendar, addDays(start, -1))).toHaveAttribute("aria-label", /Arrive/);

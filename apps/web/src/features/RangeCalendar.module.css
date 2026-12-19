@@ -127,6 +127,10 @@
   background: none;
   cursor: not-allowed;
 }
+/* Outside the Trip and not to be picked: still hatched, as the key says. */
+.day[aria-disabled][data-outside] {
+  background: repeating-linear-gradient(135deg, transparent 0 5px, var(--line) 5px 7px);
+}
 
 .number {
   position: relative;

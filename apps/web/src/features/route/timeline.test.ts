@@ -1,7 +1,14 @@
 import { describe, expect, test } from "vite-plus/test";
 import type { Overview } from "../../data/trip.ts";
 import { formatDuration, formatMoney, parseMoney } from "./format.ts";
-import { legSummary, moreOptionsText, offRouteLegs, stopRowHeight, timelineRows } from "./timeline.ts";
+import {
+  legSummary,
+  moreOptionsText,
+  newStopDates,
+  offRouteLegs,
+  stopRowHeight,
+  timelineRows,
+} from "./timeline.ts";
 
 const seg = (over: Partial<Parameters<typeof legSummary>[0][number]> = {}) => ({
   departDate: "2027-04-14",
@@ -178,5 +185,26 @@ describe("timelineRows", () => {
     expect(offRouteLegs(o)).toEqual([]);
     const swapped = { ...o, stops: [o.stops[1]!, o.stops[0]!] };
     expect(offRouteLegs(swapped).map((l) => l.id)).toEqual(["home-a"]);
+  });
+});
+
+describe("newStopDates", () => {
+  test("fills the gap after the Stop before it", () => {
+    expect(newStopDates(overview(), 1)).toEqual({ arriveDate: "2027-04-05", departDate: "2027-04-07" });
+  });
+
+  test("never past the Trip end: with no free nights left, the last 2 nights before it", () => {
+    // b ends on the Trip end, Apr 12.
+    expect(newStopDates(overview(), 2)).toEqual({ arriveDate: "2027-04-10", departDate: "2027-04-12" });
+    const o = overview();
+    const oneFree = { ...o, stops: [o.stops[0]!, { ...o.stops[1]!, departDate: "2027-04-11" }] };
+    // One free night left: that night.
+    expect(newStopDates(oneFree, 2)).toEqual({ arriveDate: "2027-04-11", departDate: "2027-04-12" });
+  });
+
+  test("a Trip of a single night gets that night", () => {
+    const o = overview();
+    const short = { ...o, trip: { ...o.trip, startDate: "2027-04-01", endDate: "2027-04-02" }, stops: [] };
+    expect(newStopDates(short, 0)).toEqual({ arriveDate: "2027-04-01", departDate: "2027-04-02" });
   });
 });

@@ -150,15 +150,24 @@ export function offRouteLegs(overview: Overview): OverviewLeg[] {
   return overview.legs.filter((l) => !onRoute(l));
 }
 
-/** Sensible dates for a new Stop at `position`: right after the Stop before it, for 2 nights (or the gap to the next Stop). */
+/**
+ * Sensible dates for a new Stop at `position`, within the Trip's dates: right after the Stop before
+ * it, for 2 nights (or the gap to the next Stop), cut at the Trip end. With no free nights left
+ * there, the last 2 nights before it; the overlap then shows on the calendar and as a To-do.
+ */
 export function newStopDates(
   overview: Overview,
   position: number,
 ): { arriveDate: string; departDate: string } {
+  const { startDate, endDate } = overview.trip;
   const before = overview.stops[position - 1];
   const after = overview.stops[position];
-  const arriveDate = before?.departDate ?? overview.trip.startDate;
+  const arriveDate = before?.departDate ?? startDate;
   const room = after ? daysBetween(arriveDate, after.arriveDate) : 0;
   const nights = room >= 1 ? room : 2;
-  return { arriveDate, departDate: addDays(arriveDate, nights) };
+  const departDate = addDays(arriveDate, nights);
+  if (departDate <= endDate) return { arriveDate, departDate };
+  if (daysBetween(arriveDate, endDate) >= 1) return { arriveDate, departDate: endDate };
+  const latest = addDays(endDate, -2);
+  return { arriveDate: latest < startDate ? startDate : latest, departDate: endDate };
 }

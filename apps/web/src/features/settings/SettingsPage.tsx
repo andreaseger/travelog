@@ -16,9 +16,8 @@ import { useSharing, useSharingMutations, type Sharing } from "../../data/sharin
 import { useOverview, type Overview } from "../../data/trip.ts";
 import { useAppConfig } from "../../lib/config.ts";
 import type { DateRange } from "../dateRange.ts";
-import { RangeCalendar } from "../RangeCalendar.tsx";
-import { destinationName } from "../route/RouteTimeline.tsx";
-import { stopBand } from "../route/forms.tsx";
+import { changesDates, planTripDates } from "../tripDates.ts";
+import { TripDatesFields } from "../TripDatesFields.tsx";
 import { DataCredits, ServerVersion } from "../ServerVersion.tsx";
 import { TripFrame } from "../TripFrame.tsx";
 import styles from "./Settings.module.css";
@@ -67,25 +66,28 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-/** Name and dates. Moving the dates keeps the Stops where they are; the server says when they don't fit. */
+/**
+ * Name and dates. A new start can move everything with it, as from the Route header; otherwise the
+ * Stops stay where they are, and the server says when they don't fit.
+ */
 function TripSection({ tripId, overview }: { tripId: string; overview: Overview }) {
   const { trip } = overview;
   const { patchTrip } = useRouteMutations(tripId);
   const toast = useToast();
   const [name, setName] = useState(trip.name);
   const [dates, setDates] = useState<DateRange>({ start: trip.startDate, end: trip.endDate });
+  const [moveEverything, setMoveEverything] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const changed = name.trim() !== trip.name || dates.start !== trip.startDate || dates.end !== trip.endDate;
+  const plan = planTripDates(trip, dates, moveEverything);
+  const changed = name.trim() !== trip.name || changesDates(trip, plan);
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
     setError(null);
     if (!name.trim()) return setError("Give the Trip a name.");
-    const { start: startDate, end: endDate } = dates;
-    if (!startDate || !endDate) return setError("Pick the day you're back home on the calendar.");
-    if (endDate < startDate) return setError("The Trip can't end before it starts.");
+    if (!plan.ok) return setError(plan.error);
     patchTrip.mutate(
-      { name: name.trim(), startDate, endDate },
+      { name: name.trim(), ...plan.patch },
       {
         onSuccess: () => toast.show({ message: "Trip saved", icon: "check" }),
         // The server refuses dates that would leave Stops out, and says which.
@@ -97,15 +99,12 @@ function TripSection({ tripId, overview }: { tripId: string; overview: Overview 
     <Section title="Trip">
       <form className={styles.form} aria-label="Trip name and dates" onSubmit={submit} noValidate>
         <TextField label="Name" value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" />
-        <RangeCalendar
-          label="Leave home and Back home"
-          unit="days"
+        <TripDatesFields
+          overview={overview}
           value={dates}
           onChange={setDates}
-          ends={{ start: "Leave home", end: "Back home" }}
-          prompts={{ start: "Pick the day you leave home", end: "pick the day you're back home" }}
-          bands={overview.stops.map((s) => stopBand(s, destinationName(overview, s.destinationId).name))}
-          bandsLabel="Nights at the Stops"
+          moveEverything={moveEverything}
+          onMoveEverythingChange={setMoveEverything}
         />
         {error && (
           <p className={styles.error} role="alert">

@@ -18,14 +18,17 @@ export async function signInWithDemoTrip(page: Page, name = "Ana") {
 export const calendarDay = (scope: Locator, date: string) =>
   scope.locator(`[role="gridcell"][data-date="${date}"]`);
 
+/** Pages the calendar inside `scope` until the day is shown, and returns it. */
+export async function showDay(scope: Locator, date: string) {
+  const day = calendarDay(scope, date);
+  for (let i = 0; i < 36 && !(await day.isVisible()); i++) {
+    const first = await scope.locator('[role="gridcell"]').first().getAttribute("data-date");
+    await scope.getByRole("button", { name: date < first! ? "Previous month" : "Next month" }).click();
+  }
+  return day;
+}
+
 /** Picks a range on the calendar inside `scope` by clicking its two days, paging months as needed. */
 export async function pickDates(scope: Locator, start: string, end: string) {
-  for (const date of [start, end]) {
-    const day = calendarDay(scope, date);
-    for (let i = 0; i < 36 && !(await day.isVisible()); i++) {
-      const first = await scope.locator('[role="gridcell"]').first().getAttribute("data-date");
-      await scope.getByRole("button", { name: date < first! ? "Previous month" : "Next month" }).click();
-    }
-    await day.click();
-  }
+  for (const date of [start, end]) await (await showDay(scope, date)).click();
 }
