@@ -8,9 +8,6 @@ Working list while the MVP is cleaned up in PR #1 (`dev` → `main`). Andreas dr
 
 ## In progress
 
-- [ ] **Leg detail is too busy; simplify Leg Options.** A Leg Option is a title plus a planned mode tag. Booking details in the web UI: departure and arrival time, booking ref, maybe seat. Multi-Segment (stopovers, mode changes) and the fields agents fill go on a dedicated Leg edit page. Two mode pickers on one screen is one too many. Bug: changing the mode keeps the old default title ("Train" with a ferry icon). Agent running.
-- [ ] **Trip start and end are fixed; Stops are relative to the start.** Something kept moving the China Trip's end (history: 9 end-date changes in 30 min from resizing Stops with "shift later"). Resizing or adding Stops must never move the Trip's dates; moving the start moves every Stop (and its days) by the same amount. The Trip dates need a visible place to edit them (only under Sharing and settings today). Agent running.
-- [ ] **Destination board: jump to its Days and see, add and edit its Stays.** Add Stay dialog: calendar collapsed (prefilled with the Stop's dates), check-in 14:00 and check-out 10:00 by default, Name searches Google Places for hotels. Agent running.
 
 ## Next
 
@@ -45,6 +42,11 @@ From the logs, reviews and our own notes. "Idea" lines are a first thought, not 
 
 ### Web and offline
 
+- [ ] **Not yet tried against real Google**: the Stay hotel search and the Google map's opening view (tests run without a key). Check on the dev server.
+- [ ] Leg pane: an option with several Segments lists each Segment's line; the phone booking form is tall.
+- [ ] The Route's Stop detail on a phone can't add or edit Stays (the Destination board can).
+- [ ] Desktop pages scroll sideways a little: a top-bar tooltip overflows (Settings too).
+
 - [ ] New Stop preview pin can't be dragged to adjust the spot; Google suggestions show no pin until picked.
 
 - [ ] Day Trips and Stopovers have no form in the web app (API and MCP only).
@@ -76,6 +78,7 @@ From the logs, reviews and our own notes. "Idea" lines are a first thought, not 
 ### Tests
 
 - [ ] E2E "a new Trip from the list gets its first Stop" (phone) failed about 1 in 32 runs before the calendar change: the open Home list could cover "Create Trip". Watch whether it still happens.
+- [ ] Still flaky under load: the same phone test timed out (33 s) once in two agents' full runs; the phone sign-out test in `offline.spec.ts` failed once. Both pass alone.
 
 ### Operations
 
@@ -89,6 +92,9 @@ From the logs, reviews and our own notes. "Idea" lines are a first thought, not 
 
 ## Done
 
+- Leg pane simplified: one card per Leg Option with a mode tile; the title follows the mode until you set one (`title_custom`); "Add booking" (times, reference, seat, carrier) saves in one call (`PUT /leg-options/:id/booking`); everything else on the Leg's "All details" page. Bug fixed: "Train" with a ferry icon.
+- The Trip's dates are fixed (decision 76): resizing and adding Stops never move them; the dates open from the Route header, and moving the start can move everything with it (booked items stay and become Conflicts).
+- Destination board: day chips to each Day Plan, Stays with Add and Edit (also on the phone). Stay form: dates folded, 14:00/10:00 defaults, hotel search near the Destination.
 - Route strip names its stations (labels alternate above and below, three-letter codes when crowded; today's Stop marked Now; stations open the Stop). Maps open on their content, the Board map on its Destination, never on 0,0. The Google map path is only tested without a key (schematic map); check it in a browser.
 - Reviews (server, web/offline, domain) and their 28 fixes: merges `Merge the … fixes` on `dev`.
 - Versioning `YYYY.M.PATCH`, release from `main` only, image tags and labels.
