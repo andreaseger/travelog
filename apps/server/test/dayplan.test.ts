@@ -22,6 +22,16 @@ async function withIdeas() {
 }
 
 describe("Day Plans", () => {
+  test("the overview counts each day's Visits", async () => {
+    const f = await withIdeas();
+    await f.call(OWNER, "POST", `${f.base}/days/2027-04-02/entries`, { kind: "visit", ideaId: f.palace.id });
+    await f.call(OWNER, "POST", `${f.base}/days/2027-04-02/entries`, { kind: "note", note: "Laundry" });
+    const { days } = (await f.call(OWNER, "GET", f.base)).body;
+    const visits = Object.fromEntries(days.map((d: any) => [d.date, d.visits]));
+    expect(visits["2027-04-02"]).toBe(1);
+    expect(visits["2027-04-03"]).toBe(0);
+  });
+
   test("times run from the Stay through each Visit, and an Anchor stays fixed", async () => {
     const f = await withIdeas();
     const date = "2027-04-02";

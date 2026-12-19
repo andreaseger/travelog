@@ -202,6 +202,15 @@ export function tripOverview(ctx: Ctx, tripId: string, role: MemberRole) {
     .from(schema.todo)
     .where(and(eq(schema.todo.tripId, tripId), isNull(schema.todo.doneAt)))
     .get();
+  const visitsOn = new Map(
+    ctx.db
+      .select({ date: schema.planEntry.date, n: sql<number>`count(*)` })
+      .from(schema.planEntry)
+      .where(and(eq(schema.planEntry.tripId, tripId), eq(schema.planEntry.kind, "visit")))
+      .groupBy(schema.planEntry.date)
+      .all()
+      .map((r) => [r.date, Number(r.n)]),
+  );
   return {
     trip: tripFields(trip),
     role,
@@ -284,6 +293,8 @@ export function tripOverview(ctx: Ctx, tripId: string, role: MemberRole) {
       stopIds,
       isTravelDay,
       isHome,
+      /** How many Visits its Day Plan has. */
+      visits: visitsOn.get(date) ?? 0,
     })),
     todos: routeTodos(ctx.db, route),
     openManualTodos: Number(openTodos?.n ?? 0),
