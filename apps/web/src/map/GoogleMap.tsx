@@ -1,14 +1,15 @@
 /// <reference types="google.maps" />
 import { APIProvider, Map as GMap, Polyline, useMap } from "@vis.gl/react-google-maps";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { IconButton } from "../components/Button.tsx";
 import { mapStyle, type ColourMode } from "../design/tokens.ts";
 import { useColourMode } from "../lib/useMediaQuery.ts";
 import { lineStyle } from "./lineStyle.ts";
 import { MarkerView } from "./MarkerView.tsx";
-import { arcLatLngs, boundsOf, fitPadding, pointsOf, type Point } from "./projection.ts";
+import { arcLatLngs, cameraFor, fitPadding, type Bounds, type Point } from "./projection.ts";
 import type { MapLine, MapMarker, MapViewProps } from "./types.ts";
+import { useMapFit } from "./useMapFit.ts";
 import styles from "./Map.module.css";
 
 /**
@@ -31,44 +32,71 @@ function greyStyle(mode: ColourMode): google.maps.MapTypeStyle[] {
   ];
 }
 
-/** The Google renderer behind `MapView`: loaded lazily, only when the server has a Maps key. */
+type Fit = ReturnType<typeof useMapFit>;
+
+/** The camera that fits `bounds` into the map's current size. */
+function camera(bounds: Bounds, width: number, height: number, extra: MapViewProps["fitPadding"]) {
+  return cameraFor(bounds, width, height, fitPadding(extra));
+}
+
+/**
+ * The Google renderer behind `MapView`: loaded lazily, only when the server has a Maps key. The
+ * map is created once its size and something to show are known, with its first centre and zoom
+ * worked out from them, so it never opens on a default view.
+ */
 export default function GoogleMap({ apiKey, ...props }: MapViewProps & { apiKey: string }) {
   const mode = useColourMode();
-  const bounds = cityBounds(pointsOf(props.markers, props.lines ?? [], props.fitTo)) ?? {
-    north: 1,
-    south: -1,
-    east: 1,
-    west: -1,
-  };
+  const fit = useMapFit(props);
+  const frame = useRef<HTMLElement>(null);
+  const [size, setSize] = useState({ width: 0, height: 0 });
+  useLayoutEffect(() => {
+    const element = frame.current;
+    if (!element) return;
+    setSize({ width: element.clientWidth, height: element.clientHeight });
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry) setSize({ width: entry.contentRect.width, height: entry.contentRect.height });
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  // Kept once known: a map hidden for a moment (zero size) stays mounted.
+  const [start, setStart] = useState<ReturnType<typeof camera> | null>(null);
+  if (!start && fit.bounds && size.width > 0 && size.height > 0)
+    setStart(camera(fit.bounds, size.width, size.height, props.fitPadding));
   const interactive = props.interactive ?? true;
   return (
     <section
+      ref={frame}
       // A map that only shows is one picture, named by its label.
       role={interactive ? undefined : "img"}
       aria-label={props.label}
       className={props.className ? `${styles.map} ${props.className}` : styles.map}
       data-renderer="google"
+      {...fit.frameProps}
     >
       <APIProvider apiKey={apiKey}>
-        <GMap
-          className={styles.google}
-          defaultBounds={{ ...bounds, padding: fitPadding(props.fitPadding) }}
-          styles={greyStyle(mode)}
-          backgroundColor={mapStyle[mode].ground}
-          disableDefaultUI
-          clickableIcons={false}
-          gestureHandling={interactive ? "greedy" : "none"}
-          keyboardShortcuts={interactive}
-          draggableCursor={props.onMapClick ? "crosshair" : undefined}
-          onClick={(event) => {
-            const at = event.detail.latLng;
-            if (at && props.onMapClick) props.onMapClick(at);
-          }}
-        >
-          <Lines lines={props.lines ?? []} selectedId={props.selectedId} mode={mode} />
-          <HtmlMarkers {...props} />
-          <Controls {...props} />
-        </GMap>
+        {start && (
+          <GMap
+            className={styles.google}
+            defaultCenter={start.center}
+            defaultZoom={start.zoom}
+            styles={greyStyle(mode)}
+            backgroundColor={mapStyle[mode].ground}
+            disableDefaultUI
+            clickableIcons={false}
+            gestureHandling={interactive ? "greedy" : "none"}
+            keyboardShortcuts={interactive}
+            draggableCursor={props.onMapClick ? "crosshair" : undefined}
+            onClick={(event) => {
+              const at = event.detail.latLng;
+              if (at && props.onMapClick) props.onMapClick(at);
+            }}
+          >
+            <Lines lines={props.lines ?? []} selectedId={props.selectedId} mode={mode} />
+            <HtmlMarkers {...props} />
+            <Controls {...props} fit={fit} />
+          </GMap>
+        )}
       </APIProvider>
     </section>
   );
@@ -122,7 +150,13 @@ function Lines({
         key={line.id}
         path={path}
         strokeOpacity={0}
-        icons={[{ icon: symbol, offset: "0", repeat: `${dash + gap + (dash === 0 ? style.width : 0)}px` }]}
+        icons={[
+          {
+            icon: symbol,
+            offset: "0",
+            repeat: `${dash + gap + (dash === 0 ? style.width : 0)}px`,
+          },
+        ]}
       />
     );
   });
@@ -202,42 +236,23 @@ function HtmlMarkers({
   );
 }
 
-/** The bounds of `points`, at least a city wide: one marker alone is not shown at street level. */
-function cityBounds(points: Parameters<typeof boundsOf>[0]) {
-  const bounds = boundsOf(points);
-  if (!bounds) return null;
-  const lat = Math.max(0, 0.1 - (bounds.north - bounds.south)) / 2;
-  const lng = Math.max(0, 0.1 - (bounds.east - bounds.west)) / 2;
-  return {
-    north: bounds.north + lat,
-    south: bounds.south - lat,
-    east: bounds.east + lng,
-    west: bounds.west - lng,
-  };
-}
-
-function Controls({ markers, lines, fitTo, fitKey, fitPadding: extra, interactive = true }: MapViewProps) {
+function Controls({ fit, fitPadding: extra, interactive = true }: MapViewProps & { fit: Fit }) {
   const map = useMap();
-  const fit = useEffectEvent(() => {
-    const bounds = cityBounds(pointsOf(markers, lines ?? [], fitTo));
-    if (map && bounds) map.fitBounds(bounds, fitPadding(extra));
+  // Each fit moves the camera, including the first one once the map exists: a no-op when the map
+  // was created on that view, and a catch-up when the content changed while it was being created.
+  const move = useEffectEvent(() => {
+    const div = map?.getDiv();
+    if (!map || !div || !fit.bounds || !div.clientWidth || !div.clientHeight) return;
+    map.moveCamera(camera(fit.bounds, div.clientWidth, div.clientHeight, extra));
   });
-  const first = useRef(true);
-  useEffect(() => {
-    // defaultBounds handles the first fit.
-    if (first.current) {
-      first.current = false;
-      return;
-    }
-    fit();
-  }, [fitKey]);
+  useEffect(() => move(), [map, fit.count]);
   const zoomBy = (delta: number) => map?.setZoom((map.getZoom() ?? 12) + delta);
   if (!interactive) return null;
   return (
     <div className={styles.controls}>
       <IconButton icon="add" label="Zoom in" onClick={() => zoomBy(1)} />
       <IconButton icon="remove" label="Zoom out" onClick={() => zoomBy(-1)} />
-      <IconButton icon="fit_screen" label="Fit to the map" onClick={() => fit()} />
+      <IconButton icon="fit_screen" label="Fit to the map" onClick={fit.fitAgain} />
     </div>
   );
 }

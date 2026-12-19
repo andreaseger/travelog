@@ -50,6 +50,31 @@ export function pointsOf(
 /** About a city block each side, so a single point doesn't zoom in forever. */
 const MIN_SPAN = 0.004 / 360;
 
+/** Degrees a single place is shown across: about a city. */
+export const CITY_SPAN = 0.1;
+/** Degrees several places close together are shown across at least: a neighbourhood. */
+export const NEARBY_SPAN = 0.01;
+
+/**
+ * What a map opens on: the bounds of `points`, or of `fallback` when there are none. One place
+ * alone is shown at city zoom and a tight cluster at least a neighbourhood wide. Null only when
+ * there is nothing to show at all; never a default view of the world.
+ */
+export function viewBounds(points: readonly LatLng[], fallback?: LatLng | null): Bounds | null {
+  const bounds = boundsOf(points.length > 0 ? points : fallback ? [fallback] : []);
+  if (!bounds) return null;
+  const single = bounds.north === bounds.south && bounds.east === bounds.west;
+  const span = single ? CITY_SPAN : NEARBY_SPAN;
+  const lat = Math.max(0, span - (bounds.north - bounds.south)) / 2;
+  const lng = Math.max(0, span - (bounds.east - bounds.west)) / 2;
+  return {
+    north: Math.min(85, bounds.north + lat),
+    south: Math.max(-85, bounds.south - lat),
+    east: bounds.east + lng,
+    west: bounds.west - lng,
+  };
+}
+
 /**
  * A projection that fits `bounds` into a `width` × `height` box with `padding` on each side,
  * keeping the aspect ratio and centring the shorter side.
@@ -74,9 +99,20 @@ export function fitPadding(extra: Partial<Sides> = {}): Sides {
   };
 }
 
-export function fitProjection(bounds: Bounds, width: number, height: number, padding: Padding = 48) {
+/**
+ * `padding` shrunk proportionally where it would take more than half of a side, so a small map
+ * (the still map in a form) still fits its content instead of zooming out to the world.
+ */
+export function clampPadding(padding: Padding, width: number, height: number): Sides {
   const pad =
     typeof padding === "number" ? { top: padding, right: padding, bottom: padding, left: padding } : padding;
+  const x = Math.min(1, width / 2 / Math.max(1, pad.left + pad.right));
+  const y = Math.min(1, height / 2 / Math.max(1, pad.top + pad.bottom));
+  return { top: pad.top * y, right: pad.right * x, bottom: pad.bottom * y, left: pad.left * x };
+}
+
+export function fitProjection(bounds: Bounds, width: number, height: number, padding: Padding = 48) {
+  const pad = clampPadding(padding, width, height);
   const nw = mercator({ lat: bounds.north, lng: bounds.west });
   const se = mercator({ lat: bounds.south, lng: bounds.east });
   const spanX = Math.max(se.x - nw.x, MIN_SPAN);
@@ -97,6 +133,22 @@ export function fitProjection(bounds: Bounds, width: number, height: number, pad
     /** The coordinates under a point in the box, e.g. where the map was clicked. */
     unproject: (point: Point): LatLng =>
       unmercator({ x: centre.x + (point.x - midX) / scale, y: centre.y + (point.y - midY) / scale }),
+  };
+}
+
+/** Google's zoom levels: the whole world is 256 px wide at zoom 0. */
+const MAX_ZOOM = 18;
+
+/**
+ * The centre and whole zoom level that fit `bounds` into a `width` × `height` map with `padding`
+ * kept clear: the same view as `fitProjection`, rounded down so a map with whole zoom levels
+ * (Google's raster map) never crops it.
+ */
+export function cameraFor(bounds: Bounds, width: number, height: number, padding: Padding = 48) {
+  const { scale, unproject } = fitProjection(bounds, width, height, padding);
+  return {
+    center: unproject({ x: width / 2, y: height / 2 }),
+    zoom: Math.max(1, Math.min(MAX_ZOOM, Math.floor(Math.log2(scale / 256)))),
   };
 }
 

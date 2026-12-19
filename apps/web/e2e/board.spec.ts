@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { signInWithDemoTrip } from "./fixtures.ts";
 
 const desktopOnly = (name: string) => test.skip(name !== "desktop", "desktop journey");
@@ -11,6 +11,33 @@ async function openTokyoBoard(page: Page, tripId: string) {
   await page.getByRole("button", { name: "Tokyo", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name: /Tokyo/ })).toBeVisible();
 }
+
+/** Every marker on `map` sits inside the map's box: the map opened on its content. */
+async function expectMarkersInView(map: Locator) {
+  const markers = map.locator("button[aria-pressed]");
+  await expect(markers.first()).toBeVisible();
+  const box = (await map.boundingBox())!;
+  for (const marker of await markers.all()) {
+    const m = (await marker.boundingBox())!;
+    const x = m.x + m.width / 2;
+    const y = m.y + m.height / 2;
+    expect(x, (await marker.getAttribute("aria-label")) ?? "marker").toBeGreaterThan(box.x);
+    expect(x).toBeLessThan(box.x + box.width);
+    expect(y).toBeGreaterThan(box.y);
+    expect(y).toBeLessThan(box.y + box.height);
+  }
+}
+
+test("desktop: the board's map opens on the Destination's Ideas, also after switching Destination", async ({
+  page,
+}, info) => {
+  desktopOnly(info.project.name);
+  const { tripId } = await signInWithDemoTrip(page);
+  await page.goto(`/trips/${tripId}/board`);
+  await expectMarkersInView(page.getByRole("region", { name: "Map of Ideas in Osaka" }));
+  await page.getByRole("button", { name: "Tokyo", exact: true }).click();
+  await expectMarkersInView(page.getByRole("region", { name: "Map of Ideas in Tokyo" }));
+});
 
 test("desktop: filter must-do Ideas, open one and add it to a day", async ({ page }, info) => {
   desktopOnly(info.project.name);

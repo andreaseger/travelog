@@ -1,11 +1,12 @@
-import { useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type WheelEvent } from "react";
+import { useLayoutEffect, useRef, useState, type PointerEvent, type WheelEvent } from "react";
 import { IconButton } from "../components/Button.tsx";
 import { mapStyle } from "../design/tokens.ts";
 import { useColourMode } from "../lib/useMediaQuery.ts";
 import { lineStyle } from "./lineStyle.ts";
 import { MarkerView } from "./MarkerView.tsx";
-import { arcPath, boundsOf, fitPadding, fitProjection, pointsOf, type Point } from "./projection.ts";
+import { arcPath, fitPadding, fitProjection, type Bounds, type Point } from "./projection.ts";
 import type { MapViewProps } from "./types.ts";
+import { useMapFit } from "./useMapFit.ts";
 import styles from "./Map.module.css";
 
 const MIN_ZOOM = 0.5;
@@ -29,6 +30,7 @@ export function SchematicMap({
   onMapClick,
   fitTo,
   fitKey,
+  fallback,
   fitPadding: extraPadding,
   className,
   interactive = true,
@@ -50,15 +52,14 @@ export function SchematicMap({
     return () => observer.disconnect();
   }, []);
 
-  // Fit again whenever the caller asks to.
-  const [fittedKey, setFittedKey] = useState(fitKey);
-  if (fittedKey !== fitKey) {
-    setFittedKey(fitKey);
+  // The projection fits `bounds`; zoom and pan are the user's own on top and start over on a fit.
+  const fit = useMapFit({ markers, lines, fitTo, fitKey, fallback });
+  const [viewCount, setViewCount] = useState(fit.count);
+  if (viewCount !== fit.count) {
+    setViewCount(fit.count);
     setView({ zoom: 1, pan: { x: 0, y: 0 } });
   }
-
-  const fitPoints = useMemo(() => pointsOf(markers, lines, fitTo), [markers, lines, fitTo]);
-  const bounds = boundsOf(fitPoints.length ? fitPoints : pointsOf(markers, lines));
+  const bounds = fit.bounds;
   const projection =
     bounds && size.width > 0
       ? fitProjection(bounds, size.width, size.height, fitPadding(extraPadding))
@@ -132,6 +133,7 @@ export function SchematicMap({
       className={className ? `${styles.map} ${className}` : styles.map}
       style={{ background: palette.ground }}
       data-renderer="schematic"
+      {...fit.frameProps}
     >
       <svg
         className={styles.canvas}
@@ -196,11 +198,7 @@ export function SchematicMap({
         <div className={styles.controls}>
           <IconButton icon="add" label="Zoom in" onClick={() => zoomAround(1.5)} />
           <IconButton icon="remove" label="Zoom out" onClick={() => zoomAround(1 / 1.5)} />
-          <IconButton
-            icon="fit_screen"
-            label="Fit to the map"
-            onClick={() => setView({ zoom: 1, pan: { x: 0, y: 0 } })}
-          />
+          <IconButton icon="fit_screen" label="Fit to the map" onClick={fit.fitAgain} />
         </div>
       )}
       <span className={styles.attribution} style={{ color: palette.label }}>
@@ -212,7 +210,7 @@ export function SchematicMap({
 
 /** Faint lines of equal latitude and longitude, spaced so about eight cross the fitted area. */
 function gridLines(
-  bounds: NonNullable<ReturnType<typeof boundsOf>>,
+  bounds: Bounds,
   project: (p: { lat: number; lng: number }) => Point,
   toScreen: (p: Point) => Point,
   size: { width: number; height: number },

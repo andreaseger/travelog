@@ -78,6 +78,11 @@ export type MapViewProps = {
   fitTo?: readonly string[];
   /** Change it to fit the view again, e.g. when the day changes. */
   fitKey?: string | number;
+  /**
+   * Where to look while nothing on the map has a position, shown at city zoom: the Destination,
+   * or the Trip's first one. Without it such a map stays empty rather than showing the world.
+   */
+  fallback?: LatLng | null;
   /** Extra room in px kept clear when fitting, e.g. `{ bottom: 112 }` for a sheet over the map. */
   fitPadding?: Partial<{ top: number; right: number; bottom: number; left: number }>;
   className?: string;

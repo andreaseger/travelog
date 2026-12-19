@@ -1,6 +1,7 @@
 import type { DayPlan, DestinationIdea } from "../../data/day.ts";
 import { ideaCategoryIcons } from "../../design/tokens.ts";
 import { MapView, type HopLine, type LatLng, type MapMarker, type MapViewProps } from "../../map/index.ts";
+import { mapFallback } from "../route/RouteMap.tsx";
 import type { DayContext } from "./context.ts";
 import { isEntry } from "./plan.ts";
 
@@ -135,6 +136,7 @@ export function DayMap({
       lines={lines}
       fitTo={fitTo}
       fitKey={plan.date}
+      fallback={mapFallback(ctx.overview, ctx.destination?.id)}
       fitPadding={fitPadding}
       selectedId={selectedId}
       onMarkerClick={onSelect}

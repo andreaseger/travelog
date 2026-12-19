@@ -59,6 +59,12 @@ export function TripFrame(props: TripFrameProps) {
   const inboxCount = useInbox(tripId).data?.filter((i) => !i.convertedIdeaId).length ?? 0;
   const navigate = useNavigate();
   const pathname = useLocation({ select: (l) => l.pathname });
+  const selectedStop = useLocation({
+    select: (l) => {
+      const stop = (l.search as { stop?: unknown }).stop;
+      return typeof stop === "string" ? stop : undefined;
+    },
+  });
   const isPhone = useIsPhone();
   const today = todayIso(overview);
   // Place names in local script need their Noto face; load the ones this Trip uses.
@@ -104,6 +110,15 @@ export function TripFrame(props: TripFrameProps) {
   }
 
   const current = overview ? stopOn(overview, today) : undefined;
+  // The Stop this page is about: the selected one on the Route, the board's, or the day's.
+  const boardOf = /\/board\/([^/]+)$/.exec(pathname)?.[1];
+  const dayOf = /\/days\/(\d{4}-\d{2}-\d{2})$/.exec(pathname)?.[1];
+  const isActive = (stop: Overview["stops"][number]) =>
+    props.view === "route"
+      ? stop.id === selectedStop
+      : props.view === "board"
+        ? stop.destinationId === (boardOf && decodeURIComponent(boardOf))
+        : !!overview && !!dayOf && stopOn(overview, dayOf)?.id === stop.id;
   const here = (page: string) => (pathname.endsWith(`/${page}`) ? ("page" as const) : undefined);
   const actions = (
     <>
@@ -139,10 +154,15 @@ export function TripFrame(props: TripFrameProps) {
               number: s.number,
               name: destinationOf(overview, s.destinationId)?.name ?? "",
               current: s.id === current?.id,
+              active: isActive(s),
             }))}
             onSelect={(n) => {
               const stop = overview.stops.find((s) => s.number === n);
-              if (stop)
+              if (!stop) return;
+              // On the Route the Stop opens in place; from a board or a day, its board.
+              if (props.view === "route")
+                void navigate({ to: "/trips/$tripId/route", params: { tripId }, search: { stop: stop.id } });
+              else
                 void navigate({
                   to: "/trips/$tripId/board/$destinationId",
                   params: { tripId, destinationId: stop.destinationId },

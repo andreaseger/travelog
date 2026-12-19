@@ -1,5 +1,18 @@
 import { describe, expect, test } from "vite-plus/test";
-import { arcControlPoint, arcLatLngs, boundsOf, fitProjection, mercator } from "./projection.ts";
+import {
+  arcControlPoint,
+  arcLatLngs,
+  boundsOf,
+  cameraFor,
+  CITY_SPAN,
+  fitPadding,
+  fitProjection,
+  mercator,
+  NEARBY_SPAN,
+  viewBounds,
+  type Bounds,
+} from "./projection.ts";
+import type { LatLng } from "./types.ts";
 
 const seoul = { lat: 37.5665, lng: 126.978 };
 const busan = { lat: 35.1796, lng: 129.0756 };
@@ -78,5 +91,83 @@ describe("flight arcs", () => {
     expect(path.at(-1)!.lat).toBeCloseTo(tokyo.lat);
     expect(path.at(-1)!.lng).toBeCloseTo(tokyo.lng);
     expect(path[8]!.lat).toBeGreaterThan(Math.max(busan.lat, tokyo.lat));
+  });
+});
+
+const centreOf = (b: Bounds) => ({ lat: (b.north + b.south) / 2, lng: (b.east + b.west) / 2 });
+
+describe("viewBounds", () => {
+  test("with nothing to show and no fallback there is no view, never a world view at 0,0", () => {
+    expect(viewBounds([])).toBeNull();
+    expect(viewBounds([], null)).toBeNull();
+  });
+
+  test("with nothing to show it looks at the fallback at city zoom", () => {
+    const b = viewBounds([], seoul)!;
+    expect(centreOf(b).lat).toBeCloseTo(seoul.lat);
+    expect(centreOf(b).lng).toBeCloseTo(seoul.lng);
+    expect(b.north - b.south).toBeCloseTo(CITY_SPAN);
+    expect(b.east - b.west).toBeCloseTo(CITY_SPAN);
+  });
+
+  test("one place is shown a city wide, and the fallback is ignored", () => {
+    const b = viewBounds([tokyo], seoul)!;
+    expect(centreOf(b).lat).toBeCloseTo(tokyo.lat);
+    expect(centreOf(b).lng).toBeCloseTo(tokyo.lng);
+    expect(b.east - b.west).toBeCloseTo(CITY_SPAN);
+  });
+
+  test("places close together are shown at least a neighbourhood wide, not a city", () => {
+    const b = viewBounds([tokyo, { lat: tokyo.lat + 0.001, lng: tokyo.lng + 0.002 }])!;
+    expect(b.north - b.south).toBeCloseTo(NEARBY_SPAN);
+    expect(b.east - b.west).toBeCloseTo(NEARBY_SPAN);
+  });
+
+  test("places far apart keep their own bounds", () => {
+    expect(viewBounds([seoul, busan, tokyo])).toEqual(boundsOf([seoul, busan, tokyo]));
+  });
+});
+
+describe("cameraFor", () => {
+  /** Where Google draws `p` in a `width` × `height` map at `center` and whole `zoom`. */
+  const onGoogle = (p: LatLng, cam: ReturnType<typeof cameraFor>, width: number, height: number) => {
+    const world = 256 * 2 ** cam.zoom;
+    const a = mercator(p);
+    const c = mercator(cam.center);
+    return { x: width / 2 + (a.x - c.x) * world, y: height / 2 + (a.y - c.y) * world };
+  };
+
+  test("puts every place inside the map, centred on them, at a whole zoom level", () => {
+    const places = [seoul, busan, tokyo];
+    const cam = cameraFor(boundsOf(places)!, 800, 600, fitPadding());
+    expect(Number.isInteger(cam.zoom)).toBe(true);
+    expect(cam.zoom).toBeGreaterThanOrEqual(4);
+    for (const p of places.map((x) => onGoogle(x, cam, 800, 600))) {
+      expect(p.x).toBeGreaterThan(0);
+      expect(p.x).toBeLessThan(800);
+      expect(p.y).toBeGreaterThan(0);
+      expect(p.y).toBeLessThan(600);
+    }
+  });
+
+  test("a city-wide view of one place opens at city zoom on that place", () => {
+    const cam = cameraFor(viewBounds([tokyo])!, 600, 500, fitPadding());
+    expect(cam.zoom).toBeGreaterThanOrEqual(10);
+    expect(cam.zoom).toBeLessThanOrEqual(13);
+    const p = onGoogle(tokyo, cam, 600, 500);
+    expect(p.x).toBeGreaterThan(0);
+    expect(p.x).toBeLessThan(600);
+  });
+
+  test("a small map whose padding would leave no room still fits its places", () => {
+    const places = [seoul, busan];
+    const cam = cameraFor(boundsOf(places)!, 160, 120, fitPadding({ bottom: 120 }));
+    expect(cam.zoom).toBeGreaterThanOrEqual(4);
+    for (const p of places.map((x) => onGoogle(x, cam, 160, 120))) {
+      expect(p.x).toBeGreaterThan(0);
+      expect(p.x).toBeLessThan(160);
+      expect(p.y).toBeGreaterThan(0);
+      expect(p.y).toBeLessThan(120);
+    }
   });
 });
