@@ -284,7 +284,7 @@
   gap: var(--space-2);
   min-height: var(--target-min);
   padding: 0 var(--space-4);
-  border: var(--outline) solid var(--ink);
+  border: var(--outline-quiet) solid var(--line-strong);
   border-radius: var(--radius-m);
   background: var(--ground);
   color: var(--ink);
@@ -296,6 +296,7 @@
 }
 .linkButton:hover {
   background: var(--panel);
+  border-color: var(--ink);
 }
 
 /* "Add to a day": the Stop's days as a grid of square buttons. */
@@ -316,7 +317,7 @@
   width: 100%;
   min-height: 52px;
   padding: var(--space-1) var(--space-2);
-  border: var(--outline) solid var(--ink);
+  border: var(--outline-quiet) solid var(--line-strong);
   border-radius: var(--radius-m);
   background: var(--ground);
   color: var(--ink);
@@ -326,9 +327,11 @@
 }
 .day:hover {
   background: var(--panel);
+  border-color: var(--ink);
 }
 .day[aria-pressed="true"] {
   background: var(--ink);
+  border-color: var(--ink);
   color: var(--ground);
 }
 .dayNumber {
@@ -382,7 +385,7 @@
   flex-direction: column;
   gap: var(--space-2);
   padding: var(--space-3);
-  border: var(--outline) dashed var(--muted);
+  border: var(--outline-quiet) dashed var(--line-strong);
   border-radius: var(--radius-l);
 }
 .suggestions {

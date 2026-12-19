@@ -16,7 +16,7 @@
   gap: var(--space-4);
   padding: var(--space-6);
   background: var(--panel);
-  border: var(--outline) solid var(--ink);
+  border: var(--outline-quiet) solid var(--line-strong);
   border-radius: var(--radius-l);
 }
 
@@ -60,7 +60,7 @@
   font-weight: 400;
   color: var(--ink);
   background: var(--ground);
-  border: var(--outline) solid var(--ink);
+  border: var(--outline-quiet) solid var(--line-strong);
   border-radius: var(--radius-m);
 }
 
@@ -90,7 +90,7 @@
 .secondary {
   color: var(--ink);
   background: transparent;
-  border: var(--outline) solid var(--ink);
+  border: var(--outline-quiet) solid var(--line-strong);
 }
 
 .secondary:hover:not(:disabled) {
