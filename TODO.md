@@ -12,7 +12,6 @@ Working list while the MVP is cleaned up in PR #1 (`dev` → `main`). Andreas dr
 - [ ] **Trip start and end are fixed; Stops are relative to the start.** Something kept moving the China Trip's end (history: 9 end-date changes in 30 min from resizing Stops with "shift later"). Resizing or adding Stops must never move the Trip's dates; moving the start moves every Stop (and its days) by the same amount. The Trip dates need a visible place to edit them (only under Sharing and settings today). Agent running.
 - [ ] **Route strip at the top is useless without names**: show which dot is which Stop. **Maps open over the ocean west of Africa** (0,0) before fitting: Board map should open on its Destination, every map on its content. Agent running.
 - [ ] **Destination board: jump to its Days and see, add and edit its Stays.** Add Stay dialog: calendar collapsed (prefilled with the Stop's dates), check-in 14:00 and check-out 10:00 by default, Name searches Google Places for hotels. Agent running.
-- [ ] **Thick white borders everywhere** (forms especially, dark mode): too heavy. Agent running.
 
 ## Next
 
@@ -58,6 +57,8 @@ From the logs, reviews and our own notes. "Idea" lines are a first thought, not 
 
 ### Look
 
+- [ ] Phone Stop sheet has no "Add a Stay" button.
+
 - [ ] Leg Option mode chips wrap to two rows (four, then Car) in the desktop Leg detail.
 - [ ] A Leg Option's mode can't be changed on the phone.
 - [ ] A Leg Option's mode tag wins over its Segments' modes (tagged flight + ferry Segments shows a plane). Should Segments win once they exist?
@@ -100,6 +101,7 @@ From the logs, reviews and our own notes. "Idea" lines are a first thought, not 
 - Delete a Destination (board page, with its last Stop, MCP `delete_destination`).
 - Google city suggestions find Chinese counties (Pingyao) and named areas (Cinque Terre).
 - Route crash after the Leg modes change: offline cache version bumped; CLAUDE.md says when to bump it.
+- Lighter borders: 1 px grey for fields, secondary buttons and cards; 2 px ink for primary, selected, focus and the metro line.
 - New Stop: one Destination field (this Trip's Destinations first, then cities, then Google) with a preview pin.
 - One tap on a mode adds a Leg Option (Leg detail).
 - Mode of transport on Leg Options (flight, train, bus, ferry, car), shown on the Route, Share link and maps.
