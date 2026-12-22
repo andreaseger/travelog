@@ -30,3 +30,17 @@ test("zooming in takes them apart, and so does selecting one", () => {
     "castle",
   ]);
 });
+
+test("Ideas in the background stay dots, without a count", () => {
+  const dots = ["a", "b"].map((id, i) => ({
+    id,
+    kind: "ideaDot" as const,
+    position: { lat: 34.69 + i * 0.001, lng: 135.5 },
+    label: id.toUpperCase(),
+  }));
+  const { markers, members } = groupMarkers(dots, 5);
+  expect(markers).toEqual([
+    expect.objectContaining({ id: "cluster:a", kind: "ideaDot", label: "A and 1 more" }),
+  ]);
+  expect(members.has("cluster:a")).toBe(true);
+});

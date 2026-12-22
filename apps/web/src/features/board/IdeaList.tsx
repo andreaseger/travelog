@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import {
   Button,
   FilterChip,
@@ -15,10 +15,12 @@ import { ideaCategoryIcons } from "../../design/tokens.ts";
 import { IDEA_TYPE } from "../day/DayPane.tsx";
 import { AddToDayButton, dayName } from "./AddToDay.tsx";
 import {
+  activeFilters,
   categoryLabels,
   filterCounts,
   formatDuration,
   hasPlace,
+  noFilter,
   priorityLabels,
   shortDate,
   toggle,
@@ -78,6 +80,51 @@ export function IdeaFilters({
         </fieldset>
       )}
     </div>
+  );
+}
+
+/** A list's heading, with the filters for `ideas` behind one button. */
+export function FilterHead({
+  ideas,
+  filter,
+  onFilter,
+  children,
+}: {
+  ideas: readonly Idea[];
+  filter: IdeaFilter;
+  onFilter: (filter: IdeaFilter) => void;
+  children: ReactNode;
+}) {
+  const [filtering, setFiltering] = useState(false);
+  const active = activeFilters(filter);
+  return (
+    <>
+      <div className={styles.sectionHead}>
+        {children}
+        {(ideas.length > 1 || active > 0) && (
+          <Button
+            variant="quiet"
+            icon="filter_list"
+            aria-expanded={filtering}
+            onClick={() => setFiltering((f) => !f)}
+          >
+            {active ? `Filter: ${active}` : "Filter"}
+          </Button>
+        )}
+      </div>
+      {filtering && (
+        <>
+          <IdeaFilters ideas={ideas} filter={filter} onChange={onFilter} />
+          {active > 0 && (
+            <div>
+              <Button variant="quiet" onClick={() => onFilter(noFilter)}>
+                Clear filters
+              </Button>
+            </div>
+          )}
+        </>
+      )}
+    </>
   );
 }
 

@@ -1,5 +1,7 @@
+import { CITY_KM, kmBetween } from "@travelog/domain/rules";
+import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Banner } from "../../components/Banner.tsx";
 import { Button } from "../../components/Button.tsx";
 import { LabelTab, StopCode } from "../../components/Chip.tsx";
@@ -9,14 +11,25 @@ import { Segmented } from "../../components/Segmented.tsx";
 import { Sheet } from "../../components/Sheet.tsx";
 import { SortableList } from "../../components/SortableList.tsx";
 import { useToast } from "../../components/Toast.tsx";
+import { cityNearQuery } from "../../data/cities.ts";
+import { useIsOnline } from "../../data/connectivity.ts";
 import { useRouteMutations, type RouteMutations } from "../../data/route.ts";
 import { useOverview, type Overview } from "../../data/trip.ts";
+import { useScriptFonts } from "../../design/fonts.ts";
+import { font } from "../../design/tokens.ts";
 import { useIsPhone } from "../../lib/useMediaQuery.ts";
+import type { MapViewProps } from "../../map/index.ts";
+import { useIdeaPanel } from "../board/useIdeaPanel.tsx";
+import { dayContext } from "../day/context.ts";
+import { useReplan } from "../day/useReplan.ts";
+import { daysNear, useNearness } from "../nearness.ts";
 import { stopLink } from "../stop/links.ts";
 import { TripFrame } from "../TripFrame.tsx";
 import { NotesEditor, StopForm, type StopPreview } from "./forms.tsx";
 import { TripDatesForm } from "./TripDatesForm.tsx";
 import { formatDate, formatMoney, plural } from "./format.ts";
+import { ideaSections, type AreaGroup } from "./ideaAreas.ts";
+import { IdeasPane } from "./IdeasPane.tsx";
 import type { OpenRoute } from "./GeneratedTodo.tsx";
 import { LegDetail } from "./LegDetail.tsx";
 import { RouteMap } from "./RouteMap.tsx";
@@ -25,6 +38,8 @@ import { DetailHead, StopDetail } from "./StopDetail.tsx";
 import { offRouteLegs } from "./timeline.ts";
 import { openTodoCount, TodoPanel, TODOS_ID } from "./TodoPanel.tsx";
 import styles from "./Route.module.css";
+import board from "../board/Board.module.css";
+import stopStyles from "../stop/Stop.module.css";
 import { SEPARATOR, Separated } from "../../components/Separated.tsx";
 
 export type RouteTab = "route" | "ideas" | "todos" | "notes";
@@ -37,6 +52,8 @@ export type RouteSearch = {
   stay?: string;
   /** Open the new-Stop form at this 0-based position. */
   add?: number;
+  /** With `add`: the area of Ideas the new Stop is for. */
+  area?: string;
   /** Open the Trip's dates. */
   dates?: boolean;
   tab?: RouteTab;
@@ -48,28 +65,37 @@ export function validateRouteSearch(search: Record<string, unknown>): RouteSearc
   const str = (v: unknown) => (typeof v === "string" && v ? v : undefined);
   const add = typeof search.add === "number" ? search.add : Number.NaN;
   const tab =
-    search.tab === "ideas" || search.tab === "todos" || search.tab === "notes" ? search.tab : undefined;
+    search.tab === "route" || search.tab === "ideas" || search.tab === "todos" || search.tab === "notes"
+      ? search.tab
+      : undefined;
   return {
     stop: str(search.stop),
     leg: str(search.leg),
     stay: str(search.stay),
     add: Number.isInteger(add) && add >= 0 ? add : undefined,
+    area: str(search.area),
     dates: search.dates === true ? true : undefined,
     tab,
     idea: str(search.idea),
   };
 }
 
-export function RouteView({
-  tripId,
-  search,
-  setSearch,
-}: {
+type RouteViewProps = {
   tripId: string;
   search: RouteSearch;
   setSearch: (next: RouteSearch) => void;
-}) {
-  const overview = useOverview(tripId).data;
+};
+
+/** Degrees the map may show for a search to prefer what is on it; wider it looks everywhere. */
+const SEARCH_SPAN = 20;
+
+/** The Route level: the route, the Ideas, the To-dos and the Trip's notes beside one map. */
+export function RouteView(props: RouteViewProps) {
+  const overview = useOverview(props.tripId).data;
+  return overview ? <LoadedRoute {...props} overview={overview} /> : null;
+}
+
+function LoadedRoute({ tripId, search, setSearch, overview }: RouteViewProps & { overview: Overview }) {
   const isPhone = useIsPhone();
   const mutations = useRouteMutations(tripId);
   // The New Stop's place, pinned on the Route map until it is saved or the form closes.
@@ -79,9 +105,54 @@ export function RouteView({
   useEffect(() => {
     picked.current = search.stop;
   }, [search.stop]);
-  if (!overview) return null;
 
-  const tab = search.tab ?? "route";
+  // Without a route yet, planning starts with collecting Ideas.
+  const tab = search.tab ?? (overview.stops.length ? "route" : "ideas");
+  const online = useIsOnline();
+  const { query: ideasQuery, ideas, areas } = useNearness(tripId, overview);
+  // The Trip's Destinations bring their scripts; before there are any, the Ideas' cities do.
+  useScriptFonts(
+    [...new Set(ideas.map((i) => i.city?.lang))].filter(
+      (lang): lang is keyof typeof font.localScript => !!lang && lang in font.localScript,
+    ),
+  );
+  const [hovered, setHovered] = useState<string | null>(null);
+  const [mapShown, setMapShown] = useState(false);
+  const [view, setView] = useState<Parameters<NonNullable<MapViewProps["onView"]>>[0] | null>(null);
+  const [fitKey, setFitKey] = useState(0);
+  // The map reports every move; a search only cares about the rough place, and says so to no one.
+  const onView = useCallback<NonNullable<MapViewProps["onView"]>>(({ center, span }) => {
+    const next = { center: { lat: tenth(center.lat), lng: tenth(center.lng) }, span: tenth(span) };
+    setView((v) =>
+      v?.center.lat === next.center.lat && v.center.lng === next.center.lng && v.span === next.span
+        ? v
+        : next,
+    );
+  }, []);
+  const near = view && view.span <= SEARCH_SPAN ? view.center : null;
+  const replan = useReplan(dayContext(tripId, overview.trip.startDate, overview), undefined);
+  const panel = useIdeaPanel({
+    tripId,
+    overview,
+    ideas,
+    areas,
+    from: null,
+    replan,
+    selectedId: search.idea ?? null,
+    onSelect: (idea) => setSearch({ tab: search.tab, idea: idea ?? undefined }),
+    near,
+    // One without a place can go on any day.
+    daysFor: (idea) =>
+      areas.has(idea.id) || !overview.stops.length ? daysNear(overview, idea) : overview.days,
+    stopOf: () => undefined,
+    onMade: ({ lat, lng }) => {
+      // A place added beyond the map's edge is shown all the same.
+      if (lat == null || lng == null || !view) return;
+      const away = Math.max(Math.abs(lat - view.center.lat), Math.abs(lng - view.center.lng));
+      if (away > view.span / 2) setFitKey((k) => k + 1);
+    },
+  });
+
   const selected: RouteSelection = search.stop
     ? { type: "stop", id: search.stop }
     : search.leg
@@ -94,13 +165,20 @@ export function RouteView({
    * selection before the URL does, so the two clicks of a double-click count.
    */
   const pick = (s: NonNullable<RouteSelection>) => {
+    panel.dismiss();
     if (s.type === "stop" && picked.current === s.id) return void navigate(stopLink(tripId, overview, s.id));
     picked.current = s.type === "stop" ? s.id : undefined;
     select(s);
   };
-  const open: OpenRoute = (to) => setSearch({ tab: search.tab, ...to });
+  const open: OpenRoute = (to) => {
+    panel.dismiss();
+    setSearch({ tab: search.tab, ...to });
+  };
   const close = () => open({});
-  const insertStop = (position: number) => setSearch({ tab: search.tab, add: position });
+  const insertStop = (position: number, area?: string) => {
+    panel.dismiss();
+    setSearch({ tab: search.tab, add: position, area });
+  };
   const editDates = () => setSearch({ tab: search.tab, dates: true });
   // Opens the Leg, where one tap on a mode adds a Leg Option.
   const addOption = (legId: string) => setSearch({ tab: search.tab, leg: legId });
@@ -141,7 +219,10 @@ export function RouteView({
   const detailProps = { tripId, overview, mutations, onOpen: open, onDeleted: close };
   let detail: React.ReactNode = null;
   let detailTitle = "";
-  if (search.dates) {
+  if (panel.content) {
+    detailTitle = panel.title;
+    detail = isPhone ? panel.content : panel.pane;
+  } else if (search.dates) {
     detailTitle = "Trip dates";
     detail = (
       <div className={styles.pane}>
@@ -154,15 +235,20 @@ export function RouteView({
     detail = (
       <div className={styles.pane}>
         {!isPhone && <DetailHead label="New Stop" onClose={close} />}
-        <StopForm
-          overview={overview}
-          position={Math.min(search.add, overview.stops.length)}
-          mutations={mutations}
-          onDone={(id) => setSearch({ tab: search.tab, stop: id })}
-          onCancel={close}
-          onPreview={setPreview}
-          showMap={isPhone}
-        />
+        {search.area && ideasQuery.isLoading ? null : (
+          <NewStop
+            // Another area starts the form again.
+            key={search.area ?? ""}
+            group={areaGroup(overview, ideas, areas, search.area)}
+            overview={overview}
+            position={Math.min(search.add, overview.stops.length)}
+            mutations={mutations}
+            onDone={(id) => setSearch({ tab: search.tab, stop: id })}
+            onCancel={close}
+            onPreview={setPreview}
+            showMap={isPhone}
+          />
+        )}
       </div>
     );
   } else if (selected?.type === "stop" && overview.stops.some((s) => s.id === selected.id)) {
@@ -209,23 +295,106 @@ export function RouteView({
     />
   );
 
+  const ideasPane = (
+    <IdeasPane
+      tripId={tripId}
+      overview={overview}
+      ideas={ideas}
+      areas={areas}
+      status={ideasQuery.isSuccess ? "ready" : ideasQuery.isError || !online ? "missing" : "loading"}
+      panel={panel}
+      replan={replan}
+      near={near}
+      selectedId={search.idea ?? null}
+      hoveredId={hovered}
+      onHover={setHovered}
+      onMakeStop={insertStop}
+      onPlanFrom={(stopId) => void navigate(stopLink(tripId, overview, stopId, null))}
+    />
+  );
+  const map = (
+    <div className={board.mapPane}>
+      <RouteMap
+        overview={overview}
+        selected={selected}
+        onSelect={pick}
+        preview={search.add !== undefined ? preview : null}
+        ideas={{
+          ideas,
+          open: tab === "ideas",
+          selectedId: search.idea ?? null,
+          hoveredId: hovered,
+          onSelect: panel.open,
+          onHover: setHovered,
+          extra: panel.pinMarker,
+          movingId: panel.movingId,
+          fitKey,
+          onMapClick: panel.onMapClick,
+          onView,
+        }}
+      />
+      {tab === "ideas" && <div className={board.mapTools}>{panel.pinTool}</div>}
+    </div>
+  );
+  const showTab = (next: RouteTab) =>
+    setSearch({ ...search, tab: next === "route" && overview.stops.length ? undefined : next });
+
   if (isPhone) {
+    const onIdeas = tab === "ideas";
+    const onMap = onIdeas && mapShown;
+    const sheet = (
+      <Sheet open={detail !== null} onClose={close} title={detailTitle}>
+        {detail}
+      </Sheet>
+    );
     return (
       <TripFrame
         tripId={tripId}
         view="route"
-        banner={banner}
+        // Its button leads to the To-dos below the route.
+        banner={onIdeas ? undefined : banner}
         list={null}
         phone={{
           tab: "route",
           title: overview.trip.name,
+          fullBleed: onMap,
           content: (
             <>
-              {routeList}
-              <TodoPanel tripId={tripId} overview={overview} mutations={mutations} onOpen={open} compact />
-              <Sheet open={detail !== null} onClose={close} title={detailTitle}>
-                {detail}
-              </Sheet>
+              {!onMap && (
+                <div className={styles.phoneTabs}>
+                  <Segmented
+                    label="Show"
+                    value={onIdeas ? "ideas" : "route"}
+                    onChange={showTab}
+                    options={[
+                      { value: "route", label: "Route" },
+                      { value: "ideas", label: "Ideas" },
+                    ]}
+                  />
+                </div>
+              )}
+              {onIdeas ? (
+                <>
+                  {mapShown ? map : ideasPane}
+                  <div className={mapShown ? stopStyles.switchOnMap : stopStyles.switch}>
+                    <Button icon={mapShown ? "list" : "map"} onClick={() => setMapShown((m) => !m)}>
+                      {mapShown ? "List" : "Map"}
+                    </Button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  {routeList}
+                  <TodoPanel
+                    tripId={tripId}
+                    overview={overview}
+                    mutations={mutations}
+                    onOpen={open}
+                    compact
+                  />
+                </>
+              )}
+              {sheet}
             </>
           ),
         }}
@@ -246,15 +415,17 @@ export function RouteView({
             <Segmented
               label="Show"
               value={tab}
-              onChange={(next) => setSearch({ ...search, tab: next === "route" ? undefined : next })}
+              onChange={showTab}
               options={[
                 { value: "route", label: "Route" },
+                { value: "ideas", label: "Ideas" },
                 { value: "todos", label: todoCount ? `To-dos ${todoCount}` : "To-dos" },
                 { value: "notes", label: "Notes" },
               ]}
             />
           </div>
           {tab === "route" && routeList}
+          {tab === "ideas" && ideasPane}
           {tab === "todos" && (
             <TodoPanel tripId={tripId} overview={overview} mutations={mutations} onOpen={open} />
           )}
@@ -271,15 +442,62 @@ export function RouteView({
           )}
         </>
       }
-      map={
-        <RouteMap
-          overview={overview}
-          selected={selected}
-          onSelect={pick}
-          preview={search.add !== undefined ? preview : null}
-        />
-      }
+      map={map}
       detail={detail ?? undefined}
+    />
+  );
+}
+
+const tenth = (n: number) => Math.round(n * 10) / 10;
+
+function areaGroup(
+  overview: Overview,
+  ideas: Parameters<typeof ideaSections>[1],
+  areas: Parameters<typeof ideaSections>[2],
+  key: string | undefined,
+): AreaGroup | undefined {
+  if (!key) return undefined;
+  const { open, near, inStops } = ideaSections(overview, ideas, areas);
+  return [...open, ...near, ...inStops].find((g) => g.area.key === key);
+}
+
+/** The New Stop form, filled in from an area of Ideas when it is for one. */
+function NewStop({
+  group,
+  ...form
+}: { group: AreaGroup | undefined } & Omit<Parameters<typeof StopForm>[0], "start">) {
+  // Its name and key can change with the Ideas; the form keeps what it started with.
+  const [area] = useState(group?.area);
+  const { lat, lng, destinationId, name } = area ?? {};
+  const at = lat != null && lng != null ? { lat, lng } : null;
+  const fresh = !!at && !destinationId;
+  const query = useQuery({ ...cityNearQuery(at ?? { lat: 0, lng: 0 }), enabled: fresh });
+  if (destinationId) return <StopForm {...form} start={{ destinationId }} />;
+  if (!fresh) return <StopForm {...form} />;
+  // Offline the form opens without the time zone; saving a Stop needs the server anyway.
+  if (query.isPending && query.fetchStatus !== "paused")
+    return <p className={styles.muted}>Looking up {name}…</p>;
+  const { city = null, timeZone = null } = query.data ?? {};
+  return (
+    <StopForm
+      {...form}
+      start={{
+        city:
+          // A lone sight in a city makes a Stop in that city, not one named after the sight.
+          city && (city.name === name || (kmBetween(at, city) ?? Infinity) <= CITY_KM)
+            ? city
+            : {
+                name: name!,
+                localName: null,
+                lang: city?.lang ?? null,
+                countryCode: city?.countryCode ?? "",
+                country: city?.country ?? "",
+                region: null,
+                timeZone: timeZone ?? city?.timeZone ?? "",
+                population: 0,
+                ...at,
+              },
+      }}
     />
   );
 }
@@ -322,7 +540,7 @@ function RouteList({
           </Button>
         }
       >
-        Where do you go first after leaving {trip.homeName}?
+        Where do you go first after leaving {trip.homeName}? Not sure yet: collect places under Ideas.
       </EmptyState>
     );
 

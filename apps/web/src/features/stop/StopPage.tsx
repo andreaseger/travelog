@@ -24,7 +24,7 @@ import { MapView } from "../../map/index.ts";
 import { dayOfMonth } from "../board/AddToDay.tsx";
 import { DeleteDestination, DestinationNotes, DestinationTodos } from "../board/BoardSections.tsx";
 import { IdeaFold } from "../board/IdeaFold.tsx";
-import { IdeaFilters, IdeaRows } from "../board/IdeaList.tsx";
+import { FilterHead, IdeaRows } from "../board/IdeaList.tsx";
 import {
   activeFilters,
   byPriority,
@@ -561,41 +561,18 @@ function IdeasInCity({
   empty: string;
   children: ReactNode;
 }) {
-  const [filtering, setFiltering] = useState(false);
   const active = activeFilters(filter);
   const matches = filterIdeas(ideas, filter).length;
   return (
     <section className={board.section} aria-label={`Ideas in ${name}`}>
-      <div className={board.sectionHead}>
+      <FilterHead ideas={filterable} filter={filter} onFilter={onFilter}>
         <span className={styles.sectionTitle}>
           <LabelTab as="h2">Ideas in {name}</LabelTab>
           <span className={styles.count}>
             {active && matches !== ideas.length ? `${matches} of ${ideas.length}` : ideas.length}
           </span>
         </span>
-        {(filterable.length > 1 || active > 0) && (
-          <Button
-            variant="quiet"
-            icon="filter_list"
-            aria-expanded={filtering}
-            onClick={() => setFiltering((f) => !f)}
-          >
-            {active ? `Filter: ${active}` : "Filter"}
-          </Button>
-        )}
-      </div>
-      {filtering && (
-        <>
-          <IdeaFilters ideas={filterable} filter={filter} onChange={onFilter} />
-          {active > 0 && (
-            <div>
-              <Button variant="quiet" onClick={() => onFilter(noFilter)}>
-                Clear filters
-              </Button>
-            </div>
-          )}
-        </>
-      )}
+      </FilterHead>
       {!ideas.length ? (
         <p className={styles.empty}>{empty}</p>
       ) : matches ? (

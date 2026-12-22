@@ -37,6 +37,7 @@ export function useIdeaPanel({
   daysFor,
   stopOf,
   mainFor,
+  onMade,
 }: {
   tripId: string;
   overview: Overview;
@@ -56,6 +57,8 @@ export function useIdeaPanel({
   /** The Stop number that colours it, once it is on one of the days here. */
   stopOf: (idea: Idea) => number | undefined;
   mainFor?: (idea: Idea) => { label: string; icon: string; onClick: () => void } | undefined;
+  /** An Idea was added. */
+  onMade?: (idea: Partial<Idea>) => void;
 }) {
   const toast = useToast();
   const isPhone = useIsPhone();
@@ -98,6 +101,7 @@ export function useIdeaPanel({
   /** Creates an Idea and, with a date, schedules it in the same go. One Undo takes both back. */
   const create = async (made: Made, date: string | undefined) => {
     const idea = await made;
+    onMade?.(idea);
     const undo = () => deleteIdea.mutate(idea.id);
     if (date) replan.schedule(idea, date, undo);
     else {
@@ -274,6 +278,8 @@ export function useIdeaPanel({
     open,
     openNew,
     close,
+    /** Gives up the form, for something else to open in its place. */
+    dismiss: settle,
     addNew,
     /** The pin being placed, and the Idea it replaces on the map while that one is edited. */
     pinMarker,

@@ -55,11 +55,15 @@ export function groupMarkers(
     if (ideas.length === 1) return first;
     const id = `cluster:${first.id}`;
     members.set(id, boundsOf(ideas.map((i) => i.position))!);
+    const position = middle(ideas.map((i) => i.position));
+    const label = `${first.label} and ${ideas.length - 1} more`;
+    // In the background a count would be louder than the Stops.
+    if (first.kind === "ideaDot") return { ...first, id, position, label };
     return {
       id,
       kind: "cluster",
-      position: middle(ideas.map((i) => i.position)),
-      label: `${first.label} and ${ideas.length - 1} more`,
+      position,
+      label,
       number: ideas.length,
       faded: ideas.every((i) => i.faded),
     };
