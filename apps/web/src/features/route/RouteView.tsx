@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useNavigate } from "@tanstack/react-router";
+import { useEffect, useRef, useState } from "react";
 import { Banner } from "../../components/Banner.tsx";
 import { Button } from "../../components/Button.tsx";
 import { LabelTab, StopCode } from "../../components/Chip.tsx";
@@ -11,6 +12,7 @@ import { useToast } from "../../components/Toast.tsx";
 import { useRouteMutations, type RouteMutations } from "../../data/route.ts";
 import { useOverview, type Overview } from "../../data/trip.ts";
 import { useIsPhone } from "../../lib/useMediaQuery.ts";
+import { stopLink } from "../stop/links.ts";
 import { TripFrame } from "../TripFrame.tsx";
 import { NotesEditor, StopForm, type StopPreview } from "./forms.tsx";
 import { TripDatesForm } from "./TripDatesForm.tsx";
@@ -64,6 +66,11 @@ export function RouteView({
   const mutations = useRouteMutations(tripId);
   // The New Stop's place, pinned on the Route map until it is saved or the form closes.
   const [preview, setPreview] = useState<StopPreview | null>(null);
+  const navigate = useNavigate();
+  const picked = useRef(search.stop);
+  useEffect(() => {
+    picked.current = search.stop;
+  }, [search.stop]);
   if (!overview) return null;
 
   const tab = search.tab ?? "route";
@@ -74,6 +81,15 @@ export function RouteView({
       : null;
   const select = (s: NonNullable<RouteSelection>) =>
     setSearch({ tab: search.tab, [s.type]: s.id } as RouteSearch);
+  /**
+   * A Stop clicked in the list or on the map is selected; clicked again it opens. The ref knows the
+   * selection before the URL does, so the two clicks of a double-click count.
+   */
+  const pick = (s: NonNullable<RouteSelection>) => {
+    if (s.type === "stop" && picked.current === s.id) return void navigate(stopLink(tripId, overview, s.id));
+    picked.current = s.type === "stop" ? s.id : undefined;
+    select(s);
+  };
   const close = () => setSearch({ tab: search.tab });
   const insertStop = (position: number) => setSearch({ tab: search.tab, add: position });
   const editDates = () => setSearch({ tab: search.tab, dates: true });
@@ -165,7 +181,7 @@ export function RouteView({
       overview={overview}
       mutations={mutations}
       selected={selected}
-      onSelect={select}
+      onSelect={pick}
       onAddLeg={addLeg}
       onAddOption={addOption}
       onInsertStop={insertStop}
@@ -240,7 +256,7 @@ export function RouteView({
         <RouteMap
           overview={overview}
           selected={selected}
-          onSelect={select}
+          onSelect={pick}
           preview={search.add !== undefined ? preview : null}
         />
       }

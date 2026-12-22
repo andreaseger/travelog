@@ -1,6 +1,7 @@
-import type { IdeaCategory, LocalName } from "../../components/index.ts";
-import { useOverview, type Overview } from "../../data/trip.ts";
+import type { LocalName } from "../../components/index.ts";
+import type { Overview } from "../../data/trip.ts";
 import { destinationOf, stopOn } from "../TripFrame.tsx";
+import { categoryLabels } from "../board/logic.ts";
 import { tripClock } from "../tripClock.ts";
 import { shortDate, type Entry } from "./plan.ts";
 
@@ -18,12 +19,12 @@ export type DayContext = {
   day: TripDay | undefined;
   /** Every date of the Trip, in order. */
   dates: string[];
-  /** The Stop the date belongs to (the arriving one on a Travel Day). */
+  /** The Stop the date belongs to: on a Travel Day the one asked for, else the arriving one. */
   stop: Overview["stops"][number] | undefined;
   /** 1-based Stop number, for line colours; 1 on a day at Home. */
   stopNumber: number;
   destination: Overview["destinations"][number] | undefined;
-  /** The Days of that Stop (or the Home days around the date), for the day strip and move sheet. */
+  /** The Days of that Stop (or the Home days around the date), for the scope row and move sheet. */
   stopDays: TripDay[];
   stopNumberOf: (stopId: string) => number;
   /** The Idea's local name with its Destination's language tag. */
@@ -42,10 +43,16 @@ export function tripToday(overview: Overview): string {
   return today < startDate ? startDate : today > endDate ? endDate : today;
 }
 
-export function dayContext(tripId: string, date: string, overview: Overview): DayContext {
+/**
+ * `stopId` picks the Stop on a Travel Day, which belongs to two; without it (or when it doesn't
+ * have the date) the arriving one counts.
+ */
+export function dayContext(tripId: string, date: string, overview: Overview, stopId?: string): DayContext {
   const days = overview.days;
   const day = days.find((d) => d.date === date);
-  const stop = stopOn(overview, date);
+  const chosen = overview.stops.find((s) => s.id === stopId);
+  const stop =
+    chosen && chosen.arriveDate <= date && date <= chosen.departDate ? chosen : stopOn(overview, date);
   const destination = stop && destinationOf(overview, stop.destinationId);
   const stopDays = stop
     ? days.filter((d) => d.date >= stop.arriveDate && d.date <= stop.departDate)
@@ -94,26 +101,5 @@ function homeRun(days: readonly TripDay[], date: string): TripDay[] {
   return days.slice(first, last + 1);
 }
 
-export function useDayContext(tripId: string, date: string): DayContext | undefined {
-  const overview = useOverview(tripId).data;
-  return overview && dayContext(tripId, date, overview);
-}
-
-const categoryLabels: Record<IdeaCategory, string> = {
-  food: "Food",
-  cafe: "Café",
-  bar: "Bar",
-  temple: "Temple",
-  museum: "Museum",
-  park: "Park",
-  hike: "Hike",
-  diving: "Diving",
-  beach: "Beach",
-  viewpoint: "Viewpoint",
-  shopping: "Shopping",
-  activity: "Activity",
-  photoSpot: "Photo spot",
-  stay: "Stay",
-};
-
-export const categoryLabel = (category: string) => categoryLabels[category as IdeaCategory] ?? category;
+export const categoryLabel = (category: string) =>
+  (categoryLabels as Record<string, string>)[category] ?? category;

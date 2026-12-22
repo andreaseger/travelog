@@ -173,21 +173,21 @@ function ActionsSection() {
         </Button>
       </Specimen>
       <Specimen name="Segmented">
-        <ZoomSwitch />
+        <ShowSwitch />
       </Specimen>
     </Section>
   );
 }
 
-function ZoomSwitch() {
-  const [view, setView] = useState<"route" | "board" | "days">("days");
+function ShowSwitch() {
+  const [view, setView] = useState<"route" | "todos" | "notes">("route");
   return (
     <Segmented
-      label="Zoom level"
+      label="Show"
       options={[
         { value: "route", label: "Route" },
-        { value: "board", label: "Board" },
-        { value: "days", label: "Days" },
+        { value: "todos", label: "To-dos" },
+        { value: "notes", label: "Notes" },
       ]}
       value={view}
       onChange={setView}

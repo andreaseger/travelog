@@ -3,6 +3,7 @@ import { guessCategory } from "@travelog/domain/rules";
 import type { InferRequestType, InferResponseType } from "hono/client";
 import { api } from "../lib/api.ts";
 import { useAppConfig } from "../lib/config.ts";
+import { keepNewIdea } from "./board.ts";
 import { send } from "./route.ts";
 
 // Places, behind the server, which picks the source: open data first, Google for the gaps
@@ -147,6 +148,7 @@ export function useIdeaFromPlace(tripId: string, destinationId: string) {
       send(
         tripApi.destinations[":id"].ideas["from-place"].$post({ param: { tripId, id: destinationId }, json }),
       ),
+    onSuccess: (idea) => keepNewIdea(client, tripId, idea),
     onSettled: () => client.invalidateQueries({ queryKey: ["trip", tripId, "ideas", destinationId] }),
   });
 }

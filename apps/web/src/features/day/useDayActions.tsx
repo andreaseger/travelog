@@ -7,7 +7,6 @@ import {
   useReorderDay,
   useSetStatus,
   type DayPlan,
-  type DestinationIdea,
 } from "../../data/day.ts";
 import type { DayContext } from "./context.ts";
 import { MoveSheet } from "./MoveSheet.tsx";
@@ -77,7 +76,7 @@ export function useDayActions(ctx: DayContext, plan: DayPlan | undefined) {
     removeEntry.mutate({ id: entry.id, date });
     if (!entry.ideaId) return;
     const ideaId = entry.ideaId;
-    toast.undoable(`${nameOf(item)} is back with the unscheduled Ideas`, () =>
+    toast.undoable(`${nameOf(item)} is back with the Ideas without a day`, () =>
       addVisit.mutate({
         date,
         restore,
@@ -98,13 +97,6 @@ export function useDayActions(ctx: DayContext, plan: DayPlan | undefined) {
     setStatus(item.entry.id, date, next);
     if (next === "skipped")
       toast.undoable(`${nameOf(item)} skipped`, () => setStatus(item.entry.id, date, before));
-  };
-
-  /** Schedules an Idea at the end of the day. */
-  const add = (idea: Pick<DestinationIdea, "id" | "name">) => {
-    const id = crypto.randomUUID();
-    addVisit.mutate({ date, visit: { id, ideaId: idea.id } });
-    toast.undoable(`${idea.name} added to ${ctx.dayName(date)}`, () => removeEntry.mutate({ id, date }));
   };
 
   const showDriver = (item: VisitItem) => {
@@ -133,7 +125,6 @@ export function useDayActions(ctx: DayContext, plan: DayPlan | undefined) {
   );
 
   return {
-    add,
     reorder,
     moveBy,
     moveTo,

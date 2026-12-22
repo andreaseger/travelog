@@ -4,7 +4,6 @@ import {
   IconButton,
   LabelTab,
   LinkButton,
-  ListRow,
   Pictogram,
   PlaceName,
   PriorityChip,
@@ -14,7 +13,7 @@ import {
   type IdeaCategory,
   type Priority,
 } from "../../components/index.ts";
-import { useUpdateEntry, type DayPlan, type DestinationIdea } from "../../data/day.ts";
+import { useUpdateEntry, type DayPlan } from "../../data/day.ts";
 import { categoryLabel, type DayContext } from "./context.ts";
 import { HopLine, warningFor } from "./DayPlanList.tsx";
 import { DayGrid } from "./MoveSheet.tsx";
@@ -22,7 +21,7 @@ import { formatDuration, type EntryPatch, type VisitItem } from "./plan.ts";
 import type { DayActions } from "./useDayActions.tsx";
 import { useMapLinks } from "../../lib/mapApp.ts";
 import styles from "./day.module.css";
-import { Separated, separated } from "../../components/Separated.tsx";
+import { Separated } from "../../components/Separated.tsx";
 
 const statusOptions = [
   { value: "planned", label: "Planned" },
@@ -48,6 +47,7 @@ export function VisitDetail({
   ctx,
   actions,
   focusHop,
+  onOpenIdea,
   onClose,
 }: {
   item: VisitItem;
@@ -56,7 +56,10 @@ export function VisitDetail({
   actions: DayActions;
   /** Opened from a Hop's Change: focus the Hop fields. */
   focusHop?: boolean;
-  onClose: () => void;
+  /** Shows the Idea itself, to edit it or plan it once more. */
+  onOpenIdea?: () => void;
+  /** Left out inside a sheet, which has its own close button. */
+  onClose?: () => void;
 }) {
   const maps = useMapLinks();
   const update = useUpdateEntry(ctx.tripId);
@@ -86,11 +89,13 @@ export function VisitDetail({
   };
 
   return (
-    <div className={styles.detail}>
-      <div className={styles.detailHead}>
-        <LabelTab>Visit</LabelTab>
-        <IconButton icon="close" label="Close details" onClick={onClose} />
-      </div>
+    <div className={onClose ? `${styles.detail} ${styles.detailPane}` : styles.detail}>
+      {onClose && (
+        <div className={styles.detailHead}>
+          <LabelTab>Visit</LabelTab>
+          <IconButton icon="close" label="Close details" onClick={onClose} />
+        </div>
+      )}
       <div className={styles.detailTitle}>
         <Pictogram category={idea.category as IdeaCategory} stop={ctx.stopNumber} size={56} />
         <div>
@@ -215,135 +220,15 @@ export function VisitDetail({
         <Button icon="fullscreen" fullWidth onClick={() => actions.showDriver(item)}>
           Show driver
         </Button>
+        {onOpenIdea && (
+          <Button icon="lightbulb" fullWidth onClick={onOpenIdea}>
+            Idea: hours, notes, edit
+          </Button>
+        )}
         <Button variant="danger" icon="event_busy" fullWidth onClick={() => actions.remove(item)}>
           Remove from {ctx.dayName(ctx.date).split(" · ")[0]}
         </Button>
       </div>
     </div>
-  );
-}
-
-/** An unscheduled Idea picked on the map or in the drawer: what it is and Add to this day. */
-export function IdeaDetail({
-  idea,
-  ctx,
-  onAdd,
-  onClose,
-}: {
-  idea: DestinationIdea;
-  ctx: DayContext;
-  onAdd: () => void;
-  onClose: () => void;
-}) {
-  const maps = useMapLinks();
-  return (
-    <div className={styles.detail}>
-      <div className={styles.detailHead}>
-        <LabelTab>Idea</LabelTab>
-        <IconButton icon="close" label="Close details" onClick={onClose} />
-      </div>
-      <div className={styles.detailTitle}>
-        <Pictogram category={idea.category as IdeaCategory} size={56} />
-        <div>
-          <h2 className={styles.paneTitle}>
-            <PlaceName
-              name={idea.name}
-              local={
-                idea.localName
-                  ? { text: idea.localName, lang: ctx.langOf(idea.destinationId) ?? "und" }
-                  : undefined
-              }
-            />
-          </h2>
-          <p className={styles.muted}>
-            {separated([categoryLabel(idea.category), formatDuration(idea.durationMin)])}
-          </p>
-        </div>
-      </div>
-      <div className={styles.chipRow}>
-        <PriorityChip priority={idea.priority as Priority} />
-      </div>
-      {idea.notes && <p className={styles.notes}>{idea.notes}</p>}
-      <div className={styles.detailActions}>
-        <Button variant="primary" icon="add" fullWidth onClick={onAdd}>
-          Add to {ctx.dayName(ctx.date).split(" · ")[0]}
-        </Button>
-        <LinkButton icon="open_in_new" {...maps.place(idea)} fullWidth>
-          Open in {maps.name}
-        </LinkButton>
-      </div>
-    </div>
-  );
-}
-
-/** The drawer of this Destination's unscheduled Ideas: drag one into the day, or Add. */
-export function IdeaDrawer({
-  ideas,
-  ctx,
-  selectedId,
-  onSelect,
-  onAdd,
-}: {
-  ideas: readonly DestinationIdea[];
-  ctx: DayContext;
-  selectedId?: string | null;
-  onSelect: (id: string) => void;
-  onAdd: (idea: DestinationIdea) => void;
-}) {
-  const [open, setOpen] = useState(true);
-  return (
-    <section className={styles.drawer} aria-label="Unscheduled Ideas">
-      <button type="button" className={styles.drawerHead} aria-expanded={open} onClick={() => setOpen(!open)}>
-        <LabelTab>Unscheduled Ideas</LabelTab>
-        <span className={styles.mono}>{ideas.length}</span>
-        <span className={styles.drawerToggle} aria-hidden="true">
-          {open ? "−" : "+"}
-        </span>
-      </button>
-      {open &&
-        (ideas.length === 0 ? (
-          <p className={styles.muted}>
-            Every Idea of {ctx.destination?.name ?? "this Destination"} has a day.
-          </p>
-        ) : (
-          <ul className={styles.drawerList}>
-            {ideas.map((idea) => (
-              // Dragging is the pointer shortcut; the Add button is the way in for keyboards.
-              // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
-              <li
-                key={idea.id}
-                draggable
-                className={styles.drawerItem}
-                onDragStart={(event) => {
-                  event.dataTransfer.setData("application/x-travelog-idea", idea.id);
-                  event.dataTransfer.effectAllowed = "copy";
-                }}
-              >
-                <ListRow
-                  media={<Pictogram category={idea.category as IdeaCategory} />}
-                  title={
-                    <PlaceName
-                      name={idea.name}
-                      local={
-                        idea.localName
-                          ? { text: idea.localName, lang: ctx.langOf(idea.destinationId) ?? "und" }
-                          : undefined
-                      }
-                    />
-                  }
-                  meta={separated([categoryLabel(idea.category), formatDuration(idea.durationMin)])}
-                  selected={selectedId === `idea:${idea.id}`}
-                  onSelect={() => onSelect(`idea:${idea.id}`)}
-                  trailing={
-                    <Button icon="add" onClick={() => onAdd(idea)} aria-label={`Add ${idea.name}`}>
-                      Add
-                    </Button>
-                  }
-                />
-              </li>
-            ))}
-          </ul>
-        ))}
-    </section>
   );
 }

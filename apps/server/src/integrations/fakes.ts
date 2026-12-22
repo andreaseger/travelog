@@ -40,6 +40,30 @@ export type FakePlaces = PlaceProvider & {
   autocompletes: { input: string; session: string; near?: LatLng; kind?: PlaceKind }[];
 };
 
+/** What place search finds on the e2e server (E2E=1), which never asks a real source. All made up. */
+export const E2E_PLACES: FakePlace[] = [
+  {
+    ref: "google:e2e-lantern-cafe",
+    name: "Lantern Alley Café",
+    localNames: { ja: "提灯横丁カフェ" },
+    location: { lat: 34.6679, lng: 135.5023 },
+    types: ["cafe"],
+    primaryType: "cafe",
+    address: "1-2 Lantern Alley, Osaka",
+    countryCode: "JP",
+  },
+  {
+    ref: "google:e2e-lantern-museum",
+    name: "Lantern Museum",
+    localNames: { ja: "提灯博物館" },
+    location: { lat: 34.6812, lng: 135.4959 },
+    types: ["museum"],
+    primaryType: "museum",
+    address: "8 River Street, Osaka",
+    countryCode: "JP",
+  },
+];
+
 /** Places matched by a case-insensitive substring of the name. Short links resolve via `links`. */
 export function fakePlaces(
   places: FakePlace[],

@@ -33,6 +33,7 @@ export function listIdeas(ctx: Ctx, tripId: string, destinationId: string) {
           ideaId: schema.planEntry.ideaId,
           date: schema.planEntry.date,
           status: schema.planEntry.status,
+          position: schema.planEntry.position,
         })
         .from(schema.planEntry)
         .where(
@@ -41,14 +42,21 @@ export function listIdeas(ctx: Ctx, tripId: string, destinationId: string) {
             ideas.map((i) => i.id),
           ),
         )
-        .orderBy(asc(schema.planEntry.date))
+        .orderBy(asc(schema.planEntry.date), asc(schema.planEntry.position))
         .all()
     : [];
   return ideas.map((idea) => ({
     ...idea,
     visits: visits
       .filter((v) => v.ideaId === idea.id)
-      .map((v) => ({ entryId: v.id, date: v.date, dayNumber: dayNumberOf(trip, v.date), status: v.status })),
+      .map((v) => ({
+        entryId: v.id,
+        date: v.date,
+        dayNumber: dayNumberOf(trip, v.date),
+        status: v.status,
+        /** Its place in that Day Plan, so a list of a day's Visits can keep their order. */
+        position: v.position,
+      })),
   }));
 }
 

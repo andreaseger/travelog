@@ -17,7 +17,7 @@ import stayStyles from "./Stay.module.css";
 /**
  * A Stop's Stays with their dates, times and Booking Status: Edit opens the Stay form in place,
  * and "Add a Stay" opens a new one. The Route's Stop detail shows them as cards with everything;
- * the Destination board as compact rows (`rows`), to keep its Ideas in view.
+ * the Stop view as compact rows (`rows`), to keep its Ideas in view.
  */
 export function StopStays({
   tripId,

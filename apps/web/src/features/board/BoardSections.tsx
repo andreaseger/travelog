@@ -11,6 +11,7 @@ import {
 } from "../../data/board.ts";
 import { useDeleteDestination } from "../../data/route.ts";
 import type { Overview } from "../../data/trip.ts";
+import { destinationLink } from "../stop/links.ts";
 import { Markdown } from "./Markdown.tsx";
 import { dayTripsKept, destinationLosses, shortDate } from "./logic.ts";
 import styles from "./Board.module.css";
@@ -146,7 +147,7 @@ export function DestinationTodos({
 const stopCode = (n: number) => String(n).padStart(2, "0");
 
 /**
- * Deletes the Destination with its board, after a dialog that says what goes. Only once no Stop is
+ * Deletes the Destination with its Ideas and notes, after a dialog that says what goes. Only once no Stop is
  * there: the route keeps its Stops until they are deleted on their own.
  */
 export function DeleteDestination({
@@ -201,7 +202,11 @@ export function DeleteDestination({
                   onSuccess: () => {
                     setConfirm(false);
                     toast.show({ message: `${name} deleted`, icon: "delete" });
-                    void navigate({ to: "/trips/$tripId/board", params: { tripId } });
+                    void navigate(
+                      destination.baseDestinationId
+                        ? destinationLink(tripId, overview, destination.baseDestinationId)
+                        : { to: "/trips/$tripId/route", params: { tripId } },
+                    );
                   },
                 })
               }
@@ -213,7 +218,7 @@ export function DeleteDestination({
       >
         {losses && <p>{losses}</p>}
         {kept && <p>{kept}</p>}
-        {!losses && !kept && <p>Its board is empty, so nothing else goes.</p>}
+        {!losses && !kept && <p>It has no Ideas or notes, so nothing else goes.</p>}
       </Dialog>
     </section>
   );

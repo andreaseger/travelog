@@ -1,7 +1,8 @@
 // Screenshots of signed-in pages on the e2e server (E2E=1): signs a fresh user in, seeds the demo
 // Trip and replaces {trip} in each path with its id. "path|A|B" clicks the buttons named A, then B
-// (a name starting with "~" matches any button containing it). {dest:Tokyo} is that Destination's id.
-//   BASE_URL=http://localhost:3100 bun apps/web/scripts/shot-board.ts "/trips/{trip}/board|Senso-ji"
+// (a name starting with "~" matches any button containing it). {dest:Tokyo} is that Destination's id,
+// {stop:3} the id of Stop 3 and {day:21} the date of Day 21.
+//   BASE_URL=http://localhost:3100 bun apps/web/scripts/shot-board.ts "/trips/{trip}/stops/{stop:5}|~Senso-ji"
 // Saves desktop (1440×900) and phone (Pixel 7) PNGs to .data/shots/ (DARK=1, FULL=1 as in shot.ts).
 import { mkdirSync } from "node:fs";
 import { chromium, devices } from "@playwright/test";
@@ -27,6 +28,8 @@ for (const [label, opts] of [
   const { tripId } = (await (await page.request.post("/api/test/seed")).json()) as { tripId: string };
   const overview = (await (await page.request.get(`/api/trips/${tripId}`)).json()) as {
     destinations: { id: string; name: string }[];
+    stops: { id: string; number: number }[];
+    days: { date: string; dayNumber: number }[];
   };
   for (const target of targets) {
     const resolved = target
@@ -34,7 +37,9 @@ for (const [label, opts] of [
       .replace(
         /\{dest:([^}]+)\}/g,
         (_, n: string) => overview.destinations.find((d) => d.name === n)?.id ?? n,
-      );
+      )
+      .replace(/\{stop:(\d+)\}/g, (_, n: string) => overview.stops.find((s) => s.number === +n)?.id ?? n)
+      .replace(/\{day:(\d+)\}/g, (_, n: string) => overview.days.find((d) => d.dayNumber === +n)?.date ?? n);
     const [path = "/", ...clicks] = resolved.split("|");
     await page.goto(path, { waitUntil: "networkidle" });
     for (const click of clicks) {

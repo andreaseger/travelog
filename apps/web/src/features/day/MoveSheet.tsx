@@ -44,7 +44,7 @@ export function DayGrid({
 
 /**
  * Move a Visit to another day: the days of this Stop, any other day of the Trip, or back to the
- * unscheduled Ideas. A side drawer on bigger screens, a bottom sheet on the phone.
+ * Ideas without a day. A side drawer on bigger screens, a bottom sheet on the phone.
  */
 export function MoveSheet({
   ctx,
@@ -82,7 +82,7 @@ export function MoveSheet({
             ))}
         </Select>
         <Button icon="lightbulb" fullWidth onClick={onUnschedule}>
-          Back to unscheduled Ideas
+          Back to the Ideas without a day
         </Button>
       </div>
     </Sheet>

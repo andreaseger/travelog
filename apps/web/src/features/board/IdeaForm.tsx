@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import {
   Button,
   Icon,
@@ -11,14 +11,13 @@ import {
 import type { Idea, IdeaInput } from "../../data/board.ts";
 import {
   pickPlace,
-  useAutocomplete,
-  usePlacesEnabled,
   type IdeaFromPlaceInput,
   type PickedPlace,
   type PlaceSuggestion,
 } from "../../data/places.ts";
 import type { LatLng } from "../../map/index.ts";
 import { categoryLabels, priorityLabels } from "./logic.ts";
+import { isWebLink, usePlaceSearch } from "./usePlaceSearch.ts";
 import styles from "./Board.module.css";
 
 /** The Destination the Idea is for: search is biased to its spot, the local name is in its language. */
@@ -30,6 +29,7 @@ export type PlaceContext = { near: LatLng | null; lang: string | null };
  */
 function PlaceSearch({
   context,
+  start,
   picked,
   busy,
   onPick,
@@ -37,43 +37,26 @@ function PlaceSearch({
   onLink,
 }: {
   context: PlaceContext;
+  /** What was typed before the form opened. */
+  start?: string;
   picked: boolean;
   busy?: boolean;
   onPick: (place: PickedPlace) => void;
   onClear: () => void;
   onLink: (url: string) => void;
 }) {
-  const places = usePlacesEnabled();
-  const { google } = places;
-  const [text, setText] = useState("");
-  const [typed, setTyped] = useState("");
-  // One Autocomplete session per search: from the first keystroke to the pick.
-  const [session, setSession] = useState(() => crypto.randomUUID());
+  const search = usePlaceSearch(context.near, { start, active: !picked });
+  const { places, text, typed, link, suggestions } = search;
   const [picking, setPicking] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  // The search for which the person asked Google instead; typing on starts afresh.
-  const [googleFor, setGoogleFor] = useState<string | null>(null);
-  const link = isWebLink(text.trim()) ? text.trim() : null;
-
-  useEffect(() => {
-    const timer = setTimeout(() => setTyped(text.trim()), 250);
-    return () => clearTimeout(timer);
-  }, [text]);
-  const suggestions = useAutocomplete(
-    typed,
-    session,
-    context.near,
-    places.enabled && !link && !picked,
-    googleFor === typed ? "google" : "auto",
-  );
 
   const pick = async (suggestion: PlaceSuggestion) => {
     setPicking(suggestion.ref);
     setError(null);
     try {
-      onPick(await pickPlace(suggestion.ref, session, context.lang));
-      setText(suggestion.mainText);
-      setSession(crypto.randomUUID());
+      onPick(await pickPlace(suggestion.ref, search.session, context.lang));
+      search.setText(suggestion.mainText);
+      search.endSession();
     } catch (e) {
       setError(e instanceof Error ? e.message : "The place didn't load. Try again.");
     } finally {
@@ -99,7 +82,7 @@ function PlaceSearch({
         }
         value={text}
         onChange={(e) => {
-          setText(e.target.value);
+          search.setText(e.target.value);
           if (picked) onClear();
         }}
         hint={picked ? "Filled in from the place: change anything before adding." : hint}
@@ -139,8 +122,8 @@ function PlaceSearch({
         list.length === 0 && (
           <p className={`${styles.small} ${styles.muted}`}>No places found for “{typed}”.</p>
         )}
-      {google && !link && !picked && typed.length >= 3 && suggestions.isSuccess && googleFor !== typed && (
-        <Button variant="quiet" icon="search" onClick={() => setGoogleFor(typed)}>
+      {search.canAskGoogle && (
+        <Button variant="quiet" icon="search" onClick={search.askGoogle}>
           Search Google instead
         </Button>
       )}
@@ -154,15 +137,6 @@ const fromLines = (text: string) =>
     .map((l) => l.trim())
     .filter(Boolean);
 
-function isWebLink(text: string) {
-  try {
-    const url = new URL(text);
-    return url.protocol === "https:" || url.protocol === "http:";
-  } catch {
-    return false;
-  }
-}
-
 export type IdeaFormProps = {
   /** The Idea to edit, or nothing for a new one. */
   idea?: Idea;
@@ -175,11 +149,15 @@ export type IdeaFormProps = {
   busy?: boolean;
   /** Shown above the actions when saving failed. */
   error?: string;
-  onSave: (input: IdeaInput) => void;
+  onSave: (input: IdeaInput, ideaOnly: boolean) => void;
+  /** New Ideas: what was typed before the form opened, a name or a pasted link. */
+  start?: string;
+  /** New Ideas on a day ("Fri 10"): saving also schedules it there, unless "Idea only" is chosen. */
+  day?: string;
   /** New Ideas: where place search looks and which language the local name is in. */
   placeContext?: PlaceContext;
   /** Saves a new Idea from a picked place or a pasted link. */
-  onSaveFromPlace?: (input: IdeaFromPlaceInput) => void;
+  onSaveFromPlace?: (input: IdeaFromPlaceInput, ideaOnly: boolean) => void;
   /** A picked place moves the pin to it. */
   onPin?: (at: LatLng | null) => void;
   onCancel: () => void;
@@ -202,8 +180,10 @@ export function IdeaForm({
   onPin,
   onCancel,
   quick,
+  start = "",
+  day,
 }: IdeaFormProps) {
-  const [name, setName] = useState(idea?.name ?? "");
+  const [name, setName] = useState(idea?.name ?? (isWebLink(start) ? "" : start));
   const [localName, setLocalName] = useState(idea?.localName ?? "");
   const [category, setCategory] = useState<IdeaCategory>(idea?.category ?? "activity");
   const [priority, setPriority] = useState<Priority>(idea?.priority ?? "want");
@@ -225,13 +205,25 @@ export function IdeaForm({
     links: linkList.every(isWebLink) ? undefined : "Each line must be a web link starting with https://",
   };
 
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
+  const save = (ideaOnly: boolean) => {
     setTried(true);
     if (errors.name || errors.duration || errors.links) return;
     if (placeRef && onSaveFromPlace)
-      return onSaveFromPlace({
-        ref: placeRef,
+      return onSaveFromPlace(
+        {
+          ref: placeRef,
+          name: name.trim(),
+          localName: localName.trim() || null,
+          category,
+          priority,
+          durationMin: minutes,
+          notes,
+          links: linkList,
+        },
+        ideaOnly,
+      );
+    onSave(
+      {
         name: name.trim(),
         localName: localName.trim() || null,
         category,
@@ -239,18 +231,11 @@ export function IdeaForm({
         durationMin: minutes,
         notes,
         links: linkList,
-      });
-    onSave({
-      name: name.trim(),
-      localName: localName.trim() || null,
-      category,
-      priority,
-      durationMin: minutes,
-      notes,
-      links: linkList,
-      lat: pin?.lat ?? null,
-      lng: pin?.lng ?? null,
-    });
+        lat: pin?.lat ?? null,
+        lng: pin?.lng ?? null,
+      },
+      ideaOnly,
+    );
   };
 
   const localField = (
@@ -291,13 +276,17 @@ export function IdeaForm({
   return (
     <form
       className={styles.form}
-      onSubmit={submit}
+      onSubmit={(event: FormEvent) => {
+        event.preventDefault();
+        save(!day);
+      }}
       noValidate
       aria-label={idea ? `Edit ${idea.name}` : "New Idea"}
     >
       {!idea && placeContext && onSaveFromPlace && (
         <PlaceSearch
           context={placeContext}
+          start={isWebLink(start) ? start : ""}
           picked={!!placeRef}
           busy={busy}
           onPick={(place) => {
@@ -312,16 +301,19 @@ export function IdeaForm({
             setTried(true);
             if (errors.duration || errors.links) return;
             // The server names the Idea from the link unless one was typed.
-            onSaveFromPlace({
-              url,
-              name: name.trim() || undefined,
-              localName: localName.trim() || undefined,
-              category: categoryTouched ? category : undefined,
-              priority,
-              durationMin: minutes,
-              notes,
-              links: linkList,
-            });
+            onSaveFromPlace(
+              {
+                url,
+                name: name.trim() || undefined,
+                localName: localName.trim() || undefined,
+                category: categoryTouched ? category : undefined,
+                priority,
+                durationMin: minutes,
+                notes,
+                links: linkList,
+              },
+              !day,
+            );
           }}
         />
       )}
@@ -330,7 +322,6 @@ export function IdeaForm({
         value={name}
         onChange={(e) => setName(e.target.value)}
         error={tried ? errors.name : undefined}
-
         required
       />
       {!quick && localField}
@@ -400,8 +391,13 @@ export function IdeaForm({
       )}
       <div className={styles.formActions}>
         <Button onClick={onCancel}>Cancel</Button>
+        {day && (
+          <Button onClick={() => save(true)} busy={busy}>
+            Idea only
+          </Button>
+        )}
         <Button variant="primary" type="submit" busy={busy}>
-          {idea ? "Save" : "Add Idea"}
+          {idea ? "Save" : day ? `Add to ${day}` : "Add Idea"}
         </Button>
       </div>
     </form>

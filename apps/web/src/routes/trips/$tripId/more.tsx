@@ -9,7 +9,8 @@ import { NotesEditor } from "../../../features/route/forms.tsx";
 import styles from "../../../features/route/Route.module.css";
 import { DataCredits, ServerVersion } from "../../../features/ServerVersion.tsx";
 import { chooseMapApp, mapAppChoices, mapAppNames, useMapLinks, type MapApp } from "../../../lib/mapApp.ts";
-import { TripFrame } from "../../../features/TripFrame.tsx";
+import { stopLink } from "../../../features/stop/links.ts";
+import { destinationOf, todayIso, TripFrame } from "../../../features/TripFrame.tsx";
 import { useSignOut } from "../../../features/SignOut.tsx";
 
 export const Route = createFileRoute("/trips/$tripId/more")({
@@ -23,25 +24,31 @@ function Page() {
   const mutations = useRouteMutations(tripId);
   const signOut = useSignOut();
   const maps = useMapLinks();
-  const views = [
-    { to: "/trips/$tripId/route", label: "Route", icon: "route" },
-    { to: "/trips/$tripId/board", label: "Board", icon: "dashboard" },
-    { to: "/trips/$tripId/days", label: "Days", icon: "calendar_month" },
-  ] as const;
+  // The Stop under way, else the next one.
+  const today = todayIso(overview);
+  const stop = overview && (overview.stops.find((s) => today <= s.departDate) ?? overview.stops.at(-1));
   const content = (
     <div className={styles.pane}>
       <section className={styles.section} aria-label="Planning">
         <LabelTab as="h2">Planning</LabelTab>
         <nav className={styles.moreLinks} aria-label="Planning views">
-          {views.map((v) => (
-            <Link key={v.to} to={v.to} params={{ tripId }} className={styles.tripCard}>
-              <Icon name={v.icon} size={24} />
+          <Link to="/trips/$tripId/route" params={{ tripId }} className={styles.tripCard}>
+            <Icon name="route" size={24} />
+            <span className={styles.tripCardText}>
+              <strong>Route</strong>
+            </span>
+            <Icon name="chevron_right" size={24} />
+          </Link>
+          {stop && (
+            <Link {...stopLink(tripId, overview, stop.id)} className={styles.tripCard}>
+              <Icon name="location_city" size={24} />
               <span className={styles.tripCardText}>
-                <strong>{v.label}</strong>
+                <strong>{destinationOf(overview, stop.destinationId)?.name}</strong>
+                <span className={`${styles.small} ${styles.muted}`}>Its Ideas, days, Stays and notes</span>
               </span>
               <Icon name="chevron_right" size={24} />
             </Link>
-          ))}
+          )}
         </nav>
       </section>
       {overview?.role === "owner" && (
@@ -102,7 +109,5 @@ function Page() {
       </section>
     </div>
   );
-  return (
-    <TripFrame tripId={tripId} view="route" list={content} phone={{ tab: "more", title: "More", content }} />
-  );
+  return <TripFrame tripId={tripId} list={content} phone={{ tab: "more", title: "More", content }} />;
 }

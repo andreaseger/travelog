@@ -21,6 +21,7 @@ import {
   type InboxItem,
 } from "../../data/board.ts";
 import { useOverview, type Overview } from "../../data/trip.ts";
+import { destinationLink } from "../stop/links.ts";
 import { TripFrame, stopOn, todayIso } from "../TripFrame.tsx";
 import { categoryLabels, priorityLabels } from "./logic.ts";
 import styles from "./Board.module.css";
@@ -76,7 +77,7 @@ function ConvertSheet({
   const [priority, setPriority] = useState<Priority>("want");
   const [tried, setTried] = useState(false);
   const errors = {
-    destination: destinationId ? undefined : "Choose the Destination whose board gets the Idea",
+    destination: destinationId ? undefined : "Choose the Destination that gets the Idea",
     name: name.trim() ? undefined : "Give the Idea a name",
   };
   const submit = (event: FormEvent) => {
@@ -94,11 +95,7 @@ function ConvertSheet({
             icon: "lightbulb",
             action: {
               label: "Show",
-              onAction: () =>
-                void navigate({
-                  to: "/trips/$tripId/board/$destinationId",
-                  params: { tripId, destinationId: idea.destinationId },
-                }),
+              onAction: () => void navigate(destinationLink(tripId, overview, idea.destinationId)),
             },
           });
         },
@@ -148,7 +145,7 @@ function ConvertSheet({
           </Select>
         </div>
         <p className={`${styles.muted} ${styles.small}`}>
-          The link and the note go with it; you can add the place on the board.
+          The link and the note go with it; you can add the place in the Stop view.
         </p>
         {convert.isError && (
           <p className={styles.hint} role="alert">
@@ -230,7 +227,7 @@ export function InboxPage({ tripId }: { tripId: string }) {
       <header className={styles.header}>
         <h1 className={styles.title}>Inbox</h1>
         <p className={styles.meta}>
-          Saved links and notes. Make each one an Idea on a Destination's board, or delete it.
+          Saved links and notes. Make each one an Idea of a Destination, or delete it.
         </p>
       </header>
       <AddToInbox tripId={tripId} hintId={current?.destinationId ?? null} />
@@ -295,7 +292,6 @@ export function InboxPage({ tripId }: { tripId: string }) {
   return (
     <TripFrame
       tripId={tripId}
-      view="board"
       crumbs={[{ label: "Inbox" }]}
       listLabel="Inbox"
       list={list}

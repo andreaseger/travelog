@@ -63,6 +63,32 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+/* Zooms out to the Route; filled while you are there, like a pressed switch. */
+.route {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 40px;
+  padding: 0 14px;
+  border: var(--outline-quiet) solid var(--line-strong);
+  border-radius: var(--radius-m);
+  background: var(--ground);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.route:hover {
+  background: var(--panel);
+  border-color: var(--ink);
+}
+.route[aria-current="page"] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--ground);
+}
 .strip {
   display: flex;
   flex: 1;

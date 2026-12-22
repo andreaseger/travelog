@@ -3,10 +3,11 @@ import { useState } from "react";
 import { LabelTab } from "../../components/index.ts";
 import { useDayPlan, type DayPlan } from "../../data/day.ts";
 import { DayPager } from "../../layouts/DayPager.tsx";
+import { dayLink } from "../stop/links.ts";
 import { TripFrame } from "../TripFrame.tsx";
 import { type DayContext } from "./context.ts";
 import { DayPlanList, DayTotals } from "./DayPlanList.tsx";
-import { dropDateAt } from "./DayStrip.tsx";
+import { dropDateAt } from "./dropDate.ts";
 import { AllDaysSheet } from "./MoveSheet.tsx";
 import { NextUpVisit, TicketCard } from "./NextUpCard.tsx";
 import { longDate, nextSegment, nowMinutes, pickNextUp, type SegmentItem } from "./plan.ts";
@@ -15,12 +16,12 @@ import styles from "./day.module.css";
 import { separated } from "../../components/Separated.tsx";
 import { DayMissing } from "./DayMissing.tsx";
 
-/** Goes to a day on the phone: Today for today's date, else that day's page. */
-export function usePhoneDayNavigation(ctx: DayContext) {
+/** Goes to a day on the phone: Today for today's date, else that day in its Stop. */
+function usePhoneDayNavigation(ctx: DayContext) {
   const navigate = useNavigate();
   return (date: string) => {
     if (date === ctx.today) void navigate({ to: "/trips/$tripId/today", params: { tripId: ctx.tripId } });
-    else void navigate({ to: "/trips/$tripId/days/$date", params: { tripId: ctx.tripId, date } });
+    else void navigate(dayLink(ctx.tripId, ctx.overview, date));
   };
 }
 
@@ -64,7 +65,7 @@ export function usePhonePager(ctx: DayContext, go: (date: string) => void) {
 }
 
 /**
- * Today on the phone, and any other day the same way: the header, Next up (today only), the
+ * Today on the phone, and a day outside every Stop the same way: the header, Next up (today only), the
  * next ticket on a Travel Day, and the rest of the day to tick off, reorder and move.
  */
 export function PhoneDay({ ctx }: { ctx: DayContext }) {
@@ -154,7 +155,6 @@ export function PhoneDay({ ctx }: { ctx: DayContext }) {
   return (
     <TripFrame
       tripId={tripId}
-      view="days"
       list={content}
       phone={{
         tab: "today",

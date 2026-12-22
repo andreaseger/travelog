@@ -30,7 +30,7 @@ export default defineConfig({
       DATABASE_PATH: "../../.data/e2e/travelog.sqlite",
       ATTACHMENTS_DIR: "../../.data/e2e/attachments",
       E2E: "1",
-      // Never Google, even when the shell has keys: tests use the schematic map and no place search.
+      // Never Google, even when the shell has keys: tests use the schematic map and made-up places (E2E_PLACES).
       GOOGLE_MAPS_API_KEY: "",
       GOOGLE_SERVER_API_KEY: "",
       OPEN_DATA: "0",

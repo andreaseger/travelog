@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import type { SharedDay, SharedTrip } from "../../data/share.ts";
 import { MapView, type LatLng, type LegLine, type MapMarker } from "../../map/index.ts";
 import { legFlies } from "../../map/lineStyle.ts";
-import { planMapData } from "../day/DayMap.tsx";
+import { planMapData } from "../day/planMap.ts";
 import styles from "./Share.module.css";
 
 const located = (p: { lat: number | null; lng: number | null } | undefined): LatLng | null =>

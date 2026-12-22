@@ -177,7 +177,7 @@ export type RouteMutations = ReturnType<typeof useRouteMutations>;
 
 /**
  * Deletes a Destination with its Ideas and their Visits; the server refuses while a Stop is there.
- * The Trip is refetched without waiting, so the page can leave the deleted board first.
+ * The Trip is refetched without waiting, so the page can leave the deleted Destination first.
  */
 export function useDeleteDestination(tripId: string) {
   const queryClient = useQueryClient();
