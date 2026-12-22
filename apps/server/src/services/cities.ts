@@ -71,7 +71,7 @@ export function cityIndex(cities: City[], languages: Record<string, string> = {}
         for (let x = Math.floor(lng) - wide; x <= Math.floor(lng) + wide; x++) {
           for (const city of squares.get(square(y, x)) ?? []) {
             const km = distanceMeters({ lat, lng }, city) / 1000;
-            const score = km / Math.cbrt(city.population);
+            const score = (km + CENTRE_KM) / Math.cbrt(city.population);
             if (km <= NEAR_KM && (!best || score < best.score)) best = { city, score };
           }
         }
@@ -104,6 +104,8 @@ export function cityIndex(cities: City[], languages: Record<string, string> = {}
 
 /** A place this far from every listed city is on its own. */
 const NEAR_KM = 30;
+/** Added to every distance, so standing in the middle of a ward or suburb still means the big city. */
+const CENTRE_KM = 3;
 
 const countryNames = new Intl.DisplayNames(["en"], { type: "region" });
 

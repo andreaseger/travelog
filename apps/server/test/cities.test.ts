@@ -99,11 +99,12 @@ describe("city search", () => {
     });
     const index = cityIndex([
       at("Metropolis", 8_000_000, 35, 135),
-      at("Suburb", 30_000, 35.1, 135),
+      at("Ward", 250_000, 35.05, 135),
+      at("Next town", 30_000, 35.22, 135),
       at("Fiji town", 50_000, -17, 179.95),
     ]);
-    expect(index.near(35.06, 135)?.name).toBe("Metropolis");
-    expect(index.near(35.11, 135)?.name).toBe("Suburb");
+    expect(index.near(35.05, 135)?.name).toBe("Metropolis");
+    expect(index.near(35.23, 135)?.name).toBe("Next town");
     expect(index.near(36, 135)).toBeNull();
     // Across the date line.
     expect(index.near(-17, -179.95)?.name).toBe("Fiji town");
