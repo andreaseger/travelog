@@ -1,12 +1,11 @@
-import { distanceMeters, estimateHop, type LatLng } from "@travelog/domain/rules";
+import { distanceMeters, estimateHop, positionOf, type LatLng } from "@travelog/domain/rules";
 import { Button, LinkButton, Pictogram, PlaceName, PriorityChip, separated } from "../../components/index.ts";
-import type { DestinationIdea } from "../../data/day.ts";
+import type { Idea } from "../../data/board.ts";
 import { useMapLinks } from "../../lib/mapApp.ts";
 import { PlaceHours } from "../board/IdeaDetail.tsx";
 import { categoryLabel, type DayContext } from "../day/context.ts";
 import { DayGrid } from "../day/MoveSheet.tsx";
 import { formatDistance, formatDuration, type VisitItem } from "../day/plan.ts";
-import { locationOf } from "./nearby.ts";
 import styles from "./Out.module.css";
 
 /**
@@ -24,7 +23,7 @@ export function PlaceCard({
   onStatus,
   onShowDriver,
 }: {
-  idea: DestinationIdea;
+  idea: Idea;
   ctx: DayContext;
   /** Its Visit on the day shown, if it has one. */
   item: VisitItem | undefined;
@@ -37,11 +36,11 @@ export function PlaceCard({
   onShowDriver: () => void;
 }) {
   const maps = useMapLinks();
-  const at = locationOf(idea);
+  const at = positionOf(idea);
   // In a straight line, like the list; the way there is the map app's to find.
   const meters = from && at ? distanceMeters(from.at, at) : null;
   const mode = item?.hop?.mode ?? (from && at ? estimateHop(from.at, at).mode : null);
-  const lang = ctx.langOf(idea.destinationId);
+  const lang = ctx.langOf(idea);
   const status = item?.entry.status;
   return (
     <article className={styles.card} aria-label={idea.name}>

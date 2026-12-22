@@ -19,18 +19,10 @@ export function lineStyle(line: MapLine, mode: ColourMode, selected = false): Li
     if (line.mode === "walk") return { colour: hex, width: 5, dash: [0, 10] };
     return { colour: hex, width: line.mode === "transit" ? 6 : 4 };
   }
+  if (line.kind === "ring") return { colour: colour[mode].signBlue, width: 2, dash: [8, 6] };
   const ink = selected ? colour[mode].signBlue : colour[mode].ink;
   const width = selected ? 4 : 3;
   if (line.status === "planned") return { colour: ink, width, dash: [12, 8] };
   if (line.status === "idea") return { colour: ink, width, dash: [0, 8] };
   return { colour: ink, width };
-}
-
-/**
- * Whether a Leg is drawn as a flight arc: its selected Leg Option flies somewhere, or, with none
- * chosen yet, every Leg Option it has would fly.
- */
-export function legFlies(leg: { modes: readonly string[]; modesTentative: boolean }): boolean {
-  if (leg.modesTentative) return leg.modes.length > 0 && leg.modes.every((m) => m === "flight");
-  return leg.modes.includes("flight");
 }

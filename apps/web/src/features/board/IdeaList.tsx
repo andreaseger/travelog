@@ -1,4 +1,6 @@
+import { useState, type ReactNode } from "react";
 import {
+  Button,
   FilterChip,
   ListRow,
   Pictogram,
@@ -13,10 +15,12 @@ import { ideaCategoryIcons } from "../../design/tokens.ts";
 import { IDEA_TYPE } from "../day/DayPane.tsx";
 import { AddToDayButton, dayName } from "./AddToDay.tsx";
 import {
+  activeFilters,
   categoryLabels,
   filterCounts,
   formatDuration,
   hasPlace,
+  noFilter,
   priorityLabels,
   shortDate,
   toggle,
@@ -79,6 +83,51 @@ export function IdeaFilters({
   );
 }
 
+/** A list's heading, with the filters for `ideas` behind one button. */
+export function FilterHead({
+  ideas,
+  filter,
+  onFilter,
+  children,
+}: {
+  ideas: readonly Idea[];
+  filter: IdeaFilter;
+  onFilter: (filter: IdeaFilter) => void;
+  children: ReactNode;
+}) {
+  const [filtering, setFiltering] = useState(false);
+  const active = activeFilters(filter);
+  return (
+    <>
+      <div className={styles.sectionHead}>
+        {children}
+        {(ideas.length > 1 || active > 0) && (
+          <Button
+            variant="quiet"
+            icon="filter_list"
+            aria-expanded={filtering}
+            onClick={() => setFiltering((f) => !f)}
+          >
+            {active ? `Filter: ${active}` : "Filter"}
+          </Button>
+        )}
+      </div>
+      {filtering && (
+        <>
+          <IdeaFilters ideas={ideas} filter={filter} onChange={onFilter} />
+          {active > 0 && (
+            <div>
+              <Button variant="quiet" onClick={() => onFilter(noFilter)}>
+                Clear filters
+              </Button>
+            </div>
+          )}
+        </>
+      )}
+    </>
+  );
+}
+
 function VisitBadges({ idea }: { idea: Idea }) {
   return (
     <span className={styles.badges}>
@@ -96,14 +145,17 @@ function VisitBadges({ idea }: { idea: Idea }) {
   );
 }
 
+/** Rows shown before "Show all", so one full city doesn't bury what comes after it. */
+const FIRST_ROWS = 20;
+
 export type IdeaRowsProps = {
   /** Names the list: "Ideas without a day". */
   label: string;
   ideas: readonly Idea[];
-  langOf: (destinationId: string) => string | undefined;
+  langOf: (idea: Idea) => string | undefined;
   /** The day shown, which each row offers in one click; without one a row offers all of `days`. */
   day: string | undefined;
-  days: readonly Omit<BoardDay, "stop">[];
+  days: readonly BoardDay[];
   selectedId: string | null;
   hoveredId: string | null;
   onSelect: (id: string) => void;
@@ -124,9 +176,12 @@ export function IdeaRows({
   onHover,
   onAdd,
 }: IdeaRowsProps) {
-  return (
+  const [all, setAll] = useState(false);
+  // A few more are no reason to hide them.
+  const short = !all && ideas.length > FIRST_ROWS + 5;
+  const rows = (
     <ul className={styles.rows} aria-label={label}>
-      {ideas.map((idea) => (
+      {(short ? ideas.slice(0, FIRST_ROWS) : ideas).map((idea) => (
         // Dragging onto the Day Plan is the pointer shortcut; the button is the way in for keyboards.
         // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
         <li
@@ -146,11 +201,7 @@ export function IdeaRows({
             title={
               <PlaceName
                 name={idea.name}
-                local={
-                  idea.localName
-                    ? { text: idea.localName, lang: langOf(idea.destinationId) ?? "" }
-                    : undefined
-                }
+                local={idea.localName ? { text: idea.localName, lang: langOf(idea) ?? "" } : undefined}
               />
             }
             meta={separated([
@@ -171,5 +222,16 @@ export function IdeaRows({
         </li>
       ))}
     </ul>
+  );
+  if (!short) return rows;
+  return (
+    <>
+      {rows}
+      <div>
+        <Button variant="quiet" icon="expand_more" onClick={() => setAll(true)}>
+          Show all {ideas.length}
+        </Button>
+      </div>
+    </>
   );
 }

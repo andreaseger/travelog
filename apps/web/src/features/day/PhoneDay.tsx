@@ -6,7 +6,7 @@ import { DayPager } from "../../layouts/DayPager.tsx";
 import { dayLink } from "../stop/links.ts";
 import { TripFrame } from "../TripFrame.tsx";
 import { type DayContext } from "./context.ts";
-import { DayTripsLine } from "./DayTripsLine.tsx";
+import { OutingsLine } from "./OutingsLine.tsx";
 import { LegNotes, legWithNotes, UntimedLegNotes } from "./LegNotes.tsx";
 import { DayPlanList, DayTotals } from "./DayPlanList.tsx";
 import { dropDateAt } from "./dropDate.ts";
@@ -124,7 +124,7 @@ export function PhoneDay({ ctx }: { ctx: DayContext }) {
               stay && `Tonight: ${stay.name}`,
             ])}
           </p>
-          <DayTripsLine ctx={ctx} />
+          <OutingsLine tripId={tripId} overview={ctx.overview} date={date} />
         </header>
         <UntimedLegNotes overview={ctx.overview} date={date} />
         {next?.kind === "visit" && <NextUpVisit item={next} items={plan.items} ctx={ctx} actions={actions} />}

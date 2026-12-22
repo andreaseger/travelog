@@ -1,4 +1,4 @@
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, queryOptions, useQuery } from "@tanstack/react-query";
 import type { InferResponseType } from "hono/client";
 import { api } from "../lib/api.ts";
 import { send } from "./route.ts";
@@ -60,3 +60,12 @@ export function pickPlaceCity(place: PlaceCity, session: string): Promise<City> 
     }),
   );
 }
+
+/** The listed city a spot on the map goes by (null far from all of them) and its time zone. */
+export const cityNearQuery = (at: { lat: number; lng: number }) =>
+  queryOptions({
+    queryKey: ["live", "city-near", at.lat, at.lng],
+    queryFn: () => send(citiesApi.near.$get({ query: { at: `${at.lat},${at.lng}` } })),
+    staleTime: Infinity,
+    retry: false,
+  });

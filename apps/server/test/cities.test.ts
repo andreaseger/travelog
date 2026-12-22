@@ -45,6 +45,17 @@ describe("GET /places/cities, on the bundled GeoNames list", () => {
     expect(portlands.slice(0, 2).map((c) => c.region)).toEqual(["Oregon", "Maine"]);
   });
 
+  test("knows the city and time zone of a spot, for making an area a Stop", async () => {
+    const near = (at: string) =>
+      call<{ city: City | null; timeZone: string | null }>("u1", "GET", `/places/cities/near?at=${at}`);
+    expect((await near("34.6851,135.8431")).body).toMatchObject({
+      city: { name: "Nara", localName: "奈良", countryCode: "JP" },
+      timeZone: "Asia/Tokyo",
+    });
+    expect((await near("43.6,90.2")).body).toMatchObject({ city: null, timeZone: "Asia/Urumqi" });
+    expect((await near("nowhere")).status).toBe(400);
+  });
+
   test("needs a signed-in user", async () => {
     expect((await app.request("/api/places/cities?q=osa")).status).toBe(401);
   });
@@ -78,6 +89,25 @@ describe("city search", () => {
     expect(index.search("bath", 2).map((c) => c.name)).toEqual(["Bathinda", "Bath"]);
     expect(index.search("bat", 2).map((c) => c.name)).toEqual(["Bathinda", "Bathurst"]);
     expect(index.search("   ")).toEqual([]);
+  });
+
+  test("a place goes by the closest city, where a big one counts from farther away", () => {
+    const at = (name: string, population: number, lat: number, lng: number) => ({
+      ...city(name, population),
+      lat,
+      lng,
+    });
+    const index = cityIndex([
+      at("Metropolis", 8_000_000, 35, 135),
+      at("Ward", 250_000, 35.05, 135),
+      at("Next town", 30_000, 35.22, 135),
+      at("Fiji town", 50_000, -17, 179.95),
+    ]);
+    expect(index.near(35.05, 135)?.name).toBe("Metropolis");
+    expect(index.near(35.23, 135)?.name).toBe("Next town");
+    expect(index.near(36, 135)).toBeNull();
+    // Across the date line.
+    expect(index.near(-17, -179.95)?.name).toBe("Fiji town");
   });
 });
 

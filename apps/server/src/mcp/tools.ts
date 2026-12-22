@@ -1,13 +1,14 @@
+import { outingText } from "@travelog/domain/rules";
 import { z } from "zod";
 import type { Ctx } from "../services/core.ts";
 import * as days from "../services/days.ts";
-import * as dayTrips from "../services/daytrips.ts";
 import * as ideas from "../services/ideas.ts";
 import {
   DateString,
   DayOrder,
   DaySettings,
-  DayTripCreate,
+  DestinationPatch,
+  EntriesDayTrip,
   EntriesMove,
   EntriesRemove,
   EntryPatch,
@@ -31,7 +32,8 @@ import {
 } from "../services/inputs.ts";
 import * as route from "../services/route.ts";
 import * as todos from "../services/todos.ts";
-import { listTrips, requireMember, tripOverview } from "../services/trips.ts";
+import { outingsOf } from "../services/nearness.ts";
+import { listTrips, loadRoute, requireMember, tripOverview } from "../services/trips.ts";
 
 // The MCP tools. Each one checks Trip membership and calls the same service as the REST route, so
 // rules, merge behaviour and the change history are shared. Writes need trips:write and an
@@ -51,10 +53,11 @@ export type Tool = {
 
 /** Shown to the agent when it connects: the conventions every tool follows. */
 export const INSTRUCTIONS = `Travelog is a planner for long multi-city trips. Vocabulary:
-- Trip: the whole journey from Home and back. Destination: a city or area (holds the idea board). Stop: one stay at a Destination with arriveDate/departDate (departDate = day you leave; nights = days between).
+- Trip: the whole journey from Home and back. Destination: a city or area you stay in or pass through. Stop: one stay at a Destination with arriveDate/departDate (departDate = day you leave; nights = days between).
 - Leg: transport between two Stops (fromStopId/toStopId; null means Home). Every pair of neighbouring Stops already has a Leg (Home → first Stop, each Stop → the next, last Stop → Home), made empty by the route: find its id in get_trip_overview and add Leg Options to it. Leg Option: one way to do a Leg (e.g. "KTX 09:00"); exactly one is selected. Segment: one vehicle ride inside a Leg Option, in order.
-- Stay: an accommodation booking at a Stop. Idea: something to do at a Destination. Day Plan: the ordered plan for one date; a Visit is an Idea scheduled on a date. To-do: something to do before or during the Trip. Inbox: saved links/notes not yet turned into Ideas.
-- Day Trip: a Destination visited for a day from the Stop you sleep at. One without a Stop of its own has a baseDestinationId; one on given dates (also to a city that has its own Stop elsewhere in the Trip) is marked per date with add_day_trip.
+- Stay: an accommodation booking at a Stop. Idea: a place or something to do. Day Plan: the ordered plan for one date; a Visit is an Idea scheduled on a date. To-do: something to do before or during the Trip. Inbox: saved links/notes not yet turned into Ideas.
+- An Idea belongs to the Trip and its spot on the map, not to a Destination: give it lat/lng and it shows at every Stop near it. Near is up to the Destination's reachKm in a straight line (130 unless set; update_destination changes it). destinationId is only a pin ("keep it with Kyoto"), for an Idea without a location or one to count as in a city it isn't in.
+- Day Trip and Stopover need nothing special: schedule the Visit on the day. A Visit outside the city makes the day a Day Trip there; on a Travel Day it is a Stopover instead, whichever way it lies. No Destination is needed for it. A Visit beyond the reach is a Conflict until it is moved, removed or accepted with accept_day_trip.
 - Booking Status: idea | planned | booked | cancelled, and for Leg Options also noBooking ("No booking needed": travelled flexibly, the ticket is bought on the spot). Write "booked" only for confirmed bookings.
 Conventions:
 - Dates are "YYYY-MM-DD" (local calendar date). Times are "HH:MM" 24-hour local time; each Segment end has its own IANA time zone (departTz/arriveTz, e.g. "Asia/Seoul").
@@ -118,7 +121,7 @@ export const TOOLS: Tool[] = [
   read(
     "get_trip_overview",
     "Trip overview",
-    "The Trip at a glance: Destinations, Stops in route order (with Stays in summary), Legs with their selected Leg Option and Segments, every Day (date, dayNumber, stopIds, isTravelDay), the Day Trips marked on dates (dayTrips) and the generated To-dos (gaps such as a Stop without a Stay, and Conflicts; a Conflict about Visits on the wrong day lists them in conflict.entries, with a day to move them to in conflict.moveTo). Use it to find ids.",
+    "The Trip at a glance: Destinations, Stops in route order (with Stays in summary), Legs with their selected Leg Option and Segments and the Stopovers visited on the way (stopovers), every Day (date, dayNumber, stopIds, isTravelDay) and the generated To-dos (gaps such as a Stop without a Stay, and Conflicts; a Conflict about Visits too far from where the route is lists them in conflict.entries, with a day to move them to in conflict.moveTo and the Destination it would be a Day Trip from in conflict.dayTrip). Use it to find ids.",
     { tripId },
     (ctx, a) => tripOverview(ctx, a.tripId, member(ctx, a.tripId)),
   ),
@@ -137,24 +140,33 @@ export const TOOLS: Tool[] = [
     (ctx, a) => (member(ctx, a.tripId), route.getLegDetail(ctx, a.tripId, a.legId)),
   ),
   read(
-    "get_destination",
-    "Get a Destination with its Ideas",
-    "A Destination (notes, Day Trips planned from it, dates it is a Day Trip itself in dayTripDates) and its idea board: every Idea with category, priority, duration, location, notes, links and the Visits that schedule it (date, dayNumber, status).",
-    { tripId, destinationId: id("Destination") },
+    "list_ideas",
+    "List Ideas",
+    "The Trip's Ideas with category, priority, duration, location, notes, links and the Visits that schedule them (date, dayNumber, status). With a stopId: that Stop's Ideas in its city (inCity), near it by distance (near) and on the way to the next Stop (onTheWay). Without: all Ideas by area, each area with what it is to the route (place: in or near a Stop, onTheWay between two, or alone, which means no Stop covers it), and those without a location or pin (withoutPlace).",
+    { tripId, stopId: id("Stop").optional() },
     (ctx, a) => {
       member(ctx, a.tripId);
-      return {
-        ...route.getDestinationDetail(ctx, a.tripId, a.destinationId),
-        ideas: ideas.listIdeas(ctx, a.tripId, a.destinationId),
-      };
+      return a.stopId ? ideas.ideasAroundStop(ctx, a.tripId, a.stopId) : ideas.ideasByArea(ctx, a.tripId);
     },
+  ),
+  read(
+    "get_destination",
+    "Get a Destination",
+    "A Destination with its notes, location, time zone and reach (reachKm). Its Ideas are in list_ideas.",
+    { tripId, destinationId: id("Destination") },
+    (ctx, a) => (member(ctx, a.tripId), route.getDestination(ctx.db, a.tripId, a.destinationId)),
   ),
   read(
     "get_day_plan",
     "Get a Day Plan",
-    'The Day Plan of one date: items in order (stay/checkOut/checkIn, segment and overnight arrival blocks derived from the route, and visit/note entries), each with estimated arrive/leave times, the Hop leading to it, Anchors, plus warnings, travel totals and the Day Trips marked on the date. Entry ids and block keys (e.g. "checkOut", "segment:<id>") are what reorder_day_plan takes.',
+    'The Day Plan of one date: items in order (stay/checkOut/checkIn, segment and overnight arrival blocks derived from the route, and visit/note entries), each with estimated arrive/leave times, the Hop leading to it, Anchors, plus warnings, travel totals and the Day Trips and Stopovers its Visits make (outings). Entry ids and block keys (e.g. "checkOut", "segment:<id>") are what reorder_day_plan takes.',
     { tripId, date: DateString.describe("YYYY-MM-DD within the Trip.") },
-    (ctx, a) => (member(ctx, a.tripId), days.getDayPlan(ctx, a.tripId, a.date)),
+    (ctx, a) => {
+      member(ctx, a.tripId);
+      const plan = days.getDayPlan(ctx, a.tripId, a.date);
+      const outings = outingsOf(ctx.db, loadRoute(ctx.db, a.tripId)).byDate.get(a.date) ?? [];
+      return { ...plan, outings: outings.map(outingText) };
+    },
   ),
   read(
     "list_todos",
@@ -247,21 +259,28 @@ export const TOOLS: Tool[] = [
     (ctx, { tripId: t, stayId, ...patch }) => (member(ctx, t), route.updateStay(ctx, t, stayId, patch)),
   ),
 
-  // Ideas
+  // Destinations and Ideas
+  write(
+    "update_destination",
+    "Update a Destination",
+    "Changes a Destination, e.g. its notes or its reach (reachKm: how far from it Ideas count as near).",
+    { tripId, destinationId: id("Destination"), ...DestinationPatch.shape },
+    (ctx, { tripId: t, destinationId, ...patch }) => (
+      member(ctx, t),
+      route.updateDestination(ctx, t, destinationId, patch)
+    ),
+  ),
   write(
     "create_idea",
     "Create an Idea",
-    'Adds an Idea to a Destination\'s board. name in English, localName in local script; lat/lng in WGS-84; placeRef like "google:<placeId>" when known; durationMin is the expected time spent.',
-    { tripId, destinationId: id("Destination"), ...IdeaCreate.shape },
-    (ctx, { tripId: t, destinationId, ...input }) => (
-      member(ctx, t),
-      ideas.createIdea(ctx, t, destinationId, input)
-    ),
+    'Adds an Idea to the Trip. Give it lat/lng (WGS-84) whenever you can: that is what shows it at the Stops near it; without a location, send the destinationId it belongs to. name in English, localName in local script; placeRef like "google:<placeId>" when known; durationMin is the expected time spent.',
+    { tripId, ...IdeaCreate.shape },
+    (ctx, { tripId: t, ...input }) => (member(ctx, t), ideas.createIdea(ctx, t, input)),
   ),
   write(
     "update_idea",
     "Update an Idea",
-    "Changes an Idea; send destinationId to move it to another Destination's board.",
+    "Changes an Idea; destinationId keeps it with a Destination, null no longer does.",
     { tripId, ideaId: id("Idea"), ...IdeaPatch.shape },
     (ctx, { tripId: t, ideaId, ...patch }) => (member(ctx, t), ideas.updateIdea(ctx, t, ideaId, patch)),
   ),
@@ -309,11 +328,11 @@ export const TOOLS: Tool[] = [
     (ctx, a) => (member(ctx, a.tripId), days.moveEntries(ctx, a.tripId, a.ids, a.date)),
   ),
   write(
-    "add_day_trip",
-    "Mark a Day Trip",
-    "Marks a Destination as a Day Trip on a date: its Visits belong on that day although the route sleeps elsewhere. Works for a Destination with its own Stop elsewhere in the Trip, and on several dates.",
-    { tripId, date: DateString, ...DayTripCreate.shape },
-    (ctx, { tripId: t, date, ...input }) => (member(ctx, t), dayTrips.addDayTrip(ctx, t, date, input)),
+    "accept_day_trip",
+    "Accept Visits as a Day Trip",
+    "Says that Visits beyond the reach of a Destination are a Day Trip from it on purpose, so they are no Conflict on the days the route is there (fromDestinationId from the Conflict's dayTrip; null takes it back). Visits within the reach need nothing.",
+    { tripId, ...EntriesDayTrip.shape },
+    (ctx, a) => (member(ctx, a.tripId), days.acceptDayTrip(ctx, a.tripId, a.ids, a.fromDestinationId)),
   ),
   write(
     "reorder_day_plan",
@@ -367,7 +386,7 @@ export const TOOLS: Tool[] = [
   write(
     "convert_inbox_item",
     "Turn an Inbox item into an Idea",
-    "Creates an Idea from an Inbox item on a Destination's board (the item's hint unless destinationId is given) and marks the item converted. Name, notes and link come from the item unless you send them; add lat/lng, category and so on when you know them.",
+    "Creates an Idea from an Inbox item and marks the item converted. Name, notes and link come from the item unless you send them; add lat/lng, category and so on when you know them. Without lat/lng it is kept with destinationId, or the item's Destination hint.",
     { tripId, inboxItemId: id("Inbox item"), ...InboxConvert.shape },
     (ctx, { tripId: t, inboxItemId, ...input }) => (
       member(ctx, t),
@@ -396,7 +415,7 @@ export const TOOLS: Tool[] = [
   remove(
     "delete_destination",
     "Delete a Destination",
-    "Deletes a Destination with its whole idea board: every Idea and the Visits that schedule them. Day Trips based at it become standalone Destinations, and Segments that name it as their Stopover lose that link. Refused while a Stop is at the Destination: delete its Stops first.",
+    "Deletes a Destination with its notes. The Ideas kept with it stay in the Trip, and Segments that name it as their Stopover lose that link. Refused while a Stop is at the Destination: delete its Stops first.",
     "Destination",
     (ctx, a) => route.deleteDestination(ctx, a.tripId, a.id),
   ),
@@ -409,7 +428,7 @@ export const TOOLS: Tool[] = [
   remove(
     "remove_visit",
     "Remove a Visit or note",
-    "Removes an entry from its Day Plan; the Idea stays on its board.",
+    "Removes an entry from its Day Plan; the Idea stays in the Trip.",
     "Day Plan entry",
     (ctx, a) => days.deleteEntry(ctx, a.tripId, a.id),
   ),
@@ -417,19 +436,12 @@ export const TOOLS: Tool[] = [
     ...write(
       "remove_visits",
       "Remove several Visits or notes",
-      "Takes several entries off their Day Plans, all or none; the Ideas stay on their boards.",
+      "Takes several entries off their Day Plans, all or none; the Ideas stay in the Trip.",
       { tripId, ...EntriesRemove.shape },
       (ctx, a) => days.removeEntries(ctx, a.tripId, a.ids),
     ),
     access: "delete" as const,
   },
-  remove(
-    "remove_day_trip",
-    "Unmark a Day Trip",
-    "Takes a Day Trip off its date (id from dayTrips in get_trip_overview). Its Visits stay on the day and are a Conflict again.",
-    "Day Trip",
-    (ctx, a) => dayTrips.removeDayTrip(ctx, a.tripId, a.id),
-  ),
   remove("delete_todo", "Delete a To-do", "Deletes a manual To-do.", "To-do", (ctx, a) =>
     todos.deleteTodo(ctx, a.tripId, a.id),
   ),

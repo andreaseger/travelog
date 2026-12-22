@@ -171,16 +171,25 @@ export function StopForm({
   onCancel,
   onPreview,
   showMap,
+  start = null,
 }: {
   overview: Overview;
   position: number;
+  /** The Destination to open with: one of the Trip's, or a new one from a city. */
+  start?: { destinationId: string } | { city: City } | null;
   mutations: RouteMutations;
   onDone: (stopId: string) => void;
   onCancel: () => void;
   onPreview?: (preview: StopPreview | null) => void;
   showMap?: boolean;
 }) {
-  const [choice, setChoice] = useState<Choice>({ kind: "search", text: "" });
+  const [choice, setChoice] = useState<Choice>(() =>
+    !start
+      ? { kind: "search", text: "" }
+      : "city" in start
+        ? { kind: "new", name: start.city.name, city: start.city }
+        : { kind: "known", id: start.destinationId },
+  );
   const [highlight, setHighlight] = useState<Row | null>(null);
   const [error, setError] = useState<string | null>(null);
   const zonesId = useId();
@@ -192,9 +201,10 @@ export function StopForm({
   const defaultZone =
     overview.destinations.find((d) => d.id === before?.destinationId)?.timeZone ?? browserTimeZone();
   // A picked city fills these in; they stay editable.
-  const [localName, setLocalName] = useState("");
-  const [lang, setLang] = useState("");
-  const [timeZone, setTimeZone] = useState(defaultZone);
+  const city = start && "city" in start ? start.city : null;
+  const [localName, setLocalName] = useState(city?.localName ?? "");
+  const [lang, setLang] = useState(city?.lang ?? "");
+  const [timeZone, setTimeZone] = useState(city?.timeZone || defaultZone);
   const startNew = (name: string, city: City | null) => {
     setLocalName(city?.localName ?? "");
     setLang(city?.lang ?? "");
@@ -234,7 +244,7 @@ export function StopForm({
           localName: localName.trim() || null,
           lang: lang || null,
           timeZone: timeZone.trim(),
-          countryCode: city?.countryCode ?? null,
+          countryCode: city?.countryCode || null,
           placeRef: city?.placeRef ?? null,
           lat: city?.lat ?? null,
           lng: city?.lng ?? null,
@@ -304,7 +314,11 @@ export function StopForm({
             value={timeZone}
             onChange={(e) => setTimeZone(e.target.value)}
             autoComplete="off"
-            hint={choice.city ? `From ${choice.city.name}, ${choice.city.country}` : "IANA name: Region/City"}
+            hint={
+              choice.city?.country
+                ? `From ${choice.city.name}, ${choice.city.country}`
+                : "IANA name: Region/City"
+            }
           />
           <TimeZoneList id={zonesId} />
         </fieldset>
@@ -312,7 +326,7 @@ export function StopForm({
         <CityField
           label="Destination"
           name="destination"
-          defaultValue={choice.kind === "search" ? choice.text : ""}
+          defaultValue={choice.kind === "search" ? choice.text : destinationName(overview, choice.id).name}
           placeholder={overview.destinations.length ? "Type a Destination or a city" : "Start typing a city"}
           required
           // oxlint-disable-next-line jsx-a11y/no-autofocus -- the panel opens to this one field

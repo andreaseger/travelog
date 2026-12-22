@@ -29,8 +29,7 @@ async function setup(links: Record<string, string> = {}) {
   const places = fakePlaces([JOGYESA, MARKET], links);
   const f = await routeFixture({ places });
   await f.call(OWNER, "PATCH", `${f.base}/destinations/${f.seoulD.id}`, { lang: "ko" });
-  const fromPlace = (body: unknown) =>
-    f.call(OWNER, "POST", `${f.base}/destinations/${f.seoulD.id}/ideas/from-place`, body);
+  const fromPlace = (body: unknown) => f.call(OWNER, "POST", `${f.base}/ideas/from-place`, body);
   return { ...f, places, fromPlace };
 }
 
@@ -156,8 +155,7 @@ describe("places", () => {
     expect(search.status).toBe(503);
     expect(search.body.error).toContain("GOOGLE_SERVER_API_KEY");
     expect((await f.call(OWNER, "GET", `/places/${JOGYESA.ref}`)).status).toBe(503);
-    const fromPlace = (body: unknown) =>
-      f.call(OWNER, "POST", `${f.base}/destinations/${f.seoulD.id}/ideas/from-place`, body);
+    const fromPlace = (body: unknown) => f.call(OWNER, "POST", `${f.base}/ideas/from-place`, body);
     expect((await fromPlace({ ref: JOGYESA.ref })).status).toBe(503);
 
     const pin = await fromPlace({ url: "https://www.google.com/maps/place/Namsan/@37.55,126.99,15z" });
@@ -165,7 +163,7 @@ describe("places", () => {
     expect(pin.body).toMatchObject({ name: "Namsan", lat: 37.55, lng: 126.99, placeRef: null });
 
     // Manual Ideas work as before.
-    const manual = await f.call(OWNER, "POST", `${f.base}/destinations/${f.seoulD.id}/ideas`, {
+    const manual = await f.call(OWNER, "POST", `${f.base}/ideas`, {
       name: "Try sannakji",
     });
     expect(manual.status).toBe(201);

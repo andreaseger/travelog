@@ -1,9 +1,14 @@
-import type { DayPlan, DestinationIdea } from "../../data/day.ts";
+import { CITY_KM, isInCity, kmBetween, positionOf } from "@travelog/domain/rules";
+import type { Idea } from "../../data/board.ts";
+import type { DayPlan } from "../../data/day.ts";
 import type { Overview } from "../../data/trip.ts";
 import { ideaCategoryIcons } from "../../design/tokens.ts";
-import type { MapMarker } from "../../map/index.ts";
+import type { MapLine, MapMarker } from "../../map/index.ts";
+import { ringAround } from "../../map/projection.ts";
 import { isEntry } from "../day/plan.ts";
 import { located, planMapData } from "../day/planMap.ts";
+
+const RING_ID = "reach";
 
 /** The marker of an Idea that isn't in the Day Plan shown; its Visits there use their entry ids. */
 export const ideaMarker = (ideaId: string) => `idea:${ideaId}`;
@@ -13,31 +18,39 @@ export const ideaMarker = (ideaId: string) => `idea:${ideaId}`;
  * joined by their Hops, and other days' Visits stand back; without one every Visit is filled.
  * Ideas without a day are outlines, faded when they are planned on another Stop.
  *
- * `fitTo` and `fitKey` keep the view still from day to day: it shows the Destination, and moves
- * only for a day that leaves it (a Day Trip, a Travel Day).
+ * `fitTo` and `fitKey` keep the view still from day to day: it shows the city, not all that is near
+ * it, and moves only for a day that leaves it (a Day Trip, a Travel Day) and for the ring of the
+ * reach while that is adjusted.
  */
 export function stopMapData({
   id,
-  destinationId,
+  destination,
   stopNumber,
   days,
   stays,
   ideas,
   plan,
   nextUpKey,
+  reachKm = null,
 }: {
-  /** The Stop's or Destination's, to fit the map again for another one. */
+  /** The Stop's, to fit the map again for another one. */
   id: string;
-  destinationId: string;
+  destination: Overview["destinations"][number];
   stopNumber: number;
   /** The dates of the Stop. */
   days: ReadonlySet<string>;
   stays: Overview["stops"][number]["stays"];
-  ideas: readonly DestinationIdea[];
+  ideas: readonly Idea[];
   /** The day shown; undefined for all of the Stop. */
   plan?: DayPlan;
   nextUpKey?: string | null;
+  /** Draws a ring this far around the Destination. */
+  reachKm?: number | null;
 }) {
+  const middle = positionOf(destination);
+  // One kept with the city from far away doesn't widen the view.
+  const inCity = (idea: Pick<Idea, "destinationId" | "lat" | "lng">) =>
+    middle ? (kmBetween(idea, middle) ?? Infinity) <= CITY_KM : isInCity(idea, destination);
   const visits = plan?.items.filter(isEntry) ?? [];
   const onDay = planMapData(plan?.items ?? [], () => stopNumber, nextUpKey);
   const inPlan = new Set(visits.map((v) => v.entry.ideaId));
@@ -55,7 +68,7 @@ export function stopMapData({
     const position = located(idea);
     if (!position || inPlan.has(idea.id)) continue;
     const here = idea.visits.some((v) => days.has(v.date));
-    if (idea.destinationId === destinationId) own.push(ideaMarker(idea.id));
+    if (inCity(idea)) own.push(ideaMarker(idea.id));
     markers.push({
       id: ideaMarker(idea.id),
       kind: here ? "visit" : "idea",
@@ -67,8 +80,17 @@ export function stopMapData({
     });
   }
   const onMap = visits.filter((v) => drawn.has(v.key));
-  const away = onMap.some((v) => v.entry.idea?.destinationId !== destinationId);
+  const away = onMap.some((v) => v.entry.idea && !inCity(v.entry.idea));
   own.push(...onMap.map((v) => v.key));
+  const ring: MapLine[] =
+    middle && reachKm !== null ? [{ id: RING_ID, kind: "ring", path: ringAround(middle, reachKm) }] : [];
+  if (ring.length)
+    return {
+      markers: [...markers, ...onDay.markers],
+      lines: [...onDay.lines, ...ring],
+      fitTo: [RING_ID],
+      fitKey: `${id} ${reachKm} km`,
+    };
   return {
     // The day's own markers last, so they lie over the others.
     markers: [...markers, ...onDay.markers],

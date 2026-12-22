@@ -1,11 +1,10 @@
-import { useQueries } from "@tanstack/react-query";
+import { kmBetween, outingText, positionOf } from "@travelog/domain/rules";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
 import {
   Button,
   EmptyState,
   Icon,
-  IconButton,
   LabelTab,
   ListRow,
   Pictogram,
@@ -13,25 +12,21 @@ import {
   separated,
   Sheet,
   StopCode,
-  useToast,
 } from "../../components/index.ts";
-import { useDeleteIdea, useDestination, useSaveIdea, type Idea, type IdeaInput } from "../../data/board.ts";
+import { useDestination, type Idea } from "../../data/board.ts";
 import { useIsOnline } from "../../data/connectivity.ts";
-import { ideasQuery, useDayPlan } from "../../data/day.ts";
+import { useDayPlan } from "../../data/day.ts";
 import { useWaitingIds } from "../../data/offline.ts";
-import { useIdeaFromPlace, type IdeaFromPlaceInput } from "../../data/places.ts";
-import { useRouteMutations } from "../../data/route.ts";
+import { useRouteMutations, useSetReach } from "../../data/route.ts";
 import type { Overview } from "../../data/trip.ts";
 import { useIsPhone } from "../../lib/useMediaQuery.ts";
-import { MapView, type LatLng } from "../../map/index.ts";
+import { MapView } from "../../map/index.ts";
 import { dayOfMonth } from "../board/AddToDay.tsx";
 import { DeleteDestination, DestinationNotes, DestinationTodos } from "../board/BoardSections.tsx";
-import { IdeaDetail } from "../board/IdeaDetail.tsx";
-import { IdeaForm } from "../board/IdeaForm.tsx";
-import { IdeaFilters, IdeaRows } from "../board/IdeaList.tsx";
+import { IdeaFold } from "../board/IdeaFold.tsx";
+import { FilterHead, IdeaRows } from "../board/IdeaList.tsx";
 import {
   activeFilters,
-  boardDays,
   byPriority,
   categoryLabels,
   filterIdeas,
@@ -40,234 +35,239 @@ import {
   shortDate,
   type IdeaFilter,
 } from "../board/logic.ts";
-import { dayContext } from "../day/context.ts";
+import { useIdeaPanel } from "../board/useIdeaPanel.tsx";
+import { dayContext, type DayContext } from "../day/context.ts";
 import { DayPane } from "../day/DayPane.tsx";
 import { isEntry, nowMinutes, pickNextUp } from "../day/plan.ts";
 import { useDayActions } from "../day/useDayActions.tsx";
 import { useReplan } from "../day/useReplan.ts";
 import { VisitDetail } from "../day/VisitDetail.tsx";
+import { destinationOfStop, kmText, stopIdeas, useNearness, whereIs } from "../nearness.ts";
 import { plural } from "../route/format.ts";
 import { mapFallback } from "../route/RouteMap.tsx";
 import { StopStays } from "../route/StopStays.tsx";
-import { dayTripsOn, dayTripsWithin } from "../dayTrips.ts";
-import { destinationOf, TripFrame } from "../TripFrame.tsx";
+import { TripFrame } from "../TripFrame.tsx";
 import { tripClock } from "../tripClock.ts";
-import { AddPlaceField, type NewIdea } from "./AddPlaceField.tsx";
-import { dayLink, destinationLink, stopLink } from "./links.ts";
-import { groupIdeas, sideDestinations, visitsOn, whichStop } from "./logic.ts";
+import { AddPlaceField } from "./AddPlaceField.tsx";
+import { stopLink } from "./links.ts";
+import { groupIdeas, openAreas, visitsOn, whichStop } from "./logic.ts";
 import { ideaMarker, stopMapData } from "./mapData.ts";
+import { ReachControl } from "./ReachControl.tsx";
 import { ScopeRow } from "./ScopeRow.tsx";
 import board from "../board/Board.module.css";
 import styles from "./Stop.module.css";
 
 type Stop = Overview["stops"][number];
 type Destination = Overview["destinations"][number];
-
-/** What the detail pane (desktop) or the sheet (phone) shows. */
-type Panel =
-  | { kind: "idea"; id: string }
-  | { kind: "visit"; key: string; date: string; hop?: boolean }
-  | { kind: "new"; start: string }
-  | { kind: "edit"; id: string }
-  | null;
-
-const PIN_ID = "draft-pin";
+type Group = ReturnType<typeof stopIdeas>["near"][number];
 
 /**
  * The Stop view, one level below the Route: everything about one Stop, on `day` (its Day Plan and
- * the Ideas to fill it with) or all of it (the Ideas, each day in short, Stays, notes, To-dos). A
- * Destination without a Stop (a Day Trip, a Stopover) has the same page without a scope of its own.
+ * the Ideas to fill it with) or all of it (the Ideas, each day in short, Stays, notes, To-dos). Its
+ * Ideas are the Trip's that are in the city, near it, or on the way to the next Stop.
  */
 export function StopPage({
   tripId,
   overview,
-  destination,
   stop,
   day,
+  idea,
 }: {
   tripId: string;
   overview: Overview;
-  destination: Destination;
-  /** Left out for a Destination without one. */
-  stop?: Stop;
+  stop: Stop;
   /** The day shown; undefined is All. */
   day?: string;
+  /** The Idea to open with. */
+  idea?: string;
 }) {
   const navigate = useNavigate();
-  const toast = useToast();
   const isPhone = useIsPhone();
   const online = useIsOnline();
   const waiting = useWaitingIds();
   const today = tripClock(overview).date;
+  const destination = destinationOfStop(overview, stop);
 
-  // The days this page plans: the Stop's own, or those a Day Trip or Stopover can go on.
-  const days: Overview["days"] = stop
-    ? overview.days.filter((d) => d.date >= stop.arriveDate && d.date <= stop.departDate)
-    : boardDays(overview, destination.id).flatMap((d) => overview.days.filter((o) => o.date === d.date));
+  const days = overview.days.filter((d) => d.date >= stop.arriveDate && d.date <= stop.departDate);
   const dates = new Set(days.map((d) => d.date));
-  // On a day marked as a Day Trip, that Destination's Ideas are offered next to the Stop's own.
-  const based = stop ? sideDestinations(overview, stop) : [];
-  const notBased = (d: Destination) => d.id !== destination.id && !based.includes(d);
-  const tripsToday = day
-    ? dayTripsOn(overview, day).flatMap((t) => (notBased(t.destination) ? [t.destination] : []))
-    : [];
-  const sides = [...based, ...tripsToday];
-  // On All they only give the names of the Visits on those days.
-  const guests =
-    stop && !day ? dayTripsWithin(overview, stop.arriveDate, stop.departDate).filter(notBased) : [];
 
   const detailQuery = useDestination(tripId, destination.id);
-  const ideaQueries = useQueries({
-    queries: [destination, ...sides, ...guests].map((d) => ideasQuery(tripId, d.id)),
-  });
-  const ideasLoaded = ideaQueries[0]!.isSuccess;
-  const ideas = ideaQueries.slice(0, 1 + sides.length).flatMap((q) => q.data ?? []);
-  const known = ideaQueries.flatMap((q) => q.data ?? []);
+  const { query: ideasQuery, ideas, areas, outings } = useNearness(tripId, overview);
+  const setReach = useSetReach(tripId);
 
   // On All there is no Day Plan: the context then only serves names and languages.
-  const ctx = dayContext(tripId, day ?? days[0]?.date ?? overview.trip.startDate, overview, stop?.id);
+  const ctx = dayContext(tripId, day ?? days[0]?.date ?? overview.trip.startDate, overview, stop.id);
   const planQuery = useDayPlan(tripId, ctx.date, !!day);
   const plan = day ? planQuery.data : undefined;
   const actions = useDayActions(ctx, plan);
   const replan = useReplan(ctx, plan);
-  const saveIdea = useSaveIdea(tripId, destination.id);
-  const deleteIdea = useDeleteIdea(tripId, destination.id);
-  const fromPlace = useIdeaFromPlace(tripId, destination.id);
 
   const [filter, setFilter] = useState<IdeaFilter>(noFilter);
-  const [panelState, setPanel] = useState<Panel>(null);
-  const [pin, setPin] = useState<LatLng | null>(null);
-  const [picking, setPicking] = useState(false);
+  const [selectedId, setSelectedId] = useState<string | null>(idea ?? null);
+  const [visitState, setVisit] = useState<{ key: string; date: string; hop?: boolean } | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const [mapShown, setMapShown] = useState(false);
+  /** The reach being tried out, drawn on the map; null while its control is closed. */
+  const [reachDraft, setReachDraft] = useState<number | null>(null);
+
+  const position = positionOf(destination);
+  const addIdea = (idea: Idea, date: string) => replan.planFor(idea, null, date);
+  const panel = useIdeaPanel({
+    tripId,
+    overview,
+    ideas,
+    areas,
+    from: destination,
+    day,
+    replan,
+    selectedId,
+    onSelect: setSelectedId,
+    near: position,
+    daysFor: () => days,
+    stopOf: (idea) => (idea.visits.some((v) => dates.has(v.date)) ? ctx.stopNumber : undefined),
+    mainFor: (idea) => {
+      if (!day || idea.visits.some((v) => v.date === day)) return undefined;
+      const here = idea.visits.filter((v) => dates.has(v.date) && v.status === "planned");
+      const from = here.length === 1 ? here[0]! : null;
+      return {
+        label: `${from ? "Move" : "Add"} to ${dayOfMonth(day)}`,
+        icon: from ? "event" : "add",
+        onClick: () => replan.planFor(idea, from, day),
+      };
+    },
+  });
 
   // A Visit's details belong to its day; an Idea's stay open while you look at other days.
-  const panel = panelState?.kind === "visit" && panelState.date !== day ? null : panelState;
-  const editing = panel?.kind === "new" || panel?.kind === "edit";
-  const picked =
-    panel?.kind === "idea" || panel?.kind === "edit" ? known.find((i) => i.id === panel.id) : null;
   const planItems = plan?.items.filter(isEntry) ?? [];
-  const visit = panel?.kind === "visit" ? planItems.find((i) => i.key === panel.key) : undefined;
+  const visit =
+    visitState && visitState.date === day && !panel.content
+      ? planItems.find((i) => i.key === visitState.key)
+      : undefined;
   const nextUp = plan && day === today ? pickNextUp(plan.items, nowMinutes(ctx.timeZone)) : null;
-
   const close = () => {
-    setPanel(null);
-    setPin(null);
-    setPicking(false);
+    setVisit(null);
+    panel.close();
   };
-  const openIdea = (id: string) => {
-    setPin(null);
-    setPicking(false);
-    setPanel({ kind: "idea", id });
+  const openVisit = (key: string, date: string, hop?: boolean) => {
+    panel.close();
+    setVisit({ key, date, hop });
   };
-  const openNew = (start: string, at: LatLng | null = null) => {
-    fromPlace.reset();
-    saveIdea.reset();
-    setPin(at);
-    setPanel({ kind: "new", start });
-  };
-  const goScope = (to: string | undefined) => {
-    if (stop) void navigate(stopLink(tripId, overview, stop.id, to ?? null));
-  };
+  const goScope = (to: string | undefined) => void navigate(stopLink(tripId, overview, stop.id, to ?? null));
 
-  /** Creates an Idea and, with a date, schedules it in the same go. One Undo takes both back. */
-  const create = async (made: Promise<Pick<Idea, "id" | "name">>, date: string | undefined) => {
-    const idea = await made;
-    const undo = () => deleteIdea.mutate(idea.id);
-    if (date) replan.schedule(idea, date, undo);
-    else toast.undoable(`${idea.name} added to ${destination.name}`, undo);
-    return idea.id;
-  };
-  const addNew = async (idea: NewIdea, date?: string) => {
-    const id = crypto.randomUUID();
-    try {
-      await create(
-        idea.kind === "place"
-          ? fromPlace.mutateAsync({ id, ref: idea.ref, session: idea.session })
-          : idea.kind === "link"
-            ? fromPlace.mutateAsync({ id, url: idea.url })
-            : saveIdea.mutateAsync({ id, isNew: true, input: { name: idea.name } }),
-        date,
-      );
-      return true;
-    } catch (error) {
-      const why = error instanceof Error ? error.message : "try again";
-      toast.show({
-        message: `${idea.kind === "link" ? "The place" : idea.name} wasn't added: ${why}`,
-        icon: "error",
-      });
-      return false;
-    }
-  };
-  const addIdea = (idea: Idea, date: string) => replan.planFor(idea, null, date);
-
-  // The form shows why it failed itself.
-  const saveNew = (made: Promise<Pick<Idea, "id" | "name">>, ideaOnly: boolean) =>
-    void create(made, ideaOnly ? undefined : day).then(openIdea, () => {});
-  const save = (input: IdeaInput, ideaOnly: boolean) => {
-    if (panel?.kind === "edit")
-      return saveIdea.mutate(
-        { id: panel.id, input, isNew: false },
-        {
-          onSuccess: () => {
-            openIdea(panel.id);
-            toast.show({ message: `${input.name} saved`, icon: "check" });
+  // What the list shows: the Ideas in the city, near it and on the way to the next Stop.
+  const around = stopIdeas(overview, stop, ideas, areas);
+  const near = around.near.flatMap((g) => g.ideas);
+  const passing = around.onTheWay.flatMap((g) => g.ideas);
+  const next = overview.stops[stop.number];
+  // On a Travel Day you are in two cities: what the other one has is offered as well.
+  const otherStop =
+    day && overview.days.find((d) => d.date === day)?.isTravelDay
+      ? overview.stops.find(
+          (s) =>
+            s.id !== stop.id &&
+            s.destinationId !== destination.id &&
+            s.arriveDate <= day &&
+            day <= s.departDate,
+        )
+      : undefined;
+  const other = otherStop && destinationOfStop(overview, otherStop);
+  const shownHere = new Set([...around.city, ...near, ...passing].map((i) => i.id));
+  const otherAround = otherStop && stopIdeas(overview, otherStop, ideas, areas);
+  const otherGroups: Group[] =
+    other && otherAround
+      ? [
+          {
+            area: {
+              key: other.id,
+              name: other.name,
+              lat: other.lat,
+              lng: other.lng,
+              destinationId: other.id,
+            },
+            km: kmBetween(destination, other) ?? 0,
+            ideas: otherAround.city,
           },
-        },
-      );
-    saveNew(saveIdea.mutateAsync({ id: crypto.randomUUID(), input, isNew: true }), ideaOnly);
-  };
-  const saveFromPlace = (input: IdeaFromPlaceInput, ideaOnly: boolean) =>
-    saveNew(fromPlace.mutateAsync({ ...input, id: crypto.randomUUID() }), ideaOnly);
+          ...otherAround.near,
+        ].map((g) => ({ ...g, ideas: g.ideas.filter((i) => !shownHere.has(i.id)) }))
+      : [];
+  const onDays = ideas.filter((i) => i.visits.some((v) => dates.has(v.date)));
+  const visible = [
+    ...new Set([...around.city, ...near, ...passing, ...otherGroups.flatMap((g) => g.ideas), ...onDays]),
+  ];
+  const seen = new Set(visible);
+  // Search goes from the city outwards, and then through the rest of the Trip.
+  const searched = [...visible, ...ideas.filter((i) => !seen.has(i))];
 
-  // What the list shows.
-  const stopsHere = overview.stops.filter((s) => s.destinationId === destination.id);
-  const isTrip = (idea: Idea) => [...tripsToday, ...guests].some((d) => d.id === idea.destinationId);
-  const groups = groupIdeas(ideas, dates, stopsHere);
-  // What a Day Trip's Destination has planned for its own Stop is that Stop's business.
-  const elsewhere = groups.elsewhere
-    .map((g) => ({ ...g, ideas: g.ideas.filter((i) => !isTrip(i)) }))
-    .filter((g) => g.ideas.length > 0);
-  /** The days here an Idea can go on: one of a Day Trip only on the days marked for it. */
-  const daysFor = (idea: Idea) =>
-    isTrip(idea)
-      ? days.filter((d) => dayTripsOn(overview, d.date).some((t) => t.destination.id === idea.destinationId))
-      : days;
+  const named = overview.stops.map((s) => ({ ...s, name: destinationOfStop(overview, s).name }));
+  const { open: openOwn } = groupIdeas(around.city, dates, destination.id, named);
+  const { elsewhere } = groupIdeas([...around.city, ...near, ...passing], dates, destination.id, named);
+  const unplanned = (groups: readonly Group[]) =>
+    groups
+      .map((g) => ({ ...g, ideas: g.ideas.filter((i) => !i.visits.length) }))
+      .filter((g) => g.ideas.length > 0);
+  const nearGroups = unplanned(around.near);
+  const wayGroups = unplanned(around.onTheWay);
+  const thereGroups = unplanned(otherGroups);
   const shown = (list: readonly Idea[]) => byPriority(filterIdeas(list, filter));
-  const openOwn = groups.open.filter((i) => i.destinationId === destination.id);
-  const position =
-    destination.lat !== null && destination.lng !== null
-      ? { lat: destination.lat, lng: destination.lng }
-      : null;
-
-  const sideTitle = (side: Destination) =>
-    tripsToday.includes(side) ? `Day trip: ${side.name}` : `Also from here: ${side.name}`;
+  const stopAtArea = (key: string) => overview.stops.find((s) => s.destinationId === key);
+  const openByItself = openAreas(nearGroups, (key) => !!stopAtArea(key));
 
   const rowProps = {
     langOf: ctx.langOf,
     day,
     days,
-    selectedId: panel?.kind === "idea" ? panel.id : null,
+    selectedId: panel.editing ? null : selectedId,
     hoveredId: hovered,
-    onSelect: (id: string) => (panel?.kind === "idea" && panel.id === id ? close() : openIdea(id)),
+    onSelect: (id: string) => (selectedId === id && !panel.editing ? close() : panel.open(id)),
     onHover: setHovered,
     onAdd: addIdea,
   };
 
+  const areaFolds = (groups: readonly Group[], from: string, isOpen: (key: string) => boolean) =>
+    groups.flatMap(({ area, km, ideas }) => {
+      const list = shown(ideas);
+      if (!list.length) return [];
+      return (
+        <IdeaFold
+          key={area.key}
+          title={area.name}
+          stop={stopAtArea(area.key)?.number}
+          meta={km > 0 && `${kmText(km)} from ${from}`}
+          ideas={list}
+          defaultOpen={isOpen(area.key)}
+        >
+          <IdeaRows label={`Ideas in ${area.name}`} ideas={list} {...rowProps} />
+        </IdeaFold>
+      );
+    });
+  const reach = position && (
+    <ReachControl
+      name={destination.name}
+      reachKm={destination.reachKm}
+      draft={reachDraft}
+      onDraft={setReachDraft}
+      onSave={(reachKm) => setReach.mutate({ id: destination.id, reachKm })}
+    />
+  );
+  const nearRows = areaFolds(nearGroups, destination.name, (key) => openByItself.has(key));
+
   const list = (
     <div className={styles.pane}>
-      <Header overview={overview} destination={destination} stop={stop} tripId={tripId} />
+      <Header overview={overview} destination={destination} stop={stop} />
       <AddPlaceField
-        destinationName={destination.name}
-        ideas={ideas}
+        label={
+          day ? `Search or add a place for ${shortDate(day)}` : `Search or add a place in ${destination.name}`
+        }
+        ideas={searched}
+        where={(idea) => whereIs(idea, areas, destination)}
         days={days}
         day={day}
         near={position}
         onAddIdea={addIdea}
-        onAddNew={addNew}
-        onShow={(idea) => openIdea(idea.id)}
-        onForm={openNew}
+        onAddNew={panel.addNew}
+        onShow={(idea) => panel.open(idea.id)}
+        onForm={(start) => panel.openNew(start)}
       />
       {day && (
         <DayPane
@@ -277,9 +277,7 @@ export function StopPage({
           phone={isPhone}
           nextUpKey={nextUp?.key}
           selectedId={visit?.key ?? null}
-          onSelect={(key, hop) =>
-            visit?.key === key && !hop ? close() : setPanel({ kind: "visit", key, date: day, hop })
-          }
+          onSelect={(key, hop) => (visit?.key === key && !hop ? close() : openVisit(key, day, hop))}
           onDragChange={setDragging}
           onDropIdea={(id) => {
             const idea = ideas.find((i) => i.id === id);
@@ -287,196 +285,146 @@ export function StopPage({
           }}
         />
       )}
-      <IdeasWithoutDay
+      <IdeasInCity
+        name={destination.name}
         ideas={openOwn}
-        filterable={day ? groups.open : ideas}
+        filterable={visible.filter((i) => !day || !i.visits.length)}
         filter={filter}
         onFilter={setFilter}
         empty={
-          ideasLoaded
-            ? ideas.some((i) => i.destinationId === destination.id)
+          ideasQuery.isSuccess
+            ? around.city.length
               ? `Every Idea in ${destination.name} has a day.`
               : "No Ideas here yet. Collect what you might do, long before choosing days."
-            : ideaQueries[0]!.isError || !online
+            : ideasQuery.isError || !online
               ? "The Ideas weren't saved for offline use. They load when you're back online."
               : "Loading the Ideas…"
         }
       >
-        <IdeaRows label="Ideas without a day" ideas={shown(openOwn)} {...rowProps} />
-      </IdeasWithoutDay>
+        <IdeaRows label={`Ideas in ${destination.name}`} ideas={shown(openOwn)} {...rowProps} />
+      </IdeasInCity>
+      {reach && ideasQuery.isSuccess && (
+        <section className={styles.near} aria-label={`Near ${destination.name}`}>
+          <div className={styles.nearHead}>
+            <LabelTab as="h2">Near {destination.name}</LabelTab>
+            {reach}
+          </div>
+          {nearRows.length ? (
+            nearRows
+          ) : (
+            <p className={styles.empty}>
+              {nearGroups.length
+                ? "No Idea near here matches the filter."
+                : "No Ideas without a day around the city."}
+            </p>
+          )}
+        </section>
+      )}
+      {next && wayGroups.length > 0 && (
+        <section className={styles.near} aria-label={`On the way to ${named[stop.number]!.name}`}>
+          <div className={styles.nearHead}>
+            <LabelTab as="h2">On the way to {named[stop.number]!.name}</LabelTab>
+          </div>
+          {areaFolds(wayGroups, destination.name, () => day === stop.departDate)}
+        </section>
+      )}
+      {other && thereGroups.length > 0 && (
+        <section className={styles.near} aria-label={`Around ${other.name}`}>
+          <div className={styles.nearHead}>
+            <LabelTab as="h2">Around {other.name}</LabelTab>
+          </div>
+          {thereGroups.map((group) =>
+            areaFolds([group], group.area.key === other.id ? destination.name : other.name, () => false),
+          )}
+        </section>
+      )}
       {!day &&
-        days
-          .filter((d) => stop || visitsOn(ideas, d.date).length > 0)
-          .map((d) => (
-            <DayInShort
-              key={d.date}
-              day={d}
-              today={today}
-              stopNumber={stop?.number ?? ctx.stopNumber}
-              link={stop ? stopLink(tripId, overview, stop.id, d.date) : dayLink(tripId, overview, d.date)}
-              visits={visitsOn(filterIdeas(known, filter), d.date)}
-              hidden={activeFilters(filter) > 0}
-              known={visitsOn(known, d.date).length}
-              dayTrips={dayTripsOn(overview, d.date).map((t) => t.destination.name)}
-              langOf={ctx.langOf}
-              waiting={waiting}
-              selectedId={rowProps.selectedId}
-              onSelect={rowProps.onSelect}
-              onHover={setHovered}
-            />
-          ))}
-      {sides.map((side) => {
-        const open = groups.open.filter((i) => i.destinationId === side.id);
+        days.map((d) => (
+          <DayInShort
+            key={d.date}
+            day={d}
+            today={today}
+            stopNumber={stop.number}
+            link={stopLink(tripId, overview, stop.id, d.date)}
+            visits={visitsOn(filterIdeas(onDays, filter), d.date)}
+            hidden={activeFilters(filter) > 0}
+            outings={(outings.get(d.date) ?? []).map(outingText)}
+            langOf={ctx.langOf}
+            waiting={waiting}
+            selectedId={rowProps.selectedId}
+            onSelect={rowProps.onSelect}
+            onHover={setHovered}
+          />
+        ))}
+      {elsewhere.map((group) => {
+        const list = shown(group.ideas);
         return (
-          <section key={side.id} className={board.section} aria-label={sideTitle(side)}>
-            <div className={board.sectionHead}>
-              <LabelTab as="h2">{sideTitle(side)}</LabelTab>
-              <Link {...destinationLink(tripId, overview, side.id)} className={styles.quietLink}>
-                Notes and all Ideas
-              </Link>
-            </div>
-            {open.length ? (
-              <IdeaRows label={`Ideas in ${side.name}`} ideas={shown(open)} {...rowProps} />
-            ) : (
-              <p className={styles.empty}>
-                {ideas.some((i) => i.destinationId === side.id)
-                  ? `Every Idea in ${side.name} has a day.`
-                  : `No Ideas in ${side.name} yet.`}
-              </p>
-            )}
-          </section>
+          list.length > 0 && (
+            <IdeaFold key={group.label} title={group.label} ideas={list}>
+              <IdeaRows label={group.label} ideas={list} {...rowProps} />
+            </IdeaFold>
+          )
         );
       })}
-      {elsewhere.map((group) => (
-        <details key={group.label} className={styles.folded}>
-          <summary>
-            {group.label} <span className={styles.count}>{group.ideas.length}</span>
-          </summary>
-          <IdeaRows label={group.label} ideas={shown(group.ideas)} {...rowProps} />
-        </details>
-      ))}
-      {!day && stop && <Stays tripId={tripId} overview={overview} stop={stop} />}
+      {!day && <Stays tripId={tripId} overview={overview} stop={stop} />}
       {!day && detailQuery.data && (
         <>
           <DestinationNotes tripId={tripId} destination={detailQuery.data} />
-          <DestinationTodos tripId={tripId} destination={detailQuery.data} ideas={ideas} />
-          <DeleteDestination
-            tripId={tripId}
-            destination={detailQuery.data}
-            ideas={ideas.filter((i) => i.destinationId === destination.id)}
-            overview={overview}
-          />
+          <DestinationTodos tripId={tripId} destination={detailQuery.data} ideas={around.city} />
+          <DeleteDestination tripId={tripId} destination={detailQuery.data} overview={overview} />
         </>
       )}
       {actions.overlays}
     </div>
   );
 
-  const main = () => {
-    if (!picked || !day || picked.visits.some((v) => v.date === day)) return undefined;
-    const here = picked.visits.filter((v) => dates.has(v.date) && v.status === "planned");
-    const from = here.length === 1 ? here[0]! : null;
-    return {
-      label: `${from ? "Move" : "Add"} to ${dayOfMonth(day)}`,
-      icon: from ? "event" : "add",
-      onClick: () => replan.planFor(picked, from, day),
-    };
-  };
-  const formTitle = panel?.kind === "edit" ? `Edit ${picked?.name ?? "Idea"}` : "New Idea";
-  const onClose = isPhone ? undefined : close;
-  const detail: ReactNode = editing ? (
-    <IdeaForm
-      key={panel.kind === "edit" ? panel.id : "new"}
-      idea={panel.kind === "edit" ? (picked ?? undefined) : undefined}
-      start={panel.kind === "new" ? panel.start : undefined}
-      day={panel.kind === "new" && day ? dayOfMonth(day) : undefined}
-      pin={pin}
-      onClearPin={() => setPin(null)}
-      onPickOnMap={isPhone ? undefined : () => setPicking((p) => !p)}
-      picking={picking}
-      busy={saveIdea.isPending || fromPlace.isPending}
-      error={
-        fromPlace.isError
-          ? `The Idea wasn't added: ${fromPlace.error.message}`
-          : saveIdea.isError
-            ? "The Idea didn't save. Check the fields and the connection, then try again."
-            : undefined
-      }
-      onSave={save}
-      placeContext={{ near: position, lang: destination.lang }}
-      onSaveFromPlace={saveFromPlace}
-      onPin={setPin}
-      onCancel={() => (panel.kind === "edit" ? openIdea(panel.id) : close())}
-    />
-  ) : plan && visit?.entry.idea && panel?.kind === "visit" ? (
+  const detail: ReactNode = panel.content ? (
+    isPhone ? (
+      panel.content
+    ) : (
+      panel.pane
+    )
+  ) : plan && visit?.entry.idea ? (
     <VisitDetail
       key={visit.key}
       item={visit}
       plan={plan}
       ctx={ctx}
       actions={actions}
-      focusHop={panel.hop}
+      focusHop={visitState?.hop}
       onOpenIdea={
-        ideas.some((i) => i.id === visit.entry.ideaId) ? () => openIdea(visit.entry.ideaId!) : undefined
+        ideas.some((i) => i.id === visit.entry.ideaId) ? () => panel.open(visit.entry.ideaId!) : undefined
       }
-      onClose={onClose}
-    />
-  ) : picked && panel?.kind === "idea" ? (
-    <IdeaDetail
-      key={picked.id}
-      idea={picked}
-      stop={picked.visits.some((v) => dates.has(v.date)) ? ctx.stopNumber : undefined}
-      lang={ctx.langOf(picked.destinationId) ?? null}
-      days={daysFor(picked)}
-      main={main()}
-      onAdd={(date) => addIdea(picked, date)}
-      onRemove={(v) => replan.unplan(picked, v)}
-      onEdit={() => {
-        saveIdea.reset();
-        fromPlace.reset();
-        setPin(picked.lat !== null && picked.lng !== null ? { lat: picked.lat, lng: picked.lng } : null);
-        setPanel({ kind: "edit", id: picked.id });
-      }}
-      onDelete={() => {
-        close();
-        deleteIdea.mutate(picked.id, {
-          onSuccess: () => toast.show({ message: `${picked.name} deleted`, icon: "delete" }),
-          onError: () => toast.show({ message: `${picked.name} wasn't deleted. Try again.`, icon: "error" }),
-        });
-      }}
-      onClose={onClose}
+      onClose={isPhone ? undefined : close}
     />
   ) : null;
 
   const data = stopMapData({
-    id: stop?.id ?? destination.id,
-    destinationId: destination.id,
-    stopNumber: ctx.stopNumber,
+    id: stop.id,
+    destination,
+    stopNumber: stop.number,
     days: dates,
-    stays: stop?.stays ?? [],
-    ideas,
+    stays: stop.stays,
+    ideas: panel.picked && !seen.has(panel.picked) ? [...visible, panel.picked] : visible,
     plan,
     nextUpKey: nextUp?.key,
+    reachKm: reachDraft,
   });
   /** An Idea in the Day Plan shown has its Visit's marker. */
   const markerOf = (ideaId: string | null | undefined) =>
     ideaId ? (planItems.find((i) => i.entry.ideaId === ideaId)?.key ?? ideaMarker(ideaId)) : null;
-  const moving = panel?.kind === "edit" ? markerOf(panel.id) : null;
+  const moving = markerOf(panel.movingId);
   const map = (
     <div className={board.mapPane}>
       <MapView
         label={`Map of ${destination.name}`}
-        markers={[
-          ...data.markers.filter((m) => m.id !== moving),
-          ...(editing && pin
-            ? [{ id: PIN_ID, kind: "idea" as const, icon: "add_location", position: pin, label: "New pin" }]
-            : []),
-        ]}
+        markers={[...data.markers.filter((m) => m.id !== moving), ...panel.pinMarker]}
         lines={data.lines}
+        groupIdeas={data.markers.length > GROUP_FROM}
         fitTo={data.fitTo}
         fitKey={data.fitKey}
         fallback={mapFallback(overview, destination.id)}
-        selectedId={visit?.key ?? markerOf(picked?.id)}
+        selectedId={visit?.key ?? markerOf(panel.picked?.id)}
         hoveredId={markerOf(hovered)}
         onMarkerHover={(id) =>
           setHovered(
@@ -486,40 +434,26 @@ export function StopPage({
           )
         }
         onMarkerClick={(id) => {
-          if (id.startsWith("idea:")) openIdea(id.slice("idea:".length));
-          else if (day && planItems.some((i) => i.key === id))
-            setPanel({ kind: "visit", key: id, date: day });
+          if (id.startsWith("idea:")) panel.open(id.slice("idea:".length));
+          else if (day && planItems.some((i) => i.key === id)) openVisit(id, day);
         }}
-        onMapClick={
-          picking
-            ? (at) => {
-                setPicking(false);
-                if (editing) setPin(at);
-                else openNew("", at);
-              }
-            : undefined
-        }
+        onMapClick={panel.onMapClick}
       />
       <div className={board.mapTools}>
-        <IconButton
-          icon="add_location_alt"
-          label="Drop a pin to add an Idea"
-          pressed={picking}
-          onClick={() => setPicking((p) => !p)}
-        />
-        {picking && <span className={board.mapHint}>Click the map to drop a pin</span>}
+        {panel.pinTool}
+        {isPhone && <div className={styles.reachOnMap}>{reach}</div>}
       </div>
     </div>
   );
 
-  const row = stop && (
+  const row = (
     <ScopeRow
       overview={overview}
       stop={stop}
       days={days}
       today={today}
       day={day}
-      open={ideasLoaded ? openOwn.length : undefined}
+      open={ideasQuery.isSuccess ? openOwn.length : undefined}
       onScope={goScope}
       onStop={(id) => void navigate(stopLink(tripId, overview, id))}
       dragging={dragging}
@@ -536,31 +470,19 @@ export function StopPage({
     <TripFrame
       tripId={tripId}
       view="stop"
-      stopId={stop?.id ?? overview.stops.find((s) => s.destinationId === destination.baseDestinationId)?.id}
+      stopId={stop.id}
       crumbs={[{ label: destination.name }, ...(dayLabel ? [{ label: dayLabel }] : [])]}
       subBar={row}
       listLabel={destination.name}
       list={list}
       map={map}
-      detail={
-        editing ? (
-          <div className={board.pane}>
-            <div className={board.detailHead}>
-              <LabelTab>{formTitle}</LabelTab>
-              <IconButton icon="close" label="Close" onClick={close} />
-            </div>
-            {detail}
-          </div>
-        ) : (
-          (detail ?? undefined)
-        )
-      }
+      detail={detail ?? undefined}
       phone={{
         tab: "route",
         title: separated([destination.name, dayLabel]),
         pager: row,
         // Swiping moves the map there, not the day.
-        onSwipe: stop && !mapShown ? swipe : undefined,
+        onSwipe: !mapShown ? swipe : undefined,
         fullBleed: mapShown,
         content: (
           <>
@@ -570,11 +492,7 @@ export function StopPage({
                 {mapShown ? "List" : "Map"}
               </Button>
             </div>
-            <Sheet
-              open={detail !== null}
-              onClose={close}
-              title={editing ? formTitle : (visit?.entry.idea?.name ?? picked?.name ?? "")}
-            >
+            <Sheet open={detail !== null} onClose={close} title={visit?.entry.idea?.name ?? panel.title}>
               {detail}
             </Sheet>
           </>
@@ -584,23 +502,23 @@ export function StopPage({
   );
 }
 
+/** Markers from which Ideas too close to tell apart are drawn as one. */
+const GROUP_FROM = 40;
+
 /** The Destination's name, and this Stop's dates and place among the Stops there. */
 function Header({
-  tripId,
   overview,
   destination,
   stop,
 }: {
-  tripId: string;
   overview: Overview;
   destination: Destination;
-  stop?: Stop;
+  stop: Stop;
 }) {
-  const base = destination.baseDestinationId && destinationOf(overview, destination.baseDestinationId);
   return (
     <header className={board.header}>
       <div className={board.titleLine}>
-        {stop && <StopCode stop={stop.number} size="m" />}
+        <StopCode stop={stop.number} size="m" />
         <h1 className={board.title}>
           <PlaceName
             name={destination.name}
@@ -612,33 +530,21 @@ function Header({
           />
         </h1>
       </div>
-      {stop && (
-        <p className={board.meta}>
-          {separated([
-            `${shortDate(stop.arriveDate)} – ${shortDate(stop.departDate)}`,
-            plural(stop.nights, "night"),
-            whichStop(overview.stops, stop),
-            stop.stays.length === 0 && "No Stay yet",
-          ])}
-        </p>
-      )}
-      {!stop && (
-        <p className={board.dayTrips}>
-          {base ? (
-            <>
-              Day Trip from <Link {...destinationLink(tripId, overview, base.id)}>{base.name}</Link>
-            </>
-          ) : (
-            "No Stop here"
-          )}
-        </p>
-      )}
+      <p className={board.meta}>
+        {separated([
+          `${shortDate(stop.arriveDate)} – ${shortDate(stop.departDate)}`,
+          plural(stop.nights, "night"),
+          whichStop(overview.stops, stop),
+          stop.stays.length === 0 && "No Stay yet",
+        ])}
+      </p>
     </header>
   );
 }
 
-/** The Ideas still to plan, with the filters folded behind one button. */
-function IdeasWithoutDay({
+/** The Ideas of the city still to plan, with the filters (for every group) behind one button. */
+function IdeasInCity({
+  name,
   ideas,
   filterable,
   filter,
@@ -646,6 +552,7 @@ function IdeasWithoutDay({
   empty,
   children,
 }: {
+  name: string;
   ideas: readonly Idea[];
   /** The Ideas the filters count. */
   filterable: readonly Idea[];
@@ -654,41 +561,18 @@ function IdeasWithoutDay({
   empty: string;
   children: ReactNode;
 }) {
-  const [filtering, setFiltering] = useState(false);
   const active = activeFilters(filter);
   const matches = filterIdeas(ideas, filter).length;
   return (
-    <section className={board.section} aria-label="Ideas without a day">
-      <div className={board.sectionHead}>
+    <section className={board.section} aria-label={`Ideas in ${name}`}>
+      <FilterHead ideas={filterable} filter={filter} onFilter={onFilter}>
         <span className={styles.sectionTitle}>
-          <LabelTab as="h2">Ideas without a day</LabelTab>
+          <LabelTab as="h2">Ideas in {name}</LabelTab>
           <span className={styles.count}>
             {active && matches !== ideas.length ? `${matches} of ${ideas.length}` : ideas.length}
           </span>
         </span>
-        {(filterable.length > 1 || active > 0) && (
-          <Button
-            variant="quiet"
-            icon="filter_list"
-            aria-expanded={filtering}
-            onClick={() => setFiltering((f) => !f)}
-          >
-            {active ? `Filter: ${active}` : "Filter"}
-          </Button>
-        )}
-      </div>
-      {filtering && (
-        <>
-          <IdeaFilters ideas={filterable} filter={filter} onChange={onFilter} />
-          {active > 0 && (
-            <div>
-              <Button variant="quiet" onClick={() => onFilter(noFilter)}>
-                Clear filters
-              </Button>
-            </div>
-          )}
-        </>
-      )}
+      </FilterHead>
       {!ideas.length ? (
         <p className={styles.empty}>{empty}</p>
       ) : matches ? (
@@ -708,8 +592,7 @@ function DayInShort({
   link,
   visits,
   hidden,
-  known,
-  dayTrips,
+  outings,
   langOf,
   waiting,
   selectedId,
@@ -719,22 +602,18 @@ function DayInShort({
   day: Overview["days"][number];
   today: string;
   stopNumber: number;
-  link: ReturnType<typeof dayLink>;
+  link: ReturnType<typeof stopLink>;
   visits: { idea: Idea; visit: Idea["visits"][number] }[];
   /** A filter is on, so `visits` may leave some out. */
   hidden: boolean;
-  /** How many Visits the day has whose Ideas are known here, filtered or not. */
-  known: number;
-  /** The Destinations it is a Day Trip to. */
-  dayTrips: string[];
-  langOf: (destinationId: string) => string | undefined;
+  /** "Day trip · Nara", "Stopover · Himeji". */
+  outings: string[];
+  langOf: DayContext["langOf"];
   waiting: ReadonlySet<string>;
   selectedId: string | null;
   onSelect: (ideaId: string) => void;
   onHover: (ideaId: string | null) => void;
 }) {
-  // A Travel Day's Day Plan can hold Visits of the Stop before or after.
-  const others = day.visits - known;
   const name = `Day ${day.dayNumber} · ${shortDate(day.date)}`;
   return (
     <section className={board.section} aria-label={name}>
@@ -746,7 +625,7 @@ function DayInShort({
         {day.date === today && <LabelTab variant="now">Now</LabelTab>}
         <Icon name="chevron_right" size={20} className={styles.dayChevron} />
       </Link>
-      {dayTrips.length > 0 && <p className={board.dayTrips}>Day trip to {dayTrips.join(" and ")}</p>}
+      {outings.length > 0 && <p className={board.outings}>{separated(outings)}</p>}
       {visits.length > 0 && (
         <ol className={board.rows} aria-label={`Visits on ${name}`}>
           {visits.map(({ idea, visit }) => (
@@ -763,11 +642,7 @@ function DayInShort({
                 title={
                   <PlaceName
                     name={idea.name}
-                    local={
-                      idea.localName
-                        ? { text: idea.localName, lang: langOf(idea.destinationId) ?? "und" }
-                        : undefined
-                    }
+                    local={idea.localName ? { text: idea.localName, lang: langOf(idea) ?? "und" } : undefined}
                   />
                 }
                 meta={separated([
@@ -783,14 +658,13 @@ function DayInShort({
           ))}
         </ol>
       )}
-      {others > 0 && (
+      {!visits.length && (
         <p className={styles.empty}>
-          {plural(others, "Visit")} {known ? "more " : ""}from another Destination
-        </p>
-      )}
-      {!visits.length && others <= 0 && (
-        <p className={styles.empty}>
-          {hidden && known ? "No Visit matches the filter." : "Nothing planned yet"}
+          {!day.visits
+            ? "Nothing planned yet"
+            : hidden
+              ? "No Visit matches the filter."
+              : plural(day.visits, "Visit")}
         </p>
       )}
     </section>

@@ -25,8 +25,7 @@ test("the overview's EUR total sums Stays, selected Leg Options and Visits at th
     price: 30_000,
     currency: "KRW",
   });
-  const idea = (await call(OWNER, "POST", `${base}/destinations/${f.osakaD.id}/ideas`, { name: "Kaiyukan" }))
-    .body;
+  const idea = (await call(OWNER, "POST", `${base}/ideas`, { name: "Kaiyukan" })).body;
   const visit = (price: number, currency: string, extra = {}) =>
     call(OWNER, "POST", `${base}/days/2027-04-08/entries`, {
       kind: "visit",
@@ -83,8 +82,7 @@ test("past prices use their own date's rate; no provider means missing rates, ne
 
 test("Visits on dates outside the Trip don't count in the total", async () => {
   const f = await routeFixture();
-  const idea = (await f.call(OWNER, "POST", `${f.base}/destinations/${f.osakaD.id}/ideas`, { name: "USJ" }))
-    .body;
+  const idea = (await f.call(OWNER, "POST", `${f.base}/ideas`, { name: "USJ" })).body;
   await f.call(OWNER, "PATCH", f.base, { endDate: "2027-04-11" });
   await f.call(OWNER, "POST", `${f.base}/days/2027-04-11/entries`, {
     kind: "visit",

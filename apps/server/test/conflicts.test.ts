@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { OWNER, routeFixture } from "./route-fixture.ts";
 
-// Fixing Conflicts from the To-do list: bulk writes that can be undone, Day Trips on a date, and
+// Fixing Conflicts from the To-do list: bulk writes that can be undone, Day Trips, and
 // Legs that need no booking.
 
 type Fixture = Awaited<ReturnType<typeof routeFixture>>;
@@ -10,8 +10,10 @@ const overview = async (f: Fixture) => (await f.call(OWNER, "GET", f.base)).body
 const entryConflicts = async (f: Fixture) =>
   (await overview(f)).todos.filter((t: any) => t.key.startsWith("entry-date:"));
 
-async function visit(f: Fixture, destinationId: string, name: string, date: string, extra = {}) {
-  const idea = (await f.call(OWNER, "POST", `${f.base}/destinations/${destinationId}/ideas`, { name })).body;
+type Spot = { lat: number; lng: number };
+
+async function visit(f: Fixture, { lat, lng }: Spot, name: string, date: string, extra = {}) {
+  const idea = (await f.call(OWNER, "POST", `${f.base}/ideas`, { name, lat, lng })).body;
   return (
     await f.call(OWNER, "POST", `${f.base}/days/${date}/entries`, {
       kind: "visit",
@@ -35,17 +37,17 @@ describe("bulk changes to Visits", () => {
   test("taking a group off its day is one write, and undo brings back order, times and fields", async () => {
     const f = await routeFixture();
     const date = "2027-04-09";
-    const first = await visit(f, f.osakaD.id, "Osaka Castle", date);
-    const a = await visit(f, f.busanD.id, "Jagalchi", date, { anchorTime: "10:00", durationMin: 45 });
-    await visit(f, f.osakaD.id, "Dotonbori", date);
-    const b = await visit(f, f.busanD.id, "Gamcheon", date, {
+    const first = await visit(f, f.osakaD, "Osaka Castle", date);
+    const a = await visit(f, f.busanD, "Jagalchi", date, { anchorTime: "10:00", durationMin: 45 });
+    await visit(f, f.osakaD, "Dotonbori", date);
+    const b = await visit(f, f.busanD, "Gamcheon", date, {
       note: "Take bus 2",
       price: 500,
       currency: "KRW",
     });
     const before = await entries(f, date);
     expect((await entryConflicts(f)).map((t: any) => t.title)).toEqual([
-      "2 Busan Visits are on Fri 9 April, but you're in Osaka",
+      "2 Busan Visits are on Fri 9 April, but you're in Osaka, 588 km away",
     ]);
 
     const headers = { "idempotency-key": "off-1" };
@@ -69,9 +71,9 @@ describe("bulk changes to Visits", () => {
     const f = await routeFixture();
     const note = { kind: "note", note: "Lunch by the water" };
     await f.call(OWNER, "POST", `${f.base}/days/2027-04-06/entries`, note);
-    const a = await visit(f, f.busanD.id, "Jagalchi", "2027-04-09", { anchorTime: "10:00" });
-    await visit(f, f.osakaD.id, "Dotonbori", "2027-04-09");
-    const b = await visit(f, f.busanD.id, "Gamcheon", "2027-04-09");
+    const a = await visit(f, f.busanD, "Jagalchi", "2027-04-09", { anchorTime: "10:00" });
+    await visit(f, f.osakaD, "Dotonbori", "2027-04-09");
+    const b = await visit(f, f.busanD, "Gamcheon", "2027-04-09");
     const [from, to] = [await entries(f, "2027-04-09"), await entries(f, "2027-04-06")];
     const moved = await f.call(OWNER, "POST", `${f.base}/entries/move`, {
       ids: [a.id, b.id],
@@ -85,7 +87,7 @@ describe("bulk changes to Visits", () => {
 
   test("all or none: an unknown entry changes nothing, and undo refuses when an Idea is gone", async () => {
     const f = await routeFixture();
-    const a = await visit(f, f.busanD.id, "Jagalchi", "2027-04-09");
+    const a = await visit(f, f.busanD, "Jagalchi", "2027-04-09");
     const ids = [a.id, "nope"];
     expect((await f.call(OWNER, "POST", `${f.base}/entries/remove`, { ids })).status).toBe(404);
     expect(await entries(f, "2027-04-09")).toHaveLength(1);
@@ -129,45 +131,90 @@ describe("Stop dates from a Stay", () => {
   });
 });
 
-describe("Day Trips to a city with its own Stop", () => {
-  test("its Visits belong on that day until the Day Trip is removed", async () => {
-    const f = await routeFixture();
-    await visit(f, f.busanD.id, "Jagalchi", "2027-04-09");
-    const add = () =>
-      f.call(OWNER, "POST", `${f.base}/days/2027-04-09/day-trips`, { destinationId: f.busanD.id });
-    const trip = (await add()).body;
-    // Marking it twice is the same Day Trip.
-    expect((await add()).body).toEqual(trip);
-    expect((await overview(f)).dayTrips).toEqual([
-      { id: trip.id, date: "2027-04-09", destinationId: f.busanD.id },
-    ]);
-    // Visits added later fit as well.
-    await visit(f, f.busanD.id, "Gamcheon", "2027-04-09");
-    expect(await entryConflicts(f)).toEqual([]);
-    expect((await f.call(OWNER, "GET", `${f.base}/days/2027-04-09`)).body.dayTrips).toEqual([
-      { id: trip.id, destinationId: f.busanD.id, name: "Busan" },
-    ]);
-    await f.call(OWNER, "DELETE", `${f.base}/day-trips/${trip.id}`);
-    expect((await entryConflicts(f))[0].conflict.entries).toHaveLength(2);
+describe("Day Trips", () => {
+  const HIROSHIMA = { lat: 34.3955, lng: 132.4536 };
 
-    const own = await f.call(OWNER, "POST", `${f.base}/days/2027-04-06/day-trips`, {
-      destinationId: f.busanD.id,
-    });
-    expect(own.status).toBe(400);
+  test("a Visit is only a Conflict beyond the Stop's reach, which the user can change", async () => {
+    const f = await routeFixture();
+    await visit(f, { lat: 34.685, lng: 135.843 }, "Nara Park", "2027-04-09");
+    expect(await entryConflicts(f)).toEqual([]);
+    const reach = (reachKm: number) =>
+      f.call(OWNER, "PATCH", `${f.base}/destinations/${f.osakaD.id}`, { reachKm });
+    expect((await reach(20)).body.reachKm).toBe(20);
+    expect((await entryConflicts(f)).map((t: any) => t.title)).toEqual([
+      "Nara Park is on Fri 9 April, but you're in Osaka, 31 km away",
+    ]);
+    await visit(f, HIROSHIMA, "Peace Park", "2027-04-09");
+    await reach(300);
+    expect(await entryConflicts(f)).toEqual([]);
+    expect((await reach(-1)).status).toBe(400);
   });
 
-  test("moves along when the Trip moves, and goes with its Destination", async () => {
+  test("a far one can be accepted as a Day Trip, for as long as the route is there", async () => {
     const f = await routeFixture();
-    const nara = (
-      await f.call(OWNER, "POST", `${f.base}/destinations`, { name: "Nara", timeZone: "Asia/Tokyo" })
-    ).body;
-    for (const date of ["2027-04-08", "2027-04-09"]) {
-      await f.call(OWNER, "POST", `${f.base}/days/${date}/day-trips`, { destinationId: nara.id });
-    }
-    await f.call(OWNER, "PATCH", f.base, { startDate: "2027-04-02", moveEverything: true });
-    expect((await overview(f)).dayTrips.map((d: any) => d.date)).toEqual(["2027-04-09", "2027-04-10"]);
-    expect((await f.call(OWNER, "DELETE", `${f.base}/destinations/${nara.id}`)).status).toBe(204);
-    expect((await overview(f)).dayTrips).toEqual([]);
+    const a = await visit(f, HIROSHIMA, "Peace Park", "2027-04-09");
+    const [conflict] = await entryConflicts(f);
+    expect(conflict.conflict).toMatchObject({
+      moveTo: null,
+      dayTrip: { fromDestinationId: f.osakaD.id, likely: true },
+    });
+    const accept = { ids: [a.id], fromDestinationId: conflict.conflict.dayTrip.fromDestinationId };
+    const done = await f.call(OWNER, "POST", `${f.base}/entries/day-trip`, accept);
+    expect(done.body.accepted).toBe(1);
+    expect(await entryConflicts(f)).toEqual([]);
+    // Another day in Osaka is as good; one in Seoul isn't.
+    await f.call(OWNER, "POST", `${f.base}/entries/${a.id}/move`, { date: "2027-04-08" });
+    expect(await entryConflicts(f)).toEqual([]);
+    await f.call(OWNER, "POST", `${f.base}/entries/${a.id}/move`, { date: "2027-04-03" });
+    expect(await entryConflicts(f)).toHaveLength(1);
+    await f.call(OWNER, "POST", `${f.base}/entries/${a.id}/move`, { date: "2027-04-09" });
+    await f.call(OWNER, "POST", `${f.base}/undo`, { changes: done.body.undo });
+    expect(await entryConflicts(f)).toHaveLength(1);
+
+    const unknown = { ids: [a.id], fromDestinationId: "nope" };
+    expect((await f.call(OWNER, "POST", `${f.base}/entries/day-trip`, unknown)).status).toBe(404);
+  });
+
+  test("the overview names the Stopovers of a Leg, in the order of its Travel Day", async () => {
+    const f = await routeFixture();
+    // Seoul → Busan on 5 April: Gyeongju lies on the way, Suwon near Seoul, the station is no Stopover.
+    const station = await visit(f, { lat: 35.798, lng: 129.139 }, "Singyeongju Station", "2027-04-05");
+    const temple = await visit(f, { lat: 35.79, lng: 129.332 }, "Bulguksa", "2027-04-05");
+    const fort = await visit(f, { lat: 37.287, lng: 127.012 }, "Hwaseong Fortress", "2027-04-05");
+    expect(await entryConflicts(f)).toEqual([]);
+    const legs = (await overview(f)).legs;
+    expect(legs.find((l: any) => l.id === f.ktxLeg.id).stopovers).toMatchObject([
+      { name: "Gyeongju", visits: [{ entryId: station.id }, { entryId: temple.id, name: "Bulguksa" }] },
+      { name: "Hwaseong Fortress", visits: [{ entryId: fort.id, date: "2027-04-05" }] },
+    ]);
+    await f.call(OWNER, "DELETE", `${f.base}/entries/${temple.id}`);
+    const after = (await overview(f)).legs.find((l: any) => l.id === f.ktxLeg.id).stopovers;
+    expect(after.map((s: any) => s.name)).toEqual(["Hwaseong Fortress"]);
+  });
+});
+
+describe("Ideas without their Destination", () => {
+  test("deleting a Destination keeps its Ideas and their Visits in the Trip", async () => {
+    const f = await routeFixture();
+    const create = async (path: string, body: object) =>
+      (await f.call(OWNER, "POST", `${f.base}/${path}`, body)).body;
+    const gyeongju = await create("destinations", { name: "Gyeongju", lat: 35.856, lng: 129.225 });
+    const bread = await create("ideas", { name: "Hwangnam bread", destinationId: gyeongju.id });
+    const entry = await create("days/2027-04-06/entries", {
+      kind: "visit",
+      ideaId: bread.id,
+      dayTripFromId: gyeongju.id,
+    });
+    expect((await f.call(OWNER, "DELETE", `${f.base}/destinations/${gyeongju.id}`)).status).toBe(204);
+    const ideas = (await f.call(OWNER, "GET", `${f.base}/ideas`)).body;
+    expect(ideas).toMatchObject([
+      { name: "Hwangnam bread", destinationId: null, visits: [{ entryId: entry.id, dayNumber: 6 }] },
+    ]);
+    // Letting go of it is in the history, like any other change.
+    const changes = (await f.call(OWNER, "GET", `${f.base}/changes`)).body;
+    expect(changes.find((c: any) => c.entity === "idea" && c.action === "update").fields).toEqual({
+      destinationId: [gyeongju.id, null],
+    });
   });
 });
 

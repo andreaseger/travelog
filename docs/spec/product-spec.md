@@ -31,14 +31,14 @@ On the trip, the phone opens on **Today**, works offline for reading, and saves 
 
 ```
 Trip ── starts/ends at Home
- ├─ Destination (city/area; holds idea board + notes)            ← ADR 0001
- │   └─ Idea (location? · category · priority · duration · opening hours · notes · links)
+ ├─ Idea (location? · kept with a Destination? · category · priority · duration · opening hours · notes · links)  ← ADR 0006
+ ├─ Destination (city/area; notes and reach)                     ← ADR 0001
  ├─ Stop (Destination, arrive date, depart date)     ← ordered; Seoul can appear twice
  │   └─ Stay (0..n; check-in/out time, address, booking status, price, attachments)
  ├─ Leg (from Stop → to Stop)
  │   └─ Leg Option (1..n, one selected; booking status, price)
  │       └─ Segment (1..n: flight | train | bus | ferry; carrier, number, from/to hub, local times+tz, seat, ref, ticket)
- │           └─ Stopover between Segments → a Destination (like a Day Trip)
+ │           └─ Stopover between Segments → a Destination
  ├─ Day (calendar date, derived) ── Day Plan
  │   └─ entries: Visit (→ Idea) | Segment block | check-in/out block | note
  │        with Hops between them (mode, duration, source: Google or estimate or manual)
@@ -51,8 +51,9 @@ Trip ── starts/ends at Home
 Rules worth spelling out:
 
 - **Days are derived** from the Trip's dates, so they never drift. A Day knows its Stop or Stops from the arrival and departure dates. A **Travel Day** is a Day on which a selected Leg Option has a Segment.
-- **An Idea can be scheduled more than once.** It stays with its Destination, with "Day 5" badges. Removing a Visit never deletes the Idea.
-- **Day Trips and Stopovers** are Destinations that have no Stop. Their Ideas can be planned from any Day of the Stop they belong to (a Day Trip) or from their Travel Day (a Stopover). A Day Trip can also go to a Destination that has its own Stop elsewhere in the Trip: it is then marked on its dates (Kyoto from Osaka on 15 April, and a Kyoto Stop later), and Visits there on those dates are no Conflict.
+- **An Idea can be scheduled more than once.** It stays an Idea, with "Day 5" badges. Removing a Visit never deletes it, nor does deleting a Stop or Destination.
+- **An Idea belongs to the Trip and its spot on the map** ([ADR 0006](../adr/0006-ideas-belong-to-the-trip-and-the-map.md)). In the city means within 20 km of the Destination; near means within its reach, 130 km unless changed. "Keep with Kyoto" counts an Idea as in Kyoto wherever it is.
+- **Day Trips and Stopovers** follow from the Visits. A day with Visits outside the city says "Day trip · Mutianyu"; on a Travel Day, Visits away from both cities say "Stopover · Himeji", also in the opposite direction. The airport or station of the day's Leg is neither. A Visit beyond the reach is a Conflict until you say it is a day trip.
 - **Times:** every time is stored as local time plus an IANA time zone, taken from the place's coordinates. Segments show both ends ("dep 19:25 VIE · arr 14:15+1 ICN").
 - **Booking Status:** idea → planned → booked (→ cancelled), on Leg Options and Stays. A Leg Option can also be **No booking needed** (the ticket is bought on the spot): it counts as settled, asks for no booking and causes no Conflict.
 - **Costs:** a price and currency on Stays, Leg Options and Visits. The Trip total is in EUR, converted at the exchange rate for that date.
@@ -61,7 +62,7 @@ Rules worth spelling out:
 
 **Purpose:** decide where to go, how long to stay, and how to get between places, and see at a glance what is still missing.
 
-**Layout:** a timeline of Stops on the left, a route map on the right (Stops as numbered pins, Legs as lines, Day Trips and Stopovers as small pins).
+**Layout:** a timeline of Stops on the left, a route map on the right (Stops as numbered pins, Legs as lines, Ideas as small dots).
 
 **Timeline:**
 - Each Stop is a row whose height is proportional to its nights, showing the Destination name, dates, night count and the Stay chip with its Booking Status (dashed until booked).
@@ -84,6 +85,16 @@ Rules worth spelling out:
 
 **Opening a Stop:** click a Stop in the timeline or on the map to select it; click the selected one again (or double-click) to open its Stop view. The details panel has an "Open Osaka" button, and the route strip opens a Stop with one click from everywhere. Going back to the Route keeps that Stop selected.
 
+### Ideas view
+
+The second tab of the Route level (Route, Ideas, To-dos, Notes; on the phone Route and Ideas), and where a Trip without Stops opens. It holds every Idea of the Trip, so planning can start with places.
+
+- **By area, open decisions first:** "Not near a Stop" (on the way "Datong → Pingyao", or on its own with the distance to the nearest Stop), "Near a Stop" ("59 km from Beijing"), "In your Stops" (folded with counts), and Ideas without a place.
+- **Make it a Stop** opens the New Stop form filled in with the area's city and time zone, at its place in the route. **Plan from Beijing** opens that Stop.
+- **Search and add** as in the Stop view, tied to no city: it prefers what the map shows and looks everywhere while the map shows more than a country or so. Filters as in the Stop view.
+- **Map:** all Ideas with their pictograms, grouped when dense. On the other tabs they are small dots below the Stops. A click opens the Idea's details.
+- A Destination without a Stop keeps its notes, To-dos and Delete here.
+
 ## 4. Level 2: the Stop view
 
 **Purpose:** collect what you might do in a city, long before choosing days, and turn it into days, without changing pages.
@@ -93,16 +104,17 @@ Rules worth spelling out:
 **Layout:** a scope row across the top, the list on the left, the map of the whole Stop on the right, details in a third pane. On the phone: the scope row, the list with a button to the map, and details in a sheet.
 
 - **Scope row:** **All** ("2 open": Ideas without a day), then each day of the Stop with its number of Visits, Travel Days marked. Arrows at its ends lead to the previous and next Stop. Dropping a Visit on a day moves it there.
-- **One search and add field**, always there. It finds your own Ideas of this Destination first, then new places. On a day the main action is "+ Fri 10", which creates the Idea if it is new and schedules it in one go; "Idea only" is the second. On All it is "+ Day", then the day. An Idea that is on a day already says which. Arrows and Enter work; Enter takes the main action. A name with no fitting place becomes an Idea without one, and the full form (pin on the map, category, notes, pasted map link) is one step away.
+- **One search and add field**, always there. It finds your own Ideas first, in the city, then near it, then in the rest of the Trip, each saying where it is; then new places, which are saved where they are. On a day the main action is "+ Fri 10", which creates the Idea if it is new and schedules it in one go; "Idea only" is the second. On All it is "+ Day", then the day. An Idea that is on a day already says which. Arrows and Enter work; Enter takes the main action. A name with no fitting place becomes an Idea without one, kept with this Destination, and the full form (pin on the map, category, notes, pasted map link) is one step away.
 - **All:** the Ideas without a day (by priority, each with "+ Day"), then each day in short with its Visits, then the Stays, notes, To-dos and Delete Destination.
+- **Groups of Ideas:** "Ideas in Osaka", then **Near Osaka** by area with the distance (close small ones open, another Stop's own city folded under its name), then **On the way to Kyoto** when that is no flight. On a Travel Day the other Stop's Ideas are offered too. Those planned from another Stop fold away ("Planned in Kyoto").
+- **Reach:** "Within 130 km" opens quick choices (city only, 50, 100, 200, 300) and a free value; the map draws the ring meanwhile. It is saved for the Destination.
 - **A day:** its Day Plan (section 5), and below it the Ideas without a day, each with "+ Fri 10".
 - **Filters** fold behind one button: priority, category, Ideas without a place ("try sannakji").
-- **Idea details:** name (your own wording, or the place's), category, priority (must / want / maybe), estimated duration, opening hours, your notes and links, its days, and "open in Google Maps".
-- **Map:** always the whole Stop. On a day its Visits are numbered and joined, those of other days faded, Ideas without a day outlined. On All, everything with a day is filled. Clicking a marker opens its details. The view stays put from day to day, unless a day leaves the city (a Day Trip, a Travel Day). Hovering a row highlights its marker, and the reverse.
+- **Idea details:** name (your own wording, or the place's), where it is, category, priority (must / want / maybe), estimated duration, opening hours, your notes and links, its days, "Keep with Osaka", and "open in Google Maps".
+- **Map:** opens on the city, not on all of the reach. On a day its Visits are numbered and joined, those of other days faded, Ideas without a day outlined; too close together they become one square with a count. On All, everything with a day is filled. Clicking a marker opens its details. The view stays put from day to day, unless a day leaves the city (a Day Trip, a Travel Day). Hovering a row highlights its marker, and the reverse.
 - **Several Stops at one Destination** share its Ideas, and each shows only its own days. The header says which one this is ("second of 2 Stops here"). Ideas planned only on another one are folded under "Planned on your first Stop here" and can be added again.
-- **Day Trips and Stopovers** are groups of their own in the Stop they start from ("Also from here: Nara"), and their Ideas go on its days. On a day marked as a Day Trip to a Destination with its own Stop, the day says "Day trip to Kyoto" and offers Kyoto's Ideas too; mark one from the To-dos or under Day settings. Their notes and all their Ideas have a page (`/destinations/:destination`).
 - **Destination notes:** a Markdown page per Destination (transit card, tipping, local tips).
-- **To-dos** linked to this Destination or its Ideas ("book teamLab: opens 60 days before").
+- **To-dos** linked to this Destination or the Ideas in the city ("book teamLab: opens 60 days before").
 - **Inbox** items become Ideas from the Inbox page.
 
 ## 5. Day Plans
@@ -128,7 +140,7 @@ Rules worth spelling out:
 - **Show driver:** a full-screen card with the destination's name and address in large local script.
 - A day pager under the top bar (Today, Tomorrow, the next weekday, all days), plus swiping, to look ahead quickly. The planning views are still reachable from a menu.
 
-**Inbox:** the installed app appears in the phone's share menu. Sharing a link or text saves it to the Inbox with the current Destination as a hint. On the desktop or by the agent, it is later turned into an Idea.
+**Inbox:** the installed app appears in the phone's share menu. Sharing a link or text saves it to the Inbox with the current Destination as a hint. On the desktop or by the agent, it is later turned into an Idea; a Destination is optional.
 
 **Offline:**
 - Read-only access to the whole Trip: every level and all notes.
@@ -142,7 +154,7 @@ Rules worth spelling out:
 
 - **Generated:** a Stop without a Stay; a night of the Trip without a Stop; Stops that overlap; two Stops with no Leg between them; a Leg Option not selected or not booked; a Leg off the route; a Conflict after a change; a Stay that doesn't cover its Stop's nights. These clear themselves once the gap is fixed.
 - **Order:** Conflicts, then what is still to arrange, then the To-dos written by hand.
-- **Fixes in the row:** every generated To-do has the likely fix as a button, or leads to where it can be fixed. Visits on a day that doesn't fit them are one Conflict per day and reason, with "Take all off this day" (the Ideas stay), "Move to …", "It's a day trip from …" (the likely fix within about 150 km), each one by one, and "Open the day". A Stay's Conflict can move the ends of its Stop, saying what the neighbour loses. Each fix is one write with Undo.
+- **Fixes in the row:** every generated To-do has the likely fix as a button, or leads to where it can be fixed. Visits on a day that doesn't fit them are one Conflict per day and reason, with "Take all off this day" (the Ideas stay), "Move to …", "It's a day trip from …" (accepts these Visits, whatever the reach), each one by one, and "Open the day". A Stay's Conflict can move the ends of its Stop, saying what the neighbour loses. Each fix is one write with Undo.
 - **Manual:** a title, optional notes, an optional link to a Stop, Leg, Stay, Destination or Idea, and an optional due date. A due date can be fixed or relative ("60 days before Day 34", "14 days before Trip start").
 - They are shown on the Route side panel, on the linked item, and as a "due soon" count.
 
@@ -157,7 +169,7 @@ Rules worth spelling out:
 
 - Uses OAuth on top of the app's own login. Each token is limited to **read-only** or **read + write**. **Delete is off by default** and can be switched on per token.
 - **Read tools:** list Trips; get a Trip's overview; get a Stop, Destination, Day Plan, To-dos or Inbox.
-- **Write tools:** create or update Legs, Leg Options and Segments; Stays; Ideas; Visits and Day Plan order; moving or removing several Visits at once; Day Trips on a date; To-dos; Inbox items (including turning one into an Idea).
+- **Write tools:** create or update Legs, Leg Options and Segments; Stays; Ideas; Visits and Day Plan order; moving or removing several Visits at once; accepting a far Visit as a day trip; the reach of a Destination; To-dos; Inbox items (including turning one into an Idea).
 - Writes are idempotent (the client supplies a key), and every change is recorded as made by the agent.
 - Main uses:
   - **Bookings in:** the agent reads a confirmation email or PDF and writes Segments and Stays with Booking Status "booked".

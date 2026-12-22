@@ -24,7 +24,6 @@ import {
 import { useScriptFonts } from "../../design/fonts.ts";
 import { font, transportIcons } from "../../design/tokens.ts";
 import { HopLine, SegmentTile } from "../day/DayPlanList.tsx";
-import { dayTripsOn } from "../dayTrips.ts";
 import { formatDate, formatDuration, plural } from "../route/format.ts";
 import { legSummary, modeWords } from "../route/timeline.ts";
 import { SharedDayMap, SharedRouteMap } from "./ShareMap.tsx";
@@ -237,11 +236,9 @@ function RouteList({ trip }: { trip: SharedTrip }) {
 const dayStops = (trip: SharedTrip, stopIds: readonly string[]) =>
   stopIds.map((id) => stopName(trip, id)).join(" → ");
 
-/** "Day trip to Kyoto" */
-const dayTripText = (trip: SharedTrip, date: string) => {
-  const names = dayTripsOn(trip, date).map((t) => t.destination.name);
-  return names.length > 0 && `Day trip to ${names.join(" and ")}`;
-};
+/** "Day trip · Nara" */
+const outingsText = (trip: SharedTrip, date: string) =>
+  trip.days.find((d) => d.date === date)?.outings.join(SEPARATOR);
 
 /** The read-only Route overview and the list of days behind a Share link. */
 export function SharedTripPage({ token }: { token: string }) {
@@ -298,7 +295,7 @@ export function SharedTripPage({ token }: { token: string }) {
                 meta={separated([
                   day.isHome ? "Home" : dayStops(trip, day.stopIds),
                   day.isTravelDay && "Travel Day",
-                  dayTripText(trip, day.date),
+                  outingsText(trip, day.date),
                 ])}
                 trailing={<Icon name="chevron_right" size={20} />}
               />
@@ -444,7 +441,7 @@ export function SharedDayPage({ token, date }: { token: string; date: string }) 
             {separated([
               plan.isHome ? "Home" : dayStops(trip, plan.stopIds),
               plan.isTravelDay && "Travel Day",
-              dayTripText(trip, plan.date),
+              outingsText(trip, plan.date),
               visits > 0 && plural(visits, "Visit"),
             ])}
           </p>

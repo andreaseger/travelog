@@ -125,7 +125,7 @@ test("Co-editors never see the Trip's secret tokens, and a removed one's calenda
 
 test("the Share link shows route, dates and Day Plans without private details, and 404s once revoked", async () => {
   const f = await routeFixture();
-  const { call, base, seoulD, seoulHotel, ktx, ktxLeg } = f;
+  const { call, base, seoulHotel, ktx, ktxLeg } = f;
   // Private details everywhere: prices, booking refs, seats, coach, platform, notes, addresses.
   await call(OWNER, "PATCH", base, { notes: "PRIVATE-TRIP-NOTE" });
   await call(OWNER, "PATCH", `${base}/stays/${seoulHotel.id}`, {
@@ -149,7 +149,7 @@ test("the Share link shows route, dates and Day Plans without private details, a
     bookingStatus: "booked",
   });
   const idea = (
-    await call(OWNER, "POST", `${base}/destinations/${seoulD.id}/ideas`, {
+    await call(OWNER, "POST", `${base}/ideas`, {
       name: "Gyeongbokgung",
       localName: "경복궁",
       lat: 37.5796,
@@ -165,6 +165,11 @@ test("the Share link shows route, dates and Day Plans without private details, a
     currency: "KRW",
   });
 
+  for (const name of ["Hwaseong Fortress", "Paldalmun Market"]) {
+    const near = (await call(OWNER, "POST", `${base}/ideas`, { name, lat: 37.28, lng: 127.017 })).body;
+    await call(OWNER, "POST", `${base}/days/2027-04-03/entries`, { kind: "visit", ideaId: near.id });
+  }
+
   const link = (await call(OWNER, "POST", `${base}/sharing/link`)).body;
   expect(link.shareUrl).toBe(`http://localhost:3000/share/${link.shareToken}`);
 
@@ -178,8 +183,9 @@ test("the Share link shows route, dates and Day Plans without private details, a
   expect(ktxRow.selected.segments[0]).toMatchObject({ number: "KTX 101", departTime: "13:00" });
   // The map draws booked Legs solid and planned ones dashed.
   expect(ktxRow.selected.bookingStatus).toBe("booked");
-  expect(view.visits).toMatchObject([{ name: "Gyeongbokgung", localName: "경복궁", date: "2027-04-02" }]);
+  expect(view.visits[0]).toMatchObject({ name: "Gyeongbokgung", localName: "경복궁", date: "2027-04-02" });
   expect(view.days).toHaveLength(10);
+  expect(view.days.map((d: any) => d.outings).filter((o: any) => o.length)).toEqual([["Day trip · Suwon"]]);
 
   const travelDay = await (await f.app.request(`/api/share/${link.shareToken}/days/2027-04-05`)).json();
   expect(travelDay.items.map((i: any) => i.kind)).toEqual(["checkOut", "segment"]);

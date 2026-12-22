@@ -177,7 +177,7 @@ export function useRouteMutations(tripId: string) {
 export type RouteMutations = ReturnType<typeof useRouteMutations>;
 
 /**
- * Deletes a Destination with its Ideas and their Visits; the server refuses while a Stop is there.
+ * Deletes a Destination and its notes; its Ideas stay. The server refuses while a Stop is there.
  * The Trip is refetched without waiting, so the page can leave the deleted Destination first.
  */
 export function useDeleteDestination(tripId: string) {
@@ -187,6 +187,33 @@ export function useDeleteDestination(tripId: string) {
     mutationFn: (id: string) => send(tripApi.destinations[":id"].$delete({ param: { tripId, id } })),
     onError: (error: Error) => toast.show({ message: error.message, icon: "error" }),
     onSettled: () => void queryClient.invalidateQueries({ queryKey: ["trip", tripId] }),
+  });
+}
+
+/** How far Ideas still count as near a Destination. The lists and the ring follow at once. */
+export function useSetReach(tripId: string) {
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const { queryKey } = overviewQuery(tripId);
+  return useMutation({
+    mutationFn: ({ id, reachKm }: { id: string; reachKm: number }) =>
+      send(tripApi.destinations[":id"].$patch({ param: { tripId, id }, json: { reachKm } })),
+    onMutate: async ({ id, reachKm }) => {
+      await queryClient.cancelQueries({ queryKey });
+      const before = queryClient.getQueryData(queryKey);
+      if (before)
+        queryClient.setQueryData(queryKey, {
+          ...before,
+          destinations: before.destinations.map((d) => (d.id === id ? { ...d, reachKm } : d)),
+        });
+      return { before };
+    },
+    onError: (error: Error, _vars, context) => {
+      if (context?.before) queryClient.setQueryData(queryKey, context.before);
+      toast.show({ message: error.message, icon: "error" });
+    },
+    // The Conflicts depend on it.
+    onSettled: () => queryClient.invalidateQueries({ queryKey }),
   });
 }
 

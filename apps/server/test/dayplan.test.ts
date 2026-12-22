@@ -5,7 +5,7 @@ async function withIdeas() {
   const f = await routeFixture();
   const idea = async (name: string, lat: number, lng: number, durationMin: number) =>
     (
-      await f.call(OWNER, "POST", `${f.base}/destinations/${f.seoulD.id}/ideas`, {
+      await f.call(OWNER, "POST", `${f.base}/ideas`, {
         name,
         lat,
         lng,
@@ -146,7 +146,7 @@ describe("Day Plans", () => {
     expect(from.items[1].arriveMinutes).toBe(9 * 60 + from.items[1].hop.minutes);
 
     // The Ideas say where each is scheduled, and in which place of that day.
-    const board = (await f.call(OWNER, "GET", `${f.base}/destinations/${f.seoulD.id}/ideas`)).body;
+    const board = (await f.call(OWNER, "GET", `${f.base}/ideas`)).body;
     const badges = Object.fromEntries(board.map((i: any) => [i.name, i.visits.map((v: any) => v.dayNumber)]));
     expect(badges).toEqual({ Gyeongbokgung: [3], "Gwangjang Market": [3], "N Seoul Tower": [2] });
     const places = Object.fromEntries(board.map((i: any) => [i.name, i.visits[0].position]));
@@ -170,7 +170,7 @@ describe("Day Plans", () => {
     expect(skipped.items[2].arriveMinutes).toBe(9 * 60 + skipped.items[2].hop.minutes);
 
     expect((await f.call(OWNER, "DELETE", `${f.base}/entries/${a.id}`)).status).toBe(204);
-    const board = (await f.call(OWNER, "GET", `${f.base}/destinations/${f.seoulD.id}/ideas`)).body;
+    const board = (await f.call(OWNER, "GET", `${f.base}/ideas`)).body;
     expect(board.find((i: any) => i.id === f.palace.id).visits).toEqual([]);
 
     expect((await f.call(OWNER, "GET", `${f.base}/days/2027-05-01`)).status).toBe(404);

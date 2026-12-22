@@ -33,8 +33,9 @@ const OWN_MAX = 6;
  * offers the Stop's days), or stays an Idea. Enter does a row's first action, arrows pick the row.
  */
 export function AddPlaceField({
-  destinationName,
+  label,
   ideas,
+  where,
   days,
   day,
   near,
@@ -43,11 +44,13 @@ export function AddPlaceField({
   onShow,
   onForm,
 }: {
-  destinationName: string;
-  /** Your Ideas here, whatever day they are on. */
+  label: string;
+  /** Every Idea of the Trip, the closest first; the first matches are shown. */
   ideas: readonly Idea[];
+  /** Where an Idea is: "In Osaka", "Nara, 30 km away". */
+  where: (idea: Idea) => string | null;
   /** The days a result can go on. */
-  days: readonly Omit<BoardDay, "stop">[];
+  days: readonly BoardDay[];
   /** The day shown; undefined on all of the Stop. */
   day: string | undefined;
   near: LatLng | null;
@@ -71,9 +74,6 @@ export function AddPlaceField({
   const choices = useRef<HTMLDivElement>(null);
   const gridId = useId();
   const dates = new Set(days.map((d) => d.date));
-  const label = day
-    ? `Search or add a place for ${shortDate(day)}`
-    : `Search or add a place in ${destinationName}`;
 
   const own = query && !link ? searchIdeas(ideas, query).slice(0, OWN_MAX) : [];
   const ownRefs = new Set(ideas.map((i) => i.placeRef));
@@ -112,9 +112,10 @@ export function AddPlaceField({
     setChoosing(null);
   };
 
-  /** The day of this Stop an own Idea is on already: the one shown if it is there, else its first. */
+  /** The day an own Idea is on already: the one shown if it is there, else its first here. */
   const plannedOn = (idea: Idea) =>
-    (idea.visits.find((v) => v.date === day) ?? idea.visits.find((v) => dates.has(v.date)))?.date;
+    (idea.visits.find((v) => v.date === day) ?? idea.visits.find((v) => !days.length || dates.has(v.date)))
+      ?.date;
 
   const add = async (row: Row, date?: string) => {
     if (busy) return;
@@ -165,7 +166,7 @@ export function AddPlaceField({
       return {
         media: <Pictogram category={idea.category} />,
         name: idea.name,
-        meta: separated(["Your Idea", categoryLabels[idea.category], idea.localName]),
+        meta: separated(["Your Idea", where(idea), categoryLabels[idea.category], idea.localName]),
       };
     }
     if (row.kind === "place")

@@ -165,7 +165,7 @@ The desktop top bar has: the app mark, a breadcrumb (Trip › Destination › Da
 - **Route map:** Legs are drawn in ink. Legs that are booked or need no booking are solid, planned ones dashed and ideas dotted; flights are arcs. A selected Leg turns sign blue.
 - **Markers:**
   - Stay; Visit (Stop-colour tile with its order number); Next up (the only yellow one); done (grey).
-  - Selected (double ring); Idea (dashed outline); cluster (ink square with a count); you-are-here.
+  - Selected (double ring); Idea (dashed outline; a small grey dot where it is only background, as on the Route); cluster (dashed square with a count, for Ideas too close to tell apart); you-are-here.
 - **Places and attribution:** Google's own place icons are hidden by default. A layer switch makes them tappable so they can be added as Ideas. Google's attribution is always visible.
 - **List view:** every map has a list next to it that holds the same information.
 

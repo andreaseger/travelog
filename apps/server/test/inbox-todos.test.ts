@@ -33,13 +33,19 @@ test("an Inbox item becomes an Idea on its hinted Destination and is marked conv
     links: ["https://example.com/kuromon-market"],
   });
   expect(converted.body.item.convertedIdeaId).toBe(converted.body.idea.id);
-  const board = (await t.call("alice", "GET", `${t.base}/destinations/${t.osaka.id}/ideas`)).body;
+  const board = (await t.call("alice", "GET", `${t.base}/ideas`)).body;
   expect(board.map((i: any) => i.name)).toEqual(["Kuromon Market"]);
   // Converting twice would duplicate the Idea.
   expect((await t.call("alice", "POST", `${t.base}/inbox/${item.id}/convert`, {})).status).toBe(409);
-  // Without a hint, the Destination must be chosen.
+  // Without a hint it belongs to the Trip alone; with a location it needs no Destination either.
   const bare = (await t.call("alice", "POST", `${t.base}/inbox`, { text: "try sannakji" })).body;
-  expect((await t.call("alice", "POST", `${t.base}/inbox/${bare.id}/convert`, {})).status).toBe(400);
+  const loose = await t.call("alice", "POST", `${t.base}/inbox/${bare.id}/convert`, {});
+  expect(loose.body.idea).toMatchObject({ name: "try sannakji", destinationId: null });
+  const hint = { title: "Tempozan", destinationHintId: t.osaka.id };
+  const wheel = (await t.call("alice", "POST", `${t.base}/inbox`, hint)).body;
+  const spot = { lat: 34.656, lng: 135.431 };
+  const located = await t.call("alice", "POST", `${t.base}/inbox/${wheel.id}/convert`, spot);
+  expect(located.body.idea).toMatchObject({ ...spot, destinationId: null });
 });
 
 test("manual To-dos resolve relative due dates and can be ticked off", async () => {

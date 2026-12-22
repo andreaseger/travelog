@@ -30,6 +30,7 @@ apps/web          React SPA: TanStack Router (file routes in src/routes), TanSta
 ```
 
 - The web app calls the API through the typed Hono client (`src/lib/api.ts`, `hc<AppType>`). Keep route definitions chained so `AppType` stays inferable.
+- Ideas belong to the Trip and their spot (ADR 0006): one list per Trip (`GET /trips/:id/ideas`). What is near a Stop, areas, Day Trips and Stopovers come from `packages/domain/src/rules/nearness.ts`; the web app reads them through `apps/web/src/features/nearness.ts`. Never store them.
 - Dates are `YYYY-MM-DD`, times `HH:MM` local plus an IANA zone, money integer minor units plus currency.
 - Places: routes and services use only `PlaceProvider` (`apps/server/src/integrations/types.ts`); `RoutesProvider` works the same for travel times, `MapView` for the map; which source answers is decided in `place-stack.ts`, storage in `services/place-cache.ts` (ADR 0005). Tests and e2e never reach real sources (`OPEN_DATA=0`); e2e searches find `E2E_PLACES` (`fakes.ts`).
 - Ids are text and may be created by the client (`crypto.randomUUID()`).

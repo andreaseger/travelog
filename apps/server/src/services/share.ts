@@ -1,9 +1,10 @@
 import { schema } from "@travelog/domain/db";
-import { legModes, nightsOf } from "@travelog/domain/rules";
+import { legModes, nightsOf, outingText } from "@travelog/domain/rules";
 import { and, asc, eq, isNotNull } from "drizzle-orm";
 import type { Principal } from "../auth/principal.ts";
 import { type Ctx, notFound } from "./core.ts";
 import { getDayPlan } from "./days.ts";
+import { outingsOf } from "./nearness.ts";
 import { loadRoute, routeDays } from "./trips.ts";
 
 // The read-only view behind a Share link, for family and friends without an account. Every field is
@@ -73,7 +74,6 @@ export function sharedOverview(ctx: Pick<Ctx, "db">, tripId: string) {
       entryId: schema.planEntry.id,
       date: schema.planEntry.date,
       ideaId: schema.idea.id,
-      destinationId: schema.idea.destinationId,
       name: schema.idea.name,
       localName: schema.idea.localName,
       category: schema.idea.category,
@@ -85,6 +85,8 @@ export function sharedOverview(ctx: Pick<Ctx, "db">, tripId: string) {
     .where(and(eq(schema.planEntry.tripId, tripId), isNotNull(schema.idea.lat), isNotNull(schema.idea.lng)))
     .orderBy(asc(schema.planEntry.date), asc(schema.planEntry.position))
     .all();
+  const days = routeDays(route);
+  const outings = outingsOf(ctx.db, route).byDate;
   return {
     trip: {
       name: trip.name,
@@ -102,7 +104,6 @@ export function sharedOverview(ctx: Pick<Ctx, "db">, tripId: string) {
       lat: d.lat,
       lng: d.lng,
       timeZone: d.timeZone,
-      baseDestinationId: d.baseDestinationId,
     })),
     stops: route.stops.map((s, i) => ({
       id: s.id,
@@ -136,14 +137,15 @@ export function sharedOverview(ctx: Pick<Ctx, "db">, tripId: string) {
           : null,
       };
     }),
-    days: routeDays(route).map(({ date, dayNumber, stopIds, isTravelDay, isHome }) => ({
+    days: days.map(({ date, dayNumber, stopIds, isTravelDay, isHome }) => ({
       date,
       dayNumber,
       stopIds,
       isTravelDay,
       isHome,
+      /** "Day trip · Nara", "Stopover · Fukuoka". */
+      outings: (outings.get(date) ?? []).map(outingText),
     })),
-    dayTrips: route.dayTrips.map(({ date, destinationId }) => ({ date, destinationId })),
     /** Every scheduled Visit with a location, for the map. */
     visits,
   };

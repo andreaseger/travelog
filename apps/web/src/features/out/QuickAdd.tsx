@@ -28,11 +28,11 @@ export function QuickAdd({
 }) {
   const toast = useToast();
   const [pin, setPin] = useState(here);
-  const saveIdea = useSaveIdea(tripId, destination.id);
-  const fromPlace = useIdeaFromPlace(tripId, destination.id);
+  const saveIdea = useSaveIdea(tripId);
+  const fromPlace = useIdeaFromPlace(tripId);
   const inbox = useCreateInboxItem(tripId);
   const added = (id: string, name: string) => {
-    toast.show({ message: `${name} added to ${destination.name}`, icon: "check" });
+    toast.show({ message: `${name} added to the Ideas`, icon: "check" });
     onAdded(id);
   };
 
@@ -51,7 +51,9 @@ export function QuickAdd({
       onClose();
       return;
     }
-    saveIdea.mutate({ id, input, isNew: true }, { onSuccess: () => added(id, input.name) });
+    // Only one without a spot on the map needs a Destination to be found again.
+    const kept = pin ? input : { ...input, destinationId: destination.id };
+    saveIdea.mutate({ id, input: kept, isNew: true }, { onSuccess: () => added(id, input.name) });
   };
   const saveFromPlace = (input: IdeaFromPlaceInput) => {
     const id = crypto.randomUUID();

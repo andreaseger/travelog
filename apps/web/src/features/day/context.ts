@@ -1,8 +1,8 @@
 import type { LocalName } from "../../components/index.ts";
 import type { Overview } from "../../data/trip.ts";
-import { dayTripsOn } from "../dayTrips.ts";
 import { destinationOf, stopOn } from "../TripFrame.tsx";
 import { categoryLabels } from "../board/logic.ts";
+import { languageOf, type Placed } from "../nearness.ts";
 import { tripClock } from "../tripClock.ts";
 import { shortDate, type Entry } from "./plan.ts";
 
@@ -28,13 +28,11 @@ export type DayContext = {
   /** The Days of that Stop (or the Home days around the date), for the scope row and move sheet. */
   stopDays: TripDay[];
   stopNumberOf: (stopId: string) => number;
-  /** The Idea's local name with its Destination's language tag. */
+  /** The Idea's local name with the language tag of where it is. */
   localOf: (entry: Pick<Entry, "idea">) => LocalName | undefined;
-  langOf: (destinationId: string) => string | undefined;
+  langOf: (at: Placed) => string | undefined;
   /** "Day 21 · Fri 18 Dec". */
   dayName: (date: string) => string;
-  /** The Destinations whose Ideas can go on this day: the Stop's own, its Day Trips and the day's. */
-  destinationIds: string[];
 };
 
 /** Today if it is part of the Trip, else its first or last day. */
@@ -58,7 +56,7 @@ export function dayContext(tripId: string, date: string, overview: Overview, sto
   const stopDays = stop
     ? days.filter((d) => d.date >= stop.arriveDate && d.date <= stop.departDate)
     : homeRun(days, date);
-  const langOf = (destinationId: string) => destinationOf(overview, destinationId)?.lang ?? undefined;
+  const langOf = (at: Placed) => languageOf(overview, at);
   const clock = tripClock(overview);
   return {
     tripId,
@@ -76,21 +74,12 @@ export function dayContext(tripId: string, date: string, overview: Overview, sto
     langOf,
     localOf: ({ idea }) => {
       if (!idea?.localName) return undefined;
-      return { text: idea.localName, lang: langOf(idea.destinationId) ?? "und" };
+      return { text: idea.localName, lang: langOf(idea) ?? "und" };
     },
     dayName: (d) => {
       const n = days.find((x) => x.date === d)?.dayNumber;
       return n ? `Day ${n} · ${shortDate(d)}` : shortDate(d);
     },
-    destinationIds: [
-      ...new Set([
-        ...(destination ? [destination.id] : []),
-        ...overview.destinations
-          .filter((d) => destination && d.baseDestinationId === destination.id)
-          .map((d) => d.id),
-        ...dayTripsOn(overview, date).map((t) => t.destination.id),
-      ]),
-    ],
   };
 }
 

@@ -9,7 +9,7 @@ import { NotesEditor } from "../../../features/route/forms.tsx";
 import styles from "../../../features/route/Route.module.css";
 import { DataCredits, ServerVersion } from "../../../features/ServerVersion.tsx";
 import { chooseMapApp, mapAppChoices, mapAppNames, useMapLinks, type MapApp } from "../../../lib/mapApp.ts";
-import { stopLink } from "../../../features/stop/links.ts";
+import { ideasLink, stopLink } from "../../../features/stop/links.ts";
 import { destinationOf, todayIso, TripFrame } from "../../../features/TripFrame.tsx";
 import { useSignOut } from "../../../features/SignOut.tsx";
 
@@ -36,6 +36,14 @@ function Page() {
             <Icon name="route" size={24} />
             <span className={styles.tripCardText}>
               <strong>Route</strong>
+            </span>
+            <Icon name="chevron_right" size={24} />
+          </Link>
+          <Link {...ideasLink(tripId)} className={styles.tripCard}>
+            <Icon name="lightbulb" size={24} />
+            <span className={styles.tripCardText}>
+              <strong>Ideas</strong>
+              <span className={`${styles.small} ${styles.muted}`}>Every place, by area</span>
             </span>
             <Icon name="chevron_right" size={24} />
           </Link>

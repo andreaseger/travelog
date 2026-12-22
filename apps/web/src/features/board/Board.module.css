@@ -64,13 +64,12 @@
   font-size: var(--text-small);
   line-height: var(--leading-small);
 }
-.dayTrips {
+.outings {
   margin: 0;
   font-size: var(--text-small);
   line-height: var(--leading-small);
   font-weight: 700;
 }
-.dayTrips a,
 .link {
   color: var(--sign-blue);
   text-underline-offset: 3px;

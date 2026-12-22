@@ -9,8 +9,7 @@ test("places saved without coordinates get them; ones that have them are left al
   const places = fakePlaces([{ ref: "google:cafe", name: "Cafe", location: { lat: 37.5, lng: 127 } }]);
   const f = await routeFixture({ places });
   const idea = async (name: string, fields: Record<string, unknown>) =>
-    (await f.call(OWNER, "POST", `${f.base}/destinations/${f.seoulD.id}/ideas`, { name, ...fields })).body
-      .id as string;
+    (await f.call(OWNER, "POST", `${f.base}/ideas`, { name, ...fields })).body.id as string;
   const bare = await idea("Bare ref", { placeRef: "google:cafe" });
   const placed = await idea("Has a spot", { placeRef: "google:cafe", lat: 1, lng: 2 });
   const gone = await idea("Gone", { placeRef: "google:gone" });

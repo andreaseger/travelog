@@ -39,25 +39,6 @@ export function useTripFixes(tripId: string) {
       ),
     );
 
-  const addDayTrip = (id: string, date: string, destinationId: string, message?: string) =>
-    run(
-      `dayTrip:${date}:${destinationId}`,
-      (init) =>
-        send(
-          tripApi.days[":date"]["day-trips"].$post(
-            { param: { tripId, date }, json: { id, destinationId } },
-            init,
-          ),
-        ),
-      (trip) => message && toast.undoable(message, () => removeDayTrip(trip)),
-    );
-  const removeDayTrip = (trip: { id: string; date: string; destinationId: string }, message?: string): void =>
-    run(
-      `dayTrip:${trip.id}`,
-      (init) => send(tripApi["day-trips"][":id"].$delete({ param: { tripId, id: trip.id } }, init)),
-      () => message && toast.undoable(message, () => addDayTrip(trip.id, trip.date, trip.destinationId)),
-    );
-
   const setStatus = (
     option: { id: string; bookingStatus: LegOption["bookingStatus"] },
     to: LegOption["bookingStatus"],
@@ -90,9 +71,11 @@ export function useTripFixes(tripId: string) {
       stops: { id: string; arriveDate?: string; departDate?: string }[],
       message: string,
     ) => bulk(key, message, (init) => send(tripApi.stops.dates.$put({ param, json: { stops } }, init))),
-    addDayTrip: (date: string, destinationId: string, message: string) =>
-      addDayTrip(crypto.randomUUID(), date, destinationId, message),
-    removeDayTrip,
+    /** Accepts Visits beyond the reach as a Day Trip from where you are. */
+    acceptDayTrip: (key: string, ids: string[], fromDestinationId: string, message: string) =>
+      bulk(key, message, (init) =>
+        send(tripApi.entries["day-trip"].$post({ param, json: { ids, fromDestinationId } }, init)),
+      ),
     /** `route` is "Seoul → Busan". */
     noBooking: (option: { id: string; bookingStatus: LegOption["bookingStatus"] }, route: string) =>
       setStatus(option, "noBooking", `${route}: no booking needed. The reminder is gone.`),

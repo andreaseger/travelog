@@ -1,4 +1,4 @@
-import { useQueries } from "@tanstack/react-query";
+import { positionOf, stopsAround } from "@travelog/domain/rules";
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import {
@@ -15,7 +15,8 @@ import {
   type IdeaCategory,
   type SheetDetent,
 } from "../../components/index.ts";
-import { ideasQuery, useDayPlan, useSetStatus } from "../../data/day.ts";
+import { useIdeas } from "../../data/board.ts";
+import { useDayPlan, useSetStatus } from "../../data/day.ts";
 import { useWaitingIds } from "../../data/offline.ts";
 import { ideaCategoryIcons } from "../../design/tokens.ts";
 import { MapView, type MapMarker } from "../../map/index.ts";
@@ -25,9 +26,10 @@ import { usePhonePager } from "../day/PhoneDay.tsx";
 import { formatDistance, formatDuration, isVisit, nowMinutes, pickNextUp, weekdayOf } from "../day/plan.ts";
 import { ShowDriver, type DriverPlace } from "../day/ShowDriver.tsx";
 import { useReplan } from "../day/useReplan.ts";
+import { destinationOfStop } from "../nearness.ts";
 import { mapFallback } from "../route/RouteMap.tsx";
 import { TripFrame } from "../TripFrame.tsx";
-import { locationOf, nearby, type Spot } from "./nearby.ts";
+import { aroundYou, nearby, type Spot } from "./nearby.ts";
 import { PlaceCard } from "./PlaceCard.tsx";
 import { QuickAdd } from "./QuickAdd.tsx";
 import { useMyLocation } from "./useMyLocation.ts";
@@ -39,8 +41,8 @@ const WALK_M = 2500;
 const ideaMarker = (id: string) => `idea:${id}`;
 
 /**
- * Out now, the phone's map tab: only the Destination you are in. The day's Visits in order on
- * top, then everything else there by distance, to change plans on the spot: one tap puts something
+ * Out now, the phone's map tab: what is around you. The day's Visits in order on
+ * top, then everything else by distance, to change plans on the spot: one tap puts something
  * on the day, a picked place offers its other days, and Navigate hands over to the map app.
  */
 export function OutNow({ ctx }: { ctx: DayContext }) {
@@ -48,9 +50,7 @@ export function OutNow({ ctx }: { ctx: DayContext }) {
   const navigate = useNavigate();
   const toast = useToast();
   const plan = useDayPlan(tripId, date).data;
-  const ideas = useQueries({
-    queries: ctx.destinationIds.map((id) => ideasQuery(tripId, id)),
-  }).flatMap((q) => q.data ?? []);
+  const all = useIdeas(tripId).data ?? [];
   const waiting = useWaitingIds();
   const setStatus = useSetStatus(tripId);
   const replan = useReplan(ctx, plan);
@@ -64,6 +64,9 @@ export function OutNow({ ctx }: { ctx: DayContext }) {
         search: to === ctx.today ? {} : { date: to },
       }),
   );
+
+  const here = stopsAround(ctx.overview.stops, date).map((s) => destinationOfStop(ctx.overview, s));
+  const ideas = aroundYou(all, here, me.position);
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [category, setCategory] = useState<IdeaCategory | null>(null);
@@ -88,9 +91,9 @@ export function OutNow({ ctx }: { ctx: DayContext }) {
   // Distances count from you; without a position from where the day goes on.
   const origin = [
     { id: YOU, name: "you", at: me.position },
-    { id: nextVisit?.key, name: nextVisit?.entry.idea?.name, at: locationOf(nextVisit?.entry.idea) },
-    { id: stay && `stay:${stay.id}`, name: stay?.name, at: locationOf(stay) },
-    { id: undefined, name: destination && `the middle of ${destination.name}`, at: locationOf(destination) },
+    { id: nextVisit?.key, name: nextVisit?.entry.idea?.name, at: positionOf(nextVisit?.entry.idea) },
+    { id: stay && `stay:${stay.id}`, name: stay?.name, at: positionOf(stay) },
+    { id: undefined, name: destination && `the middle of ${destination.name}`, at: positionOf(destination) },
   ].flatMap(({ id, name, at }) => (name && at ? [{ id, name, at }] : []))[0];
 
   const spots = nearby(ideas, date, origin?.at ?? null);
@@ -98,7 +101,7 @@ export function OutNow({ ctx }: { ctx: DayContext }) {
   for (const { idea } of spots) counts.set(idea.category, (counts.get(idea.category) ?? 0) + 1);
   const shown = category && counts.has(category) ? spots.filter((s) => s.idea.category === category) : spots;
 
-  const selected = ideas.find((i) => i.id === selectedId);
+  const selected = all.find((i) => i.id === selectedId);
   const selectedVisit = selected && visits.find((v) => v.entry.ideaId === selected.id);
   const selectedSpot = selected && spots.find((s) => s.idea.id === selected.id);
   const selectedBadge = selectedVisit ? { entryId: selectedVisit.key, date } : (selectedSpot?.visit ?? null);
@@ -108,7 +111,7 @@ export function OutNow({ ctx }: { ctx: DayContext }) {
   const { markers, lines } = planMapData(plan?.items ?? [], () => ctx.stopNumber, next?.key);
   const dayMarkers = markers.map((m) => m.id);
   const others = shown.flatMap(({ idea }): MapMarker[] => {
-    const position = locationOf(idea);
+    const position = positionOf(idea);
     if (!position) return [];
     const icon = ideaCategoryIcons[idea.category];
     return [{ id: ideaMarker(idea.id), kind: "idea", position, label: idea.name, icon }];
@@ -137,11 +140,7 @@ export function OutNow({ ctx }: { ctx: DayContext }) {
       title={
         <PlaceName
           name={idea.name}
-          local={
-            idea.localName
-              ? { text: idea.localName, lang: ctx.langOf(idea.destinationId) ?? "und" }
-              : undefined
-          }
+          local={idea.localName ? { text: idea.localName, lang: ctx.langOf(idea) ?? "und" } : undefined}
         />
       }
       meta={separated([
@@ -217,7 +216,7 @@ export function OutNow({ ctx }: { ctx: DayContext }) {
           {spots.length === 0 && (
             <p className={styles.muted}>
               {destination
-                ? `No other Ideas in ${destination.name}. Add what you find on the way.`
+                ? `No other Ideas around ${destination.name}. Add what you find on the way.`
                 : "No Destination on this day."}
             </p>
           )}
@@ -241,6 +240,7 @@ export function OutNow({ ctx }: { ctx: DayContext }) {
           }}
           fitTo={look?.at ?? (dayMarkers.length > 0 ? dayMarkers : undefined)}
           fitKey={`${date}:${look?.key ?? 0}`}
+          groupIdeas={others.length > 40}
           fallback={mapFallback(ctx.overview, destination?.id)}
         />
       </div>
@@ -304,7 +304,7 @@ export function OutNow({ ctx }: { ctx: DayContext }) {
               setDriver({
                 name: selected.name,
                 localName: selected.localName,
-                lang: ctx.langOf(selected.destinationId),
+                lang: ctx.langOf(selected),
                 address: selected.address,
               })
             }

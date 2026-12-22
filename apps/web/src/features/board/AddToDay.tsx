@@ -11,7 +11,7 @@ export const dayName = (day: { dayNumber: number | null; date: string }) =>
 export const dayOfMonth = (date: string) => shortDate(date).replace(/ \w+$/, "");
 
 /**
- * Every day of the Stop as a square button: pressed where the Idea already has a Visit (pressing
+ * Every day it can go on as a square button: pressed where the Idea already has a Visit (pressing
  * it again removes that Visit), Travel Days dashed.
  */
 export function AddToDayGrid({
@@ -21,12 +21,16 @@ export function AddToDayGrid({
   onRemove,
 }: {
   idea: Idea;
-  days: readonly Omit<BoardDay, "stop">[];
+  days: readonly BoardDay[];
   onAdd: (date: string) => void;
   onRemove: (visit: Visit) => void;
 }) {
   if (!days.length)
-    return <p className={`${styles.muted} ${styles.small}`}>This Destination has no days yet.</p>;
+    return (
+      <p className={`${styles.muted} ${styles.small}`}>
+        No Stop is near it yet, so there are no days to put it on.
+      </p>
+    );
   return (
     <>
       <ul className={styles.days} aria-label={`Add ${idea.name} to a day`}>
@@ -77,7 +81,7 @@ export function AddToDayButton({
   idea: Pick<Idea, "name">;
   /** The day shown, or undefined to choose one. */
   day: string | undefined;
-  days: readonly Omit<BoardDay, "stop">[];
+  days: readonly BoardDay[];
   onAdd: (date: string) => void;
 }) {
   if (day)

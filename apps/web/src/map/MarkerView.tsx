@@ -10,6 +10,7 @@ const kindName: Record<MapMarker["kind"], string> = {
   nextUp: "Next up",
   done: "Done",
   idea: "Idea",
+  ideaDot: "Idea",
   cluster: "Group",
   you: "You are here",
   preview: "not saved yet",
@@ -18,7 +19,7 @@ const kindName: Record<MapMarker["kind"], string> = {
 /** The accessible name a renderer gives a marker: "Kappabashi, Visit 2, selected". */
 export function markerName(marker: MapMarker, selected: boolean) {
   const parts = [marker.label];
-  if (marker.kind === "cluster") parts.push(`${marker.number ?? 0} places`);
+  if (marker.kind === "cluster") parts.push(`${marker.number ?? 0} Ideas`);
   else if (marker.kind !== "you")
     parts.push(marker.number ? `${kindName[marker.kind]} ${marker.number}` : kindName[marker.kind]);
   if (selected) parts.push("selected");
@@ -76,6 +77,7 @@ export function MarkerView({
       ) : (
         icon &&
         kind !== "stay" &&
+        kind !== "ideaDot" &&
         kind !== "you" &&
         kind !== "preview" && <Icon name={icon} filled={kind !== "done"} size={kind === "idea" ? 16 : 20} />
       )}

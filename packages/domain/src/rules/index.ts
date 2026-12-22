@@ -6,6 +6,7 @@ export * from "./days.ts";
 export * from "./entryconflicts.ts";
 export * from "./hops.ts";
 export * from "./modes.ts";
+export * from "./nearness.ts";
 export * from "./reorder.ts";
 export * from "./resize.ts";
 export * from "./route.ts";

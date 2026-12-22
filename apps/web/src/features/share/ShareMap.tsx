@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import type { SharedDay, SharedTrip } from "../../data/share.ts";
 import { legLineStatus, MapView, type LatLng, type LegLine, type MapMarker } from "../../map/index.ts";
-import { legFlies } from "../../map/lineStyle.ts";
+import { legFlies } from "@travelog/domain/rules";
 import { planMapData } from "../day/planMap.ts";
 import styles from "./Share.module.css";
 

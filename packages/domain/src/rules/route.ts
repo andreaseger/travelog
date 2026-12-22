@@ -1,5 +1,6 @@
 import type { SegmentMode } from "../schema/trip.ts";
 import { addDays } from "./dates.ts";
+import type { Area } from "./nearness.ts";
 
 // The slices of the route the rules work on. Database rows fit these shapes, and so does the web
 // app's cached copy, so the same rules run on both sides.
@@ -57,19 +58,22 @@ export type RouteSegment = {
 };
 
 /**
- * A Day Plan entry, for checking it still fits the route. A Visit's Destination comes from its Idea
- * (with the Destination's base for a Day Trip); a note has none.
+ * A Day Plan entry, for checking it still fits the route. A Visit has its Idea's location, pin and
+ * area; a note has none of them.
  */
 export type RouteEntry = {
   id: string;
+  kind: "visit" | "note";
   date: string;
   name: string;
+  /** The Destination its Idea is kept with. */
   destinationId: string | null;
-  baseDestinationId: string | null;
+  lat: number | null;
+  lng: number | null;
+  area: Area | null;
+  /** Accepted as a Day Trip from this Destination, however far it is. */
+  dayTripFromId: string | null;
 };
-
-/** A Destination visited as a Day Trip on a date, whether or not it has a Stop of its own elsewhere. */
-export type RouteDayTrip = { date: string; destinationId: string };
 
 export function sortStops<T extends { position: number }>(stops: readonly T[]): T[] {
   return [...stops].sort((a, b) => a.position - b.position);

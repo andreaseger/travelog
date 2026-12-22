@@ -7,9 +7,9 @@ import { ok } from "./trip.ts";
 const tripApi = api.api.trips[":tripId"];
 
 export type DestinationDetail = InferResponseType<(typeof tripApi.destinations)[":id"]["$get"], 200>;
-export type Idea = InferResponseType<(typeof tripApi.destinations)[":id"]["ideas"]["$get"], 200>[number];
+export type Idea = InferResponseType<typeof tripApi.ideas.$get, 200>[number];
 export type Visit = Idea["visits"][number];
-export type IdeaInput = InferRequestType<(typeof tripApi.destinations)[":id"]["ideas"]["$post"]>["json"];
+export type IdeaInput = InferRequestType<typeof tripApi.ideas.$post>["json"];
 export type Todos = InferResponseType<typeof tripApi.todos.$get, 200>;
 export type Todo = Todos["manual"][number];
 export type InboxItem = InferResponseType<typeof tripApi.inbox.$get, 200>[number];
@@ -28,12 +28,12 @@ async function okBody<R extends ClientResponse<any, any, "json">>(res: R): Promi
 
 const keys = {
   destination: (tripId: string, id: string) => ["trip", tripId, "destination", id] as const,
-  ideas: (tripId: string, destinationId: string) => ["trip", tripId, "ideas", destinationId] as const,
+  ideas: (tripId: string) => ["trip", tripId, "ideas"] as const,
   todos: (tripId: string) => ["trip", tripId, "todos"] as const,
   inbox: (tripId: string) => ["trip", tripId, "inbox"] as const,
 };
 
-/** A Destination with its notes and the Day Trips planned from it. */
+/** A Destination with its notes. */
 export const destinationQuery = (tripId: string, id: string) =>
   queryOptions({
     queryKey: keys.destination(tripId, id),
@@ -41,14 +41,14 @@ export const destinationQuery = (tripId: string, id: string) =>
       (await ok(await tripApi.destinations[":id"].$get({ param: { tripId, id } }))) as DestinationDetail,
   });
 
-/** A Destination's Ideas, each with its Visit badges. */
-export const ideasQuery = (tripId: string, destinationId: string) =>
+/**
+ * Every Idea of the Trip, each with its Visit badges. One list for all screens: what is in a city,
+ * near it or on the way follows from it (features/nearness.ts).
+ */
+export const ideasQuery = (tripId: string) =>
   queryOptions({
-    queryKey: keys.ideas(tripId, destinationId),
-    queryFn: async () =>
-      (await ok(
-        await tripApi.destinations[":id"].ideas.$get({ param: { tripId, id: destinationId } }),
-      )) as Idea[],
+    queryKey: keys.ideas(tripId),
+    queryFn: async () => (await ok(await tripApi.ideas.$get({ param: { tripId } }))) as Idea[],
   });
 
 export const todosQuery = (tripId: string) =>
@@ -64,72 +64,82 @@ export const inboxQuery = (tripId: string) =>
   });
 
 export const useDestination = (tripId: string, id: string) => useQuery(destinationQuery(tripId, id));
-export const useIdeas = (tripId: string, destinationId: string) =>
-  useQuery(ideasQuery(tripId, destinationId));
+export const useIdeas = (tripId: string) => useQuery(ideasQuery(tripId));
 export const useTodos = (tripId: string) => useQuery(todosQuery(tripId));
 export const useInbox = (tripId: string) => useQuery(inboxQuery(tripId));
 
-/** Changes a Destination's cached Ideas; returns the previous list to roll back to. */
-function patchIdeas(
-  client: QueryClient,
-  tripId: string,
-  destinationId: string,
-  change: (ideas: Idea[]) => Idea[],
-) {
-  const key = keys.ideas(tripId, destinationId);
+/** Changes the Trip's cached Ideas; returns the previous list to roll back to. */
+async function patchIdeas(client: QueryClient, tripId: string, change: (ideas: Idea[]) => Idea[]) {
+  const key = keys.ideas(tripId);
+  await client.cancelQueries({ queryKey: key });
   const before = client.getQueryData<Idea[]>(key);
   if (before) client.setQueryData<Idea[]>(key, change(before));
   return before;
 }
 
 /**
- * Puts a just created Idea into its cached list, so a Visit added right after finds it there
+ * Puts a just created Idea into the cached list, so a Visit added right after finds it there
  * (the add shows at once) without waiting for the list to load again.
  */
 export function keepNewIdea(client: QueryClient, tripId: string, idea: Omit<Idea, "visits">) {
-  client.setQueryData<Idea[]>(keys.ideas(tripId, idea.destinationId), (ideas) =>
+  client.setQueryData<Idea[]>(keys.ideas(tripId), (ideas) =>
     ideas && !ideas.some((i) => i.id === idea.id) ? [...ideas, { ...idea, visits: [] }] : ideas,
   );
 }
 
 /** Creates an Idea (with a client-made id) or changes one. */
-export function useSaveIdea(tripId: string, destinationId: string) {
+export function useSaveIdea(tripId: string) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: async ({ id, input, isNew }: { id: string; input: IdeaInput; isNew: boolean }) =>
       isNew
-        ? okBody(
-            await tripApi.destinations[":id"].ideas.$post({
-              param: { tripId, id: destinationId },
-              json: { ...input, id },
-            }),
-          )
+        ? okBody(await tripApi.ideas.$post({ param: { tripId }, json: { ...input, id } }))
         : okBody(await tripApi.ideas[":id"].$patch({ param: { tripId, id }, json: input })),
     onSuccess: (idea) => keepNewIdea(client, tripId, idea),
     onSettled: (_idea, _error, { isNew }) => {
-      void client.invalidateQueries({ queryKey: keys.ideas(tripId, destinationId) });
-      // The Day Plans show the Idea's name, place and duration.
-      if (!isNew) void client.invalidateQueries({ queryKey: ["trip", tripId, "day"] });
+      void client.invalidateQueries({ queryKey: keys.ideas(tripId) });
+      // The Day Plans show the Idea's name, place and duration, and its place decides the Conflicts.
+      if (isNew) return;
+      void client.invalidateQueries({ queryKey: ["trip", tripId, "day"] });
+      void client.invalidateQueries({ queryKey: ["trip", tripId, "overview"] });
+    },
+  });
+}
+
+/** Keeps an Idea with a Destination, wherever it is, or no longer (`null`). */
+export function useKeepWith(tripId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, destinationId }: { id: string; destinationId: string | null }) =>
+      okBody(await tripApi.ideas[":id"].$patch({ param: { tripId, id }, json: { destinationId } })),
+    onMutate: async ({ id, destinationId }) => ({
+      before: await patchIdeas(client, tripId, (ideas) =>
+        ideas.map((i) => (i.id === id ? { ...i, destinationId } : i)),
+      ),
+    }),
+    onError: (_error, _vars, context) => {
+      if (context?.before) client.setQueryData(keys.ideas(tripId), context.before);
+    },
+    onSettled: () => {
+      void client.invalidateQueries({ queryKey: keys.ideas(tripId) });
+      void client.invalidateQueries({ queryKey: ["trip", tripId, "overview"] });
     },
   });
 }
 
 /** Deletes an Idea and its Visits. */
-export function useDeleteIdea(tripId: string, destinationId: string) {
+export function useDeleteIdea(tripId: string) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: async (id: string) => {
       const res = await tripApi.ideas[":id"].$delete({ param: { tripId, id } });
       if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
     },
-    onMutate: async (id) => {
-      await client.cancelQueries({ queryKey: keys.ideas(tripId, destinationId) });
-      return {
-        before: patchIdeas(client, tripId, destinationId, (ideas) => ideas.filter((i) => i.id !== id)),
-      };
-    },
+    onMutate: async (id) => ({
+      before: await patchIdeas(client, tripId, (ideas) => ideas.filter((i) => i.id !== id)),
+    }),
     onError: (_error, _id, context) => {
-      if (context?.before) client.setQueryData(keys.ideas(tripId, destinationId), context.before);
+      if (context?.before) client.setQueryData(keys.ideas(tripId), context.before);
     },
     // Its Visits go too, so the Day Plans and the overview change with it.
     onSettled: () => client.invalidateQueries({ queryKey: ["trip", tripId] }),
@@ -244,16 +254,16 @@ export function useDeleteInboxItem(tripId: string) {
   });
 }
 
-/** Turns an Inbox item into an Idea of a Destination. */
+/** Turns an Inbox item into an Idea. */
 export function useConvertInboxItem(tripId: string) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: async ({ id, input }: { id: string; input: InboxConvertInput }) =>
       okBody(await tripApi.inbox[":id"].convert.$post({ param: { tripId, id }, json: input })),
-    onSuccess: (result) =>
+    onSuccess: () =>
       Promise.all([
         client.invalidateQueries({ queryKey: keys.inbox(tripId) }),
-        client.invalidateQueries({ queryKey: keys.ideas(tripId, result.idea.destinationId) }),
+        client.invalidateQueries({ queryKey: keys.ideas(tripId) }),
       ]),
   });
 }

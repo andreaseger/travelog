@@ -1,15 +1,5 @@
 import { describe, expect, test } from "vite-plus/test";
-import {
-  boardDays,
-  dayTripsKept,
-  destinationLosses,
-  filterCounts,
-  filterIdeas,
-  noFilter,
-  searchIdeas,
-  type BoardIdea,
-  type BoardOverview,
-} from "./logic.ts";
+import { filterCounts, filterIdeas, noFilter, searchIdeas, type BoardIdea } from "./logic.ts";
 
 const idea = (over: Partial<BoardIdea> & Pick<BoardIdea, "id" | "name">): BoardIdea => ({
   localName: null,
@@ -65,85 +55,5 @@ describe("filterCounts", () => {
     // The priority group ignores its own choice, so Want still shows how many there are.
     expect(counts.priorities).toEqual({ must: 2, want: 1, maybe: 1 });
     expect(counts.noPlace).toBe(0);
-  });
-});
-
-describe("boardDays", () => {
-  const overview: BoardOverview = {
-    destinations: [
-      { id: "osaka", baseDestinationId: null },
-      { id: "nara", baseDestinationId: "osaka" },
-      { id: "himeji", baseDestinationId: null },
-      { id: "kyoto", baseDestinationId: null },
-    ],
-    stops: [
-      { id: "s-osaka", number: 3, destinationId: "osaka" },
-      { id: "s-kyoto", number: 4, destinationId: "kyoto" },
-    ],
-    dayTrips: [],
-    legs: [{ selected: { segments: [{ departDate: "2027-04-12", stopoverDestinationId: "himeji" }] } }],
-    days: [
-      { date: "2027-04-10", dayNumber: 10, stopIds: ["s-osaka"], isTravelDay: false },
-      { date: "2027-04-11", dayNumber: 11, stopIds: ["s-osaka"], isTravelDay: false },
-      { date: "2027-04-12", dayNumber: 12, stopIds: ["s-osaka", "s-kyoto"], isTravelDay: true },
-      { date: "2027-04-13", dayNumber: 13, stopIds: ["s-kyoto"], isTravelDay: false },
-    ],
-  };
-  const numbers = (days: ReturnType<typeof boardDays>) => days.map((d) => [d.dayNumber, d.stop]);
-
-  test("a Stop's days include its Travel Days, in the Stop's own colour", () => {
-    expect(numbers(boardDays(overview, "osaka"))).toEqual([
-      [10, 3],
-      [11, 3],
-      [12, 3],
-    ]);
-    expect(numbers(boardDays(overview, "kyoto"))).toEqual([
-      [12, 4],
-      [13, 4],
-    ]);
-  });
-
-  test("a Day Trip is planned on its base's days, a Stopover on its Travel Day", () => {
-    expect(numbers(boardDays(overview, "nara"))).toEqual(numbers(boardDays(overview, "osaka")));
-    expect(numbers(boardDays(overview, "himeji"))).toEqual([[12, 4]]);
-  });
-
-  test("a Destination with its own Stop is also planned on the days marked as a Day Trip", () => {
-    const marked = { ...overview, dayTrips: [{ date: "2027-04-10", destinationId: "kyoto" }] };
-    expect(numbers(boardDays(marked, "kyoto"))).toEqual([
-      [10, 3],
-      [12, 4],
-      [13, 4],
-    ]);
-  });
-});
-
-describe("deleting a Destination", () => {
-  const planned = { visits: [{ date: "2027-04-10" }] };
-  const unplanned = { visits: [] };
-
-  test("names what goes, leaving out what it doesn't have", () => {
-    expect(destinationLosses([planned, planned, unplanned, unplanned], false)).toBe(
-      "Its 4 Ideas go too, 2 of them planned on days.",
-    );
-    expect(destinationLosses([planned, unplanned], false)).toBe(
-      "Its 2 Ideas go too, 1 of them planned on a day.",
-    );
-    expect(destinationLosses([unplanned, unplanned], false)).toBe("Its 2 Ideas go too.");
-    expect(destinationLosses([planned, planned], false)).toBe(
-      "Its 2 Ideas go too, all of them planned on days.",
-    );
-    expect(destinationLosses([planned], false)).toBe("Its 1 Idea goes too, and it is planned on a day.");
-    expect(destinationLosses([unplanned], true)).toBe("Its notes and 1 Idea go too.");
-    expect(destinationLosses([], true)).toBe("Its notes go too.");
-    expect(destinationLosses([], false)).toBeNull();
-  });
-
-  test("Day Trips based there are kept", () => {
-    expect(dayTripsKept([])).toBeNull();
-    expect(dayTripsKept(["Nara"])).toBe("Nara, a Day Trip from here, stays and becomes standalone.");
-    expect(dayTripsKept(["Nara", "Uji"])).toBe(
-      "The Day Trips from here (Nara, Uji) stay and become standalone.",
-    );
   });
 });

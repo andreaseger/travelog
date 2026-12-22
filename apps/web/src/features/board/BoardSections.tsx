@@ -11,9 +11,8 @@ import {
 } from "../../data/board.ts";
 import { useDeleteDestination } from "../../data/route.ts";
 import type { Overview } from "../../data/trip.ts";
-import { destinationLink } from "../stop/links.ts";
 import { Markdown } from "./Markdown.tsx";
-import { dayTripsKept, destinationLosses, shortDate } from "./logic.ts";
+import { shortDate } from "./logic.ts";
 import styles from "./Board.module.css";
 import { separated } from "../../components/Separated.tsx";
 
@@ -147,18 +146,16 @@ export function DestinationTodos({
 const stopCode = (n: number) => String(n).padStart(2, "0");
 
 /**
- * Deletes the Destination with its Ideas and notes, after a dialog that says what goes. Only once no Stop is
- * there: the route keeps its Stops until they are deleted on their own.
+ * Deletes the Destination and its notes, after a dialog; its Ideas stay on the Trip. Only once no
+ * Stop is there: the route keeps its Stops until they are deleted on their own.
  */
 export function DeleteDestination({
   tripId,
   destination,
-  ideas,
   overview,
 }: {
   tripId: string;
   destination: DestinationDetail;
-  ideas: readonly Idea[];
   overview: Overview;
 }) {
   const remove = useDeleteDestination(tripId);
@@ -173,8 +170,6 @@ export function DeleteDestination({
       : stops.length === 1
         ? `${name} still has Stop ${stopCode(stops[0]!)}: remove the Stop first`
         : `${name} still has Stops ${stops.map(stopCode).join(", ")}: remove them first`;
-  const losses = destinationLosses(ideas, destination.notes.trim() !== "");
-  const kept = dayTripsKept(destination.dayTrips.map((d) => d.name));
 
   return (
     <section className={styles.section} aria-label={`Delete ${name}`}>
@@ -202,11 +197,11 @@ export function DeleteDestination({
                   onSuccess: () => {
                     setConfirm(false);
                     toast.show({ message: `${name} deleted`, icon: "delete" });
-                    void navigate(
-                      destination.baseDestinationId
-                        ? destinationLink(tripId, overview, destination.baseDestinationId)
-                        : { to: "/trips/$tripId/route", params: { tripId } },
-                    );
+                    void navigate({
+                      to: "/trips/$tripId/route",
+                      params: { tripId },
+                      search: { tab: "ideas" },
+                    });
                   },
                 })
               }
@@ -216,9 +211,10 @@ export function DeleteDestination({
           </>
         }
       >
-        {losses && <p>{losses}</p>}
-        {kept && <p>{kept}</p>}
-        {!losses && !kept && <p>It has no Ideas or notes, so nothing else goes.</p>}
+        <p>
+          {destination.notes.trim() && "Its notes go too. "}
+          The Ideas there stay on the Trip: you find them under Ideas on the Route.
+        </p>
       </Dialog>
     </section>
   );

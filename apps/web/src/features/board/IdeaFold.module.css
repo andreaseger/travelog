@@ -1,0 +1,67 @@
+/* Ideas of one area or one other Stop, folded. Tokens only: see docs/design/design-language.md. */
+.fold {
+  border-top: var(--hairline) solid var(--line);
+}
+.head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+  width: 100%;
+  min-height: var(--target-min);
+  padding: var(--space-2) 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.head:hover {
+  background: var(--panel);
+}
+.head:focus-visible {
+  outline: var(--focus-ring) solid var(--focus);
+  outline-offset: var(--focus-offset);
+}
+.head > :first-child {
+  margin-top: 2px;
+}
+.text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 700;
+}
+.count {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--text-mono);
+  line-height: var(--leading-mono);
+}
+.meta,
+.preview {
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+}
+.preview {
+  overflow: hidden;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: 0 0 var(--space-3) var(--space-6);
+}
+.body {
+  padding-bottom: var(--space-2);
+}

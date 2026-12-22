@@ -9,6 +9,7 @@ import {
   fitProjection,
   mercator,
   NEARBY_SPAN,
+  ringAround,
   viewBounds,
   type Bounds,
 } from "./projection.ts";
@@ -170,4 +171,13 @@ describe("cameraFor", () => {
       expect(p.y).toBeLessThan(120);
     }
   });
+});
+
+test("a ring is as far from its middle on every side", () => {
+  const ring = ringAround(tokyo, 130);
+  const north = ring[0]!;
+  const east = ring[18]!;
+  expect(north.lat - tokyo.lat).toBeCloseTo(130 / 111.19, 2);
+  expect((east.lng - tokyo.lng) * Math.cos((tokyo.lat * Math.PI) / 180)).toBeCloseTo(130 / 111.19, 1);
+  expect(ring.at(-1)!.lat).toBeCloseTo(north.lat, 9);
 });

@@ -24,7 +24,6 @@ const overview = (stay: { checkInDate: string; checkOutDate: string }) =>
       stop("onomichi", 2, "2027-04-18", "2027-04-20"),
       stop("kyoto", 3, "2027-04-20", "2027-04-25", [{ id: "inn", ...stay }]),
     ],
-    dayTrips: [],
     legs: [
       {
         id: "leg",

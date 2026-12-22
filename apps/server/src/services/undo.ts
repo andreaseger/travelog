@@ -14,12 +14,11 @@ const TABLES = {
   segment: schema.segment,
   planEntry: schema.planEntry,
   dayPlan: schema.dayPlan,
-  dayTrip: schema.dayTrip,
 } satisfies Partial<Record<Entity, unknown>>;
 type Undoable = keyof typeof TABLES;
 
 /** One row per date: these step aside before their dates change back, so two days can swap. */
-const ONE_PER_DATE = new Set<string>(["dayPlan", "dayTrip"]);
+const ONE_PER_DATE = "dayPlan";
 
 /** Runs a write in a transaction and returns its result with the changes that undo it. */
 export function undoable<T extends object>(ctx: Ctx, write: (q: Q, ctx: Ctx) => T): T & { undo: string[] } {
@@ -54,13 +53,13 @@ export function undoChanges(ctx: Ctx, tripId: string, ids: string[]) {
     for (const { entity, entityId, action, fields } of changes) {
       if (!(entity in TABLES) || action === "create")
         throw new DomainError("invalid", "This can't be undone");
-      if (action !== "update" || !ONE_PER_DATE.has(entity) || !fields.date || aside.has(entityId)) continue;
+      if (action !== "update" || entity !== ONE_PER_DATE || !fields.date || aside.has(entityId)) continue;
       const row = rowOf(entity as Undoable, entityId);
       if (row?.date !== fields.date[1]) continue;
       aside.set(entityId, row!.date);
-      tx.update(entity === "dayPlan" ? schema.dayPlan : schema.dayTrip)
+      tx.update(schema.dayPlan)
         .set({ date: `moving:${entityId}` })
-        .where(eq(TABLES[entity as "dayPlan"].id, entityId))
+        .where(eq(schema.dayPlan.id, entityId))
         .run();
     }
 

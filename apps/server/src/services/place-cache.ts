@@ -1,6 +1,6 @@
 import type { Db } from "@travelog/domain/db";
 import { schema } from "@travelog/domain/db";
-import { and, eq, inArray, isNotNull } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import {
   IntegrationError,
   type LookupOptions,
@@ -88,12 +88,8 @@ export function cachedPlaces(db: Db, provider: PlaceProvider): PlaceProvider {
   };
 }
 
-/** What is already known about the places of a Destination's Ideas; asks no outside service. */
-export function knownPlaces(db: Db, destinationId: string): PlaceDetails[] {
-  const refs = db
-    .select({ ref: schema.idea.placeRef })
-    .from(schema.idea)
-    .where(and(eq(schema.idea.destinationId, destinationId), isNotNull(schema.idea.placeRef)));
+/** What is already known about these places; asks no outside service. */
+export function knownPlaces(db: Db, refs: string[]): PlaceDetails[] {
   return db
     .select({ data: schema.placeCache.data })
     .from(schema.placeCache)

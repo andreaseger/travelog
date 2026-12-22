@@ -7,7 +7,6 @@ import { useTripFixes, type TripFixes } from "../../data/fixes.ts";
 import type { SegmentMode } from "../../data/route.ts";
 import type { Overview } from "../../data/trip.ts";
 import { transportIcons } from "../../design/tokens.ts";
-import { boardDays } from "../board/logic.ts";
 import { dayLink } from "../stop/links.ts";
 import { legFix, stayFix, type StopFix } from "./fixes.ts";
 import { stopName } from "./RouteTimeline.tsx";
@@ -251,10 +250,10 @@ function DayFixes({
   const fixes = useTripFixes(tripId);
   const navigate = useNavigate();
   const [each, setEach] = useState(false);
-  const { date, entries, destinationId, moveTo, dayTrip } = conflict;
+  const { date, entries, area, moveTo, dayTrip } = conflict;
   const nameOf = (id: string | null) => overview.destinations.find((d) => d.id === id)?.name ?? "";
   const ids = entries.map((e) => e.id);
-  const visits = entries.filter((e) => e.destinationId !== null).length;
+  const visits = entries.filter((e) => e.kind === "visit").length;
   const notes = entries.length - visits;
   const things = [visits > 0 && plural(visits, "Visit"), notes > 0 && plural(notes, "note")]
     .filter(Boolean)
@@ -264,21 +263,22 @@ function DayFixes({
 
   /** "2 Visits taken off Wed 26 March. They stay as Ideas." */
   const offText = (what: string, some: typeof entries) => {
-    const ideas = some.filter((e) => e.destinationId !== null).length;
+    const ideas = some.filter((e) => e.kind === "visit").length;
     const stay = ideas > 1 ? " The Visits stay as Ideas." : ideas === 1 ? " It stays as an Idea." : "";
     return `${what} taken off ${day}.${stay}`;
   };
 
   const from = nameOf(dayTrip?.fromDestinationId ?? null);
-  const markDayTrip = dayTrip && destinationId && (
+  const markDayTrip = dayTrip && (
     <Action
       key="dayTrip"
-      variant={dayTrip.near ? "secondary" : "quiet"}
-      busy={fixes.busy(`dayTrip:${date}:${destinationId}`)}
+      variant={dayTrip.likely ? "secondary" : "quiet"}
+      busy={fixes.busy(`${todo.key}:dayTrip`)}
       onClick={() =>
-        fixes.addDayTrip(
-          date,
-          destinationId,
+        fixes.acceptDayTrip(
+          `${todo.key}:dayTrip`,
+          entries.filter((e) => e.kind === "visit").map((e) => e.id),
+          dayTrip.fromDestinationId,
           `Marked as a day trip from ${from}. The ${visits === 1 ? "Visit stays" : "Visits stay"} on ${day}.`,
         )
       }
@@ -289,7 +289,7 @@ function DayFixes({
   const takeOff = (
     <Action
       key="off"
-      variant={dayTrip?.near ? "quiet" : "secondary"}
+      variant={dayTrip?.likely ? "quiet" : "secondary"}
       busy={fixes.busy(todo.key)}
       onClick={() =>
         fixes.takeOff(todo.key, ids, offText(entries.length === 1 ? entries[0]!.name : things, entries))
@@ -304,10 +304,10 @@ function DayFixes({
       variant="quiet"
       busy={fixes.busy(`${todo.key}:move`)}
       onClick={() =>
-        fixes.moveTo(`${todo.key}:move`, ids, moveTo, `${things} moved to ${weekdayDate(moveTo)}.`)
+        fixes.moveTo(`${todo.key}:move`, ids, moveTo.date, `${things} moved to ${weekdayDate(moveTo.date)}.`)
       }
     >
-      Move to {nameOf(destinationId)}, {weekdayDate(moveTo)}
+      Move to {stopName(overview, moveTo.stopId)}, {weekdayDate(moveTo.date)}
     </Action>
   );
 
@@ -323,7 +323,7 @@ function DayFixes({
           {names.length > 4 && ` and ${names.length - 4} more`}
         </span>
       )}
-      {!dayTrip?.near && (
+      {!dayTrip?.likely && (
         <span className={styles.sub}>
           {[
             visits > 0 && "Visits you take off stay as Ideas.",
@@ -334,7 +334,7 @@ function DayFixes({
         </span>
       )}
       <Actions>
-        {dayTrip?.near ? [markDayTrip, move, takeOff] : [takeOff, move, markDayTrip]}
+        {dayTrip?.likely ? [markDayTrip, move, takeOff] : [takeOff, move, markDayTrip]}
         {entries.length > 1 ? (
           <Action variant="quiet" aria-expanded={each} onClick={() => setEach(!each)}>
             {each ? "Hide" : "One by one"}
@@ -354,8 +354,8 @@ function DayFixes({
             <li key={entry.id} className={styles.entry}>
               <span className={styles.entryName}>
                 {entry.name}
-                {!destinationId && entry.destinationId && (
-                  <span className={styles.sub}> {nameOf(entry.destinationId)}</span>
+                {!area && entry.area && entry.area !== entry.name && (
+                  <span className={styles.sub}> {entry.area}</span>
                 )}
               </span>
               <span className={styles.entryActions}>
@@ -377,7 +377,7 @@ function DayFixes({
   );
 }
 
-/** The days a Visit can go to: those at its Destination. A note can go to any. */
+/** The days a Visit can go to: those of the Stops near it. A note can go to any. */
 function MoveSelect({
   overview,
   entry,
@@ -385,12 +385,12 @@ function MoveSelect({
   onMove,
 }: {
   overview: Overview;
-  entry: { name: string; destinationId: string | null };
+  entry: { name: string; kind: string; stopIds: readonly string[] };
   date: string;
   onMove: (date: string) => void;
 }) {
-  const days = (entry.destinationId ? boardDays(overview, entry.destinationId) : overview.days).filter(
-    (d) => d.date !== date,
+  const days = overview.days.filter(
+    (d) => d.date !== date && (entry.kind === "note" || d.stopIds.some((id) => entry.stopIds.includes(id))),
   );
   if (days.length === 0) return null;
   return (

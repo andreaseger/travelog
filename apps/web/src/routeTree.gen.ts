@@ -28,7 +28,6 @@ import { Route as TripsTripIdBoardIndexRouteImport } from './routes/trips/$tripI
 import { Route as TripsTripIdBoardDestinationIdRouteImport } from './routes/trips/$tripId/board.$destinationId'
 import { Route as TripsTripIdDaysIndexRouteImport } from './routes/trips/$tripId/days.index'
 import { Route as TripsTripIdDaysDateRouteImport } from './routes/trips/$tripId/days.$date'
-import { Route as TripsTripIdDestinationsDestinationIdRouteImport } from './routes/trips/$tripId/destinations.$destinationId'
 import { Route as TripsTripIdLegsLegIdRouteImport } from './routes/trips/$tripId/legs.$legId'
 import { Route as TripsTripIdStopsStopIdRouteImport } from './routes/trips/$tripId/stops.$stopId'
 
@@ -129,12 +128,6 @@ const TripsTripIdDaysDateRoute = TripsTripIdDaysDateRouteImport.update({
   path: '/days/$date',
   getParentRoute: () => TripsTripIdRoute,
 } as any)
-const TripsTripIdDestinationsDestinationIdRoute =
-  TripsTripIdDestinationsDestinationIdRouteImport.update({
-    id: '/destinations/$destinationId',
-    path: '/destinations/$destinationId',
-    getParentRoute: () => TripsTripIdRoute,
-  } as any)
 const TripsTripIdLegsLegIdRoute = TripsTripIdLegsLegIdRouteImport.update({
   id: '/legs/$legId',
   path: '/legs/$legId',
@@ -164,7 +157,6 @@ export interface FileRoutesByFullPath {
   '/share/$token/days/$date': typeof ShareTokenDaysDateRoute
   '/trips/$tripId/board/$destinationId': typeof TripsTripIdBoardDestinationIdRoute
   '/trips/$tripId/days/$date': typeof TripsTripIdDaysDateRoute
-  '/trips/$tripId/destinations/$destinationId': typeof TripsTripIdDestinationsDestinationIdRoute
   '/trips/$tripId/legs/$legId': typeof TripsTripIdLegsLegIdRoute
   '/trips/$tripId/stops/$stopId': typeof TripsTripIdStopsStopIdRoute
   '/trips/$tripId/board/': typeof TripsTripIdBoardIndexRoute
@@ -187,7 +179,6 @@ export interface FileRoutesByTo {
   '/share/$token/days/$date': typeof ShareTokenDaysDateRoute
   '/trips/$tripId/board/$destinationId': typeof TripsTripIdBoardDestinationIdRoute
   '/trips/$tripId/days/$date': typeof TripsTripIdDaysDateRoute
-  '/trips/$tripId/destinations/$destinationId': typeof TripsTripIdDestinationsDestinationIdRoute
   '/trips/$tripId/legs/$legId': typeof TripsTripIdLegsLegIdRoute
   '/trips/$tripId/stops/$stopId': typeof TripsTripIdStopsStopIdRoute
   '/trips/$tripId/board': typeof TripsTripIdBoardIndexRoute
@@ -212,7 +203,6 @@ export interface FileRoutesById {
   '/share/$token/days/$date': typeof ShareTokenDaysDateRoute
   '/trips/$tripId/board/$destinationId': typeof TripsTripIdBoardDestinationIdRoute
   '/trips/$tripId/days/$date': typeof TripsTripIdDaysDateRoute
-  '/trips/$tripId/destinations/$destinationId': typeof TripsTripIdDestinationsDestinationIdRoute
   '/trips/$tripId/legs/$legId': typeof TripsTripIdLegsLegIdRoute
   '/trips/$tripId/stops/$stopId': typeof TripsTripIdStopsStopIdRoute
   '/trips/$tripId/board/': typeof TripsTripIdBoardIndexRoute
@@ -238,7 +228,6 @@ export interface FileRouteTypes {
     | '/share/$token/days/$date'
     | '/trips/$tripId/board/$destinationId'
     | '/trips/$tripId/days/$date'
-    | '/trips/$tripId/destinations/$destinationId'
     | '/trips/$tripId/legs/$legId'
     | '/trips/$tripId/stops/$stopId'
     | '/trips/$tripId/board/'
@@ -261,7 +250,6 @@ export interface FileRouteTypes {
     | '/share/$token/days/$date'
     | '/trips/$tripId/board/$destinationId'
     | '/trips/$tripId/days/$date'
-    | '/trips/$tripId/destinations/$destinationId'
     | '/trips/$tripId/legs/$legId'
     | '/trips/$tripId/stops/$stopId'
     | '/trips/$tripId/board'
@@ -285,7 +273,6 @@ export interface FileRouteTypes {
     | '/share/$token/days/$date'
     | '/trips/$tripId/board/$destinationId'
     | '/trips/$tripId/days/$date'
-    | '/trips/$tripId/destinations/$destinationId'
     | '/trips/$tripId/legs/$legId'
     | '/trips/$tripId/stops/$stopId'
     | '/trips/$tripId/board/'
@@ -438,13 +425,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TripsTripIdDaysDateRouteImport
       parentRoute: typeof TripsTripIdRoute
     }
-    '/trips/$tripId/destinations/$destinationId': {
-      id: '/trips/$tripId/destinations/$destinationId'
-      path: '/destinations/$destinationId'
-      fullPath: '/trips/$tripId/destinations/$destinationId'
-      preLoaderRoute: typeof TripsTripIdDestinationsDestinationIdRouteImport
-      parentRoute: typeof TripsTripIdRoute
-    }
     '/trips/$tripId/legs/$legId': {
       id: '/trips/$tripId/legs/$legId'
       path: '/legs/$legId'
@@ -472,7 +452,6 @@ interface TripsTripIdRouteChildren {
   TripsTripIdIndexRoute: typeof TripsTripIdIndexRoute
   TripsTripIdBoardDestinationIdRoute: typeof TripsTripIdBoardDestinationIdRoute
   TripsTripIdDaysDateRoute: typeof TripsTripIdDaysDateRoute
-  TripsTripIdDestinationsDestinationIdRoute: typeof TripsTripIdDestinationsDestinationIdRoute
   TripsTripIdLegsLegIdRoute: typeof TripsTripIdLegsLegIdRoute
   TripsTripIdStopsStopIdRoute: typeof TripsTripIdStopsStopIdRoute
   TripsTripIdBoardIndexRoute: typeof TripsTripIdBoardIndexRoute
@@ -489,8 +468,6 @@ const TripsTripIdRouteChildren: TripsTripIdRouteChildren = {
   TripsTripIdIndexRoute: TripsTripIdIndexRoute,
   TripsTripIdBoardDestinationIdRoute: TripsTripIdBoardDestinationIdRoute,
   TripsTripIdDaysDateRoute: TripsTripIdDaysDateRoute,
-  TripsTripIdDestinationsDestinationIdRoute:
-    TripsTripIdDestinationsDestinationIdRoute,
   TripsTripIdLegsLegIdRoute: TripsTripIdLegsLegIdRoute,
   TripsTripIdStopsStopIdRoute: TripsTripIdStopsStopIdRoute,
   TripsTripIdBoardIndexRoute: TripsTripIdBoardIndexRoute,

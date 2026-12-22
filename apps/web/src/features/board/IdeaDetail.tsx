@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import {
   Button,
   Dialog,
@@ -21,11 +21,15 @@ export type IdeaDetailProps = {
   idea: Idea;
   stop?: number;
   lang: string | null;
-  days: readonly Omit<BoardDay, "stop">[];
+  /** Where it is: "Nara, 30 km away". */
+  where?: string | null;
+  days: readonly BoardDay[];
   /** What to do with it on the day shown: "Add to Fri 10" or "Move to Fri 10". */
   main?: { label: string; icon: string; onClick: () => void };
   onAdd: (date: string) => void;
   onRemove: (visit: Visit) => void;
+  /** Counting it as in a Destination's city wherever it is, or no longer. */
+  keep?: ReactNode;
   onEdit: () => void;
   onDelete: () => void;
   /** Desktop: the pane's own close button. The phone sheet has its own. */
@@ -76,10 +80,12 @@ export function IdeaDetail({
   idea,
   stop,
   lang,
+  where,
   days,
   main,
   onAdd,
   onRemove,
+  keep,
   onEdit,
   onDelete,
   onClose,
@@ -106,7 +112,8 @@ export function IdeaDetail({
               local={idea.localName ? { text: idea.localName, lang: lang ?? "" } : undefined}
             />
           </h2>
-          {address && <p className={`${styles.meta}`}>{address}</p>}
+          {where && <p className={styles.meta}>{where}</p>}
+          {address && <p className={styles.meta}>{address}</p>}
         </div>
       </div>
       <div className={styles.chipLine}>
@@ -184,6 +191,7 @@ export function IdeaDetail({
             Open in {maps.name}
           </a>
         )}
+        {keep}
         <Button icon="edit" onClick={onEdit}>
           Edit
         </Button>

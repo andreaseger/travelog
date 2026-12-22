@@ -87,6 +87,7 @@ export function useDayActions(ctx: DayContext, plan: DayPlan | undefined) {
           durationMin: entry.durationMin,
           hopMode: entry.hopMode,
           hopMinutes: entry.hopMinutes,
+          dayTripFromId: entry.dayTripFromId,
         },
       }),
     );
@@ -105,7 +106,7 @@ export function useDayActions(ctx: DayContext, plan: DayPlan | undefined) {
     setDriver({
       name: idea.name,
       localName: idea.localName,
-      lang: ctx.langOf(idea.destinationId),
+      lang: ctx.langOf(idea),
       address: idea.address,
     });
   };

@@ -1,6 +1,5 @@
 import { describe, expect, test } from "vite-plus/test";
-import type { Overview } from "../../data/trip.ts";
-import { groupIdeas, openScope, sideDestinations, stopAt, visitsOn, whichStop } from "./logic.ts";
+import { groupIdeas, openAreas, openScope, stopAt, visitsOn, whichStop } from "./logic.ts";
 
 // Datong twice, with Pingyao between; the Stops share their Travel Days.
 const stop = (id: string, destinationId: string, arriveDate: string, departDate: string) => ({
@@ -24,20 +23,41 @@ test("a Stop says which one it is only when its Destination has several", () => 
   expect(whichStop(stops, pingyao)).toBeNull();
 });
 
-test("Ideas split into open, on this Stop's days, and planned on another Stop here", () => {
+test("Ideas split into open, planned on another Stop here, and planned from another city", () => {
   const ideas = [
     idea("Grottoes", "2027-09-09"),
     idea("Wall"),
     idea("Noodles", "2027-09-09", "2027-09-15"),
+    idea("Hanging Temple", "2027-09-13"),
+    // On the Travel Day between the two: the Stop in this city counts.
+    idea("Last look", "2027-09-11"),
     idea("Left behind", "2027-09-30"),
   ];
-  const groups = groupIdeas(ideas, new Set(["2027-09-14", "2027-09-15", "2027-09-16"]), [first, second]);
+  const named = [
+    { ...first, name: "Datong" },
+    { ...pingyao, name: "Pingyao" },
+    { ...second, name: "Datong" },
+  ];
+  const groups = groupIdeas(ideas, new Set(["2027-09-14", "2027-09-15", "2027-09-16"]), "datong", named);
   expect(names(groups.open)).toEqual(["Wall"]);
-  expect(names(groups.planned)).toEqual(["Noodles"]);
   expect(groups.elsewhere.map((g) => [g.label, names(g.ideas)])).toEqual([
-    ["Planned on your first Stop here", ["Grottoes"]],
+    ["Planned on your first Stop here", ["Grottoes", "Last look"]],
+    ["Planned in Pingyao", ["Hanging Temple"]],
     ["Planned on other days", ["Left behind"]],
   ]);
+});
+
+test("only a few close areas open by themselves, and never another Stop's city", () => {
+  const group = (key: string, km: number, count: number) => ({
+    area: { key },
+    km,
+    ideas: Array.from({ length: count }),
+  });
+  const isStop = (key: string) => key === "kyoto";
+  const open = (...groups: ReturnType<typeof group>[]) => [...openAreas(groups, isStop)];
+  expect(open(group("nara", 30, 3), group("kyoto", 43, 40), group("uji", 45, 2))).toEqual(["nara", "uji"]);
+  expect(open(group("nara", 30, 7), group("uji", 45, 2))).toEqual(["nara"]);
+  expect(open(group("himeji", 75, 1))).toEqual([]);
 });
 
 test("a day's Visits come in the Day Plan's order, whatever order the Ideas have", () => {
@@ -48,25 +68,6 @@ test("a day's Visits come in the Day Plan's order, whatever order the Ideas have
   expect(
     visitsOn([at("late", 2), at("early", 0), idea("no day")], "2027-09-09").map((v) => v.idea.name),
   ).toEqual(["early", "late"]);
-});
-
-test("Day Trips based at the Destination and Stopovers of the Leg out go with the Stop", () => {
-  const destination = (id: string, baseDestinationId: string | null = null) => ({ id, baseDestinationId });
-  const overview = {
-    stops,
-    destinations: [
-      destination("datong"),
-      // Has a Stop of its own, so it isn't an extra even though it is based here.
-      destination("pingyao", "datong"),
-      destination("hanging-temple", "datong"),
-      destination("taiyuan"),
-      destination("elsewhere", "pingyao"),
-    ],
-    legs: [{ fromStopId: "s1", selected: { segments: [{ stopoverDestinationId: "taiyuan" }] } }],
-  } as unknown as Overview;
-  const ids = (s: typeof first) => sideDestinations(overview, s).map((d) => d.id);
-  expect(ids(first)).toEqual(["hanging-temple", "taiyuan"]);
-  expect(ids(second)).toEqual(["hanging-temple"]);
 });
 
 describe("which scope and Stop open by themselves", () => {

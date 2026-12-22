@@ -59,9 +59,6 @@ export function seedDemoTrip(db: Db, userId: string, now = new Date()) {
     const osaka = destination("Osaka", "大阪", "ja", "JP", 34.6937, 135.5023, JST, {
       notes: "ICOCA and Suica both work. Dotonbori is busiest after 19:00.",
     });
-    const nara = destination("Nara", "奈良", "ja", "JP", 34.6851, 135.8048, JST, {
-      baseDestinationId: osaka,
-    });
     const kyoto = destination("Kyoto", "京都", "ja", "JP", 35.0116, 135.7681, JST);
     const tokyo = destination("Tokyo", "東京", "ja", "JP", 35.6762, 139.6503, JST);
 
@@ -413,12 +410,24 @@ export function seedDemoTrip(db: Db, userId: string, now = new Date()) {
     // Ideas: [name, local name, category, priority, minutes, lat, lng]
     type IdeaRow = [string, string | null, IdeaCategory, Priority, number, number | null, number | null];
     const ideas: Record<string, string> = {};
-    const addIdeas = (destinationId: string, rows: IdeaRow[]) => {
+    /** Kept with a Destination only without a location: the others show wherever they are near. */
+    const addIdeas = (destinationId: string | null, rows: IdeaRow[]) => {
       for (const [name, localName, category, priority, durationMin, lat, lng] of rows) {
         const ideaId = id();
         ideas[name] = ideaId;
         tx.insert(schema.idea)
-          .values({ id: ideaId, destinationId, name, localName, category, priority, durationMin, lat, lng })
+          .values({
+            id: ideaId,
+            tripId,
+            destinationId: lat === null ? destinationId : null,
+            name,
+            localName,
+            category,
+            priority,
+            durationMin,
+            lat,
+            lng,
+          })
           .run();
       }
     };
@@ -446,11 +455,17 @@ export function seedDemoTrip(db: Db, userId: string, now = new Date()) {
       ["Shinsekai kushikatsu", "新世界", "food", "want", 75, 34.6525, 135.5063],
       ["Teamwork okonomiyaki dinner", "お好み焼き", "food", "must", 90, 34.6684, 135.5032],
     ]);
-    addIdeas(nara, [
+    // Nara is a Day Trip from Osaka (and near Kyoto), Miyajima on the way from Busan, and nothing
+    // on the route is near Sokcho.
+    addIdeas(null, [
       ["Todai-ji", "東大寺", "temple", "must", 90, 34.689, 135.8398],
       ["Nara Park deer", "奈良公園", "park", "must", 60, 34.685, 135.843],
       ["Kasuga Taisha", "春日大社", "temple", "want", 60, 34.6812, 135.8484],
       ["Naramachi", "ならまち", "cafe", "maybe", 60, 34.6779, 135.8293],
+      ["Himeji Castle", "姫路城", "museum", "want", 150, 34.8394, 134.6939],
+      ["Itsukushima Shrine", "厳島神社", "temple", "want", 180, 34.296, 132.3199],
+      ["Ulsanbawi Rock", "울산바위", "hike", "maybe", 240, 38.1977, 128.4703],
+      ["Sokcho Fish Market", "속초관광수산시장", "food", "maybe", 60, 38.2043, 128.5899],
     ]);
     addIdeas(kyoto, [
       ["Fushimi Inari Taisha", "伏見稲荷大社", "temple", "must", 150, 34.9671, 135.7727],
