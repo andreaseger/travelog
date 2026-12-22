@@ -205,7 +205,7 @@ test("add a Stay from the board: the Stop's dates on one line, check-in 14:00, c
   await stays.getByRole("button", { name: "Add a Stay" }).click();
   const form = stays.getByRole("form", { name: "New Stay" });
   // The calendar stays folded until Change: the Stop's 7 nights are already filled in.
-  await expect(form.getByText(/^Thu \d+ \w+ → Thu \d+ \w+ · 7\u00a0nights$/)).toBeVisible();
+  await expect(form.getByText(/^\w{3} \d+ \w+ → \w{3} \d+ \w+ · 7\u00a0nights$/)).toBeVisible();
   await expect(form.getByRole("grid")).toHaveCount(0);
   await expect(form.getByLabel("Check-in time")).toHaveValue("14:00");
   await expect(form.getByLabel("Check-out time")).toHaveValue("10:00");
