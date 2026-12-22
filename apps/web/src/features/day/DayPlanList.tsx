@@ -26,6 +26,7 @@ import {
   type SegmentItem,
   type VisitItem,
 } from "./plan.ts";
+import { LegNotes, legWithNotes } from "./LegNotes.tsx";
 import type { DayActions } from "./useDayActions.tsx";
 import { useMapLinks } from "../../lib/mapApp.ts";
 import styles from "./day.module.css";
@@ -361,6 +362,14 @@ export function DayPlanList({
     );
   };
 
+  // A Leg's notes go under the last of its Segments shown here, once.
+  const notesUnder = new Map<string, NonNullable<ReturnType<typeof legWithNotes>>>();
+  for (const item of items.toReversed()) {
+    if (item.kind !== "segment" && item.kind !== "arrival") continue;
+    const leg = legWithNotes(ctx.overview, item.segment.id);
+    if (leg && ![...notesUnder.values()].includes(leg)) notesUnder.set(item.key, leg);
+  }
+
   return (
     <div className={styles.plan}>
       {start && renderRow(start, -1, null)}
@@ -390,6 +399,9 @@ export function DayPlanList({
           <>
             {!overlay && hopAbove(item)}
             {renderRow(item, movable.indexOf(item), handle)}
+            {!overlay && notesUnder.has(item.key) && (
+              <LegNotes overview={ctx.overview} leg={notesUnder.get(item.key)!} />
+            )}
           </>
         )}
       />

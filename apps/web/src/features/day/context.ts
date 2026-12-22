@@ -1,5 +1,6 @@
 import type { LocalName } from "../../components/index.ts";
 import type { Overview } from "../../data/trip.ts";
+import { dayTripsOn } from "../dayTrips.ts";
 import { destinationOf, stopOn } from "../TripFrame.tsx";
 import { categoryLabels } from "../board/logic.ts";
 import { tripClock } from "../tripClock.ts";
@@ -32,7 +33,7 @@ export type DayContext = {
   langOf: (destinationId: string) => string | undefined;
   /** "Day 21 · Fri 18 Dec". */
   dayName: (date: string) => string;
-  /** The Destinations whose Ideas can go on this day: the Stop's own and its Day Trips. */
+  /** The Destinations whose Ideas can go on this day: the Stop's own, its Day Trips and the day's. */
   destinationIds: string[];
 };
 
@@ -81,12 +82,15 @@ export function dayContext(tripId: string, date: string, overview: Overview, sto
       const n = days.find((x) => x.date === d)?.dayNumber;
       return n ? `Day ${n} · ${shortDate(d)}` : shortDate(d);
     },
-    destinationIds: destination
-      ? [
-          destination.id,
-          ...overview.destinations.filter((d) => d.baseDestinationId === destination.id).map((d) => d.id),
-        ]
-      : [],
+    destinationIds: [
+      ...new Set([
+        ...(destination ? [destination.id] : []),
+        ...overview.destinations
+          .filter((d) => destination && d.baseDestinationId === destination.id)
+          .map((d) => d.id),
+        ...dayTripsOn(overview, date).map((t) => t.destination.id),
+      ]),
+    ],
   };
 }
 
