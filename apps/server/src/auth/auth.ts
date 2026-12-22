@@ -84,7 +84,7 @@ export function createAuth({ db, config, sendMail }: AuthDeps) {
       ipAddress: { ipAddressHeaders: [CLIENT_IP_HEADER] },
     },
     telemetry: { enabled: false },
-    // The E2E sign-in shortcut only exists in end-to-end test runs.
+    // Over HTTP the shortcut that signs in any email only exists in end-to-end test runs.
     disabledPaths: config.E2E ? [] : [E2E_LOGIN_PATH],
     user: {
       // Every way of creating a user passes here (magic link, test login); passkeys need a user first.
@@ -184,8 +184,8 @@ export function userAllowed(q: Q, config: Pick<Config, "ALLOWED_EMAILS">, userId
 const E2E_LOGIN_PATH = "/e2e/login";
 
 /**
- * Signs in by email without a mail round trip, creating the user if needed. Disabled unless E2E=1;
- * the app exposes it as POST /api/test/login for Playwright.
+ * Signs in by email without a mail round trip, creating the user if needed. Its own path is disabled
+ * unless E2E=1; the app calls it for POST /api/test/login (Playwright) and POST /api/dev/login (DEV_LOGIN).
  */
 function e2eLogin() {
   return {

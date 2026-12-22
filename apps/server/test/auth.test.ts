@@ -212,3 +212,36 @@ test("E2E=1 refuses to start in production or on an https BASE_URL", () => {
   ).toThrow(/E2E/);
   expect(loadConfig({ E2E: "1" }).E2E).toBe(true);
 });
+
+test("DEV_LOGIN signs in that one email with a click, whatever the client sends", async () => {
+  const { app } = makeApp({ DEV_LOGIN: "Dev@example.com" });
+  expect(await (await app.request("/api/config")).json()).toMatchObject({ devLogin: "dev@example.com" });
+  const post = (path: string) =>
+    app.request(path, {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: ORIGIN },
+      body: JSON.stringify({ email: "ana@example.com" }),
+    });
+  const res = await post("/api/dev/login");
+  expect(res.status).toBe(200);
+  const me = await app.request("/api/me", { headers: { cookie: cookiesOf(res) } });
+  expect(await me.json()).toMatchObject({ email: "dev@example.com" });
+  // The shortcuts that take any email stay off.
+  expect((await post("/api/test/login")).status).toBe(404);
+  expect((await post("/api/auth/e2e/login")).status).toBe(404);
+});
+
+test("the dev login does not exist without DEV_LOGIN, and is refused in production or on https", async () => {
+  const { app } = makeApp();
+  expect((await app.request("/api/dev/login", { method: "POST" })).status).toBe(404);
+  expect(loadConfig({ DEV_LOGIN: "" }).DEV_LOGIN).toBeUndefined();
+  const DEV_LOGIN = "dev@example.com";
+  expect(() => loadConfig({ DEV_LOGIN, NODE_ENV: "production" })).toThrow(/DEV_LOGIN/);
+  expect(() =>
+    loadConfig({
+      DEV_LOGIN,
+      BASE_URL: "https://travelog.example.com",
+      AUTH_SECRET: "a-real-secret-for-this-test-0123456789",
+    }),
+  ).toThrow(/DEV_LOGIN/);
+});

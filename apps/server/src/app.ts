@@ -106,6 +106,8 @@ export function createApp(deps: AppDeps) {
     .get("/config", (c) =>
       c.json({
         openMap: deps.config.OPEN_DATA,
+        /** The email a dev server signs in with one click, or null. */
+        devLogin: deps.config.DEV_LOGIN ?? null,
         googleMapsApiKey: deps.config.GOOGLE_MAPS_API_KEY ?? null,
         /** Place search and details; pasted map links work without. */
         placesEnabled: integrations.places !== null,
@@ -115,6 +117,12 @@ export function createApp(deps: AppDeps) {
         mcpUrl: mcpAvailable(deps.config) ? `${new URL(deps.config.BASE_URL).origin}/mcp` : null,
       }),
     )
+    // Takes no email from the client: only the one in DEV_LOGIN can be signed in this way.
+    .post("/dev/login", (c) => {
+      const email = deps.config.DEV_LOGIN;
+      if (!email) return c.notFound();
+      return deps.auth.api.e2eLogin({ body: { email }, headers: c.req.raw.headers, asResponse: true });
+    })
     .route("/", meRoutes)
     .use("/places/*", requireAuth)
     .route("/places", placeRoutes)

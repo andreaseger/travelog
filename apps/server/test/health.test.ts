@@ -13,6 +13,7 @@ test("GET /api/config exposes the browser Maps key, whether place search is on, 
   const withKey = makeApp({ GOOGLE_MAPS_API_KEY: "browser-key" }, {}, { places: fakePlaces([]) });
   expect(await (await withKey.app.request("/api/config")).json()).toEqual({
     openMap: true,
+    devLogin: null,
     googleMapsApiKey: "browser-key",
     placesEnabled: true,
     googlePlaces: false,
@@ -22,6 +23,7 @@ test("GET /api/config exposes the browser Maps key, whether place search is on, 
   const without = makeApp({ BASE_URL: "http://travelog.lan:3000", GOOGLE_MAPS_API_KEY: "" });
   expect(await (await without.app.request("/api/config")).json()).toEqual({
     openMap: true,
+    devLogin: null,
     googleMapsApiKey: null,
     placesEnabled: false,
     googlePlaces: false,

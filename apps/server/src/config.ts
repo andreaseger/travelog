@@ -75,16 +75,27 @@ const Env = z.object({
     .string()
     .optional()
     .transform((v) => v === "1"),
+  /**
+   * An email the sign-in page offers a one-click "Sign in as …" button for, on a dev server. Anyone who
+   * can open the page can use it, so it is refused with NODE_ENV=production or an https BASE_URL.
+   */
+  DEV_LOGIN: z.union([z.literal("").transform(() => undefined), z.email().toLowerCase()]).optional(),
   NODE_ENV: z.string().optional(),
 });
 
 const Checked = Env.refine((c) => !(c.BASE_URL.startsWith("https://") && c.AUTH_SECRET === DEV_SECRET), {
   message: "Set AUTH_SECRET: the dev default must not sign sessions on a public BASE_URL",
   path: ["AUTH_SECRET"],
-}).refine((c) => !(c.E2E && (c.NODE_ENV === "production" || c.BASE_URL.startsWith("https://"))), {
-  message: "E2E=1 lets anyone sign in as anyone: never with NODE_ENV=production or an https BASE_URL",
-  path: ["E2E"],
-});
+})
+  .refine((c) => !(c.E2E && (c.NODE_ENV === "production" || c.BASE_URL.startsWith("https://"))), {
+    message: "E2E=1 lets anyone sign in as anyone: never with NODE_ENV=production or an https BASE_URL",
+    path: ["E2E"],
+  })
+  .refine((c) => !(c.DEV_LOGIN && (c.NODE_ENV === "production" || c.BASE_URL.startsWith("https://"))), {
+    message:
+      "DEV_LOGIN signs in anyone who opens the page: never with NODE_ENV=production or an https BASE_URL",
+    path: ["DEV_LOGIN"],
+  });
 
 export type Config = z.infer<typeof Env>;
 

@@ -40,6 +40,7 @@ Set these as environment variables. The full list, with notes, is in `apps/serve
 | `GOOGLE_MAPS_API_KEY`   | Browser key for the Google map. Restrict it to your site's address. Without it, the map is OpenStreetMap.                                                                                   |
 | `GOOGLE_SERVER_API_KEY` | Server key for Places API (New) and Routes API: fills the gaps in place search, ratings and transit times. Without it, places come from OpenStreetMap only and transit times are estimates. |
 | `OPEN_DATA=0`           | Turns off the open map sources, which are on by default and need no key: place search (Photon, Nominatim), walking and driving times (Valhalla) and the map (OpenFreeMap).                  |
+| `DEV_LOGIN`             | Dev servers only: an email the sign-in page offers a one-click sign-in for. Anyone who can open the page can use it, so the server refuses it on https or with `NODE_ENV=production`.       |
 | `TRUST_PROXY=1`         | Set this behind a reverse proxy (an ingress or Tailscale serve), so sign-in rate limits apply per person.                                                                                   |
 | `DATABASE_PATH`         | Where the SQLite database lives. The container default is `/data/travelog.sqlite`.                                                                                                          |
 
