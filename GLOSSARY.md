@@ -1,6 +1,6 @@
 # Travelog
 
-A personal planner for long, multi-city trips: plan the route first, then the ideas for each city, then each day, and use it on a phone during the trip.
+A personal planner for long, multi-city trips: collect ideas on the map, plan the route, then each day, and use it on a phone during the trip.
 
 ## Language
 
@@ -11,7 +11,7 @@ One whole journey, from leaving home to coming back.
 _Avoid_: Journey, plan, collection
 
 **Destination**:
-A city or area you go to, such as Seoul, Osaka or Nara. It holds the Ideas (its idea board), which every Stop at that Destination shares.
+A city or area you stay in, such as Seoul or Osaka. It has notes and a Reach, which every Stop there shares. Ideas belong to the Trip, not to it.
 _Avoid_: Location, city, region, place
 
 **Stop**:
@@ -19,11 +19,11 @@ One continuous stay at a Destination, with an arrival and a departure date. A Tr
 _Avoid_: Location, visit, city, place
 
 **Stop view**:
-The page of one Stop, one level below the Route: all of the Stop, or one of its days.
+The page of one Stop, one level below the Route: all of the Stop, or one of its days. It shows the Ideas in the city, near it and on the way to the next Stop.
 _Avoid_: Board, Days, city page
 
 **Day Trip**:
-A Destination reached and left on the same day from another Stop, without staying overnight there. It either has no Stop of its own (Nara, from Osaka), or is marked for a date although it has a Stop elsewhere in the Trip (Kyoto from Osaka on 15 April, with a Kyoto Stop later).
+A day at a Stop with Visits outside its city, such as Nara from Osaka. It follows from the Visits; nothing has to be set up.
 _Avoid_: Side trip, excursion
 
 **Leg**:
@@ -39,7 +39,7 @@ One vehicle ride within a Leg Option, such as the flight PUS→KIX or the Nankai
 _Avoid_: Leg (the whole trip between two Stops), hop, part
 
 **Stopover**:
-A Destination visited between two Segments of a Leg, without staying overnight, such as Himeji between Osaka and Onomichi.
+The same on a Travel Day: Visits away from both cities before you arrive, such as Himeji between Osaka and Onomichi. It need not lie on the way.
 _Avoid_: Layover (that means waiting at the same hub), side trip
 
 **Booking Status**:
@@ -57,8 +57,20 @@ _Avoid_: Accommodation, lodging, hotel
 ### Ideas and days
 
 **Idea**:
-Something you might do at a Destination, shown in the Stop view of every Stop there. It usually has a location, but it doesn't have to ("try sannakji"). Its priority is must, want or maybe.
+Something you might do on the Trip. It belongs to the Trip and its spot on the map, and every Stop near it shows it. It usually has a location, but it doesn't have to ("try sannakji"). It can be kept with a Destination, which then counts it as in the city. Its priority is must, want or maybe.
 _Avoid_: Location, place, POI, wishlist item
+
+**Reach**:
+How far around a Destination counts as near, in a straight line: 130 km unless changed. A Visit beyond it is a Conflict.
+_Avoid_: Radius, range
+
+**Area**:
+Ideas close together under one name in a list: a Destination, a known city, or the Idea itself when it is alone.
+_Avoid_: Region, cluster, group
+
+**Ideas view**:
+All Ideas of the Trip by Area, next to the Route. Areas no Stop reaches come first.
+_Avoid_: Pool, board, wishlist
 
 **Inbox**:
 Links and notes saved quickly, for example from the phone's share menu, that haven't been turned into Ideas yet.
@@ -89,7 +101,7 @@ The phone's main screen during a Trip, showing the current Day Plan, what comes 
 _Avoid_: Dashboard, now view
 
 **Out now**:
-The phone's map of the Destination you are in during a Trip: the day's Visits in order, and everything else there by distance. It is for changing plans on the spot; finding the way is handed over to the phone's map app.
+The phone's map of where you are during a Trip: the day's Visits in order, and every other Idea around by distance. It is for changing plans on the spot; finding the way is handed over to the phone's map app.
 _Avoid_: Explore, map view
 
 **Find**:
@@ -103,7 +115,7 @@ Something that has to be done before or during a Trip. It is either generated fr
 _Avoid_: Task, checklist item, reminder
 
 **Conflict**:
-Something already arranged that no longer matches the route after a change, for example a hotel booked for nights that are now spent somewhere else. It is a booked Leg, a Stay (booked, or one that couldn't move with its Stop), or a Visit on a day outside the Trip or one that is spent somewhere else and isn't a Day Trip there.
+Something already arranged that no longer matches the route after a change, for example a hotel booked for nights that are now spent somewhere else. It is a booked Leg, a Stay (booked, or one that couldn't move with its Stop), or a Visit outside the Trip's dates or beyond the Reach of where you are that day, unless you said it is a day trip.
 _Avoid_: Error, invalid booking
 
 ### People

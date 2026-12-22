@@ -8,12 +8,12 @@ Working list while the MVP is cleaned up in PR #1 (`dev` → `main`). Andreas dr
 
 ## In progress
 
-- [ ] **Ideas live on the map** (concept under discussion, mock-up shown): an Idea belongs to the Trip and its spot, not to a Destination. A Stop shows what is near it; day trips and stopovers follow from the Visits on a day instead of extra Destinations; early planning starts with Ideas and no Stops. Would replace dated Day Trips (decision 81) and the "new place on a Day Trip's day" item below.
+- [ ] **Stopovers on the Route**: show them on the Route's list and map. The Trip overview has them already (`legs[].stopovers`).
 
 ## Next
 
 - [ ] **Wikivoyage as a source of Ideas**: "Suggest Ideas" on a Destination, from its see/do/eat/drink/sleep listings (coordinates, local names, often hours; Xi'an has 103, Nara 54). CC BY-SA: keep with credit. Big cities are split into district pages; the API rate-limits quick requests.
-- [ ] **Out now, next steps** after trying it: marker clustering in dense cities, the next ticket on a Travel Day, reordering the day there, today's opening hours in the list.
+- [ ] **Out now, next steps** after trying it: the next ticket on a Travel Day, reordering the day there, today's opening hours in the list.
 - [ ] Ideas from OpenStreetMap open in Google Maps as a bare pin (Google's links take a spot or a name, not both); Apple Maps, Amap and `geo:` links carry the name.
 - [ ] Follow-up: **host the search data ourselves** in the cluster (Overture, only countries of interest; Japan and South Korea: 4.35M places, 260 MB before an index). One more source behind the same place search.
 - [ ] **UX pass with lessons from the TREK trial**: collect what annoyed and what to take over, then plan it.
@@ -54,9 +54,8 @@ From the logs, reviews and our own notes. "Idea" lines are a first thought, not 
 
 - [ ] New Stop preview pin can't be dragged to adjust the spot; Google suggestions show no pin until picked.
 
-- [ ] Day Trips to a Destination without a Stop, and Stopovers, have no form in the web app (API and MCP only). A Day Trip on a date to a Destination of the Trip does.
-- [ ] A new place added on a Day Trip's day becomes an Idea of the Stop's own Destination, not of the Day Trip's.
-- [ ] Stops can't be resized by dragging; no marker clustering; no ticket attachments ("Show ticket" is disabled).
+- [ ] A Segment's Stopover Destination has no form in the web app (API and MCP only).
+- [ ] Stops can't be resized by dragging; no ticket attachments ("Show ticket" is disabled).
 - [ ] Desktop: no Sign out while offline (the session check fails); the phone's More tab works.
 - [ ] A queued day reorder dropped as stale after signing in again goes without a note.
 - [ ] Browsers without Web Locks share one queue key, so two tabs can overwrite each other there.
@@ -96,9 +95,9 @@ From the logs, reviews and our own notes. "Idea" lines are a first thought, not 
 
 ## Done
 
+- Ideas live on the map (decision 82, ADR 0006): one list per Trip; a Stop shows the city, what is near it (adjustable reach) and what is on the way; Day Trips and Stopovers follow from the Visits; the Ideas view next to the Route is where a Trip without Stops starts.
 - Stop view (decision 80): Board and Days are one view per Stop, with search and add on every day; a second click on the Route opens it.
 - Conflicts you can fix from the list (decision 81): grouped by day and reason, each with its likely fix, others, a link to the day, and Undo.
-- Day Trips on a date to a Destination that has its own Stop: marked from a Conflict or under Day settings; the day says so and offers that Destination's Ideas.
 - Legs without a booking: "No booking needed" on a Leg Option, the mode straight from the To-do, and the Leg's notes in its details and on the Travel Day.
 - "Out now" on the phone (decision 78): the current Destination by distance, one tap to plan or move, New find, hand-off to the map app picked under More (decision 79). Adding and removing Visits works offline.
 - Works without Google: open map (OpenFreeMap, MapLibre), walking and driving times from Valhalla; a refused key falls back by itself. Transit times are estimates without Google.
