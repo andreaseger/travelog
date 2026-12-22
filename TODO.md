@@ -9,8 +9,6 @@ Working list while the MVP is cleaned up in PR #1 (`dev` → `main`). Andreas dr
 ## In progress
 
 - [ ] **Stop view**: Board and Days become one view per Stop, with search and add on every day (own worktree, concept agreed with a mock-up).
-- [ ] **Conflicts you can fix from the list** (waiting for feedback on the mock-up): grouped by day, with an action each (take off the day, move, it's a day trip, fit Stop or Stay) and a link to the day. Replaces the `entry-date` item below.
-- [ ] **Legs without a booking** (same mock-up): "No booking needed" on a Leg Option ends the "Book …" To-do; the Leg's Markdown notes show in the details panel and on the Travel Day; choose the mode straight from the To-do.
 
 ## Next
 
@@ -43,7 +41,6 @@ From the logs, reviews and our own notes. "Idea" lines are a first thought, not 
 
 - [ ] Inserting a Stop between two others doesn't push the later Stops back (it fills the gap, if there is one).
 - [ ] A flight spanning two midnights marks the day in between as a Travel Day but shows nothing on it.
-- [ ] An `entry-date` Conflict (a Visit the Route no longer fits) has no Fix button.
 - [ ] Moving a Leg to another pair with `update_leg` leaves the old pair without a Leg until the Route next changes.
 - [ ] If adding a Stop fails after the form extended the Trip, the Trip stays extended.
 - [ ] No warning when a Visit falls outside opening hours. The hours are on the server now (`place_cache`), as text lines; this needs a small design.
@@ -53,12 +50,12 @@ From the logs, reviews and our own notes. "Idea" lines are a first thought, not 
 
 - [ ] **Not yet tried against real Google**: the Stay hotel search and the Google map's opening view (tests run without a key). Check on the dev server.
 - [ ] Leg pane: an option with several Segments lists each Segment's line; the phone booking form is tall.
-- [ ] The Route's Stop detail on a phone can't add or edit Stays (the Destination board can).
 - [ ] Desktop pages scroll sideways a little: a top-bar tooltip overflows (Settings too).
 
 - [ ] New Stop preview pin can't be dragged to adjust the spot; Google suggestions show no pin until picked.
 
-- [ ] Day Trips and Stopovers have no form in the web app (API and MCP only).
+- [ ] Day Trips to a Destination without a Stop, and Stopovers, have no form in the web app (API and MCP only). A Day Trip on a date to a Destination of the Trip does.
+- [ ] A new place added on a Day Trip's day becomes an Idea of the Stop's own Destination, not of the Day Trip's.
 - [ ] Stops can't be resized by dragging; no marker clustering; no ticket attachments ("Show ticket" is disabled).
 - [ ] Desktop: no Sign out while offline (the session check fails); the phone's More tab works.
 - [ ] A queued day reorder dropped as stale after signing in again goes without a note.
@@ -66,8 +63,6 @@ From the logs, reviews and our own notes. "Idea" lines are a first thought, not 
 - [ ] The hot-reload dev server has no service worker, so offline can't be tried there.
 
 ### Look
-
-- [ ] Phone Stop sheet has no "Add a Stay" button.
 
 - [ ] Leg Option mode chips wrap to two rows (four, then Car) in the desktop Leg detail.
 - [ ] A Leg Option's mode can't be changed on the phone.
@@ -101,6 +96,9 @@ From the logs, reviews and our own notes. "Idea" lines are a first thought, not 
 
 ## Done
 
+- Conflicts you can fix from the list (decision 81): grouped by day and reason, each with its likely fix, others, a link to the day, and Undo.
+- Day Trips on a date to a Destination that has its own Stop: marked from a Conflict or under Day settings; the day says so and offers that Destination's Ideas.
+- Legs without a booking: "No booking needed" on a Leg Option, the mode straight from the To-do, and the Leg's notes in its details and on the Travel Day.
 - "Out now" on the phone (decision 78): the current Destination by distance, one tap to plan or move, New find, hand-off to the map app picked under More (decision 79). Adding and removing Visits works offline.
 - Works without Google: open map (OpenFreeMap, MapLibre), walking and driving times from Valhalla; a refused key falls back by itself. Transit times are estimates without Google.
 - Place search asks OpenStreetMap first and Google for the gaps ("Search Google instead" asks it directly); the server keeps every fetched detail, the phone too (ADR 0005, decision 77). Travel times kept for a year; an hour's pause after a Google quota error.
