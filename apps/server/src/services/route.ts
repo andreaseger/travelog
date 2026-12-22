@@ -182,10 +182,7 @@ function checkBase(q: Q, tripId: string, id: string | undefined, baseId: string 
   getDestination(q, tripId, baseId);
 }
 
-/**
- * When a Destination's coordinates came from its place provider: now, for a place ref with
- * coordinates, so the 30-day refresh (services/coordinates.ts) keeps them (ADR 0002).
- */
+/** When a Destination's coordinates came from its place provider: now, for a ref with coordinates. */
 const fetchedAt = (d: { placeRef?: string | null; lat?: number | null; lng?: number | null }) =>
   d.placeRef && d.lat != null && d.lng != null ? new Date().toISOString() : null;
 

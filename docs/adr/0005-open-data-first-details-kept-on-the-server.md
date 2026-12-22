@@ -1,0 +1,27 @@
+# Open data first, Google for the gaps, and details kept on our server
+
+The app asks only our own server for places. The server picks the source: OpenStreetMap first (Photon for search, Nominatim to look a place up), Google Places when OpenStreetMap has no good match or the user taps "Search Google instead". What it fetches it keeps, so opening the app, online or offline, never fetches the same place details again. This amends [ADR 0002](0002-google-maps-platform-for-map-and-places.md): its storage limits and "Google only" place search no longer hold. The map and transit times stay Google for now.
+
+Travelog is a private app for one person. Google's daily quotas (300 suggestions, 50 details) were used up by normal planning, and live-only details made the app slow and empty offline.
+
+## How it works
+
+- **One interface, several sources.** `PlaceProvider` (`apps/server/src/integrations/types.ts`) is all the rest of the app knows. `place-stack.ts` holds the heuristics: a match is good when every typed word is in it and it lies within 60 km of the Destination. After a quota error Google is left alone for an hour. Another source (Overture, Amap) is one more adapter.
+- **Refs name their source** (`osm:N123`, `google:ChIJ…`) and each source answers for its own refs.
+- **Details are kept in `place_cache`** and served from there. After 90 days they are renewed in the background; if that fails, the old copy stays. The phone keeps its copy too.
+- **Travel times are kept for a year.**
+- **Setting:** `OPEN_PLACES=0` turns the open sources off.
+
+## What this departs from
+
+Google's terms allow storing only the place ID for good, coordinates for 30 days, and place data only on a Google map. Keeping names, addresses, hours, ratings, coordinates and travel times longer **does not comply with those terms**. We accept that knowingly for a private, single-user instance, and lean on open data to keep the amount small. Before the app is offered to anyone else, this must be revisited: turn Google off, or go back to ADR 0002's limits.
+
+OpenStreetMap data may be stored (ODbL) with credit, which the place shows. The public Photon and Nominatim servers ask for fair use: Photon is asked only while someone types, Nominatim at most once a second and only by id. Hosting our own is the way out if that gets tight.
+
+## Considered options
+
+- **Google only, with a longer cache:** simplest, but keeps the quota problem for searching.
+- **OpenStreetMap only:** of 321 places from the user's real trips, Photon found 74 % in its top five. Not enough alone.
+- **Overture, self-hosted:** 64 % of 312 real places found by name; it misses many temples, parks and stations. A later third source, limited to countries of interest.
+- **OpenTripMap:** sights only, derived from OpenStreetMap and Wikidata, little maintained.
+- **Wikivoyage:** good sight, food and hotel listings per city, but not a search. Planned as a source of Idea suggestions.

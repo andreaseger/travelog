@@ -2,8 +2,8 @@ import { describe, expect, test } from "bun:test";
 import { schema } from "@travelog/domain/db";
 import { eq } from "drizzle-orm";
 import { fakeRoutes } from "../src/integrations/fakes.ts";
-import type { RoutesProvider } from "../src/integrations/types.ts";
-import { purgeRouteCache } from "../src/services/coordinates.ts";
+import { IntegrationError, type RoutesProvider } from "../src/integrations/types.ts";
+import { purgeRouteCache } from "../src/services/upkeep.ts";
 import { refreshDayRoutes, transitDeparture } from "../src/services/hop-routes.ts";
 import { OWNER, routeFixture } from "./route-fixture.ts";
 
@@ -51,13 +51,13 @@ describe("Hops from the routes provider", () => {
     expect(routes.calls).toHaveLength(1);
   });
 
-  test("routes older than 30 days are fetched again", async () => {
+  test("routes older than a year are fetched again", async () => {
     let minutes = 17;
     const routes = fakeRoutes(() => ({ minutes, meters: null }));
     const f = await dayWithVisits(routes);
     await f.day("?refresh=routes");
 
-    const old = new Date(Date.now() - 31 * 86_400_000).toISOString();
+    const old = new Date(Date.now() - 366 * 86_400_000).toISOString();
     f.db.update(schema.routeCache).set({ fetchedAt: old }).run();
     expect(hops(await f.day()).every((h: any) => h.source === "estimate")).toBe(true);
 
@@ -72,11 +72,11 @@ describe("Hops from the routes provider", () => {
     expect(f.db.select().from(schema.routeCache).all()).toHaveLength(3);
   });
 
-  test("the daily purge deletes travel times older than 30 days and keeps the rest", async () => {
+  test("the daily purge deletes travel times older than a year and keeps the rest", async () => {
     const f = await dayWithVisits(fakeRoutes(() => ({ minutes: 17, meters: null })));
     await f.day("?refresh=routes");
     const [oldest] = f.db.select().from(schema.routeCache).all();
-    const old = new Date(Date.now() - 31 * 86_400_000).toISOString();
+    const old = new Date(Date.now() - 366 * 86_400_000).toISOString();
     f.db
       .update(schema.routeCache)
       .set({ fetchedAt: old })
@@ -85,6 +85,19 @@ describe("Hops from the routes provider", () => {
 
     expect(purgeRouteCache(f.db)).toBe(1);
     expect(f.db.select().from(schema.routeCache).all()).toHaveLength(2);
+  });
+
+  test("after a quota error the provider is left alone, and estimates stay", async () => {
+    let asked = 0;
+    const f = await dayWithVisits({
+      durations: async () => {
+        asked++;
+        throw new IntegrationError("Google Routes answered 429: Quota exceeded", 502, 429);
+      },
+    });
+    await f.day("?refresh=routes");
+    expect(hops(await f.day("?refresh=routes")).every((h: any) => h.source === "estimate")).toBe(true);
+    expect(asked).toBe(1);
   });
 
   test("where Google has no route, the estimate is cached and not asked again", async () => {

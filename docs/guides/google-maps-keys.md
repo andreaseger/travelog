@@ -1,6 +1,6 @@
 # Get the Google Maps keys
 
-Travelog works without Google: you get a schematic map, and Ideas come from pasted Google Maps links or are added by hand. With two keys it gets the real map, place search, opening hours, travel times between Visits and city suggestions beyond the bundled list (ADR 0002).
+Travelog works without Google: you get a schematic map, and place search uses OpenStreetMap. With two keys it gets the real map, places OpenStreetMap doesn't know, more opening hours, ratings and travel times between Visits (ADR 0005).
 
 | Setting                 | Used for                                         | APIs                       | Seen by                             |
 | ----------------------- | ------------------------------------------------ | -------------------------- | ----------------------------------- |
@@ -35,7 +35,7 @@ Google Maps Platform needs a billing account with a card, but each API has a fre
    GOOGLE_SERVER_API_KEY=AIza…server
    ```
 
-   On start the server stops printing "GOOGLE_SERVER_API_KEY not set". The map switches to Google on the next page load, and Add Idea offers place search.
+   On start the server stops printing "GOOGLE_SERVER_API_KEY not set". The map switches to Google on the next page load, and Add Idea offers "Search Google instead".
 
 Never commit the keys. In k8s put them in a Secret; locally in an env file under `.data/` (ignored by git).
 

@@ -3,14 +3,14 @@ import { estimateHop } from "@travelog/domain/rules";
 import type { HopMode } from "@travelog/domain/schema";
 import { sql } from "drizzle-orm";
 import { timeZoneAt } from "../integrations/timezone.ts";
-import type { RoutePair, RoutesProvider } from "../integrations/types.ts";
+import { IntegrationError, type RoutePair, type RoutesProvider } from "../integrations/types.ts";
 import type { Ctx } from "./core.ts";
 import { getDayPlan, type RouteMiss } from "./days.ts";
 
 // Fills the route cache with travel times from the routes provider for the Hops of one Day Plan
-// that have no fresh cached route (missing, or older than 30 days). Where the provider has no route
+// that have no fresh cached route (missing, or older than a year). Where the provider has no route
 // in that mode (no walking data in Korea, no transit at night…), the distance estimate is cached
-// instead, so the same pair isn't asked again for 30 days.
+// instead, so the same pair isn't asked again.
 
 const MINUTE = 60_000;
 const WEEK = 7 * 24 * 60 * MINUTE;
@@ -72,6 +72,10 @@ export async function fillDayRoutes(
   return misses.size;
 }
 
+/** After "quota exceeded" the provider is left alone this long: estimates are shown meanwhile. */
+const QUOTA_PAUSE_MS = 60 * MINUTE;
+const pausedUntil = new WeakMap<RoutesProvider, number>();
+
 const inFlight = new Map<string, Promise<unknown>>();
 
 /**
@@ -86,12 +90,17 @@ export async function refreshDayRoutes(
   date: string,
   timeoutMs: number,
 ): Promise<void> {
-  if (!routes) return;
+  if (!routes || Date.now() < (pausedUntil.get(routes) ?? 0)) return;
   const key = `${tripId}|${date}`;
   let running = inFlight.get(key);
   if (!running) {
     running = fillDayRoutes(ctx, routes, tripId, date)
-      .catch((err) => console.error(`Routes for ${date}: ${(err as Error).message}`))
+      .catch((err) => {
+        const quota = err instanceof IntegrationError && err.upstreamStatus === 429;
+        if (quota) pausedUntil.set(routes, Date.now() + QUOTA_PAUSE_MS);
+        const [line] = (err as Error).message.split("\n");
+        console.error(`Routes for ${date}: ${line}${quota ? " (paused for an hour)" : ""}`);
+      })
       .finally(() => inFlight.delete(key));
     inFlight.set(key, running);
   }

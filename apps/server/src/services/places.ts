@@ -11,22 +11,22 @@ import { type Ctx, DomainError, insertRow } from "./core.ts";
 import type { IdeaFromPlace, In } from "./inputs.ts";
 import { getDestination } from "./route.ts";
 
-// Ideas from places (ADR 0002): an Idea keeps the place ref ("google:ChIJ…") and coordinates
-// stamped with `coordsFetchedAt` (refreshed within 30 days). Google's address, opening hours,
-// ratings and links are never stored; clients fetch them live from GET /api/places/:ref.
+// Ideas from places: an Idea keeps the place ref ("osm:N…", "google:ChIJ…") and coordinates, and
+// its name is the user's to change. What the source says about the place (address, opening hours,
+// website) stays in the place cache (ADR 0005), served by GET /api/places/:ref.
 
 export const placesOff = () =>
-  new IntegrationError("Place search is not configured: set GOOGLE_SERVER_API_KEY", 503);
+  new IntegrationError("Place search is off: set OPEN_PLACES=1 or GOOGLE_SERVER_API_KEY", 503);
 
 export function requirePlaces(places: PlaceProvider | null): PlaceProvider {
   if (!places) throw placesOff();
   return places;
 }
 
-/** Checks that a ref belongs to the configured provider ("google:…"). */
+/** Checks that a ref belongs to a configured provider ("google:…", "osm:…"). */
 export function checkRef(places: PlaceProvider, ref: string) {
-  if (!ref.startsWith(`${places.id}:`) || ref.length <= places.id.length + 1) {
-    throw new DomainError("invalid", `Expected a place ref like "${places.id}:<id>"`);
+  if (!places.owns(ref) || ref.endsWith(":")) {
+    throw new DomainError("invalid", `No place source knows the ref "${ref}"`);
   }
 }
 
@@ -58,7 +58,8 @@ export async function createIdeaFromPlace(
   const links = url ? [url, ...(fields.links ?? []).filter((l) => l !== url)] : fields.links;
 
   let values: Omit<typeof schema.idea.$inferInsert, "destinationId">;
-  if (ref && places) {
+  // A link may name a Google place while Google is off: then only its pin counts.
+  if (ref && places && (places.owns(ref) || !pin)) {
     checkRef(places, ref);
     const place = await places.basics(ref, { session });
     const lang = destination.lang?.toLowerCase();
@@ -101,14 +102,7 @@ export async function createIdeaFromPlace(
 }
 
 // Stays from places: the name is the user's (picked from a suggestion, then theirs to change); the
-// Stay keeps the place ref and coordinates stamped with `coordsFetchedAt` (refreshed within 30
-// days, like Ideas). Google's address is not stored.
-
-/**
- * Where people sleep, as Autocomplete primary types (Google takes at most five). `lodging` covers
- * the rest of the family (motels, inns, campgrounds…) where Google files them under it.
- */
-export const LODGING_TYPES = ["lodging", "hotel", "hostel", "guest_house", "japanese_inn"];
+// Stay keeps the place ref and coordinates, like an Idea.
 
 /** Hotels and other lodging for a Stay at this Destination, biased to its coordinates. */
 export function staySuggestions(
@@ -124,7 +118,7 @@ export function staySuggestions(
     destination.lat !== null && destination.lng !== null
       ? { lat: destination.lat, lng: destination.lng }
       : undefined;
-  return provider.autocomplete(query.input, query.session, near, LODGING_TYPES);
+  return provider.autocomplete(query.input, query.session, near, "lodging");
 }
 
 type StayPlaceFields = {
@@ -136,9 +130,9 @@ type StayPlaceFields = {
 };
 
 /**
- * A Stay's fields with coordinates for a new place ref: one lookup (Place Details Essentials),
- * which ends the Autocomplete session. Without a provider, or when the lookup fails, the ref is
- * kept without coordinates and the daily refresh fills them in. Dropping the ref drops the
+ * A Stay's fields with coordinates for a new place ref: at most one lookup, which ends the
+ * Autocomplete session. Without a provider, or when the lookup fails, the ref is
+ * kept without coordinates and the daily run fills them in. Dropping the ref drops the
  * coordinates that came with it. An unchanged ref costs nothing.
  */
 export async function withStayPlace<T extends StayPlaceFields>(

@@ -25,8 +25,8 @@ import styles from "./Board.module.css";
 export type PlaceContext = { near: LatLng | null; lang: string | null };
 
 /**
- * Adding an Idea from Google: search Google Places (when the server has a key) or paste a Google
- * Maps link (always). A picked place fills the form below so it can be adjusted before adding.
+ * Adding an Idea from a place: search (open data, Google for what that misses) or paste a Google
+ * Maps link. A picked place fills the form below so it can be adjusted before adding.
  */
 function PlaceSearch({
   context,
@@ -44,19 +44,28 @@ function PlaceSearch({
   onLink: (url: string) => void;
 }) {
   const places = usePlacesEnabled();
+  const { google } = places;
   const [text, setText] = useState("");
   const [typed, setTyped] = useState("");
   // One Autocomplete session per search: from the first keystroke to the pick.
   const [session, setSession] = useState(() => crypto.randomUUID());
   const [picking, setPicking] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // The search for which the person asked Google instead; typing on starts afresh.
+  const [googleFor, setGoogleFor] = useState<string | null>(null);
   const link = isWebLink(text.trim()) ? text.trim() : null;
 
   useEffect(() => {
     const timer = setTimeout(() => setTyped(text.trim()), 250);
     return () => clearTimeout(timer);
   }, [text]);
-  const suggestions = useAutocomplete(typed, session, context.near, places.enabled && !link && !picked);
+  const suggestions = useAutocomplete(
+    typed,
+    session,
+    context.near,
+    places.enabled && !link && !picked,
+    googleFor === typed ? "google" : "auto",
+  );
 
   const pick = async (suggestion: PlaceSuggestion) => {
     setPicking(suggestion.ref);
@@ -76,14 +85,12 @@ function PlaceSearch({
     ? "Checking for place search…"
     : places.enabled
       ? "Pick a place to fill in the form, or paste a link."
-      : "Place search needs a Google server key (GOOGLE_SERVER_API_KEY). Pasting a Google Maps link works without one.";
+      : "Place search is off on this server. Pasting a Google Maps link works.";
   const list = suggestions.data ?? [];
   return (
-    <div className={styles.slot} data-slot="google-places">
+    <div className={styles.slot} data-slot="places">
       <TextField
-        label={
-          places.enabled ? "Search Google Places or paste a Google Maps link" : "Paste a Google Maps link"
-        }
+        label={places.enabled ? "Search places or paste a Google Maps link" : "Paste a Google Maps link"}
         icon={places.enabled ? "search" : "link"}
         autoComplete="off"
         enterKeyHint="search"
@@ -95,7 +102,7 @@ function PlaceSearch({
           setText(e.target.value);
           if (picked) onClear();
         }}
-        hint={picked ? "Filled in from Google: change anything before adding." : hint}
+        hint={picked ? "Filled in from the place: change anything before adding." : hint}
         error={error ?? (suggestions.isError ? suggestions.error.message : undefined)}
       />
       {link && (
@@ -132,6 +139,11 @@ function PlaceSearch({
         list.length === 0 && (
           <p className={`${styles.small} ${styles.muted}`}>No places found for “{typed}”.</p>
         )}
+      {google && !link && !picked && typed.length >= 3 && suggestions.isSuccess && googleFor !== typed && (
+        <Button variant="quiet" icon="search" onClick={() => setGoogleFor(typed)}>
+          Search Google instead
+        </Button>
+      )}
     </div>
   );
 }

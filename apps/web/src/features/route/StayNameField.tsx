@@ -4,18 +4,24 @@
 import { useEffect, useId, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { Button } from "../../components/Button.tsx";
 import { TextField } from "../../components/Field.tsx";
-import { STAY_SEARCH_MIN, usePlacesEnabled, useStayPlaces, type PlaceSuggestion } from "../../data/places.ts";
+import {
+  STAY_SEARCH_MIN,
+  placeSourceName,
+  usePlacesEnabled,
+  useStayPlaces,
+  type PlaceSuggestion,
+} from "../../data/places.ts";
 import combo from "../CityField.module.css";
 import styles from "./Stay.module.css";
 
-/** A place picked for the Stay: its ref is stored, `where` is Google's and only shown. */
+/** A place picked for the Stay: its ref is stored, `where` is the source's address and only shown. */
 export type StayPlace = { ref: string; where: string | null };
 
 /**
  * A Stay's name, which is also a search for hotels and other lodging near the Destination when
- * the server has a Google key. Picking a suggestion takes its name (the user's from then on, ADR
+ * the server has a place search. Picking a suggestion takes its name (the user's from then on, ADR
  * 0002) and links the place, whose pin the server looks up on saving; typing never drops the link,
- * only Unlink does. Any name can be typed, and without a key it is a plain text field.
+ * only Unlink does. Any name can be typed, and without a search it is a plain text field.
  */
 export function StayNameField({
   value,
@@ -134,7 +140,7 @@ export function StayNameField({
                 <span className={combo.name}>{s.mainText}</span>
                 <span className={combo.meta}>
                   <span>{s.secondaryText}</span>
-                  <span className={combo.source}>Google Maps</span>
+                  <span className={combo.source}>{placeSourceName(s.ref)}</span>
                 </span>
               </div>
             ))}
@@ -147,8 +153,8 @@ export function StayNameField({
       {place && (
         <p className={styles.linked}>
           <span>
-            On Google Maps{place.where ? `: ${place.where}` : ""}. Its pin comes from Google; the name is
-            yours.
+            Linked to {placeSourceName(place.ref)}
+            {place.where ? `: ${place.where}` : ""}. Its pin comes from there; the name is yours.
           </span>
           <Button variant="quiet" icon="link_off" onClick={() => onPlace(null)}>
             Unlink

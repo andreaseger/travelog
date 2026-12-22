@@ -6,6 +6,8 @@ import type { LatLng } from "../integrations/types.ts";
 import { cityFromPlace, loadCities, searchCities } from "../services/cities.ts";
 import { IdeaFromPlace } from "../services/inputs.ts";
 import { checkRef, createIdeaFromPlace, requirePlaces, staySuggestions } from "../services/places.ts";
+import { knownPlaces } from "../services/place-cache.ts";
+import { getDestination } from "../services/route.ts";
 import { ctxOf } from "./middleware.ts";
 
 /** "lat,lng" → coordinates. */
@@ -20,8 +22,8 @@ const Near = z
   .optional();
 
 /**
- * Place search and live details (mounted at /places, signed-in users only). Google results are
- * shown, not stored: only an Idea or Destination made from a place keeps its ref and coordinates.
+ * Place search and details (mounted at /places, signed-in users only). Details are kept on the
+ * server after the first lookup (ADR 0005), so showing a place again asks nobody.
  * City suggestions come from the bundled GeoNames list, and may be stored.
  */
 export const placeRoutes = new Hono<AppEnv>()
@@ -80,12 +82,14 @@ export const placeRoutes = new Hono<AppEnv>()
         /** A client-made token (a UUID) shared by the keystrokes of one search and the pick. */
         session: z.string().min(1).max(200),
         near: Near,
+        /** "google" asks Google only: the way past open data that didn't have the right place. */
+        source: z.enum(["auto", "google"]).default("auto"),
       }),
     ),
     async (c) => {
-      const { input, session, near } = c.req.valid("query");
+      const { input, session, near, source } = c.req.valid("query");
       const places = requirePlaces(c.var.integrations.places);
-      return c.json({ suggestions: await places.autocomplete(input, session, near) });
+      return c.json({ suggestions: await places.autocomplete(input, session, near, "any", source) });
     },
   )
   .get(
@@ -117,6 +121,11 @@ export const placeIdeaRoutes = new Hono<AppEnv>()
       201,
     ),
   )
+  /** What the server already knows about the places of the Destination's Ideas, for offline use. */
+  .get("/destinations/:id/places", (c) => {
+    getDestination(c.var.db, c.var.tripId, c.req.param("id"));
+    return c.json({ places: knownPlaces(c.var.db, c.req.param("id")) });
+  })
   /** Hotels and other lodging near the Destination, for a Stay's name. Shown, not stored. */
   .get(
     "/destinations/:id/stay-places",

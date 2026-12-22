@@ -10,7 +10,7 @@ import {
   PriorityChip,
 } from "../../components/index.ts";
 import type { Idea, Visit } from "../../data/board.ts";
-import { usePlaceDetails, usePlacesEnabled } from "../../data/places.ts";
+import { placeSourceName, usePlaceDetails, usePlacesEnabled } from "../../data/places.ts";
 import { ideaCategoryIcons } from "../../design/tokens.ts";
 import { AddToDayGrid, dayName } from "./AddToDay.tsx";
 import { categoryLabels, formatDuration, googleMapsUrl, type BoardDay } from "./logic.ts";
@@ -32,22 +32,29 @@ export type IdeaDetailProps = {
 /** Google lists opening hours from Monday. */
 const todayIndex = () => (new Date().getDay() + 6) % 7;
 
-/** Opening hours, fetched live from Google for an Idea with a place; never stored. */
-function LiveHours({ idea }: { idea: Idea }) {
+/** Opening hours from the place's source, which our server keeps after the first lookup. */
+function PlaceHours({ idea }: { idea: Idea }) {
   const places = usePlacesEnabled();
   const details = usePlaceDetails(idea.placeRef);
-  if (!idea.placeRef) return <dd className={styles.muted}>Not a Google place, so no hours</dd>;
-  if (!places.enabled)
-    return <dd className={styles.muted}>Shown live from Google when the server has a place key</dd>;
-  if (details.isPending) return <dd className={styles.muted}>Loading from Google…</dd>;
-  if (details.isError)
-    return <dd className={styles.muted}>Couldn't load from Google: {details.error.message}</dd>;
+  if (!idea.placeRef) return <dd className={styles.muted}>Not linked to a place, so no hours</dd>;
+  const source = placeSourceName(idea.placeRef);
+  if (!details.data) {
+    if (!places.enabled) return <dd className={styles.muted}>Place search is off on this server</dd>;
+    if (details.isError)
+      return (
+        <dd className={styles.muted}>
+          Couldn't load from {source}: {details.error.message}
+        </dd>
+      );
+    return <dd className={styles.muted}>Loading…</dd>;
+  }
   const lines = details.data.openingHours?.weekdayDescriptions ?? [];
-  if (!lines.length) return <dd className={styles.muted}>Google has no opening hours for this place</dd>;
-  const today = todayIndex();
+  if (!lines.length) return <dd className={styles.muted}>{source} has no opening hours for this place</dd>;
+  // Google gives one line per weekday; OpenStreetMap its own rules, which name no single day.
+  const today = lines.length === 7 ? todayIndex() : -1;
   return (
     <dd>
-      <ul className={styles.hours} aria-label="Opening hours from Google">
+      <ul className={styles.hours} aria-label={`Opening hours from ${source}`}>
         {lines.map((line, i) => (
           <li key={line} aria-current={i === today ? "date" : undefined}>
             {line}
@@ -57,6 +64,9 @@ function LiveHours({ idea }: { idea: Idea }) {
     </dd>
   );
 }
+
+const sourceCredit = (ref: string) =>
+  ref.startsWith("osm:") ? "© OpenStreetMap contributors" : "from Google";
 
 /** Everything about one Idea, with "Add to a day" and "Open in Google Maps". */
 export function IdeaDetail({
@@ -72,8 +82,9 @@ export function IdeaDetail({
 }: IdeaDetailProps) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const mapsUrl = googleMapsUrl(idea);
-  const live = usePlaceDetails(idea.placeRef);
-  const address = idea.address ?? live.data?.address;
+  const place = usePlaceDetails(idea.placeRef).data;
+  const address = idea.address ?? place?.address;
+  const website = place?.website && !idea.links.includes(place.website) ? place.website : null;
   return (
     <div className={onClose ? styles.pane : styles.form}>
       {onClose && (
@@ -109,7 +120,7 @@ export function IdeaDetail({
         <dt>
           <Icon name="schedule" size={16} /> Opening hours
         </dt>
-        <LiveHours idea={idea} />
+        <PlaceHours idea={idea} />
         <dt>
           <Icon name="location_on" size={16} /> Place
         </dt>
@@ -121,7 +132,20 @@ export function IdeaDetail({
           ) : (
             <span className={styles.muted}>No place: this Idea isn't on the map</span>
           )}
+          {place && <span className={`${styles.small} ${styles.muted}`}> {sourceCredit(place.ref)}</span>}
         </dd>
+        {website && (
+          <>
+            <dt>
+              <Icon name="link" size={16} /> Website
+            </dt>
+            <dd>
+              <a className={`${styles.link} ${styles.small}`} href={website} target="_blank" rel="noreferrer">
+                {website.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")}
+              </a>
+            </dd>
+          </>
+        )}
       </dl>
       {idea.notes && <p className={styles.notes}>{idea.notes}</p>}
       {idea.links.length > 0 && (

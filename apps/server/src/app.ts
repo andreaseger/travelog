@@ -16,6 +16,7 @@ import { planRoutes } from "./routes/plan.ts";
 import { routeRoutes } from "./routes/route.ts";
 import { shareRoutes, sharingRoutes } from "./routes/sharing.ts";
 import { tripRoutes } from "./routes/trips.ts";
+import { cachedPlaces } from "./services/place-cache.ts";
 import { DomainError } from "./services/core.ts";
 import { tripCalendar, tripIdForIcsToken } from "./services/ics.ts";
 import { tripKml } from "./services/kml.ts";
@@ -49,6 +50,8 @@ export function createApp(deps: AppDeps) {
     fetch,
     ...deps.integrations,
   };
+  // Whatever a source said about a place once is served from our database (ADR 0005).
+  if (integrations.places) integrations.places = cachedPlaces(deps.db, integrations.places);
   const app = new Hono<AppEnv>();
   app.use(async (c, next) => {
     c.set("integrations", integrations);
@@ -103,8 +106,10 @@ export function createApp(deps: AppDeps) {
     .get("/config", (c) =>
       c.json({
         googleMapsApiKey: deps.config.GOOGLE_MAPS_API_KEY ?? null,
-        /** Place search and live place details (GOOGLE_SERVER_API_KEY); pasted map links work without. */
+        /** Place search and details; pasted map links work without. */
         placesEnabled: integrations.places !== null,
+        /** Google can be asked for places that open data misses. */
+        googlePlaces: integrations.places !== null && !!deps.config.GOOGLE_SERVER_API_KEY,
         /** Where an agent connects, or null when MCP is off (BASE_URL isn't https or localhost). */
         mcpUrl: mcpAvailable(deps.config) ? `${new URL(deps.config.BASE_URL).origin}/mcp` : null,
       }),

@@ -3,7 +3,6 @@ import { schema } from "@travelog/domain/db";
 import { eq } from "drizzle-orm";
 import { type FakePlaces, fakePlaces } from "../src/integrations/fakes.ts";
 import { IntegrationError } from "../src/integrations/types.ts";
-import { refreshCoordinates } from "../src/services/coordinates.ts";
 import { fold } from "@travelog/domain/rules";
 import { type City, type CitySearch, cityIndex } from "../src/services/cities.ts";
 import { makeApp } from "./helpers.ts";
@@ -176,8 +175,8 @@ describe("Google's city suggestions, when the bundled list misses a place", () =
     expect(hallstatt.body).toMatchObject({ localName: null, lang: null, timeZone: "Europe/Vienna" });
   });
 
-  test("a Destination made from Google's Pingyao keeps the place ref, and the refresh covers it", async () => {
-    const { call, db, places } = setup();
+  test("a Destination made from Google's Pingyao keeps the place ref", async () => {
+    const { call, db } = setup();
     const trip = (
       await call("u1", "POST", "/trips", { name: "China", startDate: "2027-05-01", endDate: "2027-05-20" })
     ).body;
@@ -199,17 +198,6 @@ describe("Google's city suggestions, when the bundled list misses a place", () =
       db.select().from(schema.destination).where(eq(schema.destination.id, created.body.id)).get()!;
     expect(row().placeRef).toBe("google:pingyao");
     expect(Date.parse(row().coordsFetchedAt!)).toBeGreaterThan(Date.now() - 60_000);
-
-    // Two weeks later Google has moved it a little.
-    const old = new Date(Date.now() - 15 * 86_400_000).toISOString();
-    db.update(schema.destination)
-      .set({ coordsFetchedAt: old })
-      .where(eq(schema.destination.id, created.body.id))
-      .run();
-    places!.places.get("google:pingyao")!.location = { lat: 37.21, lng: 112.19 };
-    expect(await refreshCoordinates(db, places!)).toEqual({ refreshed: 1, cleared: 0, failed: 0 });
-    expect(row()).toMatchObject({ lat: 37.21, lng: 112.19 });
-    expect(row().coordsFetchedAt! > old).toBe(true);
   });
 
   test("without a place provider there are no Google suggestions", async () => {

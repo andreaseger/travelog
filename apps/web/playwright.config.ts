@@ -33,6 +33,7 @@ export default defineConfig({
       // Never Google, even when the shell has keys: tests use the schematic map and no place search.
       GOOGLE_MAPS_API_KEY: "",
       GOOGLE_SERVER_API_KEY: "",
+      OPEN_PLACES: "0",
     },
   },
 });

@@ -129,7 +129,7 @@ export const destination = sqliteTable(
     placeRef: text("place_ref"),
     lat: real("lat"),
     lng: real("lng"),
-    /** When lat/lng were last refreshed from the provider (Google allows 30 days). */
+    /** When lat/lng were fetched from the provider. */
     coordsFetchedAt: text("coords_fetched_at"),
     timeZone: text("time_zone").notNull(),
     /** For Day Trips and Stopovers: the Destination they are planned from. */
@@ -174,7 +174,7 @@ export const stay = sqliteTable(
     placeRef: text("place_ref"),
     lat: real("lat"),
     lng: real("lng"),
-    /** When lat/lng were last refreshed from the provider (Google allows 30 days). */
+    /** When lat/lng were fetched from the provider. */
     coordsFetchedAt: text("coords_fetched_at"),
     checkInDate: text("check_in_date").notNull(),
     checkOutDate: text("check_out_date").notNull(),
@@ -288,7 +288,7 @@ export const idea = sqliteTable(
     placeRef: text("place_ref"),
     lat: real("lat"),
     lng: real("lng"),
-    /** When lat/lng were last refreshed from the provider (Google allows 30 days). */
+    /** When lat/lng were fetched from the provider. */
     coordsFetchedAt: text("coords_fetched_at"),
     address: text("address"),
     notes: text("notes").notNull().default(""),
@@ -359,7 +359,25 @@ export const planEntry = sqliteTable(
   (t) => [index("plan_entry_day").on(t.tripId, t.date, t.position), index("plan_entry_idea").on(t.ideaId)],
 );
 
-/** Travel times between two places, from Google Routes or an estimate; kept for 30 days. */
+/**
+ * What the place sources said about a place (ADR 0005): fetched once, then served from here, so
+ * opening a Trip asks no outside service. `language` is the one asked for ("en" unless it is the
+ * local name that was wanted). Not tied to a Trip: the same place serves all of them.
+ */
+export const placeCache = sqliteTable(
+  "place_cache",
+  {
+    ref: text("ref").notNull(),
+    language: text("language").notNull(),
+    /** PlaceDetails, or only its basics while `full` is false. */
+    data: text("data", { mode: "json" }).$type<Record<string, unknown>>().notNull(),
+    full: integer("full", { mode: "boolean" }).notNull(),
+    fetchedAt: text("fetched_at").notNull(),
+  },
+  (t) => [uniqueIndex("place_cache_pk").on(t.ref, t.language)],
+);
+
+/** Travel times between two places, from Google Routes or an estimate; kept for a year. */
 export const routeCache = sqliteTable(
   "route_cache",
   {

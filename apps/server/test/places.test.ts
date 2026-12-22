@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { schema } from "@travelog/domain/db";
 import { fakePlaces } from "../src/integrations/fakes.ts";
 import { OWNER, routeFixture } from "./route-fixture.ts";
 
@@ -34,7 +35,7 @@ async function setup(links: Record<string, string> = {}) {
 }
 
 describe("places", () => {
-  test("search, then an Idea from the result keeps only the ref and coordinates from Google", async () => {
+  test("an Idea from a place keeps its ref and spot; the details are fetched once and then kept", async () => {
     const f = await setup();
     const search = await f.call(OWNER, "GET", "/places/search?q=jogye&near=37.57,126.98");
     expect(search.status).toBe(200);
@@ -63,19 +64,39 @@ describe("places", () => {
       links: [],
     });
     expect(Date.parse(created.body.coordsFetchedAt)).toBeGreaterThanOrEqual(before - 1000);
-    // Nothing else from Google lands in the database: no address, hours, types or Maps link.
-    const stored = JSON.stringify(created.body);
-    expect(stored).not.toContain("Ujeongguk");
-    expect(stored).not.toContain("Open 24 hours");
-    expect(stored).not.toContain("buddhist_temple");
 
-    // The live details come from the provider every time.
+    // Address and hours are there without asking the source again, one by one or all at once.
+    const asked = f.places.calls.length;
     const details = await f.call(OWNER, "GET", `/places/${JOGYESA.ref}`);
     expect(details.body).toMatchObject({
       name: "Jogyesa",
       address: JOGYESA.address,
       openingHours: JOGYESA.openingHours,
     });
+    const known = await f.call(OWNER, "GET", `${f.base}/destinations/${f.seoulD.id}/places`);
+    expect(known.body.places).toEqual([details.body]);
+    expect(f.places.calls).toHaveLength(asked);
+  });
+
+  test("an old copy is served at once and renewed behind it; when the source fails it stays", async () => {
+    const f = await setup();
+    const hours = async () =>
+      (await f.call(OWNER, "GET", `/places/${JOGYESA.ref}`)).body.openingHours.weekdayDescriptions;
+    await hours();
+    const age = () => f.db.update(schema.placeCache).set({ fetchedAt: "2026-01-01T00:00:00.000Z" }).run();
+    age();
+    const place = f.places.places.get(JOGYESA.ref)!;
+    f.places.places.set(JOGYESA.ref, {
+      ...place,
+      openingHours: { weekdayDescriptions: ["Monday: Closed"], periods: [] },
+    });
+    expect(await hours()).toEqual(["Monday: Open 24 hours"]);
+    expect(await hours()).toEqual(["Monday: Closed"]);
+
+    age();
+    f.places.places.delete(JOGYESA.ref);
+    expect(await hours()).toEqual(["Monday: Closed"]);
+    expect(await hours()).toEqual(["Monday: Closed"]);
   });
 
   test("what the user sends wins over the place's own name and category", async () => {

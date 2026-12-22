@@ -7,6 +7,7 @@ import {
   type OpeningHours,
   type PlaceBasics,
   type PlaceDetails,
+  type PlaceKind,
   type PlaceProvider,
   type PlaceRef,
   type PlaceSummary,
@@ -16,9 +17,9 @@ import {
 // - search: Text Search Pro (displayName is a Pro field)
 // - autocomplete: Autocomplete requests (no field mask needed; a session token groups them)
 // - basics (making an Idea): Place Details Pro
-// - details (shown live, with opening hours): Place Details Enterprise
+// - details (with opening hours; kept on the server, ADR 0005): Place Details Enterprise
 // - area (making a Destination from a city suggestion): Place Details Essentials
-// - coordinates (the 30-day refresh, a Stay from a suggestion): Place Details Essentials
+// - coordinates (a ref saved without them): Place Details Essentials
 
 const BASE = "https://places.googleapis.com/v1";
 const SERVICE = "Google Places";
@@ -29,9 +30,28 @@ const SEARCH_MASK = "places.id,places.displayName,places.formattedAddress,places
 const AUTOCOMPLETE_MASK =
   "suggestions.placePrediction.placeId,suggestions.placePrediction.structuredFormat,suggestions.placePrediction.types";
 const BASICS_MASK = "id,displayName,location,types,primaryType";
-const DETAILS_MASK = `${BASICS_MASK},formattedAddress,googleMapsUri,regularOpeningHours,utcOffsetMinutes`;
+const DETAILS_MASK = `${BASICS_MASK},formattedAddress,googleMapsUri,regularOpeningHours,utcOffsetMinutes,websiteUri,internationalPhoneNumber`;
 const AREA_MASK = "id,location,types,addressComponents";
 const COORDINATES_MASK = "id,location";
+
+/**
+ * Autocomplete primary types per kind of search; Google takes at most five.
+ * - lodging: `lodging` covers the rest of the family (motels, inns…) where Google files them so.
+ * - area, checked against real answers: towns and cities (Hallstatt, Hakone: locality), Chinese
+ *   counties under a prefecture city (Pingyao: sublocality_level_1), districts and named areas
+ *   (Cinque Terre: colloquial_area). natural_feature brought mountain peaks named like the town.
+ */
+export const TYPES: Record<PlaceKind, string[] | null> = {
+  any: null,
+  lodging: ["lodging", "hotel", "hostel", "guest_house", "japanese_inn"],
+  area: [
+    "locality",
+    "sublocality_level_1",
+    "administrative_area_level_2",
+    "administrative_area_level_3",
+    "colloquial_area",
+  ],
+};
 
 type GLatLng = { latitude: number; longitude: number };
 type GDayTime = { day: number; hour: number; minute: number };
@@ -48,6 +68,8 @@ type GPlace = {
     periods?: { open: GDayTime; close?: GDayTime }[];
   };
   utcOffsetMinutes?: number;
+  websiteUri?: string;
+  internationalPhoneNumber?: string;
   addressComponents?: { longText?: string; shortText?: string; types?: string[] }[];
 };
 type GAutocomplete = {
@@ -133,15 +155,16 @@ export function createGooglePlaces(apiKey: string, fetchFn: typeof fetch = fetch
   };
 
   return {
-    id: "google",
+    owns: (placeRef) => placeRef.startsWith("google:"),
     search,
 
-    async autocomplete(input, session, near, types) {
+    async autocomplete(input, session, near, kind = "any") {
+      const types = TYPES[kind];
       const res = await post<GAutocomplete>("places:autocomplete", AUTOCOMPLETE_MASK, {
         input,
         sessionToken: session,
         languageCode: "en",
-        ...(types?.length ? { includedPrimaryTypes: types } : {}),
+        ...(types ? { includedPrimaryTypes: types } : {}),
         ...bias(near),
       });
       return (res.suggestions ?? []).flatMap(({ placePrediction: p }) =>
@@ -166,6 +189,8 @@ export function createGooglePlaces(apiKey: string, fetchFn: typeof fetch = fetch
         googleMapsUri: p.googleMapsUri ?? null,
         openingHours: hoursOf(p.regularOpeningHours),
         utcOffsetMinutes: p.utcOffsetMinutes ?? null,
+        website: p.websiteUri ?? null,
+        phone: p.internationalPhoneNumber ?? null,
       } satisfies PlaceDetails;
     },
 

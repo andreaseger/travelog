@@ -160,8 +160,8 @@ Rules worth spelling out:
 | Need | Choice | Notes |
 |---|---|---|
 | Map in the app | Google Maps JavaScript API, behind our own map interface | [ADR 0002](../adr/0002-google-maps-platform-for-map-and-places.md). Free allowance of 10k map loads a month. Can be swapped for MapLibre or a China map. |
-| Place search and details | Google Places API (New), behind our own place-provider interface | Ideas store `provider:id` plus WGS-84 coordinates. Only the Google ID is stored permanently; coordinates are refreshed within 30 days; details are loaded live. |
-| Travel times (Hops) | Google Routes API | Walk, transit, drive. Fallback: distance estimate. Kept for 30 days. |
+| Place search and details | Our own place-provider interface: OpenStreetMap (Photon, Nominatim) first, Google Places API (New) for the gaps | [ADR 0005](../adr/0005-open-data-first-details-kept-on-the-server.md). Ideas store `provider:id` plus WGS-84 coordinates. The server keeps fetched details and renews them in the background after 90 days. |
+| Travel times (Hops) | Google Routes API | Walk, transit, drive. Fallback: distance estimate. Kept for a year. |
 | Navigating | Google Maps links | `maps/search/?api=1&query_place_id=…` per place. |
 | Export | KML → Google My Maps | One layer per Day or per Destination. Another app can't create Google Maps saved lists. |
 | Time zones | Offline lookup from coordinates | IANA zone per place. |

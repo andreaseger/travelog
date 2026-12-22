@@ -9,7 +9,8 @@ import { createSendMail } from "./auth/mail.ts";
 import { loadConfig } from "./config.ts";
 import { createIntegrations } from "./integrations/index.ts";
 import { loadCities } from "./services/cities.ts";
-import { scheduleGoogleRetention } from "./services/coordinates.ts";
+import { cachedPlaces } from "./services/place-cache.ts";
+import { scheduleUpkeep } from "./services/upkeep.ts";
 
 const config = loadConfig();
 mkdirSync(dirname(config.DATABASE_PATH), { recursive: true });
@@ -24,14 +25,13 @@ const app = createApp({
   resolvePrincipal: sessionPrincipal(auth, { db, config }),
   integrations,
 });
-if (!integrations.places)
-  console.log("GOOGLE_SERVER_API_KEY not set: place search and Google travel times are off");
+if (!config.GOOGLE_SERVER_API_KEY)
+  console.log("GOOGLE_SERVER_API_KEY not set: no Google places or travel times, open data only");
 // Read the city list now, so the first suggestion doesn't wait for it.
 loadCities(config.CITIES_PATH).catch((e) =>
   console.error(`City suggestions are off: ${config.CITIES_PATH} didn't load`, e),
 );
-// Google allows keeping coordinates and travel times for 30 days: refresh or purge them daily.
-const stopRefresh = scheduleGoogleRetention(db, integrations.places);
+const stopUpkeep = scheduleUpkeep(db, integrations.places && cachedPlaces(db, integrations.places));
 
 if (existsSync(config.WEB_DIST)) {
   // Vite's hashed files never change; everything else (index.html, sw.js, the manifest, icons)
@@ -70,7 +70,7 @@ console.log(`travelog listening on ${server.url}`);
 // k8s stops the pod with SIGTERM: finish open requests, close the database, exit.
 for (const signal of ["SIGTERM", "SIGINT"] as const) {
   process.on(signal, async () => {
-    stopRefresh();
+    stopUpkeep();
     await server.stop();
     db.$client.close();
     process.exit(0);

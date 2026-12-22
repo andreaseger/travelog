@@ -56,7 +56,7 @@ describe("Stays from places", () => {
         input: "gracery",
         session: "s-1",
         near: { lat: 37.5665, lng: 126.978 },
-        types: expect.arrayContaining(["lodging", "hotel"]),
+        kind: "lodging",
       },
     ]);
 
@@ -101,7 +101,7 @@ describe("Stays from places", () => {
     });
     expect(Date.parse(created.body.coordsFetchedAt)).toBeGreaterThanOrEqual(before - 1000);
     expect(JSON.stringify(created.body)).not.toContain("Namdaemun");
-    expect(f.places.calls).toEqual([{ method: "coordinates", arg: GRACERY.ref }]);
+    expect(f.places.calls).toEqual([{ method: "details", arg: GRACERY.ref }]);
 
     // Saving it again without a new place costs no lookup; another place moves the pin.
     const id = created.body.id;

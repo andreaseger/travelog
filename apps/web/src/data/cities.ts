@@ -4,7 +4,7 @@ import { api } from "../lib/api.ts";
 import { send } from "./route.ts";
 
 // City suggestions for naming a Destination or Home, from the server's bundled GeoNames list and,
-// when that list misses a place and a Google key is set, from Google (ADR 0002). They are only
+// when that list misses a place, from the place search (ADR 0005). They are only
 // useful while typing, so they live under the "live" key prefix, which the offline copy leaves
 // out. Offline the queries pause and the name field is plain text.
 
@@ -12,11 +12,11 @@ const citiesApi = api.api.places.cities;
 
 type Search = InferResponseType<typeof citiesApi.$get, 200>;
 export type City = Search["cities"][number];
-/** A suggestion from Google; `pickPlaceCity` turns it into a City. */
+/** A suggestion from the place search; `pickPlaceCity` turns it into a City. */
 export type PlaceCity = Search["places"][number];
 
-/** Google is asked from this many letters on (the server checks too). */
-const GOOGLE_MIN_LENGTH = 3;
+/** The place search is asked from this many letters on (the server checks too). */
+const PLACE_MIN_LENGTH = 3;
 
 /** Cities whose English or local name starts with `q`, biggest first. */
 export function useCitySuggestions(q: string, enabled: boolean) {
@@ -33,25 +33,25 @@ export function useCitySuggestions(q: string, enabled: boolean) {
 }
 
 /**
- * Google's suggestions for `q`, which the server only asks for when its list has no good match.
- * Keyed without the session, so the same text never asks Google twice in a few minutes.
+ * The place search's suggestions for `q`, which the server only asks for when its list has no good match.
+ * Keyed without the session, so the same text never asks twice in a few minutes.
  */
-export function useGoogleCities(q: string, session: string, enabled: boolean) {
+export function usePlaceCities(q: string, session: string, enabled: boolean) {
   const query = q.trim();
   return useQuery({
-    queryKey: ["live", "cities", "google", query],
+    queryKey: ["live", "cities", "places", query],
     queryFn: async () => {
       const { places, note } = await send(citiesApi.$get({ query: { q: query, session } }));
       return { q: query, places, note };
     },
-    enabled: enabled && query.length >= GOOGLE_MIN_LENGTH,
+    enabled: enabled && query.length >= PLACE_MIN_LENGTH,
     staleTime: 5 * 60_000,
     retry: false,
     placeholderData: keepPreviousData,
   });
 }
 
-/** The City for a Google suggestion: one lookup on the server, which ends the session. */
+/** The City for such a suggestion: one lookup on the server, which ends the session. */
 export function pickPlaceCity(place: PlaceCity, session: string): Promise<City> {
   return send(
     citiesApi[":ref"].$get({

@@ -10,9 +10,10 @@ Working list while the MVP is cleaned up in PR #1 (`dev` → `main`). Andreas dr
 
 ## Next
 
-- [ ] **Cache third-party data harder, on the server too** (Andreas, 22 Dec: private, single-user app). Today names, opening hours and ratings are fetched live and never stored, coordinates and travel times go after 30 days (ADR 0002). Needs: a server cache for place details, search results and routes with long lifetimes, stale data shown while refreshing, 429 backoff, and an ADR that replaces 0002's storage rules and says it departs from Google's terms.
-- [ ] **One place search, several sources**: the app asks our server only; the server picks the source (OpenStreetMap through Photon, Google for the gaps, later Overture) and keeps every saved place with its details. Same idea for routes and the map.
-- [ ] **"Out now" view**: the current Destination only, sorted by distance, today's plan on top, unplanned Ideas below, one tap to move between days, quick capture of new finds. In 2025 Andreas planned most days in Google Maps because Wanderlog was too slow on the trip, and new finds were hardly recorded.
+- [ ] **Same idea for the map and routes**: open map (OpenFreeMap with MapLibre) and Valhalla for walking and driving, behind our own interfaces; Google stays for transit (Transitous only serves open-source projects).
+- [ ] **Wikivoyage as a source of Ideas**: "Suggest Ideas" on a Destination, from its see/do/eat/drink/sleep listings (coordinates, local names, often hours; Xi'an has 103, Nara 54). CC BY-SA: keep with credit. Big cities are split into district pages; the API rate-limits quick requests.
+- [ ] **"Out now" view**: the current Destination only, sorted by distance, today's plan on top, unplanned Ideas below, one tap to move between days, quick capture of new finds. In 2025 Andreas planned most days in Google Maps because Wanderlog was too slow on the trip, and new finds were hardly recorded. Navigation belongs to the phone's own map app: every place, and the day's next Visit, gets a one-tap hand-off (Android `geo:` opens whatever is installed; iOS needs Apple or Google Maps links).
+- [ ] Ideas from OpenStreetMap open in Google Maps as a bare pin; the link should carry the name.
 - [ ] Follow-up: **host the search data ourselves** in the cluster (Overture, only countries of interest; Japan and South Korea: 4.35M places, 260 MB before an index). One more source behind the same place search.
 - [ ] **UX pass with lessons from the TREK trial**: collect what annoyed and what to take over, then plan it.
 - [ ] New design system around "Quiet": own thread, branch `t3/quiet-design-system`.
@@ -30,8 +31,7 @@ From the logs, reviews and our own notes. "Idea" lines are a first thought, not 
 
 ### Found in logs
 
-- [ ] **Opening a Trip spends the day's Routes quota.** Prefetching every day for offline use asks Google for every Hop of the Trip at once (demo: 49 days, ~250–300 elements). Results are cached 30 days, so it's a first-load cost. Idea: fetch Google times only for days opened or within the next ~7 days; prefetch keeps estimates for the rest.
-- [ ] **A 429 isn't remembered**: every view of a day asks Google again for the Hops that failed, and each failure logs a multi-line JSON error. Idea: back off for the rest of the day after a quota error; one log line per failure.
+- [ ] **Opening a Trip spends the day's Routes quota.** Prefetching every day for offline use asks Google for every Hop of the Trip at once (demo: 49 days, ~250–300 elements). Results are cached for a year, so it's a first-load cost. Idea: fetch Google times only for days opened or within the next ~7 days; prefetch keeps estimates for the rest.
 
 ### Route and Day Plans
 
@@ -43,7 +43,7 @@ From the logs, reviews and our own notes. "Idea" lines are a first thought, not 
 - [ ] An `entry-date` Conflict (a Visit the Route no longer fits) has no Fix button.
 - [ ] Moving a Leg to another pair with `update_leg` leaves the old pair without a Leg until the Route next changes.
 - [ ] If adding a Stop fails after the form extended the Trip, the Trip stays extended.
-- [ ] No warning when a Visit falls outside opening hours. Google hours may only be fetched live (ADR 0002), so this needs a small design.
+- [ ] No warning when a Visit falls outside opening hours. The hours are on the server now (`place_cache`), as text lines; this needs a small design.
 - [ ] Opening hours "today" (`IdeaDetail`) uses the device clock, not the Trip's zone.
 
 ### Web and offline
@@ -98,6 +98,8 @@ From the logs, reviews and our own notes. "Idea" lines are a first thought, not 
 
 ## Done
 
+- Place search asks OpenStreetMap first and Google for the gaps ("Search Google instead" asks it directly); the server keeps every fetched detail, the phone too (ADR 0005, decision 77). Travel times kept for a year; an hour's pause after a Google quota error.
+- `apps/server/scripts/seed-trek.ts` loads the two real Trips from TREK exports.
 - Leg pane simplified: one card per Leg Option with a mode tile; the title follows the mode until you set one (`title_custom`); "Add booking" (times, reference, seat, carrier) saves in one call (`PUT /leg-options/:id/booking`); everything else on the Leg's "All details" page. Bug fixed: "Train" with a ferry icon.
 - The Trip's dates are fixed (decision 76): resizing and adding Stops never move them; the dates open from the Route header, and moving the start can move everything with it (booked items stay and become Conflicts).
 - Destination board: day chips to each Day Plan, Stays with Add and Edit (also on the phone). Stay form: dates folded, 14:00/10:00 defaults, hotel search near the Destination.

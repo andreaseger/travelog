@@ -4,7 +4,7 @@ import { IntegrationError, type PlaceProvider } from "../integrations/types.ts";
 
 // City suggestions for naming a Destination or Home, from the GeoNames list built by
 // scripts/build-cities.ts (cities with 15,000+ people). Search runs in memory: no network. When
-// that list has no good match and a place provider is configured, Google suggests places too
+// that list has no good match and a place provider is configured, it suggests places too
 // (Pingyao, Hallstatt): see searchCities.
 
 /** A city as the API returns it: everything a new Destination needs. */
@@ -23,7 +23,7 @@ export type City = {
   lng: number;
   timeZone: string;
   population: number;
-  /** The provider's place ref ("google:…") for a city picked from Google's suggestions. */
+  /** The provider's place ref ("osm:…", "google:…") for a city picked from its suggestions. */
   placeRef?: string;
 };
 
@@ -110,27 +110,12 @@ export function loadCities(path: string): Promise<CityIndex> {
   return index;
 }
 
-// Google's suggestions. Its daily quota is small (a few hundred Autocomplete requests and a few
-// dozen Place Details), so Google is asked only when the bundled list has no good match.
+// The place search's suggestions. It is shared or has a small daily quota, so it is asked only when the bundled list has no good match.
 
-/**
- * Primary types that make sense as a Destination, at most five. Checked against real answers:
- * towns and cities (Hallstatt, Hakone: locality), Chinese counties under a prefecture city
- * (Pingyao: sublocality_level_1), districts (administrative_area_level_2/3) and named areas
- * (Cinque Terre: colloquial_area). natural_feature brought mountain peaks named like the town.
- */
-export const DESTINATION_TYPES = [
-  "locality",
-  "sublocality_level_1",
-  "administrative_area_level_2",
-  "administrative_area_level_3",
-  "colloquial_area",
-];
+/** The place search is asked from this many letters on. */
+export const PLACE_MIN_LENGTH = 3;
 
-/** Google is asked from this many letters on. */
-export const GOOGLE_MIN_LENGTH = 3;
-
-/** A suggestion from Google: picking it costs one lookup (GET /places/cities/:ref). */
+/** A suggestion from the place search: picking it costs one lookup (GET /places/cities/:ref). */
 export type PlaceCity = {
   ref: string;
   name: string;
@@ -142,9 +127,9 @@ export type PlaceCity = {
 
 export type CitySearch = {
   cities: City[];
-  /** Google's suggestions, after the bundled cities; empty when Google wasn't asked. */
+  /** The place search's suggestions, after the bundled cities; empty when it wasn't asked. */
   places: PlaceCity[];
-  /** Why Google's suggestions are missing when they should be there, e.g. a quota error. */
+  /** Why those suggestions are missing when they should be there, e.g. a quota error. */
   note: string | null;
 };
 
@@ -154,14 +139,14 @@ export type CitySearch = {
  */
 export function needsMoreCities(query: string, cities: City[]) {
   const q = fold(query);
-  if (q.length < GOOGLE_MIN_LENGTH) return false;
+  if (q.length < PLACE_MIN_LENGTH) return false;
   if (cities.some((c) => fold(c.name) === q || (c.localName && fold(c.localName) === q))) return false;
   return cities.length < 3 || !cities.some((c) => fold(c.name).startsWith(q));
 }
 
 /**
- * Bundled cities whose name starts with `query`, then Google's suggestions when the list misses it.
- * Google is only asked with a `session` (the client's Autocomplete session token), and its errors
+ * Bundled cities whose name starts with `query`, then the place search's when the list misses it.
+ * It is only asked with a `session` (the client's Autocomplete session token), and its errors
  * only add a note: the bundled cities always come back.
  */
 export async function searchCities(
@@ -173,7 +158,7 @@ export async function searchCities(
   const cities = index.search(query, 10);
   if (!places || !session || !needsMoreCities(query, cities)) return { cities, places: [], note: null };
   try {
-    const found = await places.autocomplete(query, session, undefined, DESTINATION_TYPES);
+    const found = await places.autocomplete(query, session, undefined, "area");
     return {
       cities,
       places: found.map((s) => ({
@@ -185,20 +170,20 @@ export async function searchCities(
       note: null,
     };
   } catch (err) {
-    console.error(`Google city suggestions for "${query}": ${(err as Error).message}`);
+    console.error(`City suggestions for "${query}": ${(err as Error).message}`);
     const quota = err instanceof IntegrationError && err.upstreamStatus === 429;
     return {
       cities,
       places: [],
       note: quota
-        ? "Google's daily limit is used up: cities from the list only"
-        : "Google didn't answer: cities from the list only",
+        ? "The search's daily limit is used up: cities from the list only"
+        : "The search didn't answer: cities from the list only",
     };
   }
 }
 
 /**
- * A city from one of Google's suggestions, with everything a new Destination needs: one Place
+ * A city from one of those suggestions, with everything a new Destination needs: one Place
  * Details Essentials lookup (coordinates, country and address) in the country's language, which
  * gives the local name too. The time zone comes from the coordinates. Ends the Autocomplete session.
  */
@@ -214,7 +199,7 @@ export async function cityFromPlace(
     session: options.session,
     language: lang ? googleLanguage(lang, guessed!) : "en",
   });
-  if (!area.location) throw new IntegrationError("Google has no location for this place");
+  if (!area.location) throw new IntegrationError("No location is known for this place");
   const { lat, lng } = area.location;
   const timeZone = timeZoneAt(lat, lng);
   if (!timeZone) throw new IntegrationError("No time zone found for this place");

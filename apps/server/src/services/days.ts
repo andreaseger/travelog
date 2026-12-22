@@ -16,8 +16,8 @@ import { getIdea } from "./ideas.ts";
 import type { DaySettings, EntryCreate, EntryPatch, In } from "./inputs.ts";
 import { getTrip, loadRoute, routeDays } from "./trips.ts";
 
-/** Google allows keeping route results for 30 days. */
-export const ROUTE_CACHE_DAYS = 30;
+/** Travel times are kept this long (ADR 0005): good enough to plan with, and asked for once. */
+export const ROUTE_CACHE_DAYS = 365;
 
 /** A Hop with no fresh cached route: what to ask the routes provider for. */
 export type RouteMiss = { fromKey: string; toKey: string; from: LatLng; to: LatLng; mode: HopMode };

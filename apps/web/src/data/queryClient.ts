@@ -72,8 +72,8 @@ const CACHE_SCHEMA = 3;
 const buster = `schema-${CACHE_SCHEMA}`;
 
 /**
- * Not stored: the session (it holds a token, and the guard copes without it offline), Google
- * data (`["live", …]`, ADR 0002), a Trip's sharing settings (the secret Share link and
+ * Not stored: the session (it holds a token, and the guard copes without it offline), search
+ * suggestions (`["live", …]`), a Trip's sharing settings (the secret Share link and
  * Calendar URL) and what a Share link shows (`["share", token, …]`: the token is the secret).
  */
 const shouldDehydrateQuery = (query: Query) => {

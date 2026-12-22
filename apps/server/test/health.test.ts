@@ -14,6 +14,7 @@ test("GET /api/config exposes the browser Maps key, whether place search is on, 
   expect(await (await withKey.app.request("/api/config")).json()).toEqual({
     googleMapsApiKey: "browser-key",
     placesEnabled: true,
+    googlePlaces: false,
     mcpUrl: "http://localhost:3000/mcp",
   });
   // An empty key (as the e2e server sets it) counts as no key.
@@ -21,6 +22,7 @@ test("GET /api/config exposes the browser Maps key, whether place search is on, 
   expect(await (await without.app.request("/api/config")).json()).toEqual({
     googleMapsApiKey: null,
     placesEnabled: false,
+    googlePlaces: false,
     mcpUrl: null,
   });
 });

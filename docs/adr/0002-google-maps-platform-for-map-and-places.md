@@ -1,5 +1,7 @@
 # Google Maps Platform for the in-app map and place search
 
+> Amended by [ADR 0005](0005-open-data-first-details-kept-on-the-server.md) (2026-12-22): place search asks open data first, and details are kept on the server. The storage limits below no longer hold.
+
 We use Google Maps Platform both for the map inside the app (Maps JavaScript API) and for finding places (Places API (New): Autocomplete, Text Search, Place Details). Google's free monthly allowance per product (10k map loads and 10k Essentials calls; searches that return only place IDs are free and unlimited) easily covers one person's use. Its place data is the best available for Japan and good for Korea. It also matches the Google Maps app used for navigating on the trip, so a place in Travelog and in Google Maps is the same place.
 
 ## Constraints this brings (Google's terms, as of 2026-12-16)

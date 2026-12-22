@@ -1,13 +1,13 @@
-import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { queryOptions, type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { guessCategory } from "@travelog/domain/rules";
 import type { InferRequestType, InferResponseType } from "hono/client";
 import { api } from "../lib/api.ts";
 import { useAppConfig } from "../lib/config.ts";
 import { send } from "./route.ts";
 
-// Google places, behind the server (ADR 0002). Suggestions and details are shown, never stored:
-// their queries live under the "live" key prefix, which the offline copy leaves out. Only an Idea
-// made from a place keeps its ref and coordinates.
+// Places, behind the server, which picks the source: open data first, Google for the gaps
+// (ADR 0005). Suggestions live under the "live" key prefix, which the offline copy leaves out;
+// details are kept, on the server and in the offline copy.
 
 const placesApi = api.api.places;
 const tripApi = api.api.trips[":tripId"];
@@ -24,18 +24,29 @@ export type IdeaFromPlaceInput = InferRequestType<
 export type LatLng = { lat: number; lng: number };
 const nearParam = (near: LatLng | null) => (near ? `${near.lat},${near.lng}` : undefined);
 
-/** Is place search on? Off without a server key; pasted map links still work then. */
+/** Is place search on? Pasted map links work without it. */
 export function usePlacesEnabled() {
   const config = useAppConfig();
-  return { enabled: config.data?.placesEnabled ?? false, pending: config.isPending };
+  return {
+    enabled: config.data?.placesEnabled ?? false,
+    /** Whether Google can be asked for what open data misses. */
+    google: config.data?.googlePlaces ?? false,
+    pending: config.isPending,
+  };
 }
 
 /** Suggestions for what has been typed so far; every keystroke of one search shares `session`. */
-export function useAutocomplete(input: string, session: string, near: LatLng | null, enabled: boolean) {
+export function useAutocomplete(
+  input: string,
+  session: string,
+  near: LatLng | null,
+  enabled: boolean,
+  source: "auto" | "google" = "auto",
+) {
   return useQuery({
-    queryKey: ["live", "autocomplete", session, input, nearParam(near)],
+    queryKey: ["live", "autocomplete", session, input, nearParam(near), source],
     queryFn: async () =>
-      (await send(placesApi.autocomplete.$get({ query: { input, session, near: nearParam(near) } })))
+      (await send(placesApi.autocomplete.$get({ query: { input, session, near: nearParam(near), source } })))
         .suggestions,
     enabled: enabled && input.trim().length >= 2,
     staleTime: 60_000,
@@ -74,14 +85,25 @@ export function useStayPlaces(
   });
 }
 
-/** Live details (address, opening hours) for an Idea's place; kept in memory only. */
+/** Details (address, opening hours, website) of an Idea's place, from our server's own copy. */
 export const placeDetailsQuery = (ref: string, lang?: string | null) =>
   queryOptions({
-    queryKey: ["live", "place", ref, lang ?? ""],
+    queryKey: ["place", ref, lang ?? ""],
     queryFn: () => send(placesApi[":ref"].$get({ param: { ref }, query: { lang: lang ?? undefined } })),
-    staleTime: 10 * 60_000,
+    staleTime: 24 * 60 * 60_000,
     retry: false,
   });
+
+/** Puts what the server knows about a Destination's places into the offline copy, in one request. */
+export async function keepPlaces(client: QueryClient, tripId: string, destinationId: string) {
+  const { places } = await send(
+    tripApi.destinations[":id"].places.$get({ param: { tripId, id: destinationId } }),
+  );
+  for (const place of places) client.setQueryData(placeDetailsQuery(place.ref).queryKey, place);
+}
+
+/** Where a place's details come from, for the credit its licence asks for. */
+export const placeSourceName = (ref: string) => (ref.startsWith("osm:") ? "OpenStreetMap" : "Google");
 
 export function usePlaceDetails(ref: string | null, lang?: string | null) {
   const { enabled } = usePlacesEnabled();

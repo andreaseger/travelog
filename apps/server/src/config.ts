@@ -30,6 +30,14 @@ const Env = z.object({
     .string()
     .optional()
     .transform((v) => v || undefined),
+  /**
+   * Place search on open data: OpenStreetMap through the public Photon and Nominatim servers, no
+   * key needed. "0" turns it off (tests, or a server that must not call out).
+   */
+  OPEN_PLACES: z
+    .enum(["0", "1"])
+    .default("1")
+    .transform((v) => v === "1"),
   /** e.g. smtps://user:pass@smtp.example.com:465. Without it, sign-in links are printed to the console. */
   SMTP_URL: z.string().optional(),
   MAIL_FROM: z.string().default("Travelog <travelog@localhost>"),

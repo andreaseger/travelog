@@ -31,16 +31,17 @@ The development commands are listed in `CLAUDE.md`.
 
 Set these as environment variables. The full list, with notes, is in `apps/server/src/config.ts`.
 
-| Variable                | What it does                                                                                                                                                         |
-| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `BASE_URL`              | The address people use to open the app, e.g. `https://travelog.<tailnet>.ts.net`. Passkeys, cookies, OAuth and the MCP address all depend on it. MCP needs https.    |
-| `AUTH_SECRET`           | Required with https. Make one with `openssl rand -base64 32`.                                                                                                        |
-| `ALLOWED_EMAILS`        | Comma-separated emails that may sign in. Invited Co-editors are allowed too.                                                                                         |
-| `SMTP_URL`, `MAIL_FROM` | Sends sign-in links by email, e.g. `smtps://user:pass@smtp.example.com:465`.                                                                                         |
-| `GOOGLE_MAPS_API_KEY`   | Browser key for the Google map. Restrict it to your site's address. Without it, a simple schematic map is shown instead.                                             |
-| `GOOGLE_SERVER_API_KEY` | Server key for Places API (New) and Routes API: place search, opening hours and travel times. Without it, Ideas are added by hand or from a pasted Google Maps link. |
-| `TRUST_PROXY=1`         | Set this behind a reverse proxy (an ingress or Tailscale serve), so sign-in rate limits apply per person.                                                            |
-| `DATABASE_PATH`         | Where the SQLite database lives. The container default is `/data/travelog.sqlite`.                                                                                   |
+| Variable                | What it does                                                                                                                                                      |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BASE_URL`              | The address people use to open the app, e.g. `https://travelog.<tailnet>.ts.net`. Passkeys, cookies, OAuth and the MCP address all depend on it. MCP needs https. |
+| `AUTH_SECRET`           | Required with https. Make one with `openssl rand -base64 32`.                                                                                                     |
+| `ALLOWED_EMAILS`        | Comma-separated emails that may sign in. Invited Co-editors are allowed too.                                                                                      |
+| `SMTP_URL`, `MAIL_FROM` | Sends sign-in links by email, e.g. `smtps://user:pass@smtp.example.com:465`.                                                                                      |
+| `GOOGLE_MAPS_API_KEY`   | Browser key for the Google map. Restrict it to your site's address. Without it, a simple schematic map is shown instead.                                          |
+| `GOOGLE_SERVER_API_KEY` | Server key for Places API (New) and Routes API: fills the gaps in place search, ratings and travel times. Without it, places come from OpenStreetMap only.        |
+| `OPEN_PLACES=0`         | Turns off place search through the public OpenStreetMap services (Photon, Nominatim), which is on by default and needs no key.                                    |
+| `TRUST_PROXY=1`         | Set this behind a reverse proxy (an ingress or Tailscale serve), so sign-in rate limits apply per person.                                                         |
+| `DATABASE_PATH`         | Where the SQLite database lives. The container default is `/data/travelog.sqlite`.                                                                                |
 
 How to get both Google keys, restricted and capped: [docs/guides/google-maps-keys.md](docs/guides/google-maps-keys.md).
 

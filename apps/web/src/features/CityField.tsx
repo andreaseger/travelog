@@ -17,9 +17,9 @@ import {
   type PlaceCity,
   pickPlaceCity,
   useCitySuggestions,
-  useGoogleCities,
+  usePlaceCities,
 } from "../data/cities.ts";
-import { usePlacesEnabled } from "../data/places.ts";
+import { placeSourceName, usePlacesEnabled } from "../data/places.ts";
 import { useScriptFonts } from "../design/fonts.ts";
 import { font } from "../design/tokens.ts";
 import { cityRows, exactRow, type Known, type Row } from "./cityRows.ts";
@@ -114,7 +114,7 @@ export function CityField({
   }, [text]);
   const listening = open && !picked && !loading;
   const suggestions = useCitySuggestions(typed, listening);
-  const google = useGoogleCities(slow, session, listening && places.enabled);
+  const google = usePlaceCities(slow, session, listening && places.enabled);
   const query = text.trim();
   const cities = (query && suggestions.data) || [];
   // Google's answer for what was typed before still fits while the text only grows.
@@ -168,7 +168,7 @@ export function CityField({
       setSession(crypto.randomUUID());
     } catch {
       // The name stays as typed text; the rest is filled in by hand.
-      setPickError(`${place.name} didn't load from Google. Fill in the rest by hand.`);
+      setPickError(`${place.name} didn't load. Fill in the rest by hand.`);
       onPick(null);
     } finally {
       setLoading(null);
@@ -262,7 +262,7 @@ export function CityField({
           <span className={styles.name}>{place.name}</span>
           <span className={styles.meta}>
             <span>{place.place}</span>
-            <span className={styles.source}>Google Maps</span>
+            <span className={styles.source}>{placeSourceName(place.ref)}</span>
           </span>
         </div>
       );
@@ -324,7 +324,7 @@ export function CityField({
         // React focuses on mount, but a modal sheet opening after that focuses its first control,
         // unless an element has the attribute itself.
         ref={autoFocus ? (input: HTMLInputElement | null) => input?.setAttribute("autofocus", "") : undefined}
-        hint={pickError ?? (loading ? "Looking it up on Google…" : hint)}
+        hint={pickError ?? (loading ? "Looking it up…" : hint)}
         autoComplete="off"
         spellCheck={false}
         role="combobox"

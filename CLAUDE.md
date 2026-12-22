@@ -31,6 +31,7 @@ apps/web          React SPA: TanStack Router (file routes in src/routes), TanSta
 
 - The web app calls the API through the typed Hono client (`src/lib/api.ts`, `hc<AppType>`). Keep route definitions chained so `AppType` stays inferable.
 - Dates are `YYYY-MM-DD`, times `HH:MM` local plus an IANA zone, money integer minor units plus currency.
+- Places: routes and services use only `PlaceProvider` (`apps/server/src/integrations/types.ts`); which source answers is decided in `place-stack.ts`, storage in `services/place-cache.ts` (ADR 0005). Tests and e2e never reach real sources (`OPEN_PLACES=0`).
 - Ids are text and may be created by the client (`crypto.randomUUID()`).
 - Style only with the CSS variables from `apps/web/src/design/tokens.css`; follow `docs/design/design-language.md` (flat, square, no shadows; 2 px ink outlines only for strong things such as primary or selected controls and objects, 1 px `--line-strong` for fields, secondary controls, cards and pane edges; sign yellow only for Now/Next up).
 
@@ -44,7 +45,7 @@ apps/web          React SPA: TanStack Router (file routes in src/routes), TanSta
 ## Offline (installable PWA)
 
 - `vite-plugin-pwa` (config in `apps/web/vite.config.ts`): manifest, share target (`/share-target`), Workbox service worker precaching the app shell and fonts. Production builds only; `bun run dev` has no service worker.
-- The TanStack Query cache is persisted to IndexedDB (`src/data/queryClient.ts`) and restored before the first render. Every query is kept unless excluded there (`shouldDehydrateQuery`): exclude secrets and Google data (ADR 0002). Opening a Trip prefetches what the phone needs offline (`src/data/prefetch.ts`).
+- The TanStack Query cache is persisted to IndexedDB (`src/data/queryClient.ts`) and restored before the first render. Every query is kept unless excluded there (`shouldDehydrateQuery`): exclude secrets and live searches; place details are kept (ADR 0005). Opening a Trip prefetches what the phone needs offline (`src/data/prefetch.ts`).
 - Writes that must work offline (decision 35) use `defineOfflineMutation` + `useOfflineMutation` from `src/data/offline.ts` (pattern in its header): the request gets its inputs from the variables and passes `init` (the `Idempotency-Key` header) to the Hono client. Import a new defining module from `src/data/offlineWrites.ts`. Give it `touches` (the entry ids it changes) so rows show "waiting" through `useWaitingIds()` while it is queued. Everything else stays a plain `useMutation`.
 - **Changing what a cached query returns** (a field the screens read is added, renamed or reshaped) needs `CACHE_SCHEMA` in `src/data/queryClient.ts` bumped in the same change. Otherwise phones and browsers restore the old shape and the screen crashes before it refetches.
 - Online state is `onlineManager` (`src/data/connectivity.ts`: browser events plus requests that get no answer); the pill is `SyncStatus` in `src/features/SyncStatus.tsx`.

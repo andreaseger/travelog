@@ -1,4 +1,5 @@
 import type { HopMode } from "@travelog/domain/schema";
+import { TYPES } from "./google-places.ts";
 import { resolveLinkWithSearch } from "./maps-link.ts";
 import {
   IntegrationError,
@@ -6,6 +7,7 @@ import {
   type LatLng,
   type OpeningHours,
   type PlaceDetails,
+  type PlaceKind,
   type PlaceProvider,
   type RatesProvider,
   type RoutePair,
@@ -28,17 +30,22 @@ export type FakePlace = {
   /** ISO country code, e.g. "CN". */
   countryCode?: string | null;
   openingHours?: OpeningHours | null;
+  website?: string | null;
 };
 
 export type FakePlaces = PlaceProvider & {
   places: Map<string, FakePlace>;
   calls: { method: string; arg: string }[];
   /** Every Autocomplete request in full: where it was biased to and which types it asked for. */
-  autocompletes: { input: string; session: string; near?: LatLng; types?: string[] }[];
+  autocompletes: { input: string; session: string; near?: LatLng; kind?: PlaceKind }[];
 };
 
 /** Places matched by a case-insensitive substring of the name. Short links resolve via `links`. */
-export function fakePlaces(places: FakePlace[], links: Record<string, string> = {}): FakePlaces {
+export function fakePlaces(
+  places: FakePlace[],
+  links: Record<string, string> = {},
+  source = "google",
+): FakePlaces {
   const byRef = new Map(places.map((p) => [p.ref, p]));
   const calls: { method: string; arg: string }[] = [];
   const autocompletes: FakePlaces["autocompletes"] = [];
@@ -65,14 +72,15 @@ export function fakePlaces(places: FakePlace[], links: Record<string, string> = 
   };
   const nameIn = (p: FakePlace, language?: string) => (language && p.localNames?.[language]) || p.name;
   return {
-    id: "google",
+    owns: (ref) => ref.startsWith(`${source}:`),
     places: byRef,
     calls,
     autocompletes,
     search,
-    async autocomplete(input, session, near, types) {
+    async autocomplete(input, session, near, kind = "any") {
+      const types = TYPES[kind];
       calls.push({ method: "autocomplete", arg: input });
-      autocompletes.push({ input, session, near, types });
+      autocompletes.push({ input, session, near, kind });
       return match(input)
         .filter((p) => !types?.length || p.types.some((t) => types.includes(t)))
         .map((p) => ({
@@ -80,6 +88,7 @@ export function fakePlaces(places: FakePlace[], links: Record<string, string> = 
           mainText: p.name,
           secondaryText: p.address,
           types: p.types,
+          ...(source === "google" ? {} : { location: p.location }),
         }));
     },
     async details(ref, options = {}) {
@@ -95,6 +104,8 @@ export function fakePlaces(places: FakePlace[], links: Record<string, string> = 
         googleMapsUri: `https://maps.google.com/?q=place_id:${p.ref.slice("google:".length)}`,
         openingHours: p.openingHours ?? null,
         utcOffsetMinutes: null,
+        website: p.website ?? null,
+        phone: null,
       } satisfies PlaceDetails;
     },
     async basics(ref, options = {}) {
