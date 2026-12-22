@@ -1,4 +1,5 @@
-import { fold } from "@travelog/domain/rules";
+import { readFileSync } from "node:fs";
+import { distanceMeters, fold } from "@travelog/domain/rules";
 import { timeZoneAt } from "../integrations/timezone.ts";
 import { IntegrationError, type PlaceProvider } from "../integrations/types.ts";
 
@@ -39,6 +40,8 @@ type Entry = { city: City; name: string; local: string | null };
 
 export type CityIndex = {
   search: (query: string, limit?: number) => City[];
+  /** The city a place goes by: the closest one, where a big one counts from farther away. */
+  near: (lat: number, lng: number) => City | null;
   /** BCP 47 tag of a country's local names, e.g. "ja" for JP; null without one main language. */
   languageOf: (countryCode: string) => string | null;
 };
@@ -51,7 +54,30 @@ export function cityIndex(cities: City[], languages: Record<string, string> = {}
   const entries: Entry[] = cities
     .toSorted((a, b) => b.population - a.population)
     .map((city) => ({ city, name: fold(city.name), local: city.localName ? fold(city.localName) : null }));
+  // One degree squares, so that naming a place looks at a few dozen cities instead of all of them.
+  const squares = new Map<string, City[]>();
+  const square = (lat: number, lng: number) => `${lat},${((lng + 540) % 360) - 180}`;
+  for (const { city } of entries) {
+    const key = square(Math.floor(city.lat), Math.floor(city.lng));
+    const there = squares.get(key);
+    if (there) there.push(city);
+    else squares.set(key, [city]);
+  }
   return {
+    near(lat, lng) {
+      let best: { city: City; score: number } | null = null;
+      const wide = Math.ceil(NEAR_KM / 111 / Math.max(0.05, Math.cos((lat * Math.PI) / 180)));
+      for (let y = Math.floor(lat) - 1; y <= Math.floor(lat) + 1; y++) {
+        for (let x = Math.floor(lng) - wide; x <= Math.floor(lng) + wide; x++) {
+          for (const city of squares.get(square(y, x)) ?? []) {
+            const km = distanceMeters({ lat, lng }, city) / 1000;
+            const score = km / Math.cbrt(city.population);
+            if (km <= NEAR_KM && (!best || score < best.score)) best = { city, score };
+          }
+        }
+      }
+      return best?.city ?? null;
+    },
     search(query, limit = 10) {
       const q = fold(query);
       if (!q) return [];
@@ -76,6 +102,9 @@ export function cityIndex(cities: City[], languages: Record<string, string> = {}
   };
 }
 
+/** A place this far from every listed city is on its own. */
+const NEAR_KM = 30;
+
 const countryNames = new Intl.DisplayNames(["en"], { type: "region" });
 
 /** Turns the compact file into cities. */
@@ -94,17 +123,14 @@ export function parseCities(file: CityFile): City[] {
   }));
 }
 
-const loaded = new Map<string, Promise<CityIndex>>();
+const loaded = new Map<string, CityIndex>();
 
 /** The index for the file at `path`, read on first use and kept for the life of the process. */
-export function loadCities(path: string): Promise<CityIndex> {
+export function loadCities(path: string): CityIndex {
   let index = loaded.get(path);
   if (!index) {
-    index = Bun.file(path)
-      .json()
-      .then((file: CityFile) => cityIndex(parseCities(file), file.languages));
-    // A failed read is retried on the next search instead of being kept.
-    index.catch(() => loaded.delete(path));
+    const file = JSON.parse(readFileSync(path, "utf8")) as CityFile;
+    index = cityIndex(parseCities(file), file.languages);
     loaded.set(path, index);
   }
   return index;

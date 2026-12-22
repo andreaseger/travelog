@@ -169,35 +169,12 @@ function deleteLegRows(q: Q, ctx: Ctx, tripId: string, leg: Row<typeof schema.le
 
 // Destinations
 
-export function getDestinationDetail(ctx: Ctx, tripId: string, id: string) {
-  const destination = getDestination(ctx.db, tripId, id);
-  const dayTrips = ctx.db
-    .select({ id: schema.destination.id, name: schema.destination.name })
-    .from(schema.destination)
-    .where(and(eq(schema.destination.tripId, tripId), eq(schema.destination.baseDestinationId, id)))
-    .all();
-  const dayTripDates = ctx.db
-    .select({ id: schema.dayTrip.id, date: schema.dayTrip.date })
-    .from(schema.dayTrip)
-    .where(eq(schema.dayTrip.destinationId, id))
-    .orderBy(asc(schema.dayTrip.date))
-    .all();
-  return { ...destination, dayTrips, dayTripDates };
-}
-
-function checkBase(q: Q, tripId: string, id: string | undefined, baseId: string | null | undefined) {
-  if (!baseId) return;
-  if (baseId === id) throw invalid("A Destination can't be its own base");
-  getDestination(q, tripId, baseId);
-}
-
 /** When a Destination's coordinates came from its place provider: now, for a ref with coordinates. */
 const fetchedAt = (d: { placeRef?: string | null; lat?: number | null; lng?: number | null }) =>
   d.placeRef && d.lat != null && d.lng != null ? new Date().toISOString() : null;
 
 export function createDestination(ctx: Ctx, tripId: string, input: In<typeof DestinationCreate>) {
   return ctx.db.transaction((tx) => {
-    checkBase(tx, tripId, input.id, input.baseDestinationId);
     const timeZone = zoneOf(input.timeZone, input.lat, input.lng, "A Destination");
     return insertRow(tx, ctx, tripId, "destination", schema.destination, {
       ...input,
@@ -211,7 +188,6 @@ export function createDestination(ctx: Ctx, tripId: string, input: In<typeof Des
 export function updateDestination(ctx: Ctx, tripId: string, id: string, patch: In<typeof DestinationPatch>) {
   return ctx.db.transaction((tx) => {
     const before = getDestination(tx, tripId, id);
-    checkBase(tx, tripId, id, patch.baseDestinationId);
     const located = "placeRef" in patch || "lat" in patch || "lng" in patch;
     const changes = located ? { ...patch, coordsFetchedAt: fetchedAt({ ...before, ...patch }) } : patch;
     return patchRow(tx, ctx, tripId, "destination", schema.destination, before, changes);
@@ -219,22 +195,14 @@ export function updateDestination(ctx: Ctx, tripId: string, id: string, patch: I
 }
 
 /**
- * Refused while a Stop is at the Destination. Its Ideas and their Visits go with it; Day Trips and
- * Stopovers pointing at it are unlinked.
+ * Refused while a Stop is at the Destination. Its Ideas stay in the Trip, no longer kept with it;
+ * Stopovers and Visits accepted as Day Trips that point at it are unlinked.
  */
 export function deleteDestination(ctx: Ctx, tripId: string, id: string) {
   ctx.db.transaction((tx) => {
     const destination = getDestination(tx, tripId, id);
     const stop = tx.select().from(schema.stop).where(eq(schema.stop.destinationId, id)).get();
     if (stop) throw new DomainError("conflict", "Remove the Stops at this Destination first");
-    const dayTrips = tx
-      .select()
-      .from(schema.destination)
-      .where(and(eq(schema.destination.tripId, tripId), eq(schema.destination.baseDestinationId, id)))
-      .all();
-    for (const d of dayTrips) {
-      patchRow(tx, ctx, tripId, "destination", schema.destination, d, { baseDestinationId: null });
-    }
     const stopovers = tx
       .select({ segment: schema.segment })
       .from(schema.segment)
@@ -245,10 +213,14 @@ export function deleteDestination(ctx: Ctx, tripId: string, id: string) {
     for (const { segment } of stopovers) {
       patchRow(tx, ctx, tripId, "segment", schema.segment, segment, { stopoverDestinationId: null });
     }
-    const marked = tx.select().from(schema.dayTrip).where(eq(schema.dayTrip.destinationId, id)).all();
-    for (const row of marked) deleteRow(tx, ctx, tripId, "dayTrip", schema.dayTrip, row);
-    const ideas = tx.select().from(schema.idea).where(eq(schema.idea.destinationId, id)).all();
-    for (const idea of ideas) deleteIdeaRows(tx, ctx, tripId, idea);
+    const accepted = tx.select().from(schema.planEntry).where(eq(schema.planEntry.dayTripFromId, id)).all();
+    for (const entry of accepted) {
+      patchRow(tx, ctx, tripId, "planEntry", schema.planEntry, entry, { dayTripFromId: null });
+    }
+    const kept = tx.select().from(schema.idea).where(eq(schema.idea.destinationId, id)).all();
+    for (const idea of kept) {
+      patchRow(tx, ctx, tripId, "idea", schema.idea, idea, { destinationId: null });
+    }
     deleteRow(tx, ctx, tripId, "destination", schema.destination, destination);
   });
 }
@@ -456,7 +428,7 @@ export function applyStopChanges(
 }
 
 /**
- * Moves the Visits, notes, Day Trips and day settings of the Stops that moved along with them (see
+ * Moves the Visits, notes and day settings of the Stops that moved along with them (see
  * `moveDays`), or of every date when `moved` is a number of days the whole Trip moves. Nothing is
  * deleted: entries that land on the same date keep the order of their old dates, and two days'
  * settings that land on one date are merged.
@@ -470,8 +442,7 @@ export function moveDayPlans(
 ) {
   const entries = q.select().from(schema.planEntry).where(eq(schema.planEntry.tripId, tripId)).all();
   const days = q.select().from(schema.dayPlan).where(eq(schema.dayPlan.tripId, tripId)).all();
-  const trips = q.select().from(schema.dayTrip).where(eq(schema.dayTrip.tripId, tripId)).all();
-  const dates = [...entries, ...days, ...trips].map((row) => row.date);
+  const dates = [...entries, ...days].map((row) => row.date);
   const moves =
     typeof moved === "number"
       ? shiftDates(dates, moved)
@@ -517,26 +488,6 @@ export function moveDayPlans(
       }),
     );
     deleteRow(q, ctx, tripId, "dayPlan", schema.dayPlan, day);
-  }
-
-  // One Day Trip per date and Destination: the same dance.
-  const movingTrips = trips.filter((t) => moves.has(t.date)).sort(byOldDate);
-  for (const { id } of movingTrips) {
-    q.update(schema.dayTrip)
-      .set({ date: `moving:${id}` })
-      .where(eq(schema.dayTrip.id, id))
-      .run();
-  }
-  const key = (date: string, destinationId: string) => `${date} ${destinationId}`;
-  const marked = new Set(trips.filter((t) => !moves.has(t.date)).map((t) => key(t.date, t.destinationId)));
-  for (const row of movingTrips) {
-    const date = to(row.date);
-    if (marked.has(key(date, row.destinationId))) {
-      deleteRow(q, ctx, tripId, "dayTrip", schema.dayTrip, row);
-    } else {
-      marked.add(key(date, row.destinationId));
-      patchRow(q, ctx, tripId, "dayTrip", schema.dayTrip, row, { date });
-    }
   }
 }
 

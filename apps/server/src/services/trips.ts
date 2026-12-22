@@ -4,6 +4,7 @@ import type { MemberRole } from "@travelog/domain/schema";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { type Ctx, DomainError, must, notFound, type Q, recordSnapshot } from "./core.ts";
 import type { In, TripCreate } from "./inputs.ts";
+import { areasOf, outingsOf } from "./nearness.ts";
 
 /** The member's role, or a 404 for everyone else: a Trip you can't see doesn't exist for you. */
 export function requireMember(q: Q, tripId: string, userId: string): MemberRole {
@@ -118,31 +119,28 @@ export function loadRoute(q: Q, tripId: string) {
         .orderBy(asc(schema.segment.position))
         .all()
     : [];
-  const dayTrips = q
-    .select()
-    .from(schema.dayTrip)
-    .where(eq(schema.dayTrip.tripId, tripId))
-    .orderBy(asc(schema.dayTrip.date), asc(schema.dayTrip.createdAt))
-    .all();
-  return { trip, destinations, stops, stays, legs, options, segments, dayTrips };
+  return { trip, destinations, stops, stays, legs, options, segments };
 }
 
 export type Route = ReturnType<typeof loadRoute>;
 
 /** The route's To-dos, including Day Plan entries the route no longer fits. */
-export function routeTodos(q: Q, route: Route) {
+export function routeTodos(q: Q, route: Route, areas = areasOf(q, route)) {
   const entries = q
     .select({
       id: schema.planEntry.id,
       date: schema.planEntry.date,
       note: schema.planEntry.note,
+      kind: schema.planEntry.kind,
+      dayTripFromId: schema.planEntry.dayTripFromId,
+      ideaId: schema.idea.id,
       ideaName: schema.idea.name,
       destinationId: schema.idea.destinationId,
-      baseDestinationId: schema.destination.baseDestinationId,
+      lat: schema.idea.lat,
+      lng: schema.idea.lng,
     })
     .from(schema.planEntry)
     .leftJoin(schema.idea, eq(schema.idea.id, schema.planEntry.ideaId))
-    .leftJoin(schema.destination, eq(schema.destination.id, schema.idea.destinationId))
     .where(eq(schema.planEntry.tripId, route.trip.id))
     .orderBy(asc(schema.planEntry.date), asc(schema.planEntry.position))
     .all();
@@ -154,18 +152,17 @@ export function routeTodos(q: Q, route: Route) {
     legs: route.legs,
     options: route.options,
     segments: route.segments,
-    dayTrips: route.dayTrips,
-    positions: new Map(
-      route.destinations.flatMap(({ id, lat, lng }) =>
-        lat != null && lng != null ? [[id, { lat, lng }] as const] : [],
-      ),
-    ),
+    destinations: new Map(route.destinations.map((d) => [d.id, d])),
     entries: entries.map((e) => ({
       id: e.id,
+      kind: e.kind,
       date: e.date,
       name: e.ideaName ?? `The note "${(e.note ?? "").slice(0, 40)}"`,
       destinationId: e.destinationId,
-      baseDestinationId: e.baseDestinationId,
+      lat: e.lat,
+      lng: e.lng,
+      area: (e.ideaId && areas.get(e.ideaId)) || null,
+      dayTripFromId: e.dayTripFromId,
     })),
   });
 }
@@ -182,8 +179,8 @@ export function routeDays(route: Route) {
 
 /**
  * The Trip at a glance, kept compact for a 51-night Trip: route, Stays and selected Leg Options in
- * summary, the derived Days and the generated To-dos. Ideas and Day Plan entries are loaded per
- * Destination and per Day.
+ * summary, the derived Days and the generated To-dos. The Ideas are one list of their own, and the
+ * Day Plan entries are loaded per Day.
  */
 export function tripOverview(ctx: Ctx, tripId: string, role: MemberRole) {
   const route = loadRoute(ctx.db, tripId);
@@ -202,6 +199,8 @@ export function tripOverview(ctx: Ctx, tripId: string, role: MemberRole) {
       .all()
       .map((r) => [r.date, Number(r.n)]),
   );
+  const areas = areasOf(ctx.db, route);
+  const stopovers = outingsOf(ctx.db, route, areas).byLeg;
   return {
     trip: tripFields(trip),
     role,
@@ -214,7 +213,7 @@ export function tripOverview(ctx: Ctx, tripId: string, role: MemberRole) {
       lat: d.lat,
       lng: d.lng,
       timeZone: d.timeZone,
-      baseDestinationId: d.baseDestinationId,
+      reachKm: d.reachKm,
     })),
     stops: route.stops.map((s, i) => ({
       id: s.id,
@@ -247,6 +246,14 @@ export function tripOverview(ctx: Ctx, tripId: string, role: MemberRole) {
         toStopId: leg.toStopId,
         /** Markdown; shown with the Leg and on its Travel Day, also offline. */
         notes: leg.notes,
+        /** The areas visited between its two Stops, in order, from the Visits of the Travel Day. */
+        stopovers: (stopovers.get(leg.id) ?? []).map(({ area, visits }) => ({
+          key: area.key,
+          name: area.name,
+          lat: area.lat,
+          lng: area.lng,
+          visits: visits.map((v) => ({ entryId: v.entryId, ideaId: v.id, name: v.name, date: v.date })),
+        })),
         optionCount: options.length,
         /** The selected Leg Option's modes; without one, the modes its Leg Options show (tentative). */
         modes,
@@ -266,8 +273,12 @@ export function tripOverview(ctx: Ctx, tripId: string, role: MemberRole) {
                 number: sg.number,
                 fromName: sg.fromName,
                 fromCode: sg.fromCode,
+                fromLat: sg.fromLat,
+                fromLng: sg.fromLng,
                 toName: sg.toName,
                 toCode: sg.toCode,
+                toLat: sg.toLat,
+                toLng: sg.toLng,
                 departDate: sg.departDate,
                 departTime: sg.departTime,
                 departTz: sg.departTz,
@@ -289,9 +300,7 @@ export function tripOverview(ctx: Ctx, tripId: string, role: MemberRole) {
       /** How many Visits its Day Plan has. */
       visits: visitsOn.get(date) ?? 0,
     })),
-    /** Destinations visited as a Day Trip on a date; most have a Stop of their own elsewhere. */
-    dayTrips: route.dayTrips.map(({ id, date, destinationId }) => ({ id, date, destinationId })),
-    todos: routeTodos(ctx.db, route),
+    todos: routeTodos(ctx.db, route, areas),
     openManualTodos: Number(openTodos?.n ?? 0),
   };
 }

@@ -34,7 +34,7 @@ type TrekRoute = {
     timeZone: string;
     lat: number;
     lng: number;
-    /** A Day Trip: the Destination it starts from. */
+    /** Older exports name a Day Trip's start here; not used any more. */
     base?: string;
   }[];
   stops: { destination: string; arrive: string; depart: string }[];
@@ -131,12 +131,6 @@ function categoryOf(place: TrekPlace): IdeaCategory {
   );
 }
 
-/** Metres, good enough to pick the nearest Destination. */
-function distance(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
-  const x = (a.lng - b.lng) * Math.cos((((a.lat + b.lat) / 2) * Math.PI) / 180);
-  return Math.hypot(x, a.lat - b.lat) * 111_320;
-}
-
 const join2 = (...parts: (string | null | undefined)[]) => [...new Set(parts.filter(Boolean))].join("\n\n");
 
 function seedTrekTrip(ctx: Ctx, key: string, route: TrekRoute, summary: TrekSummary, places: TrekPlace[]) {
@@ -154,13 +148,10 @@ function seedTrekTrip(ctx: Ctx, key: string, route: TrekRoute, summary: TrekSumm
   });
 
   const destinationIds = new Map<string, string>();
-  // Bases first: a Day Trip points at one.
-  for (const { base, ...d } of route.destinations.toSorted((a, b) => +!!a.base - +!!b.base)) {
-    const row = createDestination(ctx, tripId, {
-      ...d,
-      baseDestinationId: base ? destinationIds.get(base) : undefined,
-    });
-    destinationIds.set(d.name, row.id);
+  // Only the cities you stay in: what is near them is known by where it is (ADR 0006).
+  for (const { base: _base, ...d } of route.destinations) {
+    if (!route.stops.some((s) => s.destination === d.name)) continue;
+    destinationIds.set(d.name, createDestination(ctx, tripId, d).id);
   }
   const stops = route.stops.map((s) =>
     createStop(ctx, tripId, {
@@ -171,7 +162,7 @@ function seedTrekTrip(ctx: Ctx, key: string, route: TrekRoute, summary: TrekSumm
   );
 
   // Stays: only those with a night range that fits a Stop. The rest were placeholders over the whole
-  // Trip ("which area to stay in"); their places stay on the board as Ideas.
+  // Trip ("which area to stay in"); their places stay as Ideas.
   const stayPlaces = new Set<number>();
   for (const a of summary.accommodations) {
     const stop = stops.find(
@@ -271,14 +262,11 @@ function seedTrekTrip(ctx: Ctx, key: string, route: TrekRoute, summary: TrekSumm
     let ideaId = ideaIds.get(same);
     if (!ideaId) {
       const spot = p.lat !== null && p.lng !== null ? { lat: p.lat, lng: p.lng } : null;
-      const nearest = spot
-        ? route.destinations.toSorted((a, b) => distance(a, spot) - distance(b, spot))[0]!
-        : route.destinations[0]!;
       ideaId = crypto.randomUUID();
       db.insert(schema.idea)
         .values({
           id: ideaId,
-          destinationId: destinationIds.get(nearest.name)!,
+          tripId,
           name: p.name,
           category: categoryOf(p),
           durationMin: p.duration_minutes ?? 60,

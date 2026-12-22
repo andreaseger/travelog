@@ -79,6 +79,24 @@ describe("city search", () => {
     expect(index.search("bat", 2).map((c) => c.name)).toEqual(["Bathinda", "Bathurst"]);
     expect(index.search("   ")).toEqual([]);
   });
+
+  test("a place goes by the closest city, where a big one counts from farther away", () => {
+    const at = (name: string, population: number, lat: number, lng: number) => ({
+      ...city(name, population),
+      lat,
+      lng,
+    });
+    const index = cityIndex([
+      at("Metropolis", 8_000_000, 35, 135),
+      at("Suburb", 30_000, 35.1, 135),
+      at("Fiji town", 50_000, -17, 179.95),
+    ]);
+    expect(index.near(35.06, 135)?.name).toBe("Metropolis");
+    expect(index.near(35.11, 135)?.name).toBe("Suburb");
+    expect(index.near(36, 135)).toBeNull();
+    // Across the date line.
+    expect(index.near(-17, -179.95)?.name).toBe("Fiji town");
+  });
 });
 
 describe("Google's city suggestions, when the bundled list misses a place", () => {

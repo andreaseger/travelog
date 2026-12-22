@@ -13,7 +13,7 @@ const DATE = "2027-04-02";
 async function dayWithVisits(...routes: RoutesProvider[]) {
   const f = await routeFixture({ routes });
   const idea = async (name: string, lat: number, lng: number) =>
-    (await f.call(OWNER, "POST", `${f.base}/destinations/${f.seoulD.id}/ideas`, { name, lat, lng })).body;
+    (await f.call(OWNER, "POST", `${f.base}/ideas`, { name, lat, lng })).body;
   const palace = await idea("Gyeongbokgung", 37.5796, 126.977);
   const market = await idea("Gwangjang Market", 37.57, 126.9997);
   for (const i of [palace, market]) {

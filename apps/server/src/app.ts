@@ -19,6 +19,7 @@ import { tripRoutes } from "./routes/trips.ts";
 import { cachedPlaces } from "./services/place-cache.ts";
 import { DomainError } from "./services/core.ts";
 import { tripCalendar, tripIdForIcsToken } from "./services/ics.ts";
+import { setCityList } from "./services/nearness.ts";
 import { tripKml } from "./services/kml.ts";
 
 export type AppDeps = {
@@ -52,6 +53,7 @@ export function createApp(deps: AppDeps) {
   };
   // Whatever a source said about a place once is served from our database (ADR 0005).
   if (integrations.places) integrations.places = cachedPlaces(deps.db, integrations.places);
+  setCityList(deps.config.CITIES_PATH);
   const app = new Hono<AppEnv>();
   app.use(async (c, next) => {
     c.set("integrations", integrations);

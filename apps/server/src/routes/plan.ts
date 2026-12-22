@@ -3,14 +3,13 @@ import { Hono } from "hono";
 import { z } from "zod";
 import type { AppEnv } from "../app.ts";
 import * as days from "../services/days.ts";
-import * as dayTrips from "../services/daytrips.ts";
 import { refreshDayRoutes } from "../services/hop-routes.ts";
 import * as ideas from "../services/ideas.ts";
 import {
   DateString,
   DayOrder,
   DaySettings,
-  DayTripCreate,
+  EntriesDayTrip,
   EntriesMove,
   EntriesRemove,
   EntryCreate,
@@ -35,9 +34,9 @@ const ROUTES_WAIT_MS = 1500;
 
 /** Ideas, Day Plans, To-dos and the Inbox of one Trip (mounted at /trips/:tripId). */
 export const planRoutes = new Hono<AppEnv>()
-  .get("/destinations/:id/ideas", (c) => c.json(ideas.listIdeas(ctxOf(c), c.var.tripId, c.req.param("id"))))
-  .post("/destinations/:id/ideas", zValidator("json", IdeaCreate), (c) =>
-    c.json(ideas.createIdea(ctxOf(c), c.var.tripId, c.req.param("id"), c.req.valid("json")), 201),
+  .get("/ideas", (c) => c.json(ideas.listIdeas(ctxOf(c), c.var.tripId)))
+  .post("/ideas", zValidator("json", IdeaCreate), (c) =>
+    c.json(ideas.createIdea(ctxOf(c), c.var.tripId, c.req.valid("json")), 201),
   )
   .patch("/ideas/:id", zValidator("json", IdeaPatch), (c) =>
     c.json(ideas.updateIdea(ctxOf(c), c.var.tripId, c.req.param("id"), c.req.valid("json"))),
@@ -82,16 +81,12 @@ export const planRoutes = new Hono<AppEnv>()
     const { ids, date } = c.req.valid("json");
     return c.json(days.moveEntries(ctxOf(c), c.var.tripId, ids, date));
   })
+  .post("/entries/day-trip", zValidator("json", EntriesDayTrip), (c) => {
+    const { ids, fromDestinationId } = c.req.valid("json");
+    return c.json(days.acceptDayTrip(ctxOf(c), c.var.tripId, ids, fromDestinationId));
+  })
   .post("/undo", zValidator("json", Undo), (c) => {
     undoChanges(ctxOf(c), c.var.tripId, c.req.valid("json").changes);
-    return c.body(null, 204);
-  })
-
-  .post("/days/:date/day-trips", DateParam, zValidator("json", DayTripCreate), (c) =>
-    c.json(dayTrips.addDayTrip(ctxOf(c), c.var.tripId, c.req.valid("param").date, c.req.valid("json")), 201),
-  )
-  .delete("/day-trips/:id", (c) => {
-    dayTrips.removeDayTrip(ctxOf(c), c.var.tripId, c.req.param("id"));
     return c.body(null, 204);
   })
 

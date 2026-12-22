@@ -104,8 +104,9 @@ export function deleteInboxItem(ctx: Ctx, tripId: string, id: string) {
 }
 
 /**
- * Turns an Inbox item into an Idea on a Destination's board (its hint unless another is given) and
- * marks the item converted. Name, link and text come from the item unless the input sets them.
+ * Turns an Inbox item into an Idea and marks the item converted. Without a location it is kept with
+ * the item's Destination hint, unless the input says otherwise. Name, link and text come from the
+ * item unless the input sets them.
  */
 export function convertInboxItem(ctx: Ctx, tripId: string, id: string, input: In<typeof InboxConvert>) {
   return ctx.db.transaction((tx) => {
@@ -114,11 +115,12 @@ export function convertInboxItem(ctx: Ctx, tripId: string, id: string, input: In
       throw new DomainError("conflict", "This Inbox item is already an Idea");
     }
     const { ideaId, destinationId: chosen, ...fields } = input;
-    const destinationId = chosen ?? item.destinationHintId;
-    if (!destinationId) throw new DomainError("invalid", "Choose a Destination for the Idea");
-    getDestination(tx, tripId, destinationId);
+    const located = fields.lat != null && fields.lng != null;
+    const destinationId = chosen !== undefined ? chosen : located ? null : item.destinationHintId;
+    if (destinationId) getDestination(tx, tripId, destinationId);
     const idea = insertRow(tx, ctx, tripId, "idea", schema.idea, {
       id: ideaId,
+      tripId,
       destinationId,
       name: fields.name ?? item.title ?? item.url ?? item.text!.slice(0, 80),
       notes: fields.notes ?? item.text ?? "",

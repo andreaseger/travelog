@@ -46,7 +46,6 @@ export type Entity =
   | "idea"
   | "planEntry"
   | "dayPlan"
-  | "dayTrip"
   | "todo"
   | "inboxItem";
 

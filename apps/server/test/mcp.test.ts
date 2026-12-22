@@ -20,10 +20,10 @@ async function setup() {
   ).body;
   const base = `/trips/${trip.id}`;
   const seoulD = (
-    await t.call(ana.userId, "POST", `${base}/destinations`, { name: "Seoul", timeZone: "Asia/Seoul" })
+    await t.call(ana.userId, "POST", `${base}/destinations`, { name: "Seoul", lat: 37.5665, lng: 126.978 })
   ).body;
   const busanD = (
-    await t.call(ana.userId, "POST", `${base}/destinations`, { name: "Busan", timeZone: "Asia/Seoul" })
+    await t.call(ana.userId, "POST", `${base}/destinations`, { name: "Busan", lat: 35.1796, lng: 129.0756 })
   ).body;
   const seoul = (
     await t.call(ana.userId, "POST", `${base}/stops`, {
@@ -215,13 +215,13 @@ test("a write tool with the same idempotencyKey runs once and returns the first 
   const first = await call(client, "create_idea", args);
   const again = await call(client, "create_idea", args);
   expect(again).toEqual(first);
-  const board = await call(client, "get_destination", { tripId: trip.id, destinationId: seoulD.id });
-  expect(board.ideas.map((i: any) => i.name)).toEqual(["Gyeongbokgung"]);
+  const list = async () => (await call(client, "list_ideas", { tripId: trip.id })).areas;
+  expect(await list()).toMatchObject([
+    { area: "Seoul", place: { kind: "in" }, ideas: [{ name: "Gyeongbokgung" }] },
+  ]);
   // A new key is a new write.
   await call(client, "create_idea", { ...args, idempotencyKey: "idea-2" });
-  expect(
-    (await call(client, "get_destination", { tripId: trip.id, destinationId: seoulD.id })).ideas,
-  ).toHaveLength(2);
+  expect((await list())[0].ideas).toHaveLength(2);
 });
 
 test("a read-only grant has no write tools, and writing is refused", async () => {
@@ -271,7 +271,7 @@ test("deleting is off unless the grant allows it", async () => {
   });
 });
 
-test("delete_destination needs the delete grant, refuses while a Stop is there, then takes its Ideas", async () => {
+test("delete_destination needs the delete grant, refuses while a Stop is there, then leaves its Ideas", async () => {
   const { t, ana, trip, base, seoulD } = await setup();
   const gyeongju = (
     await t.call(ana.userId, "POST", `${base}/destinations`, {
@@ -279,8 +279,9 @@ test("delete_destination needs the delete grant, refuses while a Stop is there, 
       timeZone: "Asia/Seoul",
     })
   ).body;
-  await t.call(ana.userId, "POST", `${base}/destinations/${gyeongju.id}/ideas`, {
+  await t.call(ana.userId, "POST", `${base}/ideas`, {
     name: "Bulguksa",
+    destinationId: gyeongju.id,
   });
   const destinations = async () =>
     (await t.call(ana.userId, "GET", base)).body.destinations.map((d: any) => d.name).sort();
@@ -315,7 +316,7 @@ test("delete_destination needs the delete grant, refuses while a Stop is there, 
   const changes = (await t.call(ana.userId, "GET", `${base}/changes`)).body;
   expect(
     changes.filter((c: any) => c.actorType === "agent").map((c: any) => `${c.entity} ${c.action}`),
-  ).toEqual(expect.arrayContaining(["idea delete", "destination delete"]));
+  ).toEqual(expect.arrayContaining(["idea update", "destination delete"]));
 });
 
 test("an agent only sees the Trips of the user who granted it", async () => {
@@ -368,7 +369,7 @@ test("a Conflict lists its Visits, and an agent clears it with a Day Trip or by 
   const { t, ana, trip, base, busan, seoulD, leg } = await setup();
   const client = await mcpClient(t, (await connectAgent(t, ana.cookie, ALL_SCOPES)).access_token);
   const idea = (
-    await t.call(ana.userId, "POST", `${base}/destinations/${seoulD.id}/ideas`, { name: "Bukchon" })
+    await t.call(ana.userId, "POST", `${base}/ideas`, { name: "Bukchon", lat: 37.5826, lng: 126.983 })
   ).body;
   const visit = await call(client, "add_visit", {
     tripId: trip.id,
@@ -379,20 +380,17 @@ test("a Conflict lists its Visits, and an agent clears it with a Day Trip or by 
   const conflict = async () =>
     (await call(client, "get_trip_overview", { tripId: trip.id })).todos.find((x: any) => x.conflict)
       ?.conflict;
-  expect(await conflict()).toMatchObject({ entries: [{ id: visit.id }], moveTo: "2027-04-02" });
+  expect(await conflict()).toMatchObject({ entries: [{ id: visit.id }], moveTo: { date: "2027-04-02" } });
 
-  const dayTrip = await call(client, "add_day_trip", {
-    tripId: trip.id,
-    date: "2027-04-05",
-    destinationId: seoulD.id,
-    idempotencyKey: "d",
-  });
+  const { fromDestinationId } = (await conflict()).dayTrip;
+  const accept = { tripId: trip.id, ids: [visit.id] };
+  await call(client, "accept_day_trip", { ...accept, fromDestinationId, idempotencyKey: "d" });
   expect(await conflict()).toBeUndefined();
-  await call(client, "remove_day_trip", { tripId: trip.id, id: dayTrip.id, idempotencyKey: "r" });
+  await call(client, "accept_day_trip", { ...accept, fromDestinationId: null, idempotencyKey: "r" });
   await call(client, "move_visits", {
     tripId: trip.id,
     ids: [visit.id],
-    date: (await conflict()).moveTo,
+    date: (await conflict()).moveTo.date,
     idempotencyKey: "m",
   });
   expect(await conflict()).toBeUndefined();

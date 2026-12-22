@@ -1,7 +1,9 @@
 import { schema } from "@travelog/domain/db";
-import { and, asc, eq, inArray, isNotNull } from "drizzle-orm";
+import { and, asc, eq, isNotNull } from "drizzle-orm";
+import { areaOnRoute } from "@travelog/domain/rules";
 import type { Ctx } from "./core.ts";
 import { getDayPlan } from "./days.ts";
+import { areasOf, stopsNear } from "./nearness.ts";
 import { loadRoute, routeDays } from "./trips.ts";
 
 // KML for Google My Maps: one Folder per Day or per Destination, which My Maps imports as layers.
@@ -82,42 +84,46 @@ export function tripKml(ctx: Ctx, tripId: string, by: KmlGrouping): string {
 
 type Route = ReturnType<typeof loadRoute>;
 
+/**
+ * One folder per Stop's Destination in route order, with the Ideas in it and those nearest to it;
+ * then one for each way between two Stops that has any, and one for the rest. Few folders on
+ * purpose: My Maps takes ten layers.
+ */
 function destinationFolders(ctx: Ctx, route: Route) {
-  const ideas = route.destinations.length
-    ? ctx.db
-        .select()
-        .from(schema.idea)
-        .where(
-          and(
-            inArray(
-              schema.idea.destinationId,
-              route.destinations.map((d) => d.id),
-            ),
-            isNotNull(schema.idea.lat),
-            isNotNull(schema.idea.lng),
-          ),
-        )
-        .orderBy(asc(schema.idea.name))
-        .all()
-    : [];
-  // Route order: by first Stop; Day Trips and Stopovers (no Stop) after, by name.
-  const firstStop = new Map<string, number>();
-  route.stops.forEach((s, i) => {
-    if (!firstStop.has(s.destinationId)) firstStop.set(s.destinationId, i);
-  });
-  const ordered = [...route.destinations].sort(
-    (a, b) =>
-      (firstStop.get(a.id) ?? Number.MAX_SAFE_INTEGER) - (firstStop.get(b.id) ?? Number.MAX_SAFE_INTEGER) ||
-      a.name.localeCompare(b.name),
-  );
-  return ordered.flatMap((d) => {
-    const own = ideas.filter((i) => i.destinationId === d.id);
-    if (own.length === 0) return [];
-    const marks = own.map((idea) =>
-      placemark(idea, bilingual(idea.name, idea.localName), [`${idea.category} · ${idea.priority}`]),
-    );
-    return [folder(bilingual(d.name, d.localName), marks)];
-  });
+  const ideas = ctx.db
+    .select()
+    .from(schema.idea)
+    .where(and(eq(schema.idea.tripId, route.trip.id), isNotNull(schema.idea.lat), isNotNull(schema.idea.lng)))
+    .orderBy(asc(schema.idea.name))
+    .all();
+  const areas = areasOf(ctx.db, route);
+  const stops = stopsNear(route);
+  const nameOf = (stopId: string) => stops.find((s) => s.id === stopId)!.destination.name;
+  const folders = new Map<string, string[]>();
+  // Two Stops at one Destination share a folder.
+  for (const { destination } of stops) folders.set(bilingual(destination.name, destination.localName), []);
+  const add = (name: string, mark: string) => {
+    const marks = folders.get(name);
+    if (marks) marks.push(mark);
+    else folders.set(name, [mark]);
+  };
+  const elsewhere: string[] = [];
+  for (const idea of ideas) {
+    const area = areas.get(idea.id)!;
+    const place = areaOnRoute(area, stops);
+    const mark = placemark(idea, bilingual(idea.name, idea.localName), [
+      `${idea.category} · ${idea.priority}`,
+      ...(place.kind !== "in" && area.name !== idea.name ? [area.name] : []),
+    ]);
+    if (place.kind === "in" || place.kind === "near") {
+      const { destination } = stops.find((s) => s.id === place.stopId)!;
+      add(bilingual(destination.name, destination.localName), mark);
+    } else if (place.kind === "onTheWay") {
+      add(`On the way ${nameOf(place.fromStopId)} → ${nameOf(place.toStopId)}`, mark);
+    } else elsewhere.push(mark);
+  }
+  if (elsewhere.length) folders.set(stops.length ? "Elsewhere" : "Ideas", elsewhere);
+  return [...folders].flatMap(([name, marks]) => (marks.length ? [folder(name, marks)] : []));
 }
 
 function dayFolders(ctx: Ctx, tripId: string, route: Route) {

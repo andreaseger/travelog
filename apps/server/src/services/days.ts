@@ -14,6 +14,7 @@ import { and, asc, eq, gte } from "drizzle-orm";
 import { type Ctx, DomainError, deleteRow, insertRow, must, notFound, patchRow, type Q } from "./core.ts";
 import { getIdea } from "./ideas.ts";
 import type { DaySettings, EntryCreate, EntryPatch, In } from "./inputs.ts";
+import { getDestination } from "./route.ts";
 import { getTrip, loadRoute, routeDays } from "./trips.ts";
 import { undoable } from "./undo.ts";
 
@@ -114,13 +115,8 @@ export function getDayPlan(
     entries: rows.map(({ entry, idea }) => ({ ...entry, idea })),
     lookupRoute: cachedRoutes(ctx.db, options.onRouteMiss),
   });
-  const names = new Map(route.destinations.map((d) => [d.id, d.name]));
   return {
     ...day,
-    /** Destinations marked as a Day Trip on this date. */
-    dayTrips: route.dayTrips
-      .filter((d) => d.date === date)
-      .map(({ id, destinationId }) => ({ id, destinationId, name: names.get(destinationId)! })),
     settings: {
       startTime: settings?.startTime ?? null,
       endTime: settings?.endTime ?? null,
@@ -147,7 +143,10 @@ export function updateDaySettings(ctx: Ctx, tripId: string, date: string, patch:
 export function addEntry(ctx: Ctx, tripId: string, date: string, input: In<typeof EntryCreate>) {
   return ctx.db.transaction((tx) => {
     checkDate(tx, tripId, date);
-    if (input.kind === "visit") getIdea(tx, tripId, input.ideaId);
+    if (input.kind === "visit") {
+      getIdea(tx, tripId, input.ideaId);
+      if (input.dayTripFromId) getDestination(tx, tripId, input.dayTripFromId);
+    }
     const position = entriesOf(tx, tripId, date).length;
     return insertRow(tx, ctx, tripId, "planEntry", schema.planEntry, { ...input, tripId, date, position });
   });
@@ -160,7 +159,7 @@ export function updateEntry(ctx: Ctx, tripId: string, id: string, patch: In<type
   );
 }
 
-/** Removes a Visit from the day; the Idea stays on its board. */
+/** Removes a Visit from the day; the Idea stays in the Trip. */
 export function deleteEntry(ctx: Ctx, tripId: string, id: string) {
   ctx.db.transaction((tx) => {
     const entry = getEntry(tx, tripId, id);
@@ -178,7 +177,7 @@ export function renumberDay(q: Q, ctx: Ctx, tripId: string, date: string) {
 const getEntries = (q: Q, tripId: string, ids: string[]) =>
   [...new Set(ids)].map((id) => getEntry(q, tripId, id));
 
-/** Takes Visits and notes off their days, all or none; the Ideas stay on their boards. */
+/** Takes Visits and notes off their days, all or none; the Ideas stay in the Trip. */
 export function removeEntries(ctx: Ctx, tripId: string, ids: string[]) {
   if (!ctx.principal.canDelete) throw new DomainError("forbidden", "Deleting is not allowed");
   return undoable(ctx, (tx, ctx) => {
@@ -204,6 +203,21 @@ export function moveEntries(ctx: Ctx, tripId: string, ids: string[], date: strin
     }
     for (const from of new Set(entries.map((e) => e.date))) renumberDay(tx, ctx, tripId, from);
     return { moved: entries.length };
+  });
+}
+
+/**
+ * "It's a day trip from Osaka": accepts Visits beyond the reach of a Destination, so they are no
+ * Conflict on the days the route is there. Null takes that back.
+ */
+export function acceptDayTrip(ctx: Ctx, tripId: string, ids: string[], fromDestinationId: string | null) {
+  return undoable(ctx, (tx, ctx) => {
+    if (fromDestinationId) getDestination(tx, tripId, fromDestinationId);
+    const visits = getEntries(tx, tripId, ids).filter((e) => e.kind === "visit");
+    for (const entry of visits) {
+      patchRow(tx, ctx, tripId, "planEntry", schema.planEntry, entry, { dayTripFromId: fromDestinationId });
+    }
+    return { accepted: visits.length };
   });
 }
 

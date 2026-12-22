@@ -7,6 +7,7 @@ import {
   PRIORITY,
   SEGMENT_MODE,
 } from "@travelog/domain/schema";
+import { MAX_REACH_KM } from "@travelog/domain/rules";
 import { z } from "zod";
 
 // Input schemas shared by the REST routes and the MCP tools. Create schemas take an optional
@@ -71,7 +72,15 @@ const DestinationFields = z.object({
   lng: Lng.nullable().optional(),
   /** Looked up from lat/lng when left out. */
   timeZone: TimeZone.optional(),
-  baseDestinationId: Id.nullable().optional(),
+  reachKm: z
+    .number()
+    .int()
+    .min(0)
+    .max(MAX_REACH_KM)
+    .describe(
+      "How far from here, in km in a straight line, Ideas count as near (130 unless set); 0 is the city only",
+    )
+    .optional(),
   notes: Text.optional(),
 });
 export const DestinationCreate = DestinationFields.extend({ id: Id.optional() });
@@ -224,8 +233,14 @@ const IdeaFields = z.object({
   notes: Text.optional(),
   links: z.array(z.url()).max(50).optional(),
 });
-export const IdeaCreate = IdeaFields.extend({ id: Id.optional() });
-export const IdeaPatch = IdeaFields.extend({ destinationId: Id }).partial();
+/** The pin: only for an Idea without a location, or one to count as in a city it isn't in. */
+const KeptWith = Id.nullable()
+  .describe(
+    "Destination id to keep it with. Leave it out when it has a location: it then shows at every Stop near it. null takes the pin away",
+  )
+  .optional();
+export const IdeaCreate = IdeaFields.extend({ id: Id.optional(), destinationId: KeptWith });
+export const IdeaPatch = IdeaFields.extend({ destinationId: KeptWith }).partial();
 /**
  * An Idea from a place search result (`ref`, e.g. "google:ChIJ…") or a pasted map link (`url`).
  * Name, category and the rest default to what the place says; anything sent wins.
@@ -234,6 +249,7 @@ export const IdeaFromPlace = IdeaFields.omit({ placeRef: true, lat: true, lng: t
   .partial()
   .extend({
     id: Id.optional(),
+    destinationId: KeptWith,
     ref: z.string().min(3).max(300).optional(),
     url: z.url().max(2000).optional(),
     /** The Autocomplete session token, so the lookup closes that session. */
@@ -262,7 +278,14 @@ const EntryFields = z.object({
   currency: Currency.nullable().optional(),
   note: z.string().max(2000).nullable().optional(),
 });
-export const VisitCreate = EntryFields.extend({ id: Id.optional(), kind: z.literal("visit"), ideaId: Id });
+export const VisitCreate = EntryFields.extend({
+  id: Id.optional(),
+  kind: z.literal("visit"),
+  ideaId: Id,
+  dayTripFromId: Id.nullable()
+    .describe("Destination id: accepts the Visit as a Day Trip from there, however far it is")
+    .optional(),
+});
 export const NoteCreate = EntryFields.extend({
   id: Id.optional(),
   kind: z.literal("note"),
@@ -276,7 +299,12 @@ export const EntryMove = z.object({ date: DateString });
 const EntryIds = z.array(Id).min(1).max(500);
 export const EntriesRemove = z.object({ ids: EntryIds });
 export const EntriesMove = z.object({ ids: EntryIds, date: DateString });
-export const DayTripCreate = z.object({ id: Id.optional(), destinationId: Id });
+export const EntriesDayTrip = z.object({
+  ids: EntryIds,
+  fromDestinationId: Id.nullable().describe(
+    "The Destination you make the Day Trip from; null takes the acceptance back",
+  ),
+});
 /** The changes to take back, as a write that can be undone returned them. */
 export const Undo = z.object({ changes: z.array(Id).min(1).max(5000) });
 export const DaySettings = z.object({
@@ -310,8 +338,8 @@ export const InboxCreate = InboxFields.extend({ id: Id.optional() });
 export const InboxPatch = InboxFields.partial();
 export const InboxConvert = IdeaFields.partial().extend({
   ideaId: Id.optional(),
-  /** Defaults to the item's Destination hint. */
-  destinationId: Id.optional(),
+  /** Without a location, the item's Destination hint unless this says otherwise. */
+  destinationId: KeptWith,
 });
 
 export type In<T extends z.ZodType> = z.output<T>;

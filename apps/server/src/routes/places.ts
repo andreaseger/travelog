@@ -4,10 +4,10 @@ import { z } from "zod";
 import type { AppEnv } from "../app.ts";
 import type { LatLng } from "../integrations/types.ts";
 import { cityFromPlace, loadCities, searchCities } from "../services/cities.ts";
+import { placeRefsNear } from "../services/ideas.ts";
 import { IdeaFromPlace } from "../services/inputs.ts";
 import { checkRef, createIdeaFromPlace, requirePlaces, staySuggestions } from "../services/places.ts";
 import { knownPlaces } from "../services/place-cache.ts";
-import { getDestination } from "../services/route.ts";
 import { ctxOf } from "./middleware.ts";
 
 /** "lat,lng" → coordinates. */
@@ -39,7 +39,7 @@ export const placeRoutes = new Hono<AppEnv>()
     ),
     async (c) => {
       const { q, session } = c.req.valid("query");
-      const index = await loadCities(c.var.config.CITIES_PATH);
+      const index = loadCities(c.var.config.CITIES_PATH);
       return c.json(await searchCities(index, c.var.integrations.places, q, session));
     },
   )
@@ -61,7 +61,7 @@ export const placeRoutes = new Hono<AppEnv>()
       const ref = c.req.param("ref");
       checkRef(places, ref);
       const { name, country, session } = c.req.valid("query");
-      const index = await loadCities(c.var.config.CITIES_PATH);
+      const index = loadCities(c.var.config.CITIES_PATH);
       return c.json(await cityFromPlace(index, places, ref, { name, countryCode: country, session }));
     },
   )
@@ -109,23 +109,13 @@ export const placeRoutes = new Hono<AppEnv>()
 
 /** Ideas from places, and place search for Stays (mounted at /trips/:tripId). */
 export const placeIdeaRoutes = new Hono<AppEnv>()
-  .post("/destinations/:id/ideas/from-place", zValidator("json", IdeaFromPlace), async (c) =>
-    c.json(
-      await createIdeaFromPlace(
-        ctxOf(c),
-        c.var.integrations,
-        c.var.tripId,
-        c.req.param("id"),
-        c.req.valid("json"),
-      ),
-      201,
-    ),
+  .post("/ideas/from-place", zValidator("json", IdeaFromPlace), async (c) =>
+    c.json(await createIdeaFromPlace(ctxOf(c), c.var.integrations, c.var.tripId, c.req.valid("json")), 201),
   )
-  /** What the server already knows about the places of the Destination's Ideas, for offline use. */
-  .get("/destinations/:id/places", (c) => {
-    getDestination(c.var.db, c.var.tripId, c.req.param("id"));
-    return c.json({ places: knownPlaces(c.var.db, c.req.param("id")) });
-  })
+  /** What the server already knows about the places in and near the Destination, for offline use. */
+  .get("/destinations/:id/places", (c) =>
+    c.json({ places: knownPlaces(c.var.db, placeRefsNear(c.var.db, c.var.tripId, c.req.param("id"))) }),
+  )
   /** Hotels and other lodging near the Destination, for a Stay's name. Shown, not stored. */
   .get(
     "/destinations/:id/stay-places",

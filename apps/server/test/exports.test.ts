@@ -142,9 +142,9 @@ test("VTIMEZONE carries the real offsets on both sides of a DST change", () => {
 
 async function withIdeas() {
   const f = await routeFixture();
-  const idea = async (destinationId: string, body: Record<string, unknown>) =>
-    (await f.call(OWNER, "POST", `${f.base}/destinations/${destinationId}/ideas`, body)).body;
-  const palace = await idea(f.seoulD.id, {
+  const idea = async (body: Record<string, unknown>) =>
+    (await f.call(OWNER, "POST", `${f.base}/ideas`, body)).body;
+  const palace = await idea({
     name: "Gyeongbokgung",
     localName: "경복궁",
     category: "temple",
@@ -153,14 +153,14 @@ async function withIdeas() {
     placeRef: "google:ChIJod7tSseifDUR9hXHLFNGMIs",
     notes: "Go early & see the guard change",
   });
-  const market = await idea(f.seoulD.id, {
+  const market = await idea({
     name: "Gwangjang Market",
     category: "food",
     lat: 37.57,
     lng: 126.9996,
   });
-  await idea(f.seoulD.id, { name: "Try sannakji", category: "food" });
-  const castle = await idea(f.osakaD.id, {
+  await idea({ name: "Try sannakji", category: "food" });
+  const castle = await idea({
     name: "Osaka Castle",
     localName: "大阪城",
     lat: 34.6873,
@@ -185,19 +185,27 @@ async function kml(f: Awaited<ReturnType<typeof routeFixture>>, by: string) {
   return { text, doc };
 }
 
-test("KML by Destination: one folder per Destination with its located Ideas", async () => {
+test("KML by Destination: one folder per Stop with the Ideas around it, then the ways between, then the rest", async () => {
   const f = await withIdeas();
+  const more = { "Nara Park": [34.685, 135.843], Itsukushima: [34.296, 132.32], Hallasan: [33.362, 126.529] };
+  for (const [name, [lat, lng]] of Object.entries(more))
+    await f.call(OWNER, "POST", `${f.base}/ideas`, { name, lat, lng });
   const { text, doc } = await kml(f, "destination");
   expect(text).toContain('<kml xmlns="http://www.opengis.net/kml/2.2">');
   expect(doc.name).toBe("Korea → Japan");
-  expect(doc.Folder.map((folder: any) => folder.name)).toEqual(["Seoul", "Osaka"]);
+  expect(doc.Folder.map((folder: any) => folder.name)).toEqual([
+    "Seoul",
+    "Osaka",
+    "On the way Busan → Osaka",
+    "Elsewhere",
+  ]);
   const seoul = doc.Folder[0].Placemark;
   expect(seoul.map((p: any) => p.name)).toEqual(["Gwangjang Market", "Gyeongbokgung (경복궁)"]);
   expect(seoul[1].Point.coordinates).toBe("126.977,37.5796,0");
   expect(seoul[1].description).toContain("Go early &amp; see the guard change");
   expect(seoul[1].description).toContain("query_place_id=ChIJod7tSseifDUR9hXHLFNGMIs");
   expect(seoul[0].description).toContain("query=37.57%2C126.9996");
-  expect(doc.Folder[1].Placemark.map((p: any) => p.name)).toEqual(["Osaka Castle (大阪城)"]);
+  expect(doc.Folder[1].Placemark.map((p: any) => p.name)).toEqual(["Nara Park", "Osaka Castle (大阪城)"]);
 });
 
 test("KML by Day: one folder per Day with its Visits in Day Plan order", async () => {

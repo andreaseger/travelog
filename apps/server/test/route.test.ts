@@ -7,9 +7,9 @@ const keys = (todos: { key: string }[]) => todos.map((t) => t.key).sort();
 
 type Fixture = Awaited<ReturnType<typeof routeFixture>>;
 
-/** Schedules a new Idea of the Destination on a date. */
-async function schedule(f: Fixture, destinationId: string, name: string, date: string) {
-  const idea = (await f.call(OWNER, "POST", `${f.base}/destinations/${destinationId}/ideas`, { name })).body;
+/** Schedules a new Idea in the middle of a city on a date. */
+async function schedule(f: Fixture, { lat, lng }: { lat: number; lng: number }, name: string, date: string) {
+  const idea = (await f.call(OWNER, "POST", `${f.base}/ideas`, { name, lat, lng })).body;
   return (await f.call(OWNER, "POST", `${f.base}/days/${date}/entries`, { kind: "visit", ideaId: idea.id }))
     .body;
 }
@@ -191,17 +191,13 @@ describe("route", () => {
       expect.arrayContaining([[f.seoul.id, f.osaka.id, 0]]),
     );
     expect(overview.legs.some((l: any) => l.id === f.ktxLeg.id || l.id === f.ferryLeg.id)).toBe(false);
-    // A Destination with a Stop can't go; a Day Trip Destination can.
+    // A Destination with a Stop can't go; one without can.
     const nara = (
       await f.call(OWNER, "POST", `${f.base}/destinations`, {
         name: "Nara",
         timeZone: "Asia/Tokyo",
-        baseDestinationId: f.osakaD.id,
       })
     ).body;
-    expect((await f.call(OWNER, "GET", `${f.base}/destinations/${f.osakaD.id}`)).body.dayTrips).toEqual([
-      { id: nara.id, name: "Nara" },
-    ]);
     expect((await f.call(OWNER, "DELETE", `${f.base}/destinations/${f.osakaD.id}`)).status).toBe(409);
     expect((await f.call(OWNER, "DELETE", `${f.base}/destinations/${nara.id}`)).status).toBe(204);
   });
@@ -258,8 +254,8 @@ describe("route", () => {
 
   test("a Stop's Visits and day settings move with it when a resize moves the Stop", async () => {
     const f = await routeFixture();
-    await schedule(f, f.seoulD.id, "Gyeongbokgung", "2027-04-03");
-    await schedule(f, f.osakaD.id, "Osaka Castle", "2027-04-08");
+    await schedule(f, f.seoulD, "Gyeongbokgung", "2027-04-03");
+    await schedule(f, f.osakaD, "Osaka Castle", "2027-04-08");
     await f.call(OWNER, "PATCH", `${f.base}/days/2027-04-08`, { notes: "Castle at opening time" });
     await f.call(OWNER, "PATCH", f.base, { endDate: "2027-04-12" });
 
@@ -285,7 +281,7 @@ describe("route", () => {
 
   test("shortening a Stop never deletes a Visit: one left outside its Stop is a Conflict", async () => {
     const f = await routeFixture();
-    const visit = await schedule(f, f.seoulD.id, "Gyeongbokgung", "2027-04-04");
+    const visit = await schedule(f, f.seoulD, "Gyeongbokgung", "2027-04-04");
     await f.call(OWNER, "POST", `${f.base}/stops/${f.seoul.id}/resize`, { nights: 2, mode: "shift" });
     // Seoul is now Apr 1–3 and Busan Apr 3–5: the Visit is still there, on a Busan day.
     expect((await day(f, "2027-04-04")).visits).toEqual(["Gyeongbokgung"]);
@@ -298,7 +294,7 @@ describe("route", () => {
     expect(todos.find((t: any) => t.key.startsWith("entry-date:"))).toMatchObject({
       key: `entry-date:2027-04-04:${f.seoulD.id}`,
       kind: "conflict",
-      title: "Gyeongbokgung (Seoul) is on Sun 4 April, but you're in Busan",
+      title: "Gyeongbokgung (Seoul) is on Sun 4 April, but you're in Busan, 325 km away",
       link: { type: "day", id: "2027-04-04" },
       conflict: { entries: [{ id: visit.id }] },
     });
@@ -339,7 +335,7 @@ describe("route", () => {
 
   test("moving the Trip's start with everything moves Stops, Stays, Segments and Visits; booked ones stay as Conflicts", async () => {
     const f = await routeFixture();
-    await schedule(f, f.busanD.id, "Haeundae", "2027-04-06");
+    await schedule(f, f.busanD, "Haeundae", "2027-04-06");
     await f.call(OWNER, "PATCH", `${f.base}/days/2027-04-06`, { notes: "Beach day" });
     const bus = (
       await f.call(OWNER, "POST", `${f.base}/legs/${f.ferryLeg.id}/options`, {
