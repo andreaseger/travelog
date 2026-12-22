@@ -8,6 +8,8 @@ Working list while the MVP is cleaned up in PR #1 (`dev` → `main`). Andreas dr
 
 ## In progress
 
+- [ ] **Ideas live on the map** (concept under discussion, mock-up shown): an Idea belongs to the Trip and its spot, not to a Destination. A Stop shows what is near it; day trips and stopovers follow from the Visits on a day instead of extra Destinations; early planning starts with Ideas and no Stops. Would replace dated Day Trips (decision 81) and the "new place on a Day Trip's day" item below.
+
 ## Next
 
 - [ ] **Wikivoyage as a source of Ideas**: "Suggest Ideas" on a Destination, from its see/do/eat/drink/sleep listings (coordinates, local names, often hours; Xi'an has 103, Nara 54). CC BY-SA: keep with credit. Big cities are split into district pages; the API rate-limits quick requests.
