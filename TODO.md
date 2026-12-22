@@ -12,6 +12,8 @@ Working list while the MVP is cleaned up in PR #1 (`dev` → `main`). Andreas dr
 
 ## Next
 
+- [ ] **Settings that inherit** (mock-up shown, waiting for feedback): defaults for all Trips → Trip → Stop, each value says where it comes from and can go back to the inherited one. First ones: day trip distance and currency for new prices (three levels), local names, currency of totals (now always EUR; `trip.currency` exists, but Leg prices start at EUR), day start, Home (two levels). Where the entry points go is up to the design thread.
+
 - [ ] **Stopovers on the Route** (mock-up shown, after "Ideas live on the map"): a small square station between two Stops in the list, the map line bends through it, the Leg splits into its rides with a mode each, "Go via Hiroshima" / "Go direct instead". Taken from the Visits on a Travel Day; it may be a detour (Onomichi → Hiroshima → Kyoto). `legs[].stopovers` is in the overview already. Also: its Visits belong between check-out and check-in (now they come after the next Stop's check-in, so the Hiroshima day ends at 02:00), and a lone Idea's own name beats a far town's (Shirakawa-go shows as "Nanto").
 
 - [ ] **Wikivoyage as a source of Ideas**: "Suggest Ideas" on a Destination, from its see/do/eat/drink/sleep listings (coordinates, local names, often hours; Xi'an has 103, Nara 54). CC BY-SA: keep with credit. Big cities are split into district pages; the API rate-limits quick requests.
