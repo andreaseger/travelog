@@ -18,9 +18,7 @@ export type PlaceSuggestion = InferResponseType<
   200
 >["suggestions"][number];
 export type PlaceDetails = InferResponseType<(typeof placesApi)[":ref"]["$get"], 200>;
-export type IdeaFromPlaceInput = InferRequestType<
-  (typeof tripApi.destinations)[":id"]["ideas"]["from-place"]["$post"]
->["json"];
+export type IdeaFromPlaceInput = InferRequestType<(typeof tripApi.ideas)["from-place"]["$post"]>["json"];
 
 export type LatLng = { lat: number; lng: number };
 const nearParam = (near: LatLng | null) => (near ? `${near.lat},${near.lng}` : undefined);
@@ -95,7 +93,7 @@ export const placeDetailsQuery = (ref: string, lang?: string | null) =>
     retry: false,
   });
 
-/** Puts what the server knows about a Destination's places into the offline copy, in one request. */
+/** Puts what the server knows about the places in and near a Destination into the offline copy, in one request. */
 export async function keepPlaces(client: QueryClient, tripId: string, destinationId: string) {
   const { places } = await send(
     tripApi.destinations[":id"].places.$get({ param: { tripId, id: destinationId } }),
@@ -141,14 +139,12 @@ export async function pickPlace(ref: string, session: string, lang: string | nul
 }
 
 /** Creates an Idea from a picked place or a pasted map link; the server fills in what's left out. */
-export function useIdeaFromPlace(tripId: string, destinationId: string) {
+export function useIdeaFromPlace(tripId: string) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (json: IdeaFromPlaceInput) =>
-      send(
-        tripApi.destinations[":id"].ideas["from-place"].$post({ param: { tripId, id: destinationId }, json }),
-      ),
+      send(tripApi.ideas["from-place"].$post({ param: { tripId }, json })),
     onSuccess: (idea) => keepNewIdea(client, tripId, idea),
-    onSettled: () => client.invalidateQueries({ queryKey: ["trip", tripId, "ideas", destinationId] }),
+    onSettled: () => client.invalidateQueries({ queryKey: ["trip", tripId, "ideas"] }),
   });
 }

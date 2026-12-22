@@ -75,18 +75,33 @@
   background: var(--ground);
   color: var(--muted);
 }
+/* In the background: seen, but quieter than anything else. */
+.ideaDot {
+  width: 12px;
+  height: 12px;
+  border: var(--outline) solid var(--ground);
+  border-radius: var(--radius-s);
+  background: var(--muted);
+}
+.ideaDot::after {
+  inset: -6px;
+}
 .cluster {
-  min-width: 32px;
+  min-width: 24px;
   width: auto;
-  padding: 0 6px;
-  border-color: var(--ground);
-  background: var(--ink);
-  color: var(--ground);
+  height: 24px;
+  padding: 0 4px;
+  border: var(--outline) dashed var(--muted);
+  background: var(--ground);
+  color: var(--muted);
+}
+.cluster::after {
+  inset: -4px;
 }
 .count {
   font-family: var(--font-mono);
   font-weight: 700;
-  font-size: 14px;
+  font-size: 12px;
 }
 .you {
   width: 18px;

@@ -21,12 +21,12 @@ import {
   type InboxItem,
 } from "../../data/board.ts";
 import { useOverview, type Overview } from "../../data/trip.ts";
-import { destinationLink } from "../stop/links.ts";
+import { ideaLink } from "../stop/links.ts";
 import { TripFrame, stopOn, todayIso } from "../TripFrame.tsx";
 import { categoryLabels, priorityLabels } from "./logic.ts";
 import styles from "./Board.module.css";
 
-/** Destinations in route order (their first Stop), then Day Trips and Stopovers by name. */
+/** Destinations in route order (their first Stop), then those without one by name. */
 function destinationChoices(overview: Overview) {
   const firstStop = new Map<string, number>();
   for (const s of overview.stops)
@@ -77,25 +77,24 @@ function ConvertSheet({
   const [priority, setPriority] = useState<Priority>("want");
   const [tried, setTried] = useState(false);
   const errors = {
-    destination: destinationId ? undefined : "Choose the Destination that gets the Idea",
     name: name.trim() ? undefined : "Give the Idea a name",
   };
   const submit = (event: FormEvent) => {
     event.preventDefault();
     setTried(true);
-    if (errors.destination || errors.name) return;
+    if (errors.name) return;
     convert.mutate(
-      { id: item.id, input: { destinationId, name: name.trim(), category, priority } },
+      { id: item.id, input: { destinationId: destinationId || null, name: name.trim(), category, priority } },
       {
         onSuccess: ({ idea }) => {
           onClose();
           const destination = overview.destinations.find((d) => d.id === idea.destinationId);
           toast.show({
-            message: `${idea.name} is now an Idea in ${destination?.name ?? "its Destination"}`,
+            message: `${idea.name} is now an Idea${destination ? ` kept with ${destination.name}` : ""}`,
             icon: "lightbulb",
             action: {
               label: "Show",
-              onAction: () => void navigate(destinationLink(tripId, overview, idea.destinationId)),
+              onAction: () => void navigate(ideaLink(tripId, overview, idea)),
             },
           });
         },
@@ -105,13 +104,8 @@ function ConvertSheet({
   return (
     <Sheet title="Make Idea" onClose={onClose}>
       <form className={styles.form} onSubmit={submit} noValidate>
-        <Select
-          label="Destination"
-          value={destinationId}
-          onChange={(e) => setDestinationId(e.target.value)}
-          error={tried ? errors.destination : undefined}
-        >
-          <option value="">Choose…</option>
+        <Select label="Keep with" value={destinationId} onChange={(e) => setDestinationId(e.target.value)}>
+          <option value="">No Destination yet</option>
           {choices.map((d) => (
             <option key={d.id} value={d.id}>
               {d.stop ? `${String(d.stop).padStart(2, "0")} · ${d.name}` : d.name}
@@ -145,7 +139,7 @@ function ConvertSheet({
           </Select>
         </div>
         <p className={`${styles.muted} ${styles.small}`}>
-          The link and the note go with it; you can add the place in the Stop view.
+          The link and the note go with it; you can add the place later.
         </p>
         {convert.isError && (
           <p className={styles.hint} role="alert">
@@ -226,9 +220,7 @@ export function InboxPage({ tripId }: { tripId: string }) {
     <div className={`${styles.pane} ${styles.narrow}`}>
       <header className={styles.header}>
         <h1 className={styles.title}>Inbox</h1>
-        <p className={styles.meta}>
-          Saved links and notes. Make each one an Idea of a Destination, or delete it.
-        </p>
+        <p className={styles.meta}>Saved links and notes. Make each one an Idea, or delete it.</p>
       </header>
       <AddToInbox tripId={tripId} hintId={current?.destinationId ?? null} />
       {inbox.isPending && <p className={styles.muted}>Loading the Inbox…</p>}

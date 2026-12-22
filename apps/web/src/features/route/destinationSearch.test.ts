@@ -12,7 +12,7 @@ const destination = (id: string, name: string, localName: string | null = null, 
   lat: null,
   lng: null,
   timeZone: "Asia/Tokyo",
-  baseDestinationId: null,
+  reachKm: 130,
 });
 const stop = (number: number, destinationId: string) => ({
   id: `s${number}`,

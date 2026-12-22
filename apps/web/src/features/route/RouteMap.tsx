@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import type { Overview } from "../../data/trip.ts";
-import { legFlies } from "../../map/lineStyle.ts";
+import { legFlies } from "@travelog/domain/rules";
 import { MapView } from "../../map/MapView.tsx";
 import { legLineStatus, type LatLng, type LegLine, type MapMarker } from "../../map/types.ts";
 import type { StopPreview } from "./forms.tsx";

@@ -47,6 +47,24 @@ export function pointsOf(
   ];
 }
 
+/** The points `km` away from a place all around it, as a closed line. */
+export function ringAround({ lat, lng }: LatLng, km: number, steps = 72): LatLng[] {
+  const rad = Math.PI / 180;
+  const angle = km / 6371;
+  const from = lat * rad;
+  return Array.from({ length: steps + 1 }, (_, i) => {
+    const bearing = (i / steps) * 2 * Math.PI;
+    const to = Math.asin(
+      Math.sin(from) * Math.cos(angle) + Math.cos(from) * Math.sin(angle) * Math.cos(bearing),
+    );
+    const east = Math.atan2(
+      Math.sin(bearing) * Math.sin(angle) * Math.cos(from),
+      Math.cos(angle) - Math.sin(from) * Math.sin(to),
+    );
+    return { lat: to / rad, lng: lng + east / rad };
+  });
+}
+
 /** About a city block each side, so a single point doesn't zoom in forever. */
 const MIN_SPAN = 0.004 / 360;
 
@@ -55,13 +73,18 @@ export const CITY_SPAN = 0.1;
 /** Degrees several places close together are shown across at least: a neighbourhood. */
 export const NEARBY_SPAN = 0.01;
 
+/** Where people live and travel, for a Trip without any place yet. */
+const WORLD: Bounds = { north: 70, south: -45, east: 170, west: -130 };
+
 /**
  * What a map opens on: the bounds of `points`, or of `fallback` when there are none. One place
  * alone is shown at city zoom and a tight cluster at least a neighbourhood wide. Null only when
- * there is nothing to show at all; never a default view of the world.
+ * there is nothing to show at all, and the world only when asked for.
  */
-export function viewBounds(points: readonly LatLng[], fallback?: LatLng | null): Bounds | null {
-  const bounds = boundsOf(points.length > 0 ? points : fallback ? [fallback] : []);
+export function viewBounds(points: readonly LatLng[], fallback?: LatLng | "world" | null): Bounds | null {
+  if (points.length === 0 && fallback === "world") return WORLD;
+  const spot = fallback === "world" ? null : fallback;
+  const bounds = boundsOf(points.length > 0 ? points : spot ? [spot] : []);
   if (!bounds) return null;
   const single = bounds.north === bounds.south && bounds.east === bounds.west;
   const span = single ? CITY_SPAN : NEARBY_SPAN;

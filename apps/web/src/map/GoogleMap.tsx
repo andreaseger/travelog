@@ -13,6 +13,7 @@ import { IconButton } from "../components/Button.tsx";
 import { mapStyle, type ColourMode } from "../design/tokens.ts";
 import { useColourMode } from "../lib/useMediaQuery.ts";
 import { lineStyle } from "./lineStyle.ts";
+import { groupMarkers } from "./groupMarkers.ts";
 import { MarkerView } from "./MarkerView.tsx";
 import { arcLatLngs, cameraFor, fitPadding, type Bounds, type Point } from "./projection.ts";
 import type { MapLine, MapMarker, MapViewProps } from "./types.ts";
@@ -191,7 +192,9 @@ function Lines({
 
 /** Our own HTML markers in an OverlayView, so they look the same as on the schematic map. */
 function HtmlMarkers({
-  markers,
+  markers: all,
+  groupIdeas,
+  onView,
   selectedId,
   hoveredId,
   onMarkerClick,
@@ -199,6 +202,20 @@ function HtmlMarkers({
   interactive = true,
 }: MapViewProps) {
   const map = useMap();
+  const [zoom, setZoom] = useState<number | null>(null);
+  // Google's zoom 0 shows the world 256 px wide.
+  const grouped = groupIdeas && zoom !== null ? groupMarkers(all, zoom - 1, [selectedId, hoveredId]) : null;
+  const markers = grouped?.markers ?? all;
+  const follow = useEffectEvent((target: google.maps.Map) => {
+    setZoom(target.getZoom() ?? null);
+    const [center, bounds] = [target.getCenter()?.toJSON(), target.getBounds()?.toSpan().toJSON()];
+    if (center && bounds) onView?.({ center, span: bounds.lng });
+  });
+  useEffect(() => {
+    if (!map) return;
+    const listener = map.addListener("idle", () => follow(map));
+    return () => listener.remove();
+  }, [map]);
   const clickMarker = useMarkerClicks(onMarkerClick);
   const [container, setContainer] = useState<HTMLDivElement | null>(null);
   const [positions, setPositions] = useState<Record<string, Point>>({});
@@ -255,7 +272,11 @@ function HtmlMarkers({
           selected={marker.id === selectedId}
           hovered={marker.id === hoveredId}
           style={{ left: p.x, top: p.y }}
-          onClick={clickMarker && ((event) => clickMarker(marker.id, event))}
+          onClick={(event) => {
+            const members = grouped?.members.get(marker.id);
+            if (members) map?.fitBounds(members);
+            else clickMarker?.(marker.id, event);
+          }}
           onHover={onMarkerHover && ((on) => onMarkerHover(on ? marker.id : null))}
         />
       );

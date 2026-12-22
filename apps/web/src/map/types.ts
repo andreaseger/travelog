@@ -17,7 +17,9 @@ export type MarkerKind =
   | "done"
   /** An unscheduled Idea: dashed and quiet. */
   | "idea"
-  /** Several markers too close to tell apart: an ink square with a count. */
+  /** An Idea in the background, such as on the Route: a small dot. */
+  | "ideaDot"
+  /** Several Ideas too close to tell apart: a quiet square with a count. */
   | "cluster"
   /** The phone's own position. */
   | "you"
@@ -65,7 +67,10 @@ export type LegLine = {
   label?: string;
 };
 
-export type MapLine = HopLine | LegLine;
+/** A distance around a place, drawn as a ring (`ringAround`): a Stop's reach while it is adjusted. */
+export type RingLine = { id: string; kind: "ring"; path: LatLng[] };
+
+export type MapLine = HopLine | LegLine | RingLine;
 
 export type MapViewProps = {
   /** Names the map region: "Map of Day 21". */
@@ -87,9 +92,17 @@ export type MapViewProps = {
   fitKey?: string | number;
   /**
    * Where to look while nothing on the map has a position, shown at city zoom: the Destination,
-   * or the Trip's first one. Without it such a map stays empty rather than showing the world.
+   * or the Trip's first one; "world" for a Trip that has no place yet. Without it such a map stays
+   * empty.
    */
-  fallback?: LatLng | null;
+  fallback?: LatLng | "world" | null;
+  /**
+   * Draws Ideas too close to tell apart as one square with their count, for maps with hundreds of
+   * them; clicking it zooms in on them.
+   */
+  groupIdeas?: boolean;
+  /** The middle of what the map shows, and how many degrees wide that is: where a search looks. */
+  onView?: (view: { center: LatLng; span: number }) => void;
   /** Extra room in px kept clear when fitting, e.g. `{ bottom: 112 }` for a sheet over the map. */
   fitPadding?: Partial<{ top: number; right: number; bottom: number; left: number }>;
   className?: string;

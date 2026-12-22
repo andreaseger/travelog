@@ -27,7 +27,7 @@ import { openTodoCount, TodoPanel, TODOS_ID } from "./TodoPanel.tsx";
 import styles from "./Route.module.css";
 import { SEPARATOR, Separated } from "../../components/Separated.tsx";
 
-export type RouteTab = "route" | "todos" | "notes";
+export type RouteTab = "route" | "ideas" | "todos" | "notes";
 
 /** What the Route view shows, kept in the URL so it survives a reload and the back button works. */
 export type RouteSearch = {
@@ -40,12 +40,15 @@ export type RouteSearch = {
   /** Open the Trip's dates. */
   dates?: boolean;
   tab?: RouteTab;
+  /** Open this Idea's details. */
+  idea?: string;
 };
 
 export function validateRouteSearch(search: Record<string, unknown>): RouteSearch {
   const str = (v: unknown) => (typeof v === "string" && v ? v : undefined);
   const add = typeof search.add === "number" ? search.add : Number.NaN;
-  const tab = search.tab === "todos" || search.tab === "notes" ? search.tab : undefined;
+  const tab =
+    search.tab === "ideas" || search.tab === "todos" || search.tab === "notes" ? search.tab : undefined;
   return {
     stop: str(search.stop),
     leg: str(search.leg),
@@ -53,6 +56,7 @@ export function validateRouteSearch(search: Record<string, unknown>): RouteSearc
     add: Number.isInteger(add) && add >= 0 ? add : undefined,
     dates: search.dates === true ? true : undefined,
     tab,
+    idea: str(search.idea),
   };
 }
 

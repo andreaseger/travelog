@@ -6,6 +6,7 @@ import { createPortal } from "react-dom";
 import { IconButton } from "../components/Button.tsx";
 import { mapStyle } from "../design/tokens.ts";
 import { useColourMode } from "../lib/useMediaQuery.ts";
+import { groupMarkers, zoomStep } from "./groupMarkers.ts";
 import { MarkerView } from "./MarkerView.tsx";
 import { openStyle } from "./openStyle.ts";
 import { fitPadding, fitProjection, type Bounds } from "./projection.ts";
@@ -32,7 +33,7 @@ function cameraOn(bounds: Bounds, element: HTMLElement, extra: MapViewProps["fit
  * in our greys, no key needed. `onFail` runs when the browser can't draw it (no WebGL).
  */
 export default function OpenMap({ onFail, ...props }: MapViewProps & { onFail: () => void }) {
-  const { markers, lines = [], selectedId, hoveredId, onMarkerClick, onMarkerHover, onMapClick } = props;
+  const { lines = [], selectedId, hoveredId, onMarkerClick, onMarkerHover, onMapClick } = props;
   const interactive = props.interactive ?? true;
   const mode = useColourMode();
   const clickMarker = useMarkerClicks(onMarkerClick);
@@ -42,6 +43,10 @@ export default function OpenMap({ onFail, ...props }: MapViewProps & { onFail: (
   const spots = useRef(new Map<string, HTMLDivElement>());
   const [map, setMap] = useState<MapLibre | null>(null);
   const [sized, setSized] = useState(false);
+  const [step, setStep] = useState<number | null>(null);
+  const grouped =
+    props.groupIdeas && step !== null ? groupMarkers(props.markers, step, [selectedId, hoveredId]) : null;
+  const markers = grouped?.markers ?? props.markers;
 
   // Screens pass new arrays on every render: compared as text, only a real change touches the map.
   const style = JSON.stringify(openStyle(mode, lines, selectedId));
@@ -64,6 +69,11 @@ export default function OpenMap({ onFail, ...props }: MapViewProps & { onFail: (
     }
   });
   const click = useEffectEvent((at: { lat: number; lng: number }) => onMapClick?.(at));
+  const follow = useEffectEvent((target: MapLibre) => {
+    const { lat, lng } = target.getCenter();
+    const bounds = target.getBounds();
+    props.onView?.({ center: { lat, lng }, span: bounds.getEast() - bounds.getWest() });
+  });
   const create = useEffectEvent((container: HTMLDivElement) => {
     try {
       return new MapLibre({
@@ -94,7 +104,11 @@ export default function OpenMap({ onFail, ...props }: MapViewProps & { onFail: (
     if (!created) return;
     created.touchZoomRotate.disableRotation();
     created.keyboard.disableRotation();
+    const zoomed = () => setStep(zoomStep(WORLD_PX * 2 ** created.getZoom()));
+    zoomed();
+    created.on("zoom", zoomed);
     created.on("move", () => place(created));
+    created.on("moveend", () => follow(created));
     created.on("resize", () => place(created));
     created.on("click", (event) => {
       const on = event.originalEvent.target;
@@ -121,6 +135,12 @@ export default function OpenMap({ onFail, ...props }: MapViewProps & { onFail: (
       map.jumpTo(cameraOn(fit.bounds, canvas.current, props.fitPadding));
   });
   useEffect(() => move(), [map, fit.count]);
+  useEffect(() => {
+    if (map) follow(map);
+  }, [map]);
+  const zoomTo = (bounds: Bounds) => {
+    if (map && canvas.current) map.easeTo(cameraOn(bounds, canvas.current, props.fitPadding));
+  };
   useLayoutEffect(() => {
     if (map) place(map);
   }, [map, markers]);
@@ -155,7 +175,11 @@ export default function OpenMap({ onFail, ...props }: MapViewProps & { onFail: (
                   marker={marker}
                   selected={marker.id === selectedId}
                   hovered={marker.id === hoveredId}
-                  onClick={clickMarker && ((event) => clickMarker(marker.id, event))}
+                  onClick={(event) => {
+                    const members = grouped?.members.get(marker.id);
+                    if (members) zoomTo(members);
+                    else clickMarker?.(marker.id, event);
+                  }}
                   onHover={onMarkerHover && ((on) => onMarkerHover(on ? marker.id : null))}
                 />
               </div>

@@ -1,4 +1,3 @@
-import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { resizeStop, type ResizeMode } from "@travelog/domain/rules";
@@ -7,10 +6,8 @@ import { LabelTab, StopCode } from "../../components/Chip.tsx";
 import { Dialog } from "../../components/Dialog.tsx";
 import { PlaceName } from "../../components/Row.tsx";
 import { useToast } from "../../components/Toast.tsx";
-import { ideasQuery } from "../../data/board.ts";
 import { useDeleteDestination, type RouteMutations } from "../../data/route.ts";
 import type { Overview } from "../../data/trip.ts";
-import { destinationLosses } from "../board/logic.ts";
 import { stopLink } from "../stop/links.ts";
 import { formatDate, plural } from "./format.ts";
 import { destinationName } from "./RouteTimeline.tsx";
@@ -66,13 +63,9 @@ export function StopDetail({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [alsoDestination, setAlsoDestination] = useState(false);
   const deleteDestination = useDeleteDestination(tripId);
-  // The last Stop at a Destination can take the Destination along; its Ideas say what that loses.
+  // The last Stop at a Destination can take the Destination along; the Ideas there stay on the Trip.
   const lastAtDestination =
     !!stop && overview.stops.filter((s) => s.destinationId === stop.destinationId).length === 1;
-  const ideas = useQuery({
-    ...ideasQuery(tripId, stop?.destinationId ?? ""),
-    enabled: lastAtDestination && confirmDelete,
-  });
   if (!stop) return null;
 
   const { name, local } = destinationName(overview, stop.destinationId);
@@ -304,7 +297,7 @@ export function StopDetail({
                     void (destination ?? Promise.resolve()).then(
                       () =>
                         toast.show({
-                          message: destination ? `${name} deleted with its Ideas` : `${name} deleted`,
+                          message: `${name} deleted. Its Ideas are under Ideas`,
                           icon: "delete",
                         }),
                       () => {}, // useDeleteDestination shows the error.
@@ -320,8 +313,8 @@ export function StopDetail({
       >
         <p>
           The Stop's {plural(stop.stays.length, "Stay")} and the Legs to and from it are deleted too.
-          {!(lastAtDestination && alsoDestination) && " The Destination and its Ideas stay."} Booked Stays and
-          Legs have to be cancelled first.
+          {!(lastAtDestination && alsoDestination) && " The Destination and its notes stay."} Its Ideas stay
+          on the Trip, under Ideas. Booked Stays and Legs have to be cancelled first.
         </p>
         {lastAtDestination && (
           <label className={styles.check}>
@@ -333,9 +326,7 @@ export function StopDetail({
             <span>
               Also delete {name}
               <small>
-                {ideas.data
-                  ? (destinationLosses(ideas.data, false) ?? "It has no Ideas, so nothing else goes.")
-                  : `This is the last Stop at ${name}.`}
+                This is the last Stop at {name}. Its notes and To-dos' links go with it, its Ideas don't.
               </small>
             </span>
           </label>

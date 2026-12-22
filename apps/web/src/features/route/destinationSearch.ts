@@ -9,7 +9,7 @@ const listFormat = new Intl.ListFormat("en", { type: "conjunction" });
  * The Trip's Destinations for the New Stop field, matching `text` like the city search: by the
  * start of the name or the local name, then the start of a word in it, then anywhere in it, so
  * "kyo" finds Kyoto and then Tokyo. Accents and case don't count. Ties, and an empty field, go
- * by the latest Stop first; Destinations without a Stop (Day Trips, Stopovers) come last.
+ * by the latest Stop first; Destinations without a Stop come last.
  */
 export function findDestinations(overview: Pick<Overview, "destinations" | "stops">, text: string): Known[] {
   const q = fold(text);

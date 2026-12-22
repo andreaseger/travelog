@@ -1,8 +1,17 @@
-import { useLayoutEffect, useRef, useState, type PointerEvent, type WheelEvent } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type PointerEvent,
+  type WheelEvent,
+} from "react";
 import { IconButton } from "../components/Button.tsx";
 import { mapStyle } from "../design/tokens.ts";
 import { useColourMode } from "../lib/useMediaQuery.ts";
 import { lineStyle } from "./lineStyle.ts";
+import { groupMarkers, zoomStep } from "./groupMarkers.ts";
 import { MarkerView } from "./MarkerView.tsx";
 import { arcPath, fitPadding, fitProjection, type Bounds, type Point } from "./projection.ts";
 import type { MapViewProps } from "./types.ts";
@@ -32,6 +41,8 @@ export function SchematicMap({
   fitTo,
   fitKey,
   fallback,
+  groupIdeas,
+  onView,
   fitPadding: extraPadding,
   className,
   interactive = true,
@@ -124,6 +135,28 @@ export function SchematicMap({
     });
   };
 
+  const grouped =
+    groupIdeas && projection
+      ? groupMarkers(markers, zoomStep(projection.scale * view.zoom), [selectedId, hoveredId])
+      : null;
+  const zoomTo = (position: { lat: number; lng: number }) => {
+    const p = projection!.project(position);
+    const zoom = Math.min(MAX_ZOOM, view.zoom * 4);
+    setView({ zoom, pan: { x: (centre.x - p.x) * zoom, y: (centre.y - p.y) * zoom } });
+  };
+  const follow = useEffectEvent(() => {
+    if (!projection) return;
+    const { x, y } = {
+      x: centre.x - view.pan.x / view.zoom,
+      y: centre.y - view.pan.y / view.zoom,
+    };
+    onView?.({
+      center: projection.unproject({ x, y }),
+      span: (size.width / (projection.scale * view.zoom)) * 360,
+    });
+  });
+  useEffect(() => follow(), [view, size, fit.count]);
+
   const grid = projection && bounds ? gridLines(bounds, projection.project, toScreen, size) : [];
 
   return (
@@ -180,7 +213,7 @@ export function SchematicMap({
       </svg>
       {projection && (
         <div className={styles.markers} inert={!interactive}>
-          {markers.map((marker) => {
+          {(grouped?.markers ?? markers).map((marker) => {
             const p = at(marker.position);
             return (
               <MarkerView
@@ -189,7 +222,9 @@ export function SchematicMap({
                 selected={marker.id === selectedId}
                 hovered={marker.id === hoveredId}
                 style={{ left: p.x, top: p.y }}
-                onClick={clickMarker && ((event) => clickMarker(marker.id, event))}
+                onClick={(event) =>
+                  grouped?.members.has(marker.id) ? zoomTo(marker.position) : clickMarker?.(marker.id, event)
+                }
                 onHover={onMarkerHover && ((on) => onMarkerHover(on ? marker.id : null))}
               />
             );
