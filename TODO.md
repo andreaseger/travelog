@@ -8,8 +8,11 @@ Working list while the MVP is cleaned up in PR #1 (`dev` → `main`). Andreas dr
 
 ## In progress
 
-
 ## Next
+
+- [ ] **Cache third-party data harder, on the server too** (Andreas, 22 Dec: private, single-user app). Today names, opening hours and ratings are fetched live and never stored, coordinates and travel times go after 30 days (ADR 0002). Needs: a server cache for place details, search results and routes with long lifetimes, stale data shown while refreshing, 429 backoff, and an ADR that replaces 0002's storage rules and says it departs from Google's terms.
+- [ ] **UX pass with lessons from the TREK trial**: collect what annoyed and what to take over, then plan it.
+- [ ] New design system around "Quiet": own thread, branch `t3/quiet-design-system`.
 
 ## Open questions (Andreas)
 
