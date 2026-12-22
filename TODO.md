@@ -8,8 +8,6 @@ Working list while the MVP is cleaned up in PR #1 (`dev` → `main`). Andreas dr
 
 ## In progress
 
-- [ ] **Stop view**: Board and Days become one view per Stop, with search and add on every day (own worktree, concept agreed with a mock-up).
-
 ## Next
 
 - [ ] **Wikivoyage as a source of Ideas**: "Suggest Ideas" on a Destination, from its see/do/eat/drink/sleep listings (coordinates, local names, often hours; Xi'an has 103, Nara 54). CC BY-SA: keep with credit. Big cities are split into district pages; the API rate-limits quick requests.
@@ -96,6 +94,7 @@ From the logs, reviews and our own notes. "Idea" lines are a first thought, not 
 
 ## Done
 
+- Stop view (decision 80): Board and Days are one view per Stop, with search and add on every day; a second click on the Route opens it.
 - Conflicts you can fix from the list (decision 81): grouped by day and reason, each with its likely fix, others, a link to the day, and Undo.
 - Day Trips on a date to a Destination that has its own Stop: marked from a Conflict or under Day settings; the day says so and offers that Destination's Ideas.
 - Legs without a booking: "No booking needed" on a Leg Option, the mode straight from the To-do, and the Leg's notes in its details and on the Travel Day.
