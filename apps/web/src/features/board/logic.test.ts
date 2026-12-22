@@ -5,7 +5,6 @@ import {
   destinationLosses,
   filterCounts,
   filterIdeas,
-  googleMapsUrl,
   noFilter,
   type BoardIdea,
   type BoardOverview,
@@ -67,26 +66,6 @@ describe("filterCounts", () => {
     expect(counts.priorities).toEqual({ must: 2, want: 1, maybe: 1 });
     expect(counts.unscheduled).toBe(1);
     expect(counts.noPlace).toBe(0);
-  });
-});
-
-describe("googleMapsUrl", () => {
-  test("uses the coordinates, and the Google place id when there is one", () => {
-    expect(googleMapsUrl({ name: "Senso-ji", lat: 35.7148, lng: 139.7967, placeRef: null })).toBe(
-      "https://www.google.com/maps/search/?api=1&query=35.7148%2C139.7967",
-    );
-    expect(googleMapsUrl({ name: "Senso-ji", lat: 35.7148, lng: 139.7967, placeRef: "google:ChIJ8T1" })).toBe(
-      "https://www.google.com/maps/search/?api=1&query=35.7148%2C139.7967&query_place_id=ChIJ8T1",
-    );
-    // Only a place id: the name is the query.
-    expect(googleMapsUrl({ name: "Senso-ji", lat: null, lng: null, placeRef: "ChIJ8T1" })).toBe(
-      "https://www.google.com/maps/search/?api=1&query=Senso-ji&query_place_id=ChIJ8T1",
-    );
-  });
-
-  test("has no link for an Idea without a place, or with another provider's reference", () => {
-    expect(googleMapsUrl({ name: "Try sannakji", lat: null, lng: null, placeRef: null })).toBeNull();
-    expect(googleMapsUrl({ name: "Park", lat: null, lng: null, placeRef: "osm:node/123" })).toBeNull();
   });
 });
 

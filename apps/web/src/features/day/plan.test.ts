@@ -1,14 +1,14 @@
 import { describe, expect, test } from "vite-plus/test";
 import type { DayPlan } from "../../data/day.ts";
 import {
-  directionsUrl,
   driverLine,
   formatDuration,
   movedKeys,
   orderOf,
   pickNextUp,
-  placeUrl,
   recomputePlan,
+  withEntry,
+  type VisitItem,
 } from "./plan.ts";
 
 const stay = {
@@ -130,26 +130,12 @@ describe("recomputePlan", () => {
   });
 });
 
-describe("Google Maps links", () => {
-  test("directions go to the coordinates, with the place id and the Hop's mode", () => {
-    const url = new URL(
-      directionsUrl(
-        { name: "Senso-ji", lat: 35.7148, lng: 139.7967, placeRef: "google:ChIJ8T1GpMGOGGARDYGSgpooDWw" },
-        "walk",
-      ),
-    );
-    expect(url.origin + url.pathname).toBe("https://www.google.com/maps/dir/");
-    expect(url.searchParams.get("api")).toBe("1");
-    expect(url.searchParams.get("destination")).toBe("35.7148,139.7967");
-    expect(url.searchParams.get("destination_place_id")).toBe("ChIJ8T1GpMGOGGARDYGSgpooDWw");
-    expect(url.searchParams.get("travelmode")).toBe("walking");
-  });
-
-  test("a place without coordinates is searched by name and address", () => {
-    const url = new URL(placeUrl({ name: "Try sannakji", address: "Noryangjin, Seoul" }));
-    expect(url.searchParams.get("query")).toBe("Try sannakji, Noryangjin, Seoul");
-    expect(url.searchParams.has("query_place_id")).toBe(false);
-  });
+test("an added Visit goes last, before coming back to the Stay", () => {
+  const before = osakaDay([visit("umeda", 34.7053, 135.4896)]);
+  const { entry } = before.items.find((i) => i.kind === "visit") as VisitItem;
+  const after = withEntry(before, { ...entry, id: "new" });
+  expect(orderOf(after).slice(-2)).toEqual(["new", "stay:end"]);
+  expect(orderOf(withEntry(after, { ...entry, id: "new" }))).toEqual(orderOf(after));
 });
 
 test("the driver line is in the place's language", () => {

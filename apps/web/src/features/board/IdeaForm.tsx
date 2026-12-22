@@ -183,6 +183,8 @@ export type IdeaFormProps = {
   /** A picked place moves the pin to it. */
   onPin?: (at: LatLng | null) => void;
   onCancel: () => void;
+  /** Out and about: only what's needed, the other fields folded away. */
+  quick?: boolean;
 };
 
 /** Adding an Idea by hand (or from a dropped pin), and editing one. */
@@ -199,6 +201,7 @@ export function IdeaForm({
   onSaveFromPlace,
   onPin,
   onCancel,
+  quick,
 }: IdeaFormProps) {
   const [name, setName] = useState(idea?.name ?? "");
   const [localName, setLocalName] = useState(idea?.localName ?? "");
@@ -250,6 +253,41 @@ export function IdeaForm({
     });
   };
 
+  const localField = (
+    <TextField
+      label="Local name (optional)"
+      value={localName}
+      onChange={(e) => setLocalName(e.target.value)}
+    />
+  );
+  const durationField = (
+    <TextField
+      label="Duration"
+      type="number"
+      inputMode="numeric"
+      min={0}
+      max={1440}
+      step={15}
+      mono
+      suffix="min"
+      value={duration}
+      onChange={(e) => setDuration(e.target.value)}
+      error={tried ? errors.duration : undefined}
+    />
+  );
+  const notesFields = (
+    <>
+      <TextArea label="Notes" rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} />
+      <TextArea
+        label="Links, one per line"
+        rows={2}
+        value={links}
+        onChange={(e) => setLinks(e.target.value)}
+        error={tried ? errors.links : undefined}
+      />
+    </>
+  );
+
   return (
     <form
       className={styles.form}
@@ -295,11 +333,7 @@ export function IdeaForm({
 
         required
       />
-      <TextField
-        label="Local name (optional)"
-        value={localName}
-        onChange={(e) => setLocalName(e.target.value)}
-      />
+      {!quick && localField}
       <div className={styles.fieldRow}>
         <Select
           label="Category"
@@ -323,19 +357,7 @@ export function IdeaForm({
           ))}
         </Select>
       </div>
-      <TextField
-        label="Duration"
-        type="number"
-        inputMode="numeric"
-        min={0}
-        max={1440}
-        step={15}
-        mono
-        suffix="min"
-        value={duration}
-        onChange={(e) => setDuration(e.target.value)}
-        error={tried ? errors.duration : undefined}
-      />
+      {!quick && durationField}
       <div className={styles.section}>
         <span className={styles.hint}>
           <Icon name="location_on" size={20} />
@@ -360,14 +382,16 @@ export function IdeaForm({
           )}
         </div>
       </div>
-      <TextArea label="Notes" rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} />
-      <TextArea
-        label="Links, one per line"
-        rows={2}
-        value={links}
-        onChange={(e) => setLinks(e.target.value)}
-        error={tried ? errors.links : undefined}
-      />
+      {quick ? (
+        <details className={styles.more}>
+          <summary>Local name, duration, notes, links</summary>
+          {localField}
+          {durationField}
+          {notesFields}
+        </details>
+      ) : (
+        notesFields
+      )}
       {error && (
         <p className={styles.hint} role="alert">
           <Icon name="warning" filled size={20} />

@@ -18,8 +18,9 @@ import { useUpdateEntry, type DayPlan, type DestinationIdea } from "../../data/d
 import { categoryLabel, type DayContext } from "./context.ts";
 import { HopLine, warningFor } from "./DayPlanList.tsx";
 import { DayGrid } from "./MoveSheet.tsx";
-import { formatDuration, placeUrl, type EntryPatch, type VisitItem } from "./plan.ts";
+import { formatDuration, type EntryPatch, type VisitItem } from "./plan.ts";
 import type { DayActions } from "./useDayActions.tsx";
+import { useMapLinks } from "../../lib/mapApp.ts";
 import styles from "./day.module.css";
 import { Separated, separated } from "../../components/Separated.tsx";
 
@@ -39,7 +40,7 @@ function useDraft(value: string) {
 
 /**
  * The detail pane of a Visit: the Idea, its times, status, Anchor, duration and Hop overrides,
- * moving it to another day, and opening it in Google Maps.
+ * moving it to another day, and opening it in the map app.
  */
 export function VisitDetail({
   item,
@@ -57,6 +58,7 @@ export function VisitDetail({
   focusHop?: boolean;
   onClose: () => void;
 }) {
+  const maps = useMapLinks();
   const update = useUpdateEntry(ctx.tripId);
   const { entry } = item;
   const idea = entry.idea!;
@@ -207,15 +209,8 @@ export function VisitDetail({
       </section>
 
       <div className={styles.detailActions}>
-        <LinkButton
-          variant="primary"
-          icon="open_in_new"
-          href={placeUrl(idea)}
-          target="_blank"
-          rel="noopener"
-          fullWidth
-        >
-          Open in Google Maps
+        <LinkButton variant="primary" icon="open_in_new" {...maps.place(idea)} fullWidth>
+          Open in {maps.name}
         </LinkButton>
         <Button icon="fullscreen" fullWidth onClick={() => actions.showDriver(item)}>
           Show driver
@@ -240,6 +235,7 @@ export function IdeaDetail({
   onAdd: () => void;
   onClose: () => void;
 }) {
+  const maps = useMapLinks();
   return (
     <div className={styles.detail}>
       <div className={styles.detailHead}>
@@ -272,8 +268,8 @@ export function IdeaDetail({
         <Button variant="primary" icon="add" fullWidth onClick={onAdd}>
           Add to {ctx.dayName(ctx.date).split(" · ")[0]}
         </Button>
-        <LinkButton icon="open_in_new" href={placeUrl(idea)} target="_blank" rel="noopener" fullWidth>
-          Open in Google Maps
+        <LinkButton icon="open_in_new" {...maps.place(idea)} fullWidth>
+          Open in {maps.name}
         </LinkButton>
       </div>
     </div>

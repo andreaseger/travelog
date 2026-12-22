@@ -11,9 +11,10 @@ import {
 } from "../../components/index.ts";
 import type { Idea, Visit } from "../../data/board.ts";
 import { placeSourceName, usePlaceDetails, usePlacesEnabled } from "../../data/places.ts";
+import { useMapLinks } from "../../lib/mapApp.ts";
 import { ideaCategoryIcons } from "../../design/tokens.ts";
 import { AddToDayGrid, dayName } from "./AddToDay.tsx";
-import { categoryLabels, formatDuration, googleMapsUrl, type BoardDay } from "./logic.ts";
+import { categoryLabels, formatDuration, hasPlace, type BoardDay } from "./logic.ts";
 import styles from "./Board.module.css";
 
 export type IdeaDetailProps = {
@@ -33,7 +34,7 @@ export type IdeaDetailProps = {
 const todayIndex = () => (new Date().getDay() + 6) % 7;
 
 /** Opening hours from the place's source, which our server keeps after the first lookup. */
-function PlaceHours({ idea }: { idea: Idea }) {
+export function PlaceHours({ idea }: { idea: Idea }) {
   const places = usePlacesEnabled();
   const details = usePlaceDetails(idea.placeRef);
   if (!idea.placeRef) return <dd className={styles.muted}>Not linked to a place, so no hours</dd>;
@@ -68,7 +69,7 @@ function PlaceHours({ idea }: { idea: Idea }) {
 const sourceCredit = (ref: string) =>
   ref.startsWith("osm:") ? "© OpenStreetMap contributors" : "from Google";
 
-/** Everything about one Idea, with "Add to a day" and "Open in Google Maps". */
+/** Everything about one Idea, with "Add to a day" and "Open in" the map app. */
 export function IdeaDetail({
   idea,
   stop,
@@ -81,7 +82,7 @@ export function IdeaDetail({
   onClose,
 }: IdeaDetailProps) {
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const mapsUrl = googleMapsUrl(idea);
+  const maps = useMapLinks();
   const place = usePlaceDetails(idea.placeRef).data;
   const address = idea.address ?? place?.address;
   const website = place?.website && !idea.links.includes(place.website) ? place.website : null;
@@ -169,10 +170,10 @@ export function IdeaDetail({
       </section>
 
       <div className={styles.actions}>
-        {mapsUrl && (
-          <a className={styles.linkButton} href={mapsUrl} target="_blank" rel="noreferrer">
+        {hasPlace(idea) && (
+          <a className={styles.linkButton} {...maps.place(idea)}>
             <Icon name="open_in_new" size={20} />
-            Open in Google Maps
+            Open in {maps.name}
           </a>
         )}
         <Button icon="edit" onClick={onEdit}>

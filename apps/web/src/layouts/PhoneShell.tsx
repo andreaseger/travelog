@@ -6,7 +6,7 @@ export type PhoneTab = "today" | "route" | "map" | "inbox" | "more";
 const tabs: { id: PhoneTab; label: string; icon: string }[] = [
   { id: "today", label: "Today", icon: "today" },
   { id: "route", label: "Route", icon: "route" },
-  { id: "map", label: "Map", icon: "map" },
+  { id: "map", label: "Out now", icon: "explore" },
   { id: "inbox", label: "Inbox", icon: "inbox" },
   { id: "more", label: "More", icon: "more_horiz" },
 ];

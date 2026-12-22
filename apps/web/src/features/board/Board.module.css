@@ -375,6 +375,17 @@
   flex-direction: column;
   gap: var(--space-4);
 }
+.more[open] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.more summary {
+  min-height: var(--target-min);
+  align-content: center;
+  font-weight: 700;
+  cursor: pointer;
+}
 .fieldRow {
   display: grid;
   grid-template-columns: 1fr 1fr;

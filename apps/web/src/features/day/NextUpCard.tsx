@@ -2,8 +2,9 @@ import { Button, IconButton, LabelTab, LinkButton, PlaceName } from "../../compo
 import type { PlanItem } from "../../data/day.ts";
 import { categoryLabel, type DayContext } from "./context.ts";
 import { HopLine, visitName } from "./DayPlanList.tsx";
-import { directionsUrl, formatDuration, type SegmentItem, type VisitItem } from "./plan.ts";
+import { formatDuration, type SegmentItem, type VisitItem } from "./plan.ts";
 import type { DayActions } from "./useDayActions.tsx";
+import { useMapLinks } from "../../lib/mapApp.ts";
 import styles from "./day.module.css";
 import { Separated } from "../../components/Separated.tsx";
 
@@ -22,7 +23,7 @@ function fromName(items: readonly PlanItem[], key: string): string | undefined {
 
 /**
  * Next up on Today: the next Visit with its estimated time in mono large, the Hop to get there,
- * Navigate (Google Maps directions) and Show driver. Yellow top edge: this is "now".
+ * Navigate (directions in the phone's map app) and Show driver. Yellow top edge: this is "now".
  */
 export function NextUpVisit({
   item,
@@ -35,6 +36,7 @@ export function NextUpVisit({
   ctx: DayContext;
   actions: DayActions;
 }) {
+  const maps = useMapLinks();
   const idea = item.entry.idea!;
   const local = ctx.localOf(item.entry);
   const from = fromName(items, item.key);
@@ -68,14 +70,7 @@ export function NextUpVisit({
         />
       )}
       <div className={styles.nextActions}>
-        <LinkButton
-          variant="primary"
-          size="large"
-          icon="near_me"
-          href={directionsUrl(idea, item.hop?.mode)}
-          target="_blank"
-          rel="noopener"
-        >
+        <LinkButton variant="primary" size="large" icon="near_me" {...maps.directions(idea, item.hop?.mode)}>
           Navigate
         </LinkButton>
         <Button size="large" icon="fullscreen" onClick={() => actions.showDriver(item)}>
@@ -101,6 +96,7 @@ export function NextUpVisit({
  * booking reference, Show ticket and directions to the station. As Next up it gets the yellow edge.
  */
 export function TicketCard({ item, nextUp }: { item: SegmentItem; nextUp: boolean }) {
+  const maps = useMapLinks();
   const s = item.segment;
   const details = [
     ["Car", s.coach],
@@ -146,9 +142,7 @@ export function TicketCard({ item, nextUp }: { item: SegmentItem; nextUp: boolea
           variant={nextUp ? "primary" : "secondary"}
           size="large"
           icon="near_me"
-          href={directionsUrl(station, "transit")}
-          target="_blank"
-          rel="noopener"
+          {...maps.directions(station, "transit")}
         >
           To the station
         </LinkButton>

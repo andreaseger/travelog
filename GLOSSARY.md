@@ -84,6 +84,14 @@ _Avoid_: Appointment, fixed slot
 The phone's main screen during a Trip, showing the current Day Plan, what comes next and the next ticket or address.
 _Avoid_: Dashboard, now view
 
+**Out now**:
+The phone's map of the Destination you are in during a Trip: the day's Visits in order, and everything else there by distance. It is for changing plans on the spot; finding the way is handed over to the phone's map app.
+_Avoid_: Explore, map view
+
+**Find**:
+A place you come across on the way and record from Out now. It becomes an Idea right away, or an Inbox item while offline.
+_Avoid_: Capture, discovery
+
 ### Keeping track
 
 **To-do**:

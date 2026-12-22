@@ -1,12 +1,14 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Button } from "../../../components/Button.tsx";
 import { LabelTab } from "../../../components/Chip.tsx";
+import { Select } from "../../../components/Field.tsx";
 import { Icon } from "../../../components/Icon.tsx";
 import { useRouteMutations } from "../../../data/route.ts";
 import { useOverview } from "../../../data/trip.ts";
 import { NotesEditor } from "../../../features/route/forms.tsx";
 import styles from "../../../features/route/Route.module.css";
 import { DataCredits, ServerVersion } from "../../../features/ServerVersion.tsx";
+import { chooseMapApp, mapAppChoices, mapAppNames, useMapLinks, type MapApp } from "../../../lib/mapApp.ts";
 import { TripFrame } from "../../../features/TripFrame.tsx";
 import { useSignOut } from "../../../features/SignOut.tsx";
 
@@ -20,6 +22,7 @@ function Page() {
   const overview = useOverview(tripId).data;
   const mutations = useRouteMutations(tripId);
   const signOut = useSignOut();
+  const maps = useMapLinks();
   const views = [
     { to: "/trips/$tripId/route", label: "Route", icon: "route" },
     { to: "/trips/$tripId/board", label: "Board", icon: "dashboard" },
@@ -68,6 +71,20 @@ function Page() {
             onSave={(notes) => mutations.patchTrip.mutateAsync({ notes })}
           />
         )}
+      </section>
+      <section className={styles.section} aria-label="This device">
+        <LabelTab as="h2">This device</LabelTab>
+        <Select
+          label="Open places in"
+          value={maps.app}
+          onChange={(event) => chooseMapApp(event.target.value as MapApp)}
+        >
+          {mapAppChoices().map((app) => (
+            <option key={app} value={app}>
+              {app === "system" ? "Ask the phone (any map app)" : mapAppNames[app]}
+            </option>
+          ))}
+        </Select>
       </section>
       <section className={styles.section} aria-label="Account">
         <LabelTab as="h2">Account</LabelTab>

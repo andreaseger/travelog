@@ -11,8 +11,8 @@ Working list while the MVP is cleaned up in PR #1 (`dev` → `main`). Andreas dr
 ## Next
 
 - [ ] **Wikivoyage as a source of Ideas**: "Suggest Ideas" on a Destination, from its see/do/eat/drink/sleep listings (coordinates, local names, often hours; Xi'an has 103, Nara 54). CC BY-SA: keep with credit. Big cities are split into district pages; the API rate-limits quick requests.
-- [ ] **"Out now" view**: the current Destination only, sorted by distance, today's plan on top, unplanned Ideas below, one tap to move between days, quick capture of new finds. In 2025 Andreas planned most days in Google Maps because Wanderlog was too slow on the trip, and new finds were hardly recorded. Navigation belongs to the phone's own map app: every place, and the day's next Visit, gets a one-tap hand-off (Android `geo:` opens whatever is installed; iOS needs Apple or Google Maps links).
-- [ ] Ideas from OpenStreetMap open in Google Maps as a bare pin; the link should carry the name.
+- [ ] **Out now, next steps** after trying it: marker clustering in dense cities, the next ticket on a Travel Day, reordering the day there, today's opening hours in the list.
+- [ ] Ideas from OpenStreetMap open in Google Maps as a bare pin (Google's links take a spot or a name, not both); Apple Maps, Amap and `geo:` links carry the name.
 - [ ] Follow-up: **host the search data ourselves** in the cluster (Overture, only countries of interest; Japan and South Korea: 4.35M places, 260 MB before an index). One more source behind the same place search.
 - [ ] **UX pass with lessons from the TREK trial**: collect what annoyed and what to take over, then plan it.
 - [ ] New design system around "Quiet": own thread, branch `t3/quiet-design-system`.
@@ -21,7 +21,7 @@ Working list while the MVP is cleaned up in PR #1 (`dev` → `main`). Andreas dr
 
 - [ ] **New Stop quick picks** open with the panel and cover the top of the calendar until you type or press Escape. Keep, or open only on click/typing?
 
-- [ ] **Routes quota**: raise "ComputeRouteMatrix per-element per day" from 300 to ~1,000? The first load of a long Trip needs ~250–300 elements (see Known issues).
+- [ ] **Routes quota**: (on hold: the Google project is closed since 23 Dec, everything runs on open data) raise "ComputeRouteMatrix per-element per day" from 300 to ~1,000? The first load of a long Trip needs ~250–300 elements (see Known issues).
 - [ ] **Share link shows Booking Status** per Leg (booked solid, planned dashed on the map). Not on the spec's hidden list; fine?
 
 ## Known issues
@@ -97,6 +97,7 @@ From the logs, reviews and our own notes. "Idea" lines are a first thought, not 
 
 ## Done
 
+- "Out now" on the phone (decision 78): the current Destination by distance, one tap to plan or move, New find, hand-off to the map app picked under More (decision 79). Adding and removing Visits works offline.
 - Works without Google: open map (OpenFreeMap, MapLibre), walking and driving times from Valhalla; a refused key falls back by itself. Transit times are estimates without Google.
 - Place search asks OpenStreetMap first and Google for the gaps ("Search Google instead" asks it directly); the server keeps every fetched detail, the phone too (ADR 0005, decision 77). Travel times kept for a year; an hour's pause after a Google quota error.
 - `apps/server/scripts/seed-trek.ts` loads the two real Trips from TREK exports.

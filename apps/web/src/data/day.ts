@@ -1,13 +1,13 @@
 import { queryOptions, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import type { InferResponseType } from "hono/client";
-import { recomputePlan, type EntryPatch } from "../features/day/plan.ts";
+import { isEntry, recomputePlan, withEntry, type Entry, type EntryPatch } from "../features/day/plan.ts";
 import { api } from "../lib/api.ts";
 import { defineOfflineMutation, useOfflineMutation } from "./offline.ts";
-import { ok } from "./trip.ts";
+import { ok, overviewQuery } from "./trip.ts";
 
 // Day Plans: the query per date and one small hook per change. Each change updates the cache
 // right away (times recomputed on the client) and settles with the server's answer, so the
-// screens never wait. Marking done or skipped, reordering and moving a Visit also work offline
+// screens never wait. All of them but the day's own times also work offline
 // (decision 35): they are queued and sent later, see data/offline.ts.
 
 const tripApi = api.api.trips[":tripId"];
@@ -64,6 +64,31 @@ async function optimistic(
   if (before) client.setQueryData(key, change(before));
   return () => client.setQueryData(key, before);
 }
+
+type Badges = DestinationIdea["visits"];
+
+/** Changes the Visit badges of every cached Idea of the Trip now; returns how to roll it back. */
+async function patchBadges(
+  client: QueryClient,
+  tripId: string,
+  change: (visits: Badges, ideaId: string) => Badges,
+) {
+  const queryKey = ["trip", tripId, "ideas"];
+  await client.cancelQueries({ queryKey });
+  const before = client.getQueriesData<DestinationIdea[]>({ queryKey });
+  client.setQueriesData<DestinationIdea[]>({ queryKey }, (ideas) =>
+    ideas?.map((idea) => ({ ...idea, visits: change(idea.visits, idea.id) })),
+  );
+  return () => before.forEach(([key, ideas]) => client.setQueryData(key, ideas));
+}
+
+const all =
+  (...rollbacks: (() => void)[]) =>
+  () =>
+    rollbacks.forEach((rollback) => rollback());
+
+const dayNumberOf = (client: QueryClient, tripId: string, date: string) =>
+  client.getQueryData(overviewQuery(tripId).queryKey)?.days.find((d) => d.date === date)?.dayNumber ?? null;
 
 const refreshDay = (client: QueryClient, tripId: string, date: string) =>
   client.invalidateQueries({ queryKey: dayKey(tripId, date) });
@@ -169,32 +194,52 @@ export function useMoveVisit(tripId: string) {
     moveVisit,
     { tripId },
     {
-      onMutate: ({ id, from }) =>
-        optimistic(client, tripId, from, (plan) => recomputePlan(plan, { remove: id })),
+      onMutate: async ({ id, from, to }) => {
+        const entry = client.getQueryData<DayPlan>(dayKey(tripId, from))?.items.find((i) => i.key === id);
+        const moved = entry && isEntry(entry) ? entry.entry : null;
+        return all(
+          await optimistic(client, tripId, from, (plan) => recomputePlan(plan, { remove: id })),
+          await optimistic(client, tripId, to, (plan) => (moved ? withEntry(plan, moved) : plan)),
+          await patchBadges(client, tripId, (visits) =>
+            visits.map((v) =>
+              v.entryId === id ? { ...v, date: to, dayNumber: dayNumberOf(client, tripId, to) } : v,
+            ),
+          ),
+        );
+      },
       onError: (_error, _vars, rollback) => rollback?.(),
     },
   );
 }
 
+const removeEntry = defineOfflineMutation("day.removeEntry", {
+  mutationFn: async ({ tripId, id }: { tripId: string; id: string; date: string }, init) => {
+    const res = await tripApi.entries[":id"].$delete({ param: { tripId, id } }, init);
+    if (!res.ok) throw Object.assign(new Error(`${res.status} ${res.statusText}`), { status: res.status });
+  },
+  describe: ({ date }) => `Take a Visit off ${date}`,
+  touches: ({ id }) => [id],
+  onSettled: (client, { tripId, date }) => {
+    void refreshDay(client, tripId, date);
+    void refreshIdeas(client, tripId);
+  },
+});
+
 /** Takes a Visit off its day; the Idea stays on its board. */
 export function useRemoveEntry(tripId: string) {
   const client = useQueryClient();
-  return useMutation({
-    // Visits are added and removed one after another (as on the board), so an Undo never
-    // overtakes the add it undoes.
-    scope: { id: `visits:${tripId}` },
-    mutationFn: async ({ id }: { id: string; date: string }) => {
-      const res = await tripApi.entries[":id"].$delete({ param: { tripId, id } });
-      if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
+  return useOfflineMutation(
+    removeEntry,
+    { tripId },
+    {
+      onMutate: async ({ id, date }) =>
+        all(
+          await optimistic(client, tripId, date, (plan) => recomputePlan(plan, { remove: id })),
+          await patchBadges(client, tripId, (visits) => visits.filter((v) => v.entryId !== id)),
+        ),
+      onError: (_error, _vars, rollback) => rollback?.(),
     },
-    onMutate: ({ id, date }) =>
-      optimistic(client, tripId, date, (plan) => recomputePlan(plan, { remove: id })),
-    onError: (_error, _vars, rollback) => rollback?.(),
-    onSettled: (_data, _error, { date }) => {
-      void refreshDay(client, tripId, date);
-      void refreshIdeas(client, tripId);
-    },
-  });
+  );
 }
 
 export type NewVisit = {
@@ -206,21 +251,82 @@ export type NewVisit = {
   hopMinutes?: number | null;
 };
 
+type Add = { tripId: string; date: string; visit: NewVisit; restore?: string[] };
+
+const addVisit = defineOfflineMutation("day.addVisit", {
+  mutationFn: async ({ tripId, date, visit, restore }: Add, init) => {
+    await send(
+      await dayApi.entries.$post({ param: { tripId, date }, json: { kind: "visit", ...visit } }, init),
+    );
+    if (restore)
+      await putOrder(tripId, date, restore, {
+        headers: { "Idempotency-Key": `${init.headers["Idempotency-Key"]}:order` },
+      });
+  },
+  describe: ({ date }) => `Add a Visit to ${date}`,
+  touches: ({ visit }) => [visit.id],
+  onSettled: (client, { tripId, date }) => {
+    void refreshDay(client, tripId, date);
+    void refreshIdeas(client, tripId);
+  },
+});
+
 /** Schedules an Idea at the end of a day; `restore` then puts the day in that order (Undo of a removal). */
 export function useAddVisit(tripId: string) {
   const client = useQueryClient();
-  return useMutation({
-    scope: { id: `visits:${tripId}` },
-    mutationFn: async ({ date, visit, restore }: { date: string; visit: NewVisit; restore?: string[] }) => {
-      await send(await dayApi.entries.$post({ param: { tripId, date }, json: { kind: "visit", ...visit } }));
-      if (restore) return putOrder(tripId, date, restore);
-      return null;
+  return useOfflineMutation(
+    addVisit,
+    { tripId },
+    {
+      onMutate: async ({ date, visit, restore }) => {
+        const idea = client
+          .getQueriesData<DestinationIdea[]>({ queryKey: ["trip", tripId, "ideas"] })
+          .flatMap(([, ideas]) => ideas ?? [])
+          .find((i) => i.id === visit.ideaId);
+        if (!idea) return () => {};
+        const { visits: _visits, ...own } = idea;
+        const entry: Entry = {
+          anchorTime: null,
+          durationMin: null,
+          hopMode: null,
+          hopMinutes: null,
+          ...visit,
+          tripId,
+          date,
+          kind: "visit",
+          status: "planned",
+          position: 0,
+          afterBlock: null,
+          note: null,
+          price: null,
+          currency: null,
+          createdAt: "",
+          updatedAt: "",
+          idea: own,
+        };
+        return all(
+          await optimistic(client, tripId, date, (plan) => {
+            const added = withEntry(plan, entry);
+            return restore ? recomputePlan(added, { keys: restore }) : added;
+          }),
+          await patchBadges(client, tripId, (visits, ideaId) =>
+            ideaId === idea.id
+              ? [
+                  ...visits,
+                  {
+                    entryId: visit.id,
+                    date,
+                    dayNumber: dayNumberOf(client, tripId, date),
+                    status: "planned" as const,
+                  },
+                ]
+              : visits,
+          ),
+        );
+      },
+      onError: (_error, _vars, rollback) => rollback?.(),
     },
-    onSettled: (_data, _error, { date }) => {
-      void refreshDay(client, tripId, date);
-      void refreshIdeas(client, tripId);
-    },
-  });
+  );
 }
 
 /** The day's own start and end time (null goes back to the Trip default). */

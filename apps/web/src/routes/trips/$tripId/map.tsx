@@ -2,11 +2,11 @@ import { createFileRoute, redirect } from "@tanstack/react-router";
 import { z } from "zod";
 import { overviewQuery, useOverview } from "../../../data/trip.ts";
 import { dayContext, tripToday } from "../../../features/day/context.ts";
-import { PhoneMap } from "../../../features/day/PhoneMap.tsx";
+import { OutNow } from "../../../features/out/OutNow.tsx";
 
 const isPhone = () => window.matchMedia("(max-width: 599.98px)").matches;
 
-/** The phone's Map tab for a day (today unless `?date=`); bigger screens show the map beside the Day Plan. */
+/** Out now, the phone's map tab, for a day (today unless `?date=`); bigger screens show the map beside the Day Plan. */
 export const Route = createFileRoute("/trips/$tripId/map")({
   validateSearch: z.object({ date: z.iso.date().optional() }),
   beforeLoad: async ({ context, params, search }) => {
@@ -26,5 +26,5 @@ function Page() {
   const overview = useOverview(tripId).data;
   if (!overview) return null;
   const day = date && overview.days.some((d) => d.date === date) ? date : tripToday(overview);
-  return <PhoneMap ctx={dayContext(tripId, day, overview)} />;
+  return <OutNow key={day} ctx={dayContext(tripId, day, overview)} />;
 }

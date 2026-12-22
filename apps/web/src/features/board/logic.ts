@@ -105,29 +105,6 @@ export function toggle<T>(list: readonly T[], value: T): T[] {
   return list.includes(value) ? list.filter((v) => v !== value) : [...list, value];
 }
 
-/**
- * The Google place id in a place reference: "google:ChIJ…" or a bare id. References from other
- * providers ("osm:…") have none.
- */
-export function googlePlaceId(placeRef: string | null | undefined): string | null {
-  if (!placeRef) return null;
-  if (placeRef.startsWith("google:")) return placeRef.slice("google:".length) || null;
-  return placeRef.includes(":") ? null : placeRef;
-}
-
-/**
- * A Google Maps link for an Idea: its coordinates as the query, plus the place id when there is
- * one (Google then opens that exact place). Null for an Idea without a place.
- */
-export function googleMapsUrl(idea: Pick<BoardIdea, "name" | "lat" | "lng" | "placeRef">): string | null {
-  const placeId = googlePlaceId(idea.placeRef);
-  const coords = idea.lat !== null && idea.lng !== null ? `${idea.lat},${idea.lng}` : null;
-  if (!coords && !placeId) return null;
-  const params = new URLSearchParams({ api: "1", query: coords ?? idea.name });
-  if (placeId) params.set("query_place_id", placeId);
-  return `https://www.google.com/maps/search/?${params}`;
-}
-
 /** The parts of the Trip overview the board needs to know which days it can plan. */
 export type BoardOverview = {
   destinations: readonly { id: string; baseDestinationId: string | null }[];

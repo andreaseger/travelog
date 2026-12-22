@@ -1,0 +1,347 @@
+import { useQueries } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
+import { useState } from "react";
+import {
+  FilterChip,
+  IconButton,
+  ListRow,
+  Pictogram,
+  PlaceName,
+  Segmented,
+  Sheet,
+  VisitRow,
+  separated,
+  useToast,
+  type IdeaCategory,
+  type SheetDetent,
+} from "../../components/index.ts";
+import { ideasQuery, useDayPlan, useSetStatus } from "../../data/day.ts";
+import { useWaitingIds } from "../../data/offline.ts";
+import { ideaCategoryIcons } from "../../design/tokens.ts";
+import { MapView, type MapMarker } from "../../map/index.ts";
+import { categoryLabel, type DayContext } from "../day/context.ts";
+import { planMapData } from "../day/DayMap.tsx";
+import { usePhonePager } from "../day/PhoneDay.tsx";
+import { formatDistance, formatDuration, isVisit, nowMinutes, pickNextUp, weekdayOf } from "../day/plan.ts";
+import { ShowDriver, type DriverPlace } from "../day/ShowDriver.tsx";
+import { mapFallback } from "../route/RouteMap.tsx";
+import { TripFrame } from "../TripFrame.tsx";
+import { locationOf, nearby, type Spot } from "./nearby.ts";
+import { PlaceCard } from "./PlaceCard.tsx";
+import { QuickAdd } from "./QuickAdd.tsx";
+import { useMyLocation } from "./useMyLocation.ts";
+import { useReplan } from "./useReplan.ts";
+import styles from "./Out.module.css";
+
+const YOU = "you";
+const WALK_M = 2500;
+/** Markers of Ideas that aren't on the day shown; Visits use their entry id. */
+const ideaMarker = (id: string) => `idea:${id}`;
+
+/**
+ * Out now, the phone's map tab: only the Destination you are in. The day's Visits in order on
+ * top, then everything else there by distance, to change plans on the spot: one tap puts something
+ * on the day, a picked place offers its other days, and Navigate hands over to the map app.
+ */
+export function OutNow({ ctx }: { ctx: DayContext }) {
+  const { tripId, date, destination } = ctx;
+  const navigate = useNavigate();
+  const toast = useToast();
+  const plan = useDayPlan(tripId, date).data;
+  const ideas = useQueries({
+    queries: ctx.destinationIds.map((id) => ideasQuery(tripId, id)),
+  }).flatMap((q) => q.data ?? []);
+  const waiting = useWaitingIds();
+  const setStatus = useSetStatus(tripId);
+  const replan = useReplan(ctx);
+  const me = useMyLocation((message) => toast.show({ message, icon: "location_off" }));
+  const pager = usePhonePager(
+    ctx,
+    (to) =>
+      void navigate({
+        to: "/trips/$tripId/map",
+        params: { tripId },
+        search: to === ctx.today ? {} : { date: to },
+      }),
+  );
+
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [category, setCategory] = useState<IdeaCategory | null>(null);
+  const [detent, setDetent] = useState<SheetDetent>("half");
+  const [picked, setPicked] = useState<"day" | "nearby" | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [driver, setDriver] = useState<DriverPlace | null>(null);
+  /** What the map was last asked to show, besides the day. */
+  const [look, setLook] = useState<{ key: number; at: readonly string[] } | null>(null);
+
+  const isToday = date === ctx.today;
+  const dayLabel = isToday ? "Today" : ctx.dayName(date).split(" · ")[0]!;
+  const visits = plan?.items.filter(isVisit) ?? [];
+  const next = plan && isToday ? pickNextUp(plan.items, nowMinutes(ctx.timeZone)) : null;
+  const nextVisit =
+    next?.kind === "visit" ? next : (visits.find((v) => v.entry.status === "planned") ?? null);
+  const stay = plan?.items.flatMap((i) => ("stay" in i ? [i.stay] : []))[0];
+
+  // An empty day opens on what could fill it.
+  const list = picked ?? (plan && visits.length === 0 && destination ? "nearby" : "day");
+
+  // Distances count from you; without a position from where the day goes on.
+  const origin = [
+    { id: YOU, name: "you", at: me.position },
+    { id: nextVisit?.key, name: nextVisit?.entry.idea?.name, at: locationOf(nextVisit?.entry.idea) },
+    { id: stay && `stay:${stay.id}`, name: stay?.name, at: locationOf(stay) },
+    { id: undefined, name: destination && `the middle of ${destination.name}`, at: locationOf(destination) },
+  ].flatMap(({ id, name, at }) => (name && at ? [{ id, name, at }] : []))[0];
+
+  const spots = nearby(ideas, date, origin?.at ?? null);
+  const counts = new Map<IdeaCategory, number>();
+  for (const { idea } of spots) counts.set(idea.category, (counts.get(idea.category) ?? 0) + 1);
+  const shown = category && counts.has(category) ? spots.filter((s) => s.idea.category === category) : spots;
+
+  const selected = ideas.find((i) => i.id === selectedId);
+  const selectedVisit = selected && visits.find((v) => v.entry.ideaId === selected.id);
+  const selectedSpot = selected && spots.find((s) => s.idea.id === selected.id);
+  const selectedBadge = selectedVisit ? { entryId: selectedVisit.key, date } : (selectedSpot?.visit ?? null);
+  const markerOf = (ideaId: string) =>
+    visits.find((v) => v.entry.ideaId === ideaId)?.key ?? ideaMarker(ideaId);
+
+  const { markers, lines } = planMapData(plan?.items ?? [], () => ctx.stopNumber, next?.key);
+  const dayMarkers = markers.map((m) => m.id);
+  const others = shown.flatMap(({ idea }): MapMarker[] => {
+    const position = locationOf(idea);
+    if (!position) return [];
+    const icon = ideaCategoryIcons[idea.category];
+    return [{ id: ideaMarker(idea.id), kind: "idea", position, label: idea.name, icon }];
+  });
+  if (me.position) markers.push({ id: YOU, kind: "you", position: me.position, label: "You" });
+
+  const lookAt = (ids: (string | undefined)[]) =>
+    setLook((l) => ({ key: (l?.key ?? 0) + 1, at: ids.filter((id) => id !== undefined) }));
+  const select = (ideaId: string | null, fromList = false) => {
+    setSelectedId(ideaId);
+    if (!ideaId) return;
+    // The sheet rises over part of the map: bring the place back into what is left of it.
+    if (detent === "peek") setDetent("half");
+    if (fromList || detent === "peek") lookAt([markerOf(ideaId), origin?.id]);
+  };
+  const locate = () => {
+    me.start();
+    // With the nearest places, as far as they are a walk away.
+    const close = shown.filter((s) => s.meters !== null && s.meters < WALK_M).slice(0, 5);
+    lookAt([YOU, ...close.map((s) => ideaMarker(s.idea.id))]);
+  };
+  const spotRow = ({ idea, visit, meters }: Spot) => (
+    <ListRow
+      key={idea.id}
+      media={<Pictogram category={idea.category} size={28} />}
+      title={
+        <PlaceName
+          name={idea.name}
+          local={
+            idea.localName
+              ? { text: idea.localName, lang: ctx.langOf(idea.destinationId) ?? "und" }
+              : undefined
+          }
+        />
+      }
+      meta={separated([
+        meters !== null && formatDistance(meters),
+        idea.priority === "must" && "Must do",
+        visit && `on ${weekdayOf(visit.date)} ${+visit.date.slice(8, 10)}`,
+        visit && waiting.has(visit.entryId) && "waiting",
+      ])}
+      trailing={
+        <IconButton
+          icon={visit ? "event_repeat" : "add"}
+          label={`${visit ? "Move" : "Add"} ${idea.name} to ${dayLabel}`}
+          tooltip={false}
+          onClick={() => replan.planFor(idea, visit, date)}
+        />
+      }
+      onSelect={() => select(idea.id, true)}
+    />
+  );
+
+  const overview = (
+    <div>
+      <section aria-label={`Visits, ${dayLabel}`} hidden={list !== "day"}>
+        {visits.map((item, i) => {
+          const idea = item.entry.idea!;
+          const { status } = item.entry;
+          return (
+            <VisitRow
+              key={item.key}
+              time={item.arrive}
+              stop={ctx.stopNumber}
+              category={idea.category}
+              name={`${i + 1}. ${idea.name}`}
+              local={ctx.localOf(item.entry)}
+              meta={separated([
+                categoryLabel(idea.category),
+                formatDuration(item.entry.durationMin ?? idea.durationMin),
+              ])}
+              anchor={!!item.anchor}
+              waiting={waiting.has(item.key)}
+              state={status === "planned" ? (item.key === next?.key ? "nextUp" : "default") : status}
+              onToggleDone={
+                status === "skipped"
+                  ? undefined
+                  : () => setStatus(item.key, date, status === "done" ? "planned" : "done")
+              }
+              onSelect={() => select(idea.id, true)}
+            />
+          );
+        })}
+        {plan && visits.length === 0 && <p className={styles.muted}>Nothing planned for this day yet.</p>}
+      </section>
+      {list === "nearby" && (
+        <section className={styles.nearby} aria-label="Nearby">
+          {origin && spots.length > 0 && <p className={styles.muted}>Nearest to {origin.name} first</p>}
+          {counts.size > 1 && (
+            <fieldset className={styles.filters} aria-label="Show only">
+              {[...counts]
+                .sort((a, b) => b[1] - a[1])
+                .map(([id, count]) => (
+                  <FilterChip
+                    key={id}
+                    label={categoryLabel(id)}
+                    icon={ideaCategoryIcons[id]}
+                    count={count}
+                    pressed={category === id}
+                    onClick={() => setCategory(category === id ? null : id)}
+                  />
+                ))}
+            </fieldset>
+          )}
+          {shown.map(spotRow)}
+          {spots.length === 0 && (
+            <p className={styles.muted}>
+              {destination
+                ? `No other Ideas in ${destination.name}. Add what you find on the way.`
+                : "No Destination on this day."}
+            </p>
+          )}
+        </section>
+      )}
+    </div>
+  );
+
+  const content = (
+    <>
+      <div className={styles.mapArea} data-detent={detent}>
+        <MapView
+          label={`Map of ${destination?.name ?? ctx.dayName(date)}`}
+          markers={[...others, ...markers]}
+          lines={lines}
+          selectedId={selected ? markerOf(selected.id) : null}
+          onMarkerClick={(id) => {
+            const visit = visits.find((v) => v.key === id);
+            if (visit) select(visit.entry.ideaId);
+            else if (id.startsWith("idea:")) select(id.slice("idea:".length));
+          }}
+          fitTo={look?.at ?? (dayMarkers.length > 0 ? dayMarkers : undefined)}
+          fitKey={`${date}:${look?.key ?? 0}`}
+          fallback={mapFallback(ctx.overview, destination?.id)}
+        />
+      </div>
+      <div className={styles.locate}>
+        <IconButton
+          icon={me.searching ? "location_searching" : "my_location"}
+          label="Show where I am"
+          pressed={!!me.position}
+          tooltip={false}
+          onClick={locate}
+        />
+      </div>
+      <Sheet
+        // Its own scroll position for each: the list stays where it was.
+        modal={false}
+        placement="bottom"
+        title={
+          selected ? (
+            selected.name
+          ) : (
+            <Segmented
+              label="Show"
+              value={list}
+              onChange={(id) => {
+                setPicked(id);
+                if (detent === "peek") setDetent("half");
+              }}
+              options={[
+                { value: "day", label: `${dayLabel} · ${visits.length}` },
+                { value: "nearby", label: `Nearby · ${spots.length}` },
+              ]}
+            />
+          )
+        }
+        actions={
+          !selected &&
+          destination && (
+            <IconButton
+              icon="add_location_alt"
+              label="Add a find"
+              tooltip={false}
+              onClick={() => setAdding(true)}
+            />
+          )
+        }
+        onClose={selected ? () => select(null) : undefined}
+        detent={detent}
+        onDetentChange={setDetent}
+      >
+        {selected && (
+          <PlaceCard
+            idea={selected}
+            ctx={ctx}
+            item={selectedVisit}
+            plannedOn={selectedBadge?.date ?? null}
+            from={origin && origin.id !== selectedVisit?.key ? origin : null}
+            onPlan={(to) => replan.planFor(selected, selectedBadge, to)}
+            onUnplan={() => selectedBadge && replan.unplan(selected, selectedBadge)}
+            onStatus={(status) => selectedVisit && setStatus(selectedVisit.key, date, status)}
+            onShowDriver={() =>
+              setDriver({
+                name: selected.name,
+                localName: selected.localName,
+                lang: ctx.langOf(selected.destinationId),
+                address: selected.address,
+              })
+            }
+          />
+        )}
+        <div hidden={!!selected}>{overview}</div>
+      </Sheet>
+      {adding && destination && (
+        <QuickAdd
+          tripId={tripId}
+          destination={destination}
+          here={me.position}
+          near={origin?.at ?? null}
+          onClose={() => setAdding(false)}
+          onAdded={(id) => {
+            setAdding(false);
+            select(id);
+          }}
+        />
+      )}
+      <ShowDriver place={driver} onClose={() => setDriver(null)} />
+      {pager.sheet}
+    </>
+  );
+
+  return (
+    <TripFrame
+      tripId={tripId}
+      view="days"
+      list={content}
+      phone={{
+        tab: "map",
+        title: `${ctx.dayName(date).split(" · ")[0]} · ${destination?.name ?? ctx.overview.trip.homeName}`,
+        pager: pager.pager,
+        fullBleed: true,
+        content,
+      }}
+    />
+  );
+}

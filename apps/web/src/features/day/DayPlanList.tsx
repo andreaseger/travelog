@@ -16,19 +16,18 @@ import type { DayPlan, PlanItem } from "../../data/day.ts";
 import { useWaitingIds } from "../../data/offline.ts";
 import { categoryLabel, type DayContext } from "./context.ts";
 import {
-  directionsUrl,
   formatDistance,
   formatDuration,
   formatMoney,
   isEntry,
   isFrame,
-  placeUrl,
   recomputePlan,
   type ArrivalItem,
   type SegmentItem,
   type VisitItem,
 } from "./plan.ts";
 import type { DayActions } from "./useDayActions.tsx";
+import { useMapLinks } from "../../lib/mapApp.ts";
 import styles from "./day.module.css";
 import { Separated, separated } from "../../components/Separated.tsx";
 
@@ -215,6 +214,7 @@ export function DayPlanList({
     return item.key === "stay:start" ? current.leave : current.arrive;
   };
 
+  const maps = useMapLinks();
   const menuFor = (item: VisitItem, index: number): MenuItem[] => {
     const idea = item.entry.idea;
     const { status } = item.entry;
@@ -226,13 +226,13 @@ export function DayPlanList({
               id: "navigate",
               label: "Navigate",
               icon: "near_me",
-              onSelect: () => window.open(directionsUrl(idea, item.hop?.mode), "_blank", "noopener"),
+              onSelect: () => maps.open(maps.directions(idea, item.hop?.mode).href),
             }
           : {
               id: "maps",
-              label: "Open in Google Maps",
+              label: `Open in ${maps.name}`,
               icon: "open_in_new",
-              onSelect: () => window.open(placeUrl(idea), "_blank", "noopener"),
+              onSelect: () => maps.open(maps.place(idea).href),
             },
         { id: "driver", label: "Show driver", icon: "fullscreen", onSelect: () => actions.showDriver(item) },
       );

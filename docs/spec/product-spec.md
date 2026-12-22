@@ -162,7 +162,7 @@ Rules worth spelling out:
 | Map in the app | Behind our own map interface: Google Maps JavaScript API with a key, else OpenStreetMap (OpenFreeMap tiles, MapLibre) | [ADR 0005](../adr/0005-open-data-first-details-kept-on-the-server.md). A China map can be added. |
 | Place search and details | Our own place-provider interface: OpenStreetMap (Photon, Nominatim) first, Google Places API (New) for the gaps | [ADR 0005](../adr/0005-open-data-first-details-kept-on-the-server.md). Ideas store `provider:id` plus WGS-84 coordinates. The server keeps fetched details and renews them in the background after 90 days. |
 | Travel times (Hops) | Valhalla on OpenStreetMap for walking and driving, Google Routes API for transit | Fallback: distance estimate. Kept for a year. |
-| Navigating | Google Maps links | `maps/search/?api=1&query_place_id=…` per place. |
+| Navigating | The phone's own map app: Google Maps links (`maps/dir/?api=1`), Apple Maps, Amap or Android's `geo:` | Picked per device under More (decision 79). |
 | Export | KML → Google My Maps | One layer per Day or per Destination. Another app can't create Google Maps saved lists. |
 | Time zones | Offline lookup from coordinates | IANA zone per place. |
 | Exchange rates | ECB rates (Frankfurter) | For the EUR total. |

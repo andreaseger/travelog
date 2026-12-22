@@ -109,7 +109,7 @@ Idea categories: Food, Café, Bar, Temple, Museum, Park, Hike, Diving (scuba and
 
 | Width (CSS px) | Layout |
 |---|---|
-| < 600, phone | One pane and a bottom tab bar (Today, Route, Map, Inbox, More). The map is its own tab with a bottom sheet over it, and details open as a full-height sheet. A day pager under the top bar offers Today, Tomorrow, the day after and all days, and swiping also changes the day. |
+| < 600, phone | One pane and a bottom tab bar (Today, Route, Out now, Inbox, More). Out now is the map tab with a bottom sheet over it, and details open as a full-height sheet. A day pager under the top bar offers Today, Tomorrow, the day after and all days, and swiping also changes the day. |
 | 600–1023, tablet | List (360) and map side by side. Details slide over the map from the right. |
 | 1024–1439, desktop | List 360, map (at least 400), detail 360. With nothing selected the detail pane closes and the map takes the space. |
 | ≥ 1440, wide | The same three panes at 400, flexible, 400. |

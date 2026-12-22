@@ -10,7 +10,7 @@ import type { DayPlan, PlanItem } from "../../data/day.ts";
 import { localNow } from "../tripClock.ts";
 
 // Client-side Day Plan logic: picking Next up, live times while reordering (the same domain rules
-// the server uses, fed with the Hops the server already resolved), and links to Google Maps.
+// the server uses, fed with the Hops the server already resolved).
 
 export type VisitItem = Extract<PlanItem, { kind: "visit" | "note" }>;
 export type SegmentItem = Extract<PlanItem, { kind: "segment" }>;
@@ -59,42 +59,6 @@ export function nextSegment(items: readonly PlanItem[], nowMinutes?: number): Se
   return found ?? null;
 }
 
-type MapsPlace = {
-  name: string;
-  lat?: number | null;
-  lng?: number | null;
-  placeRef?: string | null;
-  address?: string | null;
-};
-
-const travelModes = { walk: "walking", transit: "transit", taxi: "driving", car: "driving" } as const;
-
-function googlePlaceId(placeRef: string | null | undefined) {
-  return placeRef?.startsWith("google:") ? placeRef.slice("google:".length) : null;
-}
-
-function placeQuery(place: MapsPlace) {
-  if (place.lat != null && place.lng != null) return `${place.lat},${place.lng}`;
-  return [place.name, place.address].filter(Boolean).join(", ");
-}
-
-/** Google Maps directions from where you are to the place, in the Hop's mode when known. */
-export function directionsUrl(place: MapsPlace, mode?: keyof typeof travelModes | null): string {
-  const params = new URLSearchParams({ api: "1", destination: placeQuery(place) });
-  const placeId = googlePlaceId(place.placeRef);
-  if (placeId) params.set("destination_place_id", placeId);
-  if (mode) params.set("travelmode", travelModes[mode]);
-  return `https://www.google.com/maps/dir/?${params}`;
-}
-
-/** The place itself in Google Maps ("Open in Google Maps"). */
-export function placeUrl(place: MapsPlace): string {
-  const params = new URLSearchParams({ api: "1", query: placeQuery(place) });
-  const placeId = googlePlaceId(place.placeRef);
-  if (placeId) params.set("query_place_id", placeId);
-  return `https://www.google.com/maps/search/?${params}`;
-}
-
 /** Every key of the day in order, as `PUT /days/:date/order` takes it. */
 export const orderOf = (plan: Pick<DayPlan, "items">) => plan.items.map((item) => item.key);
 
@@ -135,6 +99,16 @@ export function recomputePlan(
     lookupRoute: knownHops(plan),
   });
   return { ...plan, ...result, items: result.items as unknown as DayPlan["items"] };
+}
+
+/** The Day Plan with an entry added at its end (before going back to the Stay), as on the server. */
+export function withEntry(plan: DayPlan, entry: Entry): DayPlan {
+  if (plan.items.some((item) => item.key === entry.id)) return plan;
+  const placed = { key: entry.id, kind: entry.kind, entry } as unknown as PlanItem;
+  const items = [...plan.items];
+  const last = items.at(-1);
+  items.splice(last?.key === "stay:end" ? -1 : items.length, 0, placed);
+  return recomputePlan({ ...plan, items });
 }
 
 /** Where an item is reached and where it is left from, as in the domain rules. */
