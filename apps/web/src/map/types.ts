@@ -1,6 +1,6 @@
 /**
  * Our own map interface (ADR 0002): layouts and screens use these types and `MapView`, never a
- * map library directly, so the renderer can be swapped (Google today, MapLibre or a China map later).
+ * map library directly, so the renderer can be swapped (Google, the open map, or a China map later).
  */
 
 /** WGS-84 coordinates, as stored. A provider with an offset system converts at its own edge. */

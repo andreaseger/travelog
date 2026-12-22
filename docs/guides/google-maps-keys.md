@@ -1,6 +1,6 @@
 # Get the Google Maps keys
 
-Travelog works without Google: you get a schematic map, and place search uses OpenStreetMap. With two keys it gets the real map, places OpenStreetMap doesn't know, more opening hours, ratings and travel times between Visits (ADR 0005).
+Travelog works without Google: the map, place search and walking and driving times come from OpenStreetMap. With two keys it gets Google's map, places OpenStreetMap doesn't know, more opening hours, ratings and transit times between Visits (ADR 0005).
 
 | Setting                 | Used for                                         | APIs                       | Seen by                             |
 | ----------------------- | ------------------------------------------------ | -------------------------- | ----------------------------------- |

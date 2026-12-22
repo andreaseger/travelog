@@ -3,13 +3,14 @@ import { schema } from "@travelog/domain/db";
 import { eq } from "drizzle-orm";
 import { fakeRoutes } from "../src/integrations/fakes.ts";
 import { IntegrationError, type RoutesProvider } from "../src/integrations/types.ts";
+import { createValhalla } from "../src/integrations/valhalla.ts";
 import { purgeRouteCache } from "../src/services/upkeep.ts";
 import { refreshDayRoutes, transitDeparture } from "../src/services/hop-routes.ts";
 import { OWNER, routeFixture } from "./route-fixture.ts";
 
 const DATE = "2027-04-02";
 
-async function dayWithVisits(routes: RoutesProvider) {
+async function dayWithVisits(...routes: RoutesProvider[]) {
   const f = await routeFixture({ routes });
   const idea = async (name: string, lat: number, lng: number) =>
     (await f.call(OWNER, "POST", `${f.base}/destinations/${f.seoulD.id}/ideas`, { name, lat, lng })).body;
@@ -90,6 +91,8 @@ describe("Hops from the routes provider", () => {
   test("after a quota error the provider is left alone, and estimates stay", async () => {
     let asked = 0;
     const f = await dayWithVisits({
+      source: "google",
+      supports: () => true,
       durations: async () => {
         asked++;
         throw new IntegrationError("Google Routes answered 429: Quota exceeded", 502, 429);
@@ -138,6 +141,22 @@ describe("Hops from the routes provider", () => {
     ]);
   });
 
+  test("each mode goes to the first source that has it; without one nothing is cached", async () => {
+    const open = fakeRoutes(() => ({ minutes: 31, meters: null }), {
+      source: "valhalla",
+      supports: (mode) => mode !== "transit",
+    });
+    const f = await dayWithVisits(open);
+    const [, market] = (await f.day()).items.filter((i: any) => i.kind === "visit");
+    await f.call(OWNER, "PATCH", `${f.base}/entries/${market.entry.id}`, { hopMode: "walk" });
+    expect(hops(await f.day("?refresh=routes")).map((h: any) => [h.mode, h.source])).toEqual([
+      ["transit", "estimate"],
+      ["walk", "valhalla"],
+      ["transit", "estimate"],
+    ]);
+    expect(f.db.select().from(schema.routeCache).all()).toHaveLength(1);
+  });
+
   test("reordering a day fetches the new pairs", async () => {
     const routes = fakeRoutes(() => ({ minutes: 9, meters: null }));
     const f = await dayWithVisits(routes);
@@ -151,19 +170,25 @@ describe("Hops from the routes provider", () => {
   });
 
   test("a slow provider never holds the Day Plan for longer than the timeout", async () => {
-    const hanging: RoutesProvider = { durations: () => new Promise(() => {}) };
+    const hanging: RoutesProvider = {
+      source: "google",
+      supports: () => true,
+      durations: () => new Promise(() => {}),
+    };
     const f = await dayWithVisits(hanging);
     const ctx = {
       db: f.db,
       principal: { kind: "user" as const, userId: OWNER, name: OWNER, canWrite: true, canDelete: true },
     };
     const started = performance.now();
-    await refreshDayRoutes(ctx, hanging, f.trip.id, DATE, 20);
+    await refreshDayRoutes(ctx, [hanging], f.trip.id, DATE, 20);
     expect(performance.now() - started).toBeLessThan(500);
   });
 
   test("a failing provider leaves the estimates", async () => {
     const failing: RoutesProvider = {
+      source: "google",
+      supports: () => true,
       durations: async () => {
         throw new Error("quota exceeded");
       },
@@ -180,6 +205,34 @@ describe("Hops from the routes provider", () => {
     }
     expect(errors).toHaveLength(1);
   });
+});
+
+test("Valhalla: a day's walks are one matrix, and pairs too far to walk are left out", async () => {
+  const at = (lat: number) => ({ lat, lng: 127 });
+  const bodies: any[] = [];
+  const valhalla = createValhalla(
+    "Travelog/test",
+    (async (_url: string, init: RequestInit) => {
+      bodies.push(JSON.parse(init.body as string));
+      const none = { time: null, distance: null };
+      return Response.json({
+        sources_to_targets: [
+          [{ time: 61, distance: 0.08 }, none],
+          [none, none],
+        ],
+      });
+    }) as unknown as typeof fetch,
+    0,
+  );
+  const pairs = [
+    { from: at(37.5), to: at(37.51) },
+    { from: at(37.51), to: at(37.52) },
+    { from: at(37.52), to: at(39) },
+  ];
+  expect(await valhalla.durations(pairs, "walk")).toEqual([{ minutes: 2, meters: 80 }, null, null]);
+  expect(bodies).toHaveLength(1);
+  expect(bodies[0]).toMatchObject({ costing: "pedestrian", sources: [{ lat: 37.5 }, { lat: 37.51 }] });
+  expect(valhalla.supports("transit")).toBe(false);
 });
 
 describe("transitDeparture", () => {

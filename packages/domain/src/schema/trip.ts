@@ -386,7 +386,7 @@ export const routeCache = sqliteTable(
     mode: text("mode", { enum: HOP_MODE }).notNull(),
     minutes: integer("minutes").notNull(),
     meters: integer("meters"),
-    source: text("source", { enum: ["google", "estimate"] }).notNull(),
+    source: text("source", { enum: ["google", "valhalla", "estimate"] }).notNull(),
     fetchedAt: text("fetched_at").notNull(),
   },
   (t) => [uniqueIndex("route_cache_pk").on(t.fromKey, t.toKey, t.mode)],

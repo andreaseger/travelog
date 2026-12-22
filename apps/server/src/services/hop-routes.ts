@@ -3,12 +3,14 @@ import { estimateHop } from "@travelog/domain/rules";
 import type { HopMode } from "@travelog/domain/schema";
 import { sql } from "drizzle-orm";
 import { timeZoneAt } from "../integrations/timezone.ts";
-import { IntegrationError, type RoutePair, type RoutesProvider } from "../integrations/types.ts";
+import { isRefusal, REFUSAL_PAUSE_MS, type RoutePair, type RoutesProvider } from "../integrations/types.ts";
 import type { Ctx } from "./core.ts";
 import { getDayPlan, type RouteMiss } from "./days.ts";
 
 // Fills the route cache with travel times from the routes provider for the Hops of one Day Plan
-// that have no fresh cached route (missing, or older than a year). Where the provider has no route
+// that have no fresh cached route (missing, or older than a year). Each mode goes to the first
+// provider that supports it; without one (transit without Google) nothing is cached, so the times
+// come as soon as there is one. Where the provider has no route
 // in that mode (no walking data in Korea, no transit at night…), the distance estimate is cached
 // instead, so the same pair isn't asked again.
 
@@ -20,7 +22,7 @@ const TRANSIT_HORIZON = 90 * 24 * 60 * MINUTE;
 /** Fetches and caches the missing routes of a Day Plan; returns how many pairs were asked. */
 export async function fillDayRoutes(
   ctx: Ctx,
-  routes: RoutesProvider,
+  routes: readonly RoutesProvider[],
   tripId: string,
   date: string,
   now = new Date(),
@@ -35,13 +37,18 @@ export async function fillDayRoutes(
   for (const miss of misses.values()) byMode.set(miss.mode, [...(byMode.get(miss.mode) ?? []), miss]);
 
   const fetchedAt = now.toISOString();
+  let asked = 0;
   for (const [mode, list] of byMode) {
+    const provider = routes.find((r) => r.supports(mode));
+    if (!provider || isPaused(provider)) continue;
     const pairs: RoutePair[] = list.map((m) => ({
       from: m.from,
       to: m.to,
       departAt: mode === "transit" ? transitDeparture(date, plan.start, m.from, now) : undefined,
     }));
-    const results = await routes.durations(pairs, mode);
+    const results = await provider.durations(pairs, mode).catch((err: Error) => pauseAfter(provider, err));
+    if (!results) continue;
+    asked += list.length;
     const rows = list.map((m, i) => {
       const found = results[i];
       const estimate = estimateHop(m.from, m.to, mode);
@@ -51,7 +58,7 @@ export async function fillDayRoutes(
         mode,
         minutes: found?.minutes ?? estimate.minutes,
         meters: found ? found.meters : estimate.meters,
-        source: found ? ("google" as const) : ("estimate" as const),
+        source: found ? provider.source : ("estimate" as const),
         fetchedAt,
       };
     });
@@ -69,12 +76,18 @@ export async function fillDayRoutes(
       })
       .run();
   }
-  return misses.size;
+  return asked;
 }
 
-/** After "quota exceeded" the provider is left alone this long: estimates are shown meanwhile. */
-const QUOTA_PAUSE_MS = 60 * MINUTE;
 const pausedUntil = new WeakMap<RoutesProvider, number>();
+const isPaused = (provider: RoutesProvider) => Date.now() < (pausedUntil.get(provider) ?? 0);
+
+/** Logs a failure in one line; after a refusal the provider is left alone and estimates are shown. */
+function pauseAfter(provider: RoutesProvider, err: Error) {
+  const refused = isRefusal(err);
+  if (refused) pausedUntil.set(provider, Date.now() + REFUSAL_PAUSE_MS);
+  console.error(`Travel times: ${err.message.split("\n")[0]}${refused ? " (paused for an hour)" : ""}`);
+}
 
 const inFlight = new Map<string, Promise<unknown>>();
 
@@ -85,21 +98,18 @@ const inFlight = new Map<string, Promise<unknown>>();
  */
 export async function refreshDayRoutes(
   ctx: Ctx,
-  routes: RoutesProvider | null,
+  routes: readonly RoutesProvider[],
   tripId: string,
   date: string,
   timeoutMs: number,
 ): Promise<void> {
-  if (!routes || Date.now() < (pausedUntil.get(routes) ?? 0)) return;
+  if (routes.length === 0) return;
   const key = `${tripId}|${date}`;
   let running = inFlight.get(key);
   if (!running) {
     running = fillDayRoutes(ctx, routes, tripId, date)
       .catch((err) => {
-        const quota = err instanceof IntegrationError && err.upstreamStatus === 429;
-        if (quota) pausedUntil.set(routes, Date.now() + QUOTA_PAUSE_MS);
-        const [line] = (err as Error).message.split("\n");
-        console.error(`Routes for ${date}: ${line}${quota ? " (paused for an hour)" : ""}`);
+        console.error(`Routes for ${date}: ${(err as Error).message.split("\n")[0]}`);
       })
       .finally(() => inFlight.delete(key));
     inFlight.set(key, running);

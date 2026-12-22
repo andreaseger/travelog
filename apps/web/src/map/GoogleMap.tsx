@@ -1,5 +1,12 @@
 /// <reference types="google.maps" />
-import { APIProvider, Map as GMap, Polyline, useMap } from "@vis.gl/react-google-maps";
+import {
+  APILoadingStatus,
+  APIProvider,
+  Map as GMap,
+  Polyline,
+  useApiLoadingStatus,
+  useMap,
+} from "@vis.gl/react-google-maps";
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { IconButton } from "../components/Button.tsx";
@@ -44,7 +51,14 @@ function camera(bounds: Bounds, width: number, height: number, extra: MapViewPro
  * map is created once its size and something to show are known, with its first centre and zoom
  * worked out from them, so it never opens on a default view.
  */
-export default function GoogleMap({ apiKey, ...props }: MapViewProps & { apiKey: string }) {
+export default function GoogleMap({
+  apiKey,
+  onFail,
+  ...props
+}: MapViewProps & {
+  apiKey: string;
+  /** Google rejected the key, or its script didn't load. */ onFail: () => void;
+}) {
   const mode = useColourMode();
   const fit = useMapFit(props);
   const frame = useRef<HTMLElement>(null);
@@ -75,6 +89,7 @@ export default function GoogleMap({ apiKey, ...props }: MapViewProps & { apiKey:
       {...fit.frameProps}
     >
       <APIProvider apiKey={apiKey}>
+        <WatchKey onFail={onFail} />
         {start && (
           <GMap
             className={styles.google}
@@ -100,6 +115,17 @@ export default function GoogleMap({ apiKey, ...props }: MapViewProps & { apiKey:
       </APIProvider>
     </section>
   );
+}
+
+/** Google draws an error box over the map when the key is refused: another renderer takes over. */
+function WatchKey({ onFail }: { onFail: () => void }) {
+  const status = useApiLoadingStatus();
+  const refused = status === APILoadingStatus.AUTH_FAILURE || status === APILoadingStatus.FAILED;
+  const fail = useEffectEvent(onFail);
+  useEffect(() => {
+    if (refused) fail();
+  }, [refused]);
+  return null;
 }
 
 function Lines({

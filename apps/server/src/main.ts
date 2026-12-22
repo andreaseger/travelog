@@ -26,7 +26,9 @@ const app = createApp({
   integrations,
 });
 if (!config.GOOGLE_SERVER_API_KEY)
-  console.log("GOOGLE_SERVER_API_KEY not set: no Google places or travel times, open data only");
+  console.log(
+    "GOOGLE_SERVER_API_KEY not set: places, walking and driving times come from open data; transit times are estimates",
+  );
 // Read the city list now, so the first suggestion doesn't wait for it.
 loadCities(config.CITIES_PATH).catch((e) =>
   console.error(`City suggestions are off: ${config.CITIES_PATH} didn't load`, e),

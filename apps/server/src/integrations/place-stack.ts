@@ -2,6 +2,8 @@ import { distanceMeters, fold } from "@travelog/domain/rules";
 import { resolveLinkWithSearch } from "./maps-link.ts";
 import {
   IntegrationError,
+  isRefusal,
+  REFUSAL_PAUSE_MS,
   type LatLng,
   type PlaceProvider,
   type PlaceRef,
@@ -17,8 +19,6 @@ import {
 const GOOGLE_MIN_LENGTH = 3;
 /** A match this far from where we look is another place with the same name. */
 const NEAR_M = 60_000;
-/** After "quota exceeded", Google is left alone for this long instead of failing every keystroke. */
-const QUOTA_PAUSE_MS = 60 * 60_000;
 
 type Named = { name: string; location?: LatLng | null };
 
@@ -44,16 +44,14 @@ export function stackPlaces(
   fetchFn: typeof fetch = fetch,
 ): PlaceProvider {
   let pausedUntil = 0;
-  /** Google's answer, or an error that also pauses it when the quota is used up. */
+  /** Google's answer, or an error that also pauses it when it refuses (quota used up, key revoked). */
   const askGoogle = async <T>(ask: (g: PlaceProvider) => Promise<T>): Promise<T> => {
     if (!google) throw new IntegrationError("Google place search is not configured", 503);
-    if (Date.now() < pausedUntil)
-      throw new IntegrationError("Google's daily limit is used up for now", 502, 429);
+    if (Date.now() < pausedUntil) throw new IntegrationError("Google isn't answering for now", 502, 429);
     try {
       return await ask(google);
     } catch (err) {
-      if (err instanceof IntegrationError && err.upstreamStatus === 429)
-        pausedUntil = Date.now() + QUOTA_PAUSE_MS;
+      if (isRefusal(err)) pausedUntil = Date.now() + REFUSAL_PAUSE_MS;
       throw err;
     }
   };

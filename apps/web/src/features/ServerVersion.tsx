@@ -30,7 +30,16 @@ export function DataCredits({ className }: { className?: string }) {
       >
         CC BY 4.0
       </a>
-      .
+      . Places, map and travel times ©{" "}
+      <a
+        className={styles.link}
+        href="https://www.openstreetmap.org/copyright"
+        target="_blank"
+        rel="noreferrer"
+      >
+        OpenStreetMap
+      </a>{" "}
+      contributors.
     </p>
   );
 }

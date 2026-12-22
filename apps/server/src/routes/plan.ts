@@ -64,7 +64,7 @@ export const planRoutes = new Hono<AppEnv>()
   .put("/days/:date/order", DateParam, zValidator("json", DayOrder), async (c) => {
     const { date } = c.req.valid("param");
     const plan = days.reorderDay(ctxOf(c), c.var.tripId, date, c.req.valid("json").ids);
-    if (!c.var.integrations.routes) return c.json(plan);
+    if (!c.var.integrations.routes.length) return c.json(plan);
     await refreshDayRoutes(ctxOf(c), c.var.integrations.routes, c.var.tripId, date, ROUTES_WAIT_MS);
     return c.json(days.getDayPlan(ctxOf(c), c.var.tripId, date));
   })

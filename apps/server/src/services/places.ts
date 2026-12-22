@@ -16,7 +16,7 @@ import { getDestination } from "./route.ts";
 // website) stays in the place cache (ADR 0005), served by GET /api/places/:ref.
 
 export const placesOff = () =>
-  new IntegrationError("Place search is off: set OPEN_PLACES=1 or GOOGLE_SERVER_API_KEY", 503);
+  new IntegrationError("Place search is off: set OPEN_DATA=1 or GOOGLE_SERVER_API_KEY", 503);
 
 export function requirePlaces(places: PlaceProvider | null): PlaceProvider {
   if (!places) throw placesOff();

@@ -151,10 +151,15 @@ export function fakeFetch(redirects: Record<string, string>): typeof fetch {
 export type FakeRoutes = RoutesProvider & { calls: { mode: HopMode; pairs: RoutePair[] }[] };
 
 /** Answers every pair with `answer(pair, mode)`; null means "no route in this mode". */
-export function fakeRoutes(answer: (pair: RoutePair, mode: HopMode) => RouteResult | null): FakeRoutes {
+export function fakeRoutes(
+  answer: (pair: RoutePair, mode: HopMode) => RouteResult | null,
+  { source = "google", supports = () => true }: Partial<Pick<RoutesProvider, "source" | "supports">> = {},
+): FakeRoutes {
   const calls: { mode: HopMode; pairs: RoutePair[] }[] = [];
   return {
     calls,
+    source,
+    supports,
     async durations(pairs, mode) {
       calls.push({ mode, pairs });
       return pairs.map((p) => answer(p, mode));

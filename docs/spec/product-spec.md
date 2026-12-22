@@ -159,9 +159,9 @@ Rules worth spelling out:
 
 | Need | Choice | Notes |
 |---|---|---|
-| Map in the app | Google Maps JavaScript API, behind our own map interface | [ADR 0002](../adr/0002-google-maps-platform-for-map-and-places.md). Free allowance of 10k map loads a month. Can be swapped for MapLibre or a China map. |
+| Map in the app | Behind our own map interface: Google Maps JavaScript API with a key, else OpenStreetMap (OpenFreeMap tiles, MapLibre) | [ADR 0005](../adr/0005-open-data-first-details-kept-on-the-server.md). A China map can be added. |
 | Place search and details | Our own place-provider interface: OpenStreetMap (Photon, Nominatim) first, Google Places API (New) for the gaps | [ADR 0005](../adr/0005-open-data-first-details-kept-on-the-server.md). Ideas store `provider:id` plus WGS-84 coordinates. The server keeps fetched details and renews them in the background after 90 days. |
-| Travel times (Hops) | Google Routes API | Walk, transit, drive. Fallback: distance estimate. Kept for a year. |
+| Travel times (Hops) | Valhalla on OpenStreetMap for walking and driving, Google Routes API for transit | Fallback: distance estimate. Kept for a year. |
 | Navigating | Google Maps links | `maps/search/?api=1&query_place_id=…` per place. |
 | Export | KML → Google My Maps | One layer per Day or per Destination. Another app can't create Google Maps saved lists. |
 | Time zones | Offline lookup from coordinates | IANA zone per place. |

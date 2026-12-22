@@ -3,6 +3,7 @@ import { createFrankfurter } from "./frankfurter.ts";
 import { createGooglePlaces } from "./google-places.ts";
 import { createGoogleRoutes } from "./google-routes.ts";
 import { createOsmPlaces } from "./osm-places.ts";
+import { createValhalla } from "./valhalla.ts";
 import { stackPlaces } from "./place-stack.ts";
 import type { Integrations } from "./types.ts";
 
@@ -10,16 +11,19 @@ export type * from "./types.ts";
 export { IntegrationError } from "./types.ts";
 
 /**
- * The real providers. Places come from open data first and Google for the gaps (ADR 0005); Google
- * needs GOOGLE_SERVER_API_KEY, the rest no key.
+ * The real providers (ADR 0005). Places and walking and driving times come from open data first;
+ * Google fills the gaps (places that misses, transit times) and needs GOOGLE_SERVER_API_KEY.
  */
 export function createIntegrations(config: Config, fetchFn: typeof fetch = fetch): Integrations {
   const key = config.GOOGLE_SERVER_API_KEY;
   const google = key ? createGooglePlaces(key, fetchFn) : null;
   const userAgent = `Travelog/${config.TRAVELOG_VERSION} (self-hosted trip planner)`;
   return {
-    places: config.OPEN_PLACES ? stackPlaces(createOsmPlaces(userAgent, fetchFn), google, fetchFn) : google,
-    routes: key ? createGoogleRoutes(key, fetchFn) : null,
+    places: config.OPEN_DATA ? stackPlaces(createOsmPlaces(userAgent, fetchFn), google, fetchFn) : google,
+    routes: [
+      ...(config.OPEN_DATA ? [createValhalla(userAgent, fetchFn)] : []),
+      ...(key ? [createGoogleRoutes(key, fetchFn)] : []),
+    ],
     rates: createFrankfurter(fetchFn),
     fetch: fetchFn,
   };

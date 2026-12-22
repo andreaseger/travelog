@@ -10,7 +10,6 @@ Working list while the MVP is cleaned up in PR #1 (`dev` → `main`). Andreas dr
 
 ## Next
 
-- [ ] **Same idea for the map and routes**: open map (OpenFreeMap with MapLibre) and Valhalla for walking and driving, behind our own interfaces; Google stays for transit (Transitous only serves open-source projects).
 - [ ] **Wikivoyage as a source of Ideas**: "Suggest Ideas" on a Destination, from its see/do/eat/drink/sleep listings (coordinates, local names, often hours; Xi'an has 103, Nara 54). CC BY-SA: keep with credit. Big cities are split into district pages; the API rate-limits quick requests.
 - [ ] **"Out now" view**: the current Destination only, sorted by distance, today's plan on top, unplanned Ideas below, one tap to move between days, quick capture of new finds. In 2025 Andreas planned most days in Google Maps because Wanderlog was too slow on the trip, and new finds were hardly recorded. Navigation belongs to the phone's own map app: every place, and the day's next Visit, gets a one-tap hand-off (Android `geo:` opens whatever is installed; iOS needs Apple or Google Maps links).
 - [ ] Ideas from OpenStreetMap open in Google Maps as a bare pin; the link should carry the name.
@@ -98,6 +97,7 @@ From the logs, reviews and our own notes. "Idea" lines are a first thought, not 
 
 ## Done
 
+- Works without Google: open map (OpenFreeMap, MapLibre), walking and driving times from Valhalla; a refused key falls back by itself. Transit times are estimates without Google.
 - Place search asks OpenStreetMap first and Google for the gaps ("Search Google instead" asks it directly); the server keeps every fetched detail, the phone too (ADR 0005, decision 77). Travel times kept for a year; an hour's pause after a Google quota error.
 - `apps/server/scripts/seed-trek.ts` loads the two real Trips from TREK exports.
 - Leg pane simplified: one card per Leg Option with a mode tile; the title follows the mode until you set one (`title_custom`); "Add booking" (times, reference, seat, carrier) saves in one call (`PUT /leg-options/:id/booking`); everything else on the Leg's "All details" page. Bug fixed: "Train" with a ferry icon.

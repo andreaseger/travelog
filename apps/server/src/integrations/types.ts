@@ -123,7 +123,13 @@ export type RoutePair = {
   departAt?: Date;
 };
 
+/** Where a Hop's travel time came from, as kept in the route cache. */
+export type RouteSource = "google" | "valhalla";
+
 export interface RoutesProvider {
+  readonly source: RouteSource;
+  /** Whether it can answer for this mode at all; the others keep their distance estimate. */
+  supports(mode: HopMode): boolean;
   /** One result per pair, in order; null where the provider has no route in that mode. */
   durations(pairs: RoutePair[], mode: HopMode): Promise<(RouteResult | null)[]>;
 }
@@ -143,7 +149,8 @@ export interface RatesProvider {
 /** Outside services the app uses; null when not configured (the app keeps working without them). */
 export type Integrations = {
   places: PlaceProvider | null;
-  routes: RoutesProvider | null;
+  /** Every source of travel times, the preferred one first: each mode goes to the first that supports it. */
+  routes: RoutesProvider[];
   rates: RatesProvider | null;
   /** Used to follow short links (maps.app.goo.gl) even without a place provider. */
   fetch: typeof fetch;
@@ -159,4 +166,16 @@ export class IntegrationError extends Error {
   ) {
     super(message);
   }
+}
+
+/** After a refusal a provider is left alone this long instead of failing every request. */
+export const REFUSAL_PAUSE_MS = 60 * 60_000;
+
+/** The provider won't answer for now: its quota is used up, or it no longer accepts the key. */
+export function isRefusal(err: unknown): boolean {
+  if (!(err instanceof IntegrationError)) return false;
+  const status = err.upstreamStatus;
+  return (
+    status === 429 || status === 401 || status === 403 || (status === 400 && /API key/i.test(err.message))
+  );
 }

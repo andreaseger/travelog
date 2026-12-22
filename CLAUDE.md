@@ -31,7 +31,7 @@ apps/web          React SPA: TanStack Router (file routes in src/routes), TanSta
 
 - The web app calls the API through the typed Hono client (`src/lib/api.ts`, `hc<AppType>`). Keep route definitions chained so `AppType` stays inferable.
 - Dates are `YYYY-MM-DD`, times `HH:MM` local plus an IANA zone, money integer minor units plus currency.
-- Places: routes and services use only `PlaceProvider` (`apps/server/src/integrations/types.ts`); which source answers is decided in `place-stack.ts`, storage in `services/place-cache.ts` (ADR 0005). Tests and e2e never reach real sources (`OPEN_PLACES=0`).
+- Places: routes and services use only `PlaceProvider` (`apps/server/src/integrations/types.ts`); `RoutesProvider` works the same for travel times, `MapView` for the map; which source answers is decided in `place-stack.ts`, storage in `services/place-cache.ts` (ADR 0005). Tests and e2e never reach real sources (`OPEN_DATA=0`).
 - Ids are text and may be created by the client (`crypto.randomUUID()`).
 - Style only with the CSS variables from `apps/web/src/design/tokens.css`; follow `docs/design/design-language.md` (flat, square, no shadows; 2 px ink outlines only for strong things such as primary or selected controls and objects, 1 px `--line-strong` for fields, secondary controls, cards and pane edges; sign yellow only for Now/Next up).
 

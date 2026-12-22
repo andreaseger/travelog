@@ -69,6 +69,8 @@ export function createGoogleRoutes(apiKey: string, fetchFn: typeof fetch = fetch
   }
 
   return {
+    source: "google",
+    supports: () => true,
     async durations(pairs: RoutePair[], mode: HopMode) {
       const byOrigin = new Map<string, number[]>();
       pairs.forEach((p, i) => {

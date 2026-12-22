@@ -68,7 +68,7 @@ export default defineConfig({
         },
       },
       workbox: {
-        globPatterns: ["**/*.{js,css,html,svg,png,ico,woff2}"],
+        globPatterns: ["**/*.{js,mjs,css,html,svg,png,ico,woff2}"],
         // The CJK fonts are hundreds of unicode-range slices: cached when first used (below).
         globIgnores: ["**/noto-sans-*.woff2"],
         navigateFallback: "/index.html",
@@ -77,6 +77,21 @@ export default defineConfig({
         // The first install takes over the open page at once (later versions wait for Reload).
         clientsClaim: true,
         runtimeCaching: [
+          // The open map: tiles seen once stay on the phone. Their address changes with each new
+          // map build, which the tile list (/planet) announces.
+          {
+            urlPattern: /^https:\/\/tiles\.openfreemap\.org\/planet\/.+\.pbf$/,
+            handler: "CacheFirst",
+            options: {
+              cacheName: "map-tiles",
+              expiration: { maxEntries: 3000, maxAgeSeconds: 90 * 24 * 60 * 60, purgeOnQuotaError: true },
+            },
+          },
+          {
+            urlPattern: /^https:\/\/tiles\.openfreemap\.org\/(planet$|fonts\/)/,
+            handler: "StaleWhileRevalidate",
+            options: { cacheName: "map-style", expiration: { maxEntries: 200 } },
+          },
           {
             urlPattern: ({ url, sameOrigin }) =>
               sameOrigin && /\/assets\/noto-sans-.*\.woff2$/.test(url.pathname),

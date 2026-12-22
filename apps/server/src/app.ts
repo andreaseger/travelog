@@ -45,7 +45,7 @@ const STATUS = { notFound: 404, invalid: 400, conflict: 409, forbidden: 403 } as
 export function createApp(deps: AppDeps) {
   const integrations: Integrations = {
     places: null,
-    routes: null,
+    routes: [],
     rates: null,
     fetch,
     ...deps.integrations,
@@ -105,6 +105,7 @@ export function createApp(deps: AppDeps) {
     // Public settings the web app needs at runtime. Nothing secret here: the Maps key is a browser key.
     .get("/config", (c) =>
       c.json({
+        openMap: deps.config.OPEN_DATA,
         googleMapsApiKey: deps.config.GOOGLE_MAPS_API_KEY ?? null,
         /** Place search and details; pasted map links work without. */
         placesEnabled: integrations.places !== null,

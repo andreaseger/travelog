@@ -12,6 +12,7 @@ test("GET /api/health answers ok with the running version", async () => {
 test("GET /api/config exposes the browser Maps key, whether place search is on, and the MCP URL", async () => {
   const withKey = makeApp({ GOOGLE_MAPS_API_KEY: "browser-key" }, {}, { places: fakePlaces([]) });
   expect(await (await withKey.app.request("/api/config")).json()).toEqual({
+    openMap: true,
     googleMapsApiKey: "browser-key",
     placesEnabled: true,
     googlePlaces: false,
@@ -20,6 +21,7 @@ test("GET /api/config exposes the browser Maps key, whether place search is on, 
   // An empty key (as the e2e server sets it) counts as no key.
   const without = makeApp({ BASE_URL: "http://travelog.lan:3000", GOOGLE_MAPS_API_KEY: "" });
   expect(await (await without.app.request("/api/config")).json()).toEqual({
+    openMap: true,
     googleMapsApiKey: null,
     placesEnabled: false,
     googlePlaces: false,

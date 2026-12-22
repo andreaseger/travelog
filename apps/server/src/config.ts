@@ -31,10 +31,11 @@ const Env = z.object({
     .optional()
     .transform((v) => v || undefined),
   /**
-   * Place search on open data: OpenStreetMap through the public Photon and Nominatim servers, no
-   * key needed. "0" turns it off (tests, or a server that must not call out).
+   * Maps on open data, no key needed: place search (Photon, Nominatim), walking and driving times
+   * (Valhalla) and the map itself (OpenFreeMap, loaded by the browser). "0" turns all of it off
+   * (tests, or a server that must not call out).
    */
-  OPEN_PLACES: z
+  OPEN_DATA: z
     .enum(["0", "1"])
     .default("1")
     .transform((v) => v === "1"),

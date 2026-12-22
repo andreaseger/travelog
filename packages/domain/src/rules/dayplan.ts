@@ -57,7 +57,7 @@ export type Hop = {
   mode: HopMode;
   minutes: number;
   meters: number | null;
-  source: "manual" | "google" | "estimate";
+  source: "manual" | "google" | "valhalla" | "estimate";
 };
 
 /** Looks up a cached route between two places; null when none is cached. */
@@ -65,7 +65,12 @@ export type RouteLookup = (
   from: Place,
   to: Place,
   mode: HopMode | null,
-) => { mode: HopMode; minutes: number; meters: number | null; source: "google" | "estimate" } | null;
+) => {
+  mode: HopMode;
+  minutes: number;
+  meters: number | null;
+  source: "google" | "valhalla" | "estimate";
+} | null;
 
 export type PlanBlock<S, G> =
   | { key: "stay:start" | "stay:end"; kind: "stay"; stay: S }
