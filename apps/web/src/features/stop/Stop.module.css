@@ -1,0 +1,207 @@
+/* The Stop view. Tokens only: see docs/design/design-language.md. */
+.pane {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  /* The row menus' tooltips reach past the pane; don't let them make it scroll sideways. */
+  overflow-x: clip;
+}
+@media (max-width: 599.98px) {
+  /* The phone's page has its own padding; the room at the end is for the Map button. */
+  .pane {
+    margin: 0 calc(-1 * var(--space-4));
+    padding: 0 var(--space-4) var(--space-16);
+  }
+}
+.sectionTitle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.count {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--text-mono);
+  line-height: var(--leading-mono);
+  font-weight: 600;
+}
+.empty {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+}
+.quietLink {
+  color: var(--sign-blue);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  font-weight: 700;
+  text-underline-offset: 3px;
+}
+/* Ideas planned on another Stop here: there, but folded. */
+.folded {
+  border-top: var(--hairline) solid var(--line);
+}
+.folded summary {
+  min-height: var(--target-min);
+  align-content: center;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* A day in short: its name leads into the Day Plan. */
+.dayLink {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--target-min);
+  border-bottom: var(--outline-quiet) solid var(--line-strong);
+  color: var(--ink);
+  text-decoration: none;
+}
+/* Centred beside the name; a label tab sits at the top by itself. */
+.dayLink > * {
+  align-self: center;
+}
+.dayLink:hover {
+  background: var(--panel);
+}
+.dayName {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--text-h3);
+  line-height: var(--leading-h3);
+  font-weight: 700;
+}
+.dayChevron {
+  margin-left: auto;
+}
+
+/* The scope: All, or a day of the Stop, between the previous and the next Stop. */
+.scopeRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-2) var(--space-4);
+  /* The arrows' tooltips must not widen the page … */
+  overflow-x: clip;
+}
+/* … nor be cut off at its edges. */
+.scopeRow > button:first-child > span:last-child {
+  left: 0;
+  translate: none;
+}
+.scopeRow > button:last-child > span:last-child {
+  right: 0;
+  left: auto;
+  translate: none;
+}
+.scopeName {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-right: var(--space-2);
+  white-space: nowrap;
+}
+.scopes {
+  position: relative;
+  display: flex;
+  flex: 1;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.scope {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  min-height: 48px;
+  padding: var(--space-1) var(--space-3);
+  border: var(--outline-quiet) solid var(--line-strong);
+  border-radius: var(--radius-m);
+  background: var(--ground);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.scope:hover {
+  background: var(--panel);
+  border-color: var(--ink);
+}
+.scope[aria-current] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--ground);
+}
+.scope:focus-visible {
+  outline-offset: -5px;
+}
+.scope[data-dragging] {
+  border-style: dashed;
+}
+.scope[data-hover] {
+  border-style: solid;
+  border-color: var(--sign-blue);
+  background: var(--info-tint);
+  color: var(--ink);
+}
+.scopeTop {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--text-body);
+  line-height: var(--leading-mono);
+  font-weight: 700;
+}
+.scopeCount {
+  font-size: var(--text-label);
+  line-height: var(--leading-label);
+}
+@media (max-width: 599.98px) {
+  .scopeRow {
+    gap: var(--space-1);
+    padding: var(--space-2);
+    border-bottom: var(--hairline) solid var(--line);
+    background: var(--ground);
+  }
+  /* The top bar names the Stop. */
+  .scopeName {
+    display: none;
+  }
+}
+
+/* The phone's switch between the list and the map, in reach of the thumb. */
+.switch,
+.switchOnMap {
+  z-index: var(--z-map-controls);
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+.switch {
+  position: sticky;
+  bottom: 0;
+}
+.switchOnMap {
+  position: absolute;
+  bottom: var(--space-4);
+  left: 0;
+  right: 0;
+}
+.switch > *,
+.switchOnMap > * {
+  border: var(--outline) solid var(--ink);
+  pointer-events: auto;
+}

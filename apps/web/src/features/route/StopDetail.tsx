@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
+import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { resizeStop, type ResizeMode } from "@travelog/domain/rules";
 import { Button, IconButton } from "../../components/Button.tsx";
@@ -11,6 +11,7 @@ import { ideasQuery } from "../../data/board.ts";
 import { useDeleteDestination, type RouteMutations } from "../../data/route.ts";
 import type { Overview } from "../../data/trip.ts";
 import { destinationLosses } from "../board/logic.ts";
+import { stopLink } from "../stop/links.ts";
 import { formatDate, plural } from "./format.ts";
 import { destinationName } from "./RouteTimeline.tsx";
 import { todoOwner } from "./timeline.ts";
@@ -29,7 +30,7 @@ export function DetailHead({ label, onClose }: { label: string; onClose?: () => 
 
 /**
  * A Stop: its dates, nights (− and + with the choice to shift later Stops or shorten the next
- * one), its Stays, the To-dos about it, and a way to its Destination's notes and Ideas.
+ * one), its Stays, the To-dos about it, and the way into it: its Ideas, days and notes.
  */
 export function StopDetail({
   tripId,
@@ -53,12 +54,13 @@ export function StopDetail({
   onInsertStop?: (position: number) => void;
 }) {
   const toast = useToast();
+  const navigate = useNavigate();
   const stop = overview.stops.find((s) => s.id === stopId);
   const [draft, setDraft] = useState<number | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [alsoDestination, setAlsoDestination] = useState(false);
   const deleteDestination = useDeleteDestination(tripId);
-  // The last Stop at a Destination can take the Destination along; its board says what that loses.
+  // The last Stop at a Destination can take the Destination along; its Ideas say what that loses.
   const lastAtDestination =
     !!stop && overview.stops.filter((s) => s.destinationId === stop.destinationId).length === 1;
   const ideas = useQuery({
@@ -128,6 +130,14 @@ export function StopDetail({
         <dt>Depart</dt>
         <dd className={styles.mono}>{formatDate(stop.departDate)}</dd>
       </dl>
+      <Button
+        variant="primary"
+        icon="zoom_in"
+        fullWidth
+        onClick={() => void navigate(stopLink(tripId, overview, stop.id))}
+      >
+        Open {name}
+      </Button>
 
       <section className={styles.section} aria-label="Nights">
         <div className={styles.stepper}>
@@ -232,17 +242,6 @@ export function StopDetail({
         />
       </section>
 
-      <section className={styles.section} aria-label="Destination">
-        <LabelTab as="h3">Destination</LabelTab>
-        <Link
-          to="/trips/$tripId/board/$destinationId"
-          params={{ tripId, destinationId: stop.destinationId }}
-          className={styles.linkButton}
-        >
-          {name}: notes and Ideas →
-        </Link>
-      </section>
-
       {editable && (
         <div className={styles.actions}>
           {onInsertStop && (
@@ -295,9 +294,7 @@ export function StopDetail({
                     void (destination ?? Promise.resolve()).then(
                       () =>
                         toast.show({
-                          message: destination
-                            ? `${name} deleted from the route and the board`
-                            : `${name} deleted`,
+                          message: destination ? `${name} deleted with its Ideas` : `${name} deleted`,
                           icon: "delete",
                         }),
                       () => {}, // useDeleteDestination shows the error.

@@ -11,12 +11,16 @@ One whole journey, from leaving home to coming back.
 _Avoid_: Journey, plan, collection
 
 **Destination**:
-A city or area you go to, such as Seoul, Osaka or Nara. It holds the idea board, which is shared by every Stop at that Destination.
+A city or area you go to, such as Seoul, Osaka or Nara. It holds the Ideas (its idea board), which every Stop at that Destination shares.
 _Avoid_: Location, city, region, place
 
 **Stop**:
 One continuous stay at a Destination, with an arrival and a departure date. A Trip can have several Stops at the same Destination.
 _Avoid_: Location, visit, city, place
+
+**Stop view**:
+The page of one Stop, one level below the Route: all of the Stop, or one of its days.
+_Avoid_: Board, Days, city page
 
 **Day Trip**:
 A Destination reached and left on the same day from another Stop, without staying overnight.
@@ -53,7 +57,7 @@ _Avoid_: Accommodation, lodging, hotel
 ### Ideas and days
 
 **Idea**:
-Something you might do at a Destination, shown on that Destination's idea board. It usually has a location, but it doesn't have to ("try sannakji"). Its priority is must, want or maybe.
+Something you might do at a Destination, shown in the Stop view of every Stop there. It usually has a location, but it doesn't have to ("try sannakji"). Its priority is must, want or maybe.
 _Avoid_: Location, place, POI, wishlist item
 
 **Inbox**:

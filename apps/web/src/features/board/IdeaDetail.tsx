@@ -21,8 +21,10 @@ export type IdeaDetailProps = {
   idea: Idea;
   stop?: number;
   lang: string | null;
-  days: readonly BoardDay[];
-  onAdd: (day: BoardDay) => void;
+  days: readonly Omit<BoardDay, "stop">[];
+  /** What to do with it on the day shown: "Add to Fri 10" or "Move to Fri 10". */
+  main?: { label: string; icon: string; onClick: () => void };
+  onAdd: (date: string) => void;
   onRemove: (visit: Visit) => void;
   onEdit: () => void;
   onDelete: () => void;
@@ -75,6 +77,7 @@ export function IdeaDetail({
   stop,
   lang,
   days,
+  main,
   onAdd,
   onRemove,
   onEdit,
@@ -148,6 +151,11 @@ export function IdeaDetail({
           </>
         )}
       </dl>
+      {main && (
+        <Button variant="primary" icon={main.icon} fullWidth onClick={main.onClick}>
+          {main.label}
+        </Button>
+      )}
       {idea.notes && <p className={styles.notes}>{idea.notes}</p>}
       {idea.links.length > 0 && (
         <ul className={styles.linkList} aria-label="Links">

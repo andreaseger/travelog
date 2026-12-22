@@ -6,6 +6,7 @@ import {
   filterCounts,
   filterIdeas,
   noFilter,
+  searchIdeas,
   type BoardIdea,
   type BoardOverview,
 } from "./logic.ts";
@@ -36,13 +37,15 @@ const ideas = [
 ];
 const ids = (list: BoardIdea[]) => list.map((i) => i.id);
 
-describe("filterIdeas", () => {
+describe("searchIdeas", () => {
   test("search ignores case and accents and matches the local name", () => {
-    expect(ids(filterIdeas(ideas, { ...noFilter, query: "SENSO" }))).toEqual(["senso"]);
-    expect(ids(filterIdeas(ideas, { ...noFilter, query: "浅草" }))).toEqual(["senso"]);
-    expect(ids(filterIdeas(ideas, { ...noFilter, query: "try monja" }))).toEqual(["monja"]);
+    expect(ids(searchIdeas(ideas, "SENSO"))).toEqual(["senso"]);
+    expect(ids(searchIdeas(ideas, "浅草"))).toEqual(["senso"]);
+    expect(ids(searchIdeas(ideas, "try monja"))).toEqual(["monja"]);
   });
+});
 
+describe("filterIdeas", () => {
   test("choices in one group add up, groups narrow each other", () => {
     const mustTemplesOrMuseums = filterIdeas(ideas, {
       ...noFilter,
@@ -50,9 +53,6 @@ describe("filterIdeas", () => {
       priorities: ["must"],
     });
     expect(ids(mustTemplesOrMuseums)).toEqual(["senso", "team"]);
-    expect(ids(filterIdeas(ideas, { ...noFilter, unscheduled: true, priorities: ["must"] }))).toEqual([
-      "team",
-    ]);
     expect(ids(filterIdeas(ideas, { ...noFilter, noPlace: true }))).toEqual(["monja"]);
   });
 });
@@ -64,7 +64,6 @@ describe("filterCounts", () => {
     expect(counts.categories).toEqual({ temple: 1, museum: 1 });
     // The priority group ignores its own choice, so Want still shows how many there are.
     expect(counts.priorities).toEqual({ must: 2, want: 1, maybe: 1 });
-    expect(counts.unscheduled).toBe(1);
     expect(counts.noPlace).toBe(0);
   });
 });

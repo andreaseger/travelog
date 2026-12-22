@@ -36,6 +36,8 @@ export type MapMarker = {
   icon?: string;
   /** The Visit's order in the Day Plan, or a cluster's count. */
   number?: number;
+  /** Drawn back, such as the Visits of other days next to the day's own. */
+  faded?: boolean;
 };
 
 /** The travel between two Day Plan entries, in the Stop's line colour. */
@@ -70,6 +72,7 @@ export type MapViewProps = {
   selectedId?: string | null;
   /** Highlighted from the list next to the map (hovering a card highlights its pin). */
   hoveredId?: string | null;
+  /** Also called for the second click of a double-click, which never zooms the map. */
   onMarkerClick?: (id: string) => void;
   onMarkerHover?: (id: string | null) => void;
   /** A click (not a drag) on the map itself, with the coordinates under it: dropping a pin. */

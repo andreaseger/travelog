@@ -145,10 +145,12 @@ describe("Day Plans", () => {
     // The tower now comes first on Apr 2, straight from the hotel.
     expect(from.items[1].arriveMinutes).toBe(9 * 60 + from.items[1].hop.minutes);
 
-    // The board shows where each Idea is scheduled.
+    // The Ideas say where each is scheduled, and in which place of that day.
     const board = (await f.call(OWNER, "GET", `${f.base}/destinations/${f.seoulD.id}/ideas`)).body;
     const badges = Object.fromEntries(board.map((i: any) => [i.name, i.visits.map((v: any) => v.dayNumber)]));
     expect(badges).toEqual({ Gyeongbokgung: [3], "Gwangjang Market": [3], "N Seoul Tower": [2] });
+    const places = Object.fromEntries(board.map((i: any) => [i.name, i.visits[0].position]));
+    expect(places).toEqual({ "Gwangjang Market": 0, Gyeongbokgung: 1, "N Seoul Tower": 0 });
   });
 
   test("reordering a day, marking Visits done or skipped, and removing one keeps the Idea", async () => {

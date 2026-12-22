@@ -8,7 +8,7 @@ export type SegmentedProps<T extends string> = {
   onChange: (value: T) => void;
 };
 
-/** A row of joined toggle buttons, one pressed: the Route / Board / Days switch. */
+/** A row of joined toggle buttons, one pressed: the Route / To-dos / Notes tabs. */
 export function Segmented<T extends string>({ label, options, value, onChange }: SegmentedProps<T>) {
   return (
     <fieldset aria-label={label} className={styles.group}>

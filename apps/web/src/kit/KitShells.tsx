@@ -14,7 +14,7 @@ import {
   VisitRow,
 } from "../components/index.ts";
 import { DayPager } from "../layouts/DayPager.tsx";
-import { DesktopShell, type ZoomLevel } from "../layouts/DesktopShell.tsx";
+import { DesktopShell } from "../layouts/DesktopShell.tsx";
 import { PhoneShell, type PhoneTab } from "../layouts/PhoneShell.tsx";
 import { RouteStrip } from "../layouts/RouteStrip.tsx";
 import { MapView } from "../map/MapView.tsx";
@@ -98,7 +98,6 @@ function DayStrip() {
 }
 
 function DesktopDemo({ width, height, name }: { width: number; height: number; name: string }) {
-  const [view, setView] = useState<ZoomLevel>("days");
   const [selected, setSelected] = useState<string | null>("senso");
   const visit = visits.find((v) => v.id === selected);
   return (
@@ -111,8 +110,7 @@ function DesktopDemo({ width, height, name }: { width: number; height: number; n
           <DesktopShell
             embedded
             breadcrumb={[{ label: trip.name, href: "#" }, { label: "Tokyo", href: "#" }, { label: "Day 21" }]}
-            view={view}
-            onViewChange={setView}
+            goRoute={() => {}}
             routeStrip={
               <RouteStrip stops={stops.map((s) => ({ ...s, current: s.number === currentStop }))} />
             }

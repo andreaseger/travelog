@@ -20,17 +20,17 @@ import { useWaitingIds } from "../../data/offline.ts";
 import { ideaCategoryIcons } from "../../design/tokens.ts";
 import { MapView, type MapMarker } from "../../map/index.ts";
 import { categoryLabel, type DayContext } from "../day/context.ts";
-import { planMapData } from "../day/DayMap.tsx";
+import { planMapData } from "../day/planMap.ts";
 import { usePhonePager } from "../day/PhoneDay.tsx";
 import { formatDistance, formatDuration, isVisit, nowMinutes, pickNextUp, weekdayOf } from "../day/plan.ts";
 import { ShowDriver, type DriverPlace } from "../day/ShowDriver.tsx";
+import { useReplan } from "../day/useReplan.ts";
 import { mapFallback } from "../route/RouteMap.tsx";
 import { TripFrame } from "../TripFrame.tsx";
 import { locationOf, nearby, type Spot } from "./nearby.ts";
 import { PlaceCard } from "./PlaceCard.tsx";
 import { QuickAdd } from "./QuickAdd.tsx";
 import { useMyLocation } from "./useMyLocation.ts";
-import { useReplan } from "./useReplan.ts";
 import styles from "./Out.module.css";
 
 const YOU = "you";
@@ -53,7 +53,7 @@ export function OutNow({ ctx }: { ctx: DayContext }) {
   }).flatMap((q) => q.data ?? []);
   const waiting = useWaitingIds();
   const setStatus = useSetStatus(tripId);
-  const replan = useReplan(ctx);
+  const replan = useReplan(ctx, plan);
   const me = useMyLocation((message) => toast.show({ message, icon: "location_off" }));
   const pager = usePhonePager(
     ctx,
@@ -333,7 +333,6 @@ export function OutNow({ ctx }: { ctx: DayContext }) {
   return (
     <TripFrame
       tripId={tripId}
-      view="days"
       list={content}
       phone={{
         tab: "map",

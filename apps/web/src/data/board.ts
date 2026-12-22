@@ -41,7 +41,7 @@ export const destinationQuery = (tripId: string, id: string) =>
       (await ok(await tripApi.destinations[":id"].$get({ param: { tripId, id } }))) as DestinationDetail,
   });
 
-/** A Destination's idea board: every Idea with its Visit badges. */
+/** A Destination's Ideas, each with its Visit badges. */
 export const ideasQuery = (tripId: string, destinationId: string) =>
   queryOptions({
     queryKey: keys.ideas(tripId, destinationId),
@@ -69,7 +69,7 @@ export const useIdeas = (tripId: string, destinationId: string) =>
 export const useTodos = (tripId: string) => useQuery(todosQuery(tripId));
 export const useInbox = (tripId: string) => useQuery(inboxQuery(tripId));
 
-/** Changes one Idea in the board's cache; returns the previous list to roll back to. */
+/** Changes a Destination's cached Ideas; returns the previous list to roll back to. */
 function patchIdeas(
   client: QueryClient,
   tripId: string,
@@ -83,72 +83,13 @@ function patchIdeas(
 }
 
 /**
- * A Visit changes the Day Plans as well as the board, and the Day Plan screens keep their own
- * queries under the Trip's key, so the whole Trip is refreshed once the server has it.
+ * Puts a just created Idea into its cached list, so a Visit added right after finds it there
+ * (the add shows at once) without waiting for the list to load again.
  */
-function refreshAfterVisitChange(client: QueryClient, tripId: string) {
-  return client.invalidateQueries({ queryKey: ["trip", tripId] });
-}
-
-export type AddVisit = { idea: Idea; date: string; dayNumber: number | null; entryId: string };
-
-/** Adds a Visit at the end of a day, with its badge shown at once. */
-export function useAddVisit(tripId: string, destinationId: string) {
-  const client = useQueryClient();
-  return useMutation({
-    // Visits run one after another, so an Undo never overtakes the add it undoes.
-    scope: { id: `visits:${tripId}` },
-    mutationFn: async ({ idea, date, entryId }: AddVisit) =>
-      okBody(
-        await tripApi.days[":date"].entries.$post({
-          param: { tripId, date },
-          json: { id: entryId, kind: "visit", ideaId: idea.id },
-        }),
-      ),
-    onMutate: async ({ idea, date, dayNumber, entryId }) => {
-      await client.cancelQueries({ queryKey: keys.ideas(tripId, destinationId) });
-      const before = patchIdeas(client, tripId, destinationId, (ideas) =>
-        ideas.map((i) =>
-          i.id === idea.id
-            ? {
-                ...i,
-                visits: [...i.visits, { entryId, date, dayNumber, status: "planned" as const }].sort((a, b) =>
-                  a.date.localeCompare(b.date),
-                ),
-              }
-            : i,
-        ),
-      );
-      return { before };
-    },
-    onError: (_error, _vars, context) => {
-      if (context?.before) client.setQueryData(keys.ideas(tripId, destinationId), context.before);
-    },
-    onSettled: () => refreshAfterVisitChange(client, tripId),
-  });
-}
-
-/** Removes a Visit (Undo of adding one, or unticking a day). The Idea stays on its board. */
-export function useRemoveVisit(tripId: string, destinationId: string) {
-  const client = useQueryClient();
-  return useMutation({
-    scope: { id: `visits:${tripId}` },
-    mutationFn: async ({ entryId }: { entryId: string }) => {
-      const res = await tripApi.entries[":id"].$delete({ param: { tripId, id: entryId } });
-      if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
-    },
-    onMutate: async ({ entryId }) => {
-      await client.cancelQueries({ queryKey: keys.ideas(tripId, destinationId) });
-      const before = patchIdeas(client, tripId, destinationId, (ideas) =>
-        ideas.map((i) => ({ ...i, visits: i.visits.filter((v) => v.entryId !== entryId) })),
-      );
-      return { before };
-    },
-    onError: (_error, _vars, context) => {
-      if (context?.before) client.setQueryData(keys.ideas(tripId, destinationId), context.before);
-    },
-    onSettled: () => refreshAfterVisitChange(client, tripId),
-  });
+export function keepNewIdea(client: QueryClient, tripId: string, idea: Omit<Idea, "visits">) {
+  client.setQueryData<Idea[]>(keys.ideas(tripId, idea.destinationId), (ideas) =>
+    ideas && !ideas.some((i) => i.id === idea.id) ? [...ideas, { ...idea, visits: [] }] : ideas,
+  );
 }
 
 /** Creates an Idea (with a client-made id) or changes one. */
@@ -164,7 +105,12 @@ export function useSaveIdea(tripId: string, destinationId: string) {
             }),
           )
         : okBody(await tripApi.ideas[":id"].$patch({ param: { tripId, id }, json: input })),
-    onSettled: () => client.invalidateQueries({ queryKey: keys.ideas(tripId, destinationId) }),
+    onSuccess: (idea) => keepNewIdea(client, tripId, idea),
+    onSettled: (_idea, _error, { isNew }) => {
+      void client.invalidateQueries({ queryKey: keys.ideas(tripId, destinationId) });
+      // The Day Plans show the Idea's name, place and duration.
+      if (!isNew) void client.invalidateQueries({ queryKey: ["trip", tripId, "day"] });
+    },
   });
 }
 
@@ -185,7 +131,8 @@ export function useDeleteIdea(tripId: string, destinationId: string) {
     onError: (_error, _id, context) => {
       if (context?.before) client.setQueryData(keys.ideas(tripId, destinationId), context.before);
     },
-    onSettled: () => refreshAfterVisitChange(client, tripId),
+    // Its Visits go too, so the Day Plans and the overview change with it.
+    onSettled: () => client.invalidateQueries({ queryKey: ["trip", tripId] }),
   });
 }
 
@@ -297,7 +244,7 @@ export function useDeleteInboxItem(tripId: string) {
   });
 }
 
-/** Turns an Inbox item into an Idea on a Destination's board. */
+/** Turns an Inbox item into an Idea of a Destination. */
 export function useConvertInboxItem(tripId: string) {
   const client = useQueryClient();
   return useMutation({

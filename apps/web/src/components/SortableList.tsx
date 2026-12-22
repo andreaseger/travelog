@@ -43,7 +43,7 @@ export type SortableListProps<T> = {
   /** Items that stay put (they get no handle) but can still be dropped around. All can move by default. */
   canDrag?: (item: T) => boolean;
   /**
-   * A pointer drop away from the list, at viewport coordinates, e.g. onto a day in a day strip.
+   * A pointer drop away from the list, at viewport coordinates, e.g. onto a day in a Stop's scope row.
    * Return true when it was handled; the list order then stays as it was.
    */
   onDropOutside?: (id: string, point: { x: number; y: number }) => boolean;
@@ -250,7 +250,7 @@ export function SortableList<T>({
           );
         })}
       </ul>
-      {/* In <body>, so the row can follow the pointer out of a scrolling or contained pane (onto a day strip). */}
+      {/* In <body>, so the row can follow the pointer out of a scrolling or contained pane (onto the scope row). */}
       {createPortal(
         <DragOverlay dropAnimation={null}>
           {active ? (

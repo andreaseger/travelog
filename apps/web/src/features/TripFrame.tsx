@@ -5,9 +5,10 @@ import type { ReactNode } from "react";
 import { IconButton } from "../components/Button.tsx";
 import { useInbox } from "../data/board.ts";
 import { useOverview, type Overview } from "../data/trip.ts";
-import { DesktopShell, type Crumb, type ZoomLevel } from "../layouts/DesktopShell.tsx";
+import { DesktopShell, type Crumb } from "../layouts/DesktopShell.tsx";
 import { PhoneShell, type PhoneTab } from "../layouts/PhoneShell.tsx";
 import { RouteStrip } from "../layouts/RouteStrip.tsx";
+import { stopLink } from "./stop/links.ts";
 import { SyncStatus } from "./SyncStatus.tsx";
 import { tripClock } from "./tripClock.ts";
 import { useIsPhone } from "../lib/useMediaQuery.ts";
@@ -29,8 +30,11 @@ export function destinationOf(overview: Overview, destinationId: string) {
 
 export type TripFrameProps = {
   tripId: string;
-  /** Desktop: which zoom level is active, and the breadcrumb after the Trip name. */
-  view: ZoomLevel;
+  /** Desktop: the zoom level this page is on; left out for pages beside the plan (Inbox, settings). */
+  view?: "route" | "stop";
+  /** The Stop this page is about: marked in the route strip, and selected when going back to the Route. */
+  stopId?: string;
+  /** Desktop: the breadcrumb after the Trip name. */
   crumbs?: Crumb[];
   subBar?: ReactNode;
   banner?: ReactNode;
@@ -51,7 +55,7 @@ export type TripFrameProps = {
 
 /**
  * The shell for every Trip page: DesktopShell (tablet and up) or PhoneShell (phone), with the
- * top bar, route strip, zoom-level switch and tab bar wired to the Trip's routes.
+ * top bar, the way back to the Route, route strip and tab bar wired to the Trip's routes.
  */
 export function TripFrame(props: TripFrameProps) {
   const { tripId } = props;
@@ -74,11 +78,6 @@ export function TripFrame(props: TripFrameProps) {
     ),
   );
 
-  const goView = (view: ZoomLevel) => {
-    if (view === "route") void navigate({ to: "/trips/$tripId/route", params: { tripId } });
-    if (view === "board") void navigate({ to: "/trips/$tripId/board", params: { tripId } });
-    if (view === "days") void navigate({ to: "/trips/$tripId/days", params: { tripId } });
-  };
   const goTab = (tab: PhoneTab) => {
     const to = {
       today: "/trips/$tripId/today",
@@ -110,15 +109,7 @@ export function TripFrame(props: TripFrameProps) {
   }
 
   const current = overview ? stopOn(overview, today) : undefined;
-  // The Stop this page is about: the selected one on the Route, the board's, or the day's.
-  const boardOf = /\/board\/([^/]+)$/.exec(pathname)?.[1];
-  const dayOf = /\/days\/(\d{4}-\d{2}-\d{2})$/.exec(pathname)?.[1];
-  const isActive = (stop: Overview["stops"][number]) =>
-    props.view === "route"
-      ? stop.id === selectedStop
-      : props.view === "board"
-        ? stop.destinationId === (boardOf && decodeURIComponent(boardOf))
-        : !!overview && !!dayOf && stopOn(overview, dayOf)?.id === stop.id;
+  const active = props.view === "route" ? selectedStop : props.stopId;
   const here = (page: string) => (pathname.endsWith(`/${page}`) ? ("page" as const) : undefined);
   const actions = (
     <>
@@ -145,8 +136,10 @@ export function TripFrame(props: TripFrameProps) {
         { label: overview?.trip.name ?? "Trip", href: `/trips/${tripId}/route` },
         ...(props.crumbs ?? []),
       ]}
-      view={props.view}
-      onViewChange={goView}
+      onRoute={props.view === "route"}
+      goRoute={() =>
+        void navigate({ to: "/trips/$tripId/route", params: { tripId }, search: { stop: props.stopId } })
+      }
       routeStrip={
         overview && (
           <RouteStrip
@@ -154,19 +147,11 @@ export function TripFrame(props: TripFrameProps) {
               number: s.number,
               name: destinationOf(overview, s.destinationId)?.name ?? "",
               current: s.id === current?.id,
-              active: isActive(s),
+              active: s.id === active,
             }))}
             onSelect={(n) => {
               const stop = overview.stops.find((s) => s.number === n);
-              if (!stop) return;
-              // On the Route the Stop opens in place; from a board or a day, its board.
-              if (props.view === "route")
-                void navigate({ to: "/trips/$tripId/route", params: { tripId }, search: { stop: stop.id } });
-              else
-                void navigate({
-                  to: "/trips/$tripId/board/$destinationId",
-                  params: { tripId, destinationId: stop.destinationId },
-                });
+              if (stop) void navigate(stopLink(tripId, overview, stop.id));
             }}
           />
         )

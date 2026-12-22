@@ -63,7 +63,7 @@ export function offlineDates(
 
 /**
  * Loads what the phone needs offline when a Trip is opened: the Day Plans around today, the
- * current Stop and its Destination's board, To-dos and the Inbox. Cached queries are only
+ * current Stop and its Destination's Ideas, To-dos and the Inbox. Cached queries are only
  * refetched when stale. Place details come along from our server; map tiles stay
  * once seen (the service worker keeps them).
  */

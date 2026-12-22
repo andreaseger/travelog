@@ -1,15 +1,11 @@
-import type { DayPlan, DestinationIdea } from "../../data/day.ts";
 import { ideaCategoryIcons } from "../../design/tokens.ts";
-import { MapView, type HopLine, type LatLng, type MapMarker, type MapViewProps } from "../../map/index.ts";
-import { mapFallback } from "../route/RouteMap.tsx";
-import type { DayContext } from "./context.ts";
-import { isEntry } from "./plan.ts";
+import type { HopLine, LatLng, MapMarker } from "../../map/index.ts";
 
 const lineModes = { walk: "walk", transit: "transit", taxi: "car", car: "car" } as const;
 
 type Located = { lat: number | null; lng: number | null };
 
-const located = (p: Located | null | undefined): LatLng | null =>
+export const located = (p: Located | null | undefined): LatLng | null =>
   p && p.lat != null && p.lng != null ? { lat: p.lat, lng: p.lng } : null;
 
 /**
@@ -82,64 +78,4 @@ export function planMapData(
     if (departure) last = departure;
   });
   return { markers, lines };
-}
-
-/** Markers and Hop lines of a Day Plan; unscheduled Ideas faded. Visit markers use entry ids. */
-export function dayMapData(
-  plan: DayPlan,
-  ctx: DayContext,
-  nextUpKey: string | null | undefined,
-  ideas: readonly DestinationIdea[] = [],
-) {
-  const { markers, lines } = planMapData(plan.items, () => ctx.stopNumber, nextUpKey);
-  const scheduled = new Set(
-    plan.items.flatMap((i) => (isEntry(i) && i.entry.ideaId ? [i.entry.ideaId] : [])),
-  );
-  for (const idea of ideas) {
-    const at = located(idea);
-    if (!at || scheduled.has(idea.id) || idea.visits.length > 0) continue;
-    markers.push({
-      id: `idea:${idea.id}`,
-      kind: "idea",
-      position: at,
-      label: idea.name,
-      icon: ideaCategoryIcons[idea.category as keyof typeof ideaCategoryIcons],
-    });
-  }
-  const fitTo = markers.filter((m) => m.kind !== "idea").map((m) => m.id);
-  return { markers, lines, fitTo: fitTo.length > 0 ? fitTo : undefined };
-}
-
-export function DayMap({
-  plan,
-  ctx,
-  nextUpKey,
-  ideas,
-  selectedId,
-  onSelect,
-  fitPadding,
-}: {
-  plan: DayPlan;
-  ctx: DayContext;
-  nextUpKey?: string | null;
-  ideas?: readonly DestinationIdea[];
-  selectedId?: string | null;
-  onSelect?: (id: string) => void;
-  /** Room kept clear when fitting, e.g. for the phone's sheet. */
-  fitPadding?: MapViewProps["fitPadding"];
-}) {
-  const { markers, lines, fitTo } = dayMapData(plan, ctx, nextUpKey, ideas);
-  return (
-    <MapView
-      label={`Map of ${ctx.dayName(plan.date)}`}
-      markers={markers}
-      lines={lines}
-      fitTo={fitTo}
-      fitKey={plan.date}
-      fallback={mapFallback(ctx.overview, ctx.destination?.id)}
-      fitPadding={fitPadding}
-      selectedId={selectedId}
-      onMarkerClick={onSelect}
-    />
-  );
 }

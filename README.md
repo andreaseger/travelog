@@ -4,11 +4,10 @@
 
 A self-hosted planner for long trips through many cities. "Travelog" is a working title.
 
-You plan at three levels:
+You plan at two levels:
 
 - **Route:** the Stops in order, with the Legs between them and the Options for each Leg.
-- **Destination board:** the Ideas for each place.
-- **Day Plans:** each day's Visits, with travel times between them.
+- **Stop:** the Ideas for the place and the Day Plan of each day there, with travel times between the Visits.
 
 On the trip, the phone shows Today, with Next up, Navigate and Show driver. It works offline, and changes made offline are sent once you are back online. Claude and other agents can read and edit a Trip through MCP.
 

@@ -42,7 +42,7 @@ test.describe("on a device whose clock is still on another time zone", () => {
       await expect(page.getByText("Day 21 · Osaka")).toBeVisible();
       await expect(page.getByRole("article", { name: "Next up" })).toContainText("Shinsekai kushikatsu");
     } else {
-      await expect(page).toHaveURL(`/trips/${tripId}/days/${today}`);
+      await expect(page).toHaveURL(new RegExp(`/stops/[^/?]+\\?day=${today}$`));
     }
   });
 });
@@ -56,8 +56,8 @@ test("phone: the day pager switches to Tomorrow", async ({ page }, info) => {
     .getByRole("navigation", { name: "Days" })
     .getByRole("button", { name: /^Tomorrow/ })
     .click();
-  await expect(page).toHaveURL(new RegExp(`/trips/${tripId}/days/\\d{4}-\\d{2}-\\d{2}$`));
-  await expect(page.getByText("Day 22 · Osaka")).toBeVisible();
+  await expect(page).toHaveURL(/\/stops\/[^/?]+\?day=\d{4}-\d{2}-\d{2}$/);
+  await expect(page.getByText("Osaka · Day 22")).toBeVisible();
   await expect(page.getByRole("list", { name: /^Day Plan/ })).toContainText("Todai-ji");
   await expect(page.getByRole("article", { name: "Next up" })).toHaveCount(0);
 });

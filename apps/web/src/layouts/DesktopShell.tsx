@@ -1,29 +1,22 @@
 import type { ReactNode } from "react";
-import { Segmented } from "../components/Segmented.tsx";
+import { Icon } from "../components/Icon.tsx";
 import styles from "./DesktopShell.module.css";
-
-/** The three zoom levels: the Route, a Destination's idea board, and the Day Plans. */
-export type ZoomLevel = "route" | "board" | "days";
-const zoomLevels = [
-  { value: "route", label: "Route" },
-  { value: "board", label: "Board" },
-  { value: "days", label: "Days" },
-] as const;
 
 export type Crumb = { label: string; href?: string; lang?: string };
 
 export type DesktopShellProps = {
   /** Trip › Destination › Day; the last one is the current page. */
   breadcrumb: readonly Crumb[];
-  view: ZoomLevel;
-  onViewChange: (view: ZoomLevel) => void;
+  /** Whether this page is the Route; from any other, the Route button zooms back out to it. */
+  onRoute?: boolean;
+  goRoute: () => void;
   /** The route strip, centred in the top bar (hidden below desktop width). */
   routeStrip?: ReactNode;
   /** The sync pill. */
   status?: ReactNode;
   /** Search, share and other icon buttons at the right end of the top bar. */
   actions?: ReactNode;
-  /** A sticky bar under the top bar, such as the day strip. */
+  /** A sticky bar under the top bar, such as the scope row of a Stop. */
   subBar?: ReactNode;
   /** Banners that stay while something is true: offline, syncing, Conflicts. */
   banner?: ReactNode;
@@ -47,8 +40,8 @@ export type DesktopShellProps = {
  */
 export function DesktopShell({
   breadcrumb,
-  view,
-  onViewChange,
+  onRoute,
+  goRoute,
   routeStrip,
   status,
   actions,
@@ -83,7 +76,15 @@ export function DesktopShell({
             })}
           </ol>
         </nav>
-        <Segmented label="Zoom level" options={zoomLevels} value={view} onChange={onViewChange} />
+        <button
+          type="button"
+          className={styles.route}
+          aria-current={onRoute ? "page" : undefined}
+          onClick={goRoute}
+        >
+          <Icon name="route" size={20} />
+          Route
+        </button>
         <div className={styles.strip}>{routeStrip}</div>
         {status}
         {actions && <div className={styles.actions}>{actions}</div>}

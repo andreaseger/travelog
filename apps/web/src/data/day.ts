@@ -39,11 +39,11 @@ export const dayQuery = (tripId: string, date: string) =>
       send<DayPlan>(await dayApi.$get({ param: { tripId, date }, query: { refresh: "routes" } })),
   });
 
-export function useDayPlan(tripId: string, date: string) {
-  return useQuery(dayQuery(tripId, date));
+export function useDayPlan(tripId: string, date: string, enabled = true) {
+  return useQuery({ ...dayQuery(tripId, date), enabled });
 }
 
-/** A Destination's Ideas with the Days they are scheduled on (the drawer of unscheduled Ideas). */
+/** A Destination's Ideas with the Days they are scheduled on. */
 export const ideasQuery = (tripId: string, destinationId: string) =>
   queryOptions({
     queryKey: ideasKey(tripId, destinationId),
@@ -82,6 +82,22 @@ async function patchBadges(
   return () => before.forEach(([key, ideas]) => client.setQueryData(key, ideas));
 }
 
+/** A badge's position until the server answers: at the end of its day. */
+const LAST = Number.MAX_SAFE_INTEGER;
+
+/** Moves the overview's Visit counts of days now; returns how to roll it back. */
+async function patchCounts(client: QueryClient, tripId: string, change: Record<string, number>) {
+  const { queryKey } = overviewQuery(tripId);
+  await client.cancelQueries({ queryKey });
+  const before = client.getQueryData(queryKey);
+  if (before)
+    client.setQueryData(queryKey, {
+      ...before,
+      days: before.days.map((d) => ({ ...d, visits: Math.max(0, d.visits + (change[d.date] ?? 0)) })),
+    });
+  return () => client.setQueryData(queryKey, before);
+}
+
 const all =
   (...rollbacks: (() => void)[]) =>
   () =>
@@ -95,6 +111,9 @@ const refreshDay = (client: QueryClient, tripId: string, date: string) =>
 /** Ideas carry their Visit badges, so scheduling changes refresh every idea list of the Trip. */
 const refreshIdeas = (client: QueryClient, tripId: string) =>
   client.invalidateQueries({ queryKey: ["trip", tripId, "ideas"] });
+/** The overview counts each day's Visits and has the Conflicts, so adding or moving one changes it. */
+const refreshOverview = (client: QueryClient, tripId: string) =>
+  client.invalidateQueries({ queryKey: overviewQuery(tripId).queryKey });
 
 type Init = { headers: Record<string, string> };
 
@@ -149,7 +168,10 @@ const reorderDay = defineOfflineMutation("day.reorder", {
   describe: ({ date }) => `New order for ${date}`,
   touches: ({ moved }) => moved ?? [],
   replaces: (newer, older) => newer.tripId === older.tripId && newer.date === older.date,
-  onSettled: (client, { tripId, date }) => refreshDay(client, tripId, date),
+  onSettled: (client, { tripId, date }) => {
+    void refreshDay(client, tripId, date);
+    void refreshIdeas(client, tripId);
+  },
 });
 
 /** A new order for a day: every key of the day, derived blocks included. */
@@ -159,8 +181,13 @@ export function useReorderDay(tripId: string) {
     reorderDay,
     { tripId },
     {
-      onMutate: ({ date, ids }) =>
-        optimistic(client, tripId, date, (plan) => recomputePlan(plan, { keys: ids })),
+      onMutate: async ({ date, ids }) =>
+        all(
+          await optimistic(client, tripId, date, (plan) => recomputePlan(plan, { keys: ids })),
+          await patchBadges(client, tripId, (visits) =>
+            visits.map((v) => (ids.includes(v.entryId) ? { ...v, position: ids.indexOf(v.entryId) } : v)),
+          ),
+        ),
       onError: (_error, _vars, rollback) => rollback?.(),
       onSuccess: (plan, { date }) => client.setQueryData(dayKey(tripId, date), plan),
     },
@@ -184,6 +211,7 @@ const moveVisit = defineOfflineMutation("day.moveVisit", {
     void refreshDay(client, tripId, from);
     void refreshDay(client, tripId, to);
     void refreshIdeas(client, tripId);
+    void refreshOverview(client, tripId);
   },
 });
 
@@ -202,9 +230,12 @@ export function useMoveVisit(tripId: string) {
           await optimistic(client, tripId, to, (plan) => (moved ? withEntry(plan, moved) : plan)),
           await patchBadges(client, tripId, (visits) =>
             visits.map((v) =>
-              v.entryId === id ? { ...v, date: to, dayNumber: dayNumberOf(client, tripId, to) } : v,
+              v.entryId === id
+                ? { ...v, date: to, dayNumber: dayNumberOf(client, tripId, to), position: LAST }
+                : v,
             ),
           ),
+          await patchCounts(client, tripId, { [from]: -1, [to]: 1 }),
         );
       },
       onError: (_error, _vars, rollback) => rollback?.(),
@@ -222,10 +253,11 @@ const removeEntry = defineOfflineMutation("day.removeEntry", {
   onSettled: (client, { tripId, date }) => {
     void refreshDay(client, tripId, date);
     void refreshIdeas(client, tripId);
+    void refreshOverview(client, tripId);
   },
 });
 
-/** Takes a Visit off its day; the Idea stays on its board. */
+/** Takes a Visit off its day; the Idea stays. */
 export function useRemoveEntry(tripId: string) {
   const client = useQueryClient();
   return useOfflineMutation(
@@ -236,6 +268,7 @@ export function useRemoveEntry(tripId: string) {
         all(
           await optimistic(client, tripId, date, (plan) => recomputePlan(plan, { remove: id })),
           await patchBadges(client, tripId, (visits) => visits.filter((v) => v.entryId !== id)),
+          await patchCounts(client, tripId, { [date]: -1 }),
         ),
       onError: (_error, _vars, rollback) => rollback?.(),
     },
@@ -268,6 +301,7 @@ const addVisit = defineOfflineMutation("day.addVisit", {
   onSettled: (client, { tripId, date }) => {
     void refreshDay(client, tripId, date);
     void refreshIdeas(client, tripId);
+    void refreshOverview(client, tripId);
   },
 });
 
@@ -318,10 +352,12 @@ export function useAddVisit(tripId: string) {
                     date,
                     dayNumber: dayNumberOf(client, tripId, date),
                     status: "planned" as const,
+                    position: LAST,
                   },
                 ]
               : visits,
           ),
+          await patchCounts(client, tripId, { [date]: 1 }),
         );
       },
       onError: (_error, _vars, rollback) => rollback?.(),

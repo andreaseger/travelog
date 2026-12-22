@@ -17,6 +17,7 @@ import { MarkerView } from "./MarkerView.tsx";
 import { arcLatLngs, cameraFor, fitPadding, type Bounds, type Point } from "./projection.ts";
 import type { MapLine, MapMarker, MapViewProps } from "./types.ts";
 import { useMapFit } from "./useMapFit.ts";
+import { useMarkerClicks } from "./useMarkerClicks.ts";
 import styles from "./Map.module.css";
 
 /**
@@ -198,6 +199,7 @@ function HtmlMarkers({
   interactive = true,
 }: MapViewProps) {
   const map = useMap();
+  const clickMarker = useMarkerClicks(onMarkerClick);
   const [container, setContainer] = useState<HTMLDivElement | null>(null);
   const [positions, setPositions] = useState<Record<string, Point>>({});
   const layer = useRef<google.maps.OverlayView | null>(null);
@@ -253,7 +255,7 @@ function HtmlMarkers({
           selected={marker.id === selectedId}
           hovered={marker.id === hoveredId}
           style={{ left: p.x, top: p.y }}
-          onClick={onMarkerClick && (() => onMarkerClick(marker.id))}
+          onClick={clickMarker && ((event) => clickMarker(marker.id, event))}
           onHover={onMarkerHover && ((on) => onMarkerHover(on ? marker.id : null))}
         />
       );

@@ -40,7 +40,7 @@
   font-weight: 700;
 }
 
-/* A Stay on the board: name and Booking Status, then dates and Edit, under a bed icon. */
+/* A Stay in the Stop view: name and Booking Status, then dates and Edit, under a bed icon. */
 .row {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;

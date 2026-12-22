@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
-import { IconButton } from "./Button.tsx";
+import { Button, IconButton } from "./Button.tsx";
 import { Icon } from "./Icon.tsx";
 import styles from "./Menu.module.css";
 
@@ -20,12 +20,14 @@ export type MenuProps = {
   /** Names the trigger for screen readers and the tooltip: "Actions for Kappabashi". */
   label: string;
   icon?: string;
+  /** Shown on the trigger, which is then a button with words instead of an icon button. */
+  text?: string;
   items: MenuItem[];
   align?: "start" | "end";
 };
 
 /** A list of choices from a button: the row "…" menu and others. Arrow keys move, Esc closes. */
-export function Menu({ label, icon = "more_horiz", items, align = "end" }: MenuProps) {
+export function Menu({ label, icon = "more_horiz", text, items, align = "end" }: MenuProps) {
   const [open, setOpen] = useState(false);
   const wrapper = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
@@ -71,18 +73,23 @@ export function Menu({ label, icon = "more_horiz", items, align = "end" }: MenuP
     if (event.key !== "Tab") event.preventDefault();
   };
 
+  const triggerProps = {
+    ref: trigger,
+    "aria-haspopup": "menu",
+    "aria-expanded": open,
+    "aria-controls": open ? menuId : undefined,
+    onClick: () => setOpen((value) => !value),
+  } as const;
+
   return (
     <div ref={wrapper} className={styles.wrapper}>
-      <IconButton
-        ref={trigger}
-        icon={icon}
-        label={label}
-        tooltip={!open}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-controls={open ? menuId : undefined}
-        onClick={() => setOpen((value) => !value)}
-      />
+      {text === undefined ? (
+        <IconButton {...triggerProps} icon={icon} label={label} tooltip={!open} />
+      ) : (
+        <Button {...triggerProps} icon={icon} aria-label={label}>
+          {text}
+        </Button>
+      )}
       {open && (
         <div
           ref={list}

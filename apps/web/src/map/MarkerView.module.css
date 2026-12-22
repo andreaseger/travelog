@@ -97,6 +97,11 @@
   outline: 12px solid color-mix(in srgb, var(--sign-blue) 22%, transparent);
 }
 
+/* Not the subject right now, such as another day's Visit: there, but behind the others. */
+.faded {
+  opacity: 0.45;
+}
+
 /* Selected: bigger, a ground-coloured gap and an ink ring. */
 .selected {
   z-index: 2;

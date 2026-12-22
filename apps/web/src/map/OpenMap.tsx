@@ -11,6 +11,7 @@ import { openStyle } from "./openStyle.ts";
 import { fitPadding, fitProjection, type Bounds } from "./projection.ts";
 import type { MapViewProps } from "./types.ts";
 import { useMapFit } from "./useMapFit.ts";
+import { useMarkerClicks } from "./useMarkerClicks.ts";
 import styles from "./Map.module.css";
 
 setWorkerUrl(workerUrl);
@@ -34,6 +35,7 @@ export default function OpenMap({ onFail, ...props }: MapViewProps & { onFail: (
   const { markers, lines = [], selectedId, hoveredId, onMarkerClick, onMarkerHover, onMapClick } = props;
   const interactive = props.interactive ?? true;
   const mode = useColourMode();
+  const clickMarker = useMarkerClicks(onMarkerClick);
   const fit = useMapFit(props);
   const frame = useRef<HTMLElement>(null);
   const canvas = useRef<HTMLDivElement>(null);
@@ -153,7 +155,7 @@ export default function OpenMap({ onFail, ...props }: MapViewProps & { onFail: (
                   marker={marker}
                   selected={marker.id === selectedId}
                   hovered={marker.id === hoveredId}
-                  onClick={onMarkerClick && (() => onMarkerClick(marker.id))}
+                  onClick={clickMarker && ((event) => clickMarker(marker.id, event))}
                   onHover={onMarkerHover && ((on) => onMarkerHover(on ? marker.id : null))}
                 />
               </div>

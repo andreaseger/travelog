@@ -84,7 +84,6 @@ function SharePage() {
   return (
     <TripFrame
       tripId={tripId}
-      view="board"
       crumbs={[{ label: "Inbox", href: `/trips/${tripId}/inbox` }]}
       list={body}
       phone={{ tab: "inbox", title: "Inbox" }}

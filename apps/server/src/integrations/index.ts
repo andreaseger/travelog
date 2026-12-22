@@ -1,4 +1,5 @@
 import type { Config } from "../config.ts";
+import { E2E_PLACES, fakePlaces } from "./fakes.ts";
 import { createFrankfurter } from "./frankfurter.ts";
 import { createGooglePlaces } from "./google-places.ts";
 import { createGoogleRoutes } from "./google-routes.ts";
@@ -18,8 +19,9 @@ export function createIntegrations(config: Config, fetchFn: typeof fetch = fetch
   const key = config.GOOGLE_SERVER_API_KEY;
   const google = key ? createGooglePlaces(key, fetchFn) : null;
   const userAgent = `Travelog/${config.TRAVELOG_VERSION} (self-hosted trip planner)`;
+  const open = config.OPEN_DATA ? stackPlaces(createOsmPlaces(userAgent, fetchFn), google, fetchFn) : null;
   return {
-    places: config.OPEN_DATA ? stackPlaces(createOsmPlaces(userAgent, fetchFn), google, fetchFn) : google,
+    places: open ?? google ?? (config.E2E ? fakePlaces(E2E_PLACES) : null),
     routes: [
       ...(config.OPEN_DATA ? [createValhalla(userAgent, fetchFn)] : []),
       ...(key ? [createGoogleRoutes(key, fetchFn)] : []),

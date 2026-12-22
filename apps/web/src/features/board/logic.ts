@@ -1,6 +1,6 @@
 import type { IdeaCategory, Priority } from "../../components/index.ts";
 
-/** The fields of an Idea the board's filters and links look at. */
+/** The fields of an Idea that searching, filtering and links look at. */
 export type BoardIdea = {
   id: string;
   name: string;
@@ -15,20 +15,15 @@ export type BoardIdea = {
 };
 
 export type IdeaFilter = {
-  query: string;
   categories: readonly IdeaCategory[];
   priorities: readonly Priority[];
-  /** Only Ideas with no Visit yet. */
-  unscheduled: boolean;
   /** Only Ideas without a place ("try sannakji"). */
   noPlace: boolean;
 };
 
 export const noFilter: IdeaFilter = {
-  query: "",
   categories: [],
   priorities: [],
-  unscheduled: false,
   noPlace: false,
 };
 
@@ -40,20 +35,32 @@ function fold(text: string) {
 export const hasPlace = (idea: Pick<BoardIdea, "lat" | "lng" | "placeRef">) =>
   (idea.lat !== null && idea.lng !== null) || !!idea.placeRef;
 
-type Facet = "query" | "categories" | "priorities" | "unscheduled" | "noPlace";
+/** Ideas whose name, local name or notes have every word of `query`. */
+export function searchIdeas<T extends Pick<BoardIdea, "name" | "localName" | "notes">>(
+  ideas: readonly T[],
+  query: string,
+): T[] {
+  const words = fold(query.trim()).split(/\s+/);
+  return ideas.filter((idea) => {
+    const haystack = fold(`${idea.name} ${idea.localName ?? ""} ${idea.notes}`);
+    return words.every((word) => haystack.includes(word));
+  });
+}
+
+const priorityOrder: Record<Priority, number> = { must: 0, want: 1, maybe: 2 };
+
+/** Must do first, then Want, then Maybe; otherwise as they were. */
+export const byPriority = <T extends Pick<BoardIdea, "priority">>(ideas: readonly T[]): T[] =>
+  ideas.toSorted((a, b) => priorityOrder[a.priority] - priorityOrder[b.priority]);
+
+type Facet = "categories" | "priorities" | "noPlace";
 
 /** Whether an Idea passes every active filter, leaving out the facet `skip` (for its counts). */
 function passes(idea: BoardIdea, filter: IdeaFilter, skip?: Facet) {
-  const query = fold(filter.query.trim());
-  if (skip !== "query" && query) {
-    const haystack = fold(`${idea.name} ${idea.localName ?? ""} ${idea.notes}`);
-    if (!query.split(/\s+/).every((word) => haystack.includes(word))) return false;
-  }
   if (skip !== "categories" && filter.categories.length && !filter.categories.includes(idea.category))
     return false;
   if (skip !== "priorities" && filter.priorities.length && !filter.priorities.includes(idea.priority))
     return false;
-  if (skip !== "unscheduled" && filter.unscheduled && idea.visits.length > 0) return false;
   if (skip !== "noPlace" && filter.noPlace && hasPlace(idea)) return false;
   return true;
 }
@@ -65,7 +72,6 @@ export function filterIdeas<T extends BoardIdea>(ideas: readonly T[], filter: Id
 export type FilterCounts = {
   categories: Partial<Record<IdeaCategory, number>>;
   priorities: Record<Priority, number>;
-  unscheduled: number;
   noPlace: number;
 };
 
@@ -77,35 +83,27 @@ export function filterCounts(ideas: readonly BoardIdea[], filter: IdeaFilter): F
   const counts: FilterCounts = {
     categories: {},
     priorities: { must: 0, want: 0, maybe: 0 },
-    unscheduled: 0,
     noPlace: 0,
   };
   for (const idea of ideas) {
     if (passes(idea, filter, "categories"))
       counts.categories[idea.category] = (counts.categories[idea.category] ?? 0) + 1;
     if (passes(idea, filter, "priorities")) counts.priorities[idea.priority] += 1;
-    if (passes(idea, filter, "unscheduled") && idea.visits.length === 0) counts.unscheduled += 1;
     if (passes(idea, filter, "noPlace") && !hasPlace(idea)) counts.noPlace += 1;
   }
   return counts;
 }
 
-export function isFiltered(filter: IdeaFilter) {
-  return (
-    !!filter.query.trim() ||
-    filter.categories.length > 0 ||
-    filter.priorities.length > 0 ||
-    filter.unscheduled ||
-    filter.noPlace
-  );
-}
+/** How many choices are on, for the button that folds them away. */
+export const activeFilters = (filter: IdeaFilter) =>
+  filter.categories.length + filter.priorities.length + (filter.noPlace ? 1 : 0);
 
 /** Adds the value when missing, removes it when there. */
 export function toggle<T>(list: readonly T[], value: T): T[] {
   return list.includes(value) ? list.filter((v) => v !== value) : [...list, value];
 }
 
-/** The parts of the Trip overview the board needs to know which days it can plan. */
+/** The parts of the Trip overview that say which days a Destination can plan. */
 export type BoardOverview = {
   destinations: readonly { id: string; baseDestinationId: string | null }[];
   stops: readonly { id: string; number: number; destinationId: string }[];
