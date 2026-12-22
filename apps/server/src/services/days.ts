@@ -15,6 +15,7 @@ import { type Ctx, DomainError, deleteRow, insertRow, must, notFound, patchRow, 
 import { getIdea } from "./ideas.ts";
 import type { DaySettings, EntryCreate, EntryPatch, In } from "./inputs.ts";
 import { getTrip, loadRoute, routeDays } from "./trips.ts";
+import { undoable } from "./undo.ts";
 
 /** Travel times are kept this long (ADR 0005): good enough to plan with, and asked for once. */
 export const ROUTE_CACHE_DAYS = 365;
@@ -22,7 +23,7 @@ export const ROUTE_CACHE_DAYS = 365;
 /** A Hop with no fresh cached route: what to ask the routes provider for. */
 export type RouteMiss = { fromKey: string; toKey: string; from: LatLng; to: LatLng; mode: HopMode };
 
-function checkDate(q: Q, tripId: string, date: string) {
+export function checkDate(q: Q, tripId: string, date: string) {
   const trip = getTrip(q, tripId);
   if (date < trip.startDate || date > trip.endDate) throw notFound("Day");
   return trip;
@@ -113,8 +114,13 @@ export function getDayPlan(
     entries: rows.map(({ entry, idea }) => ({ ...entry, idea })),
     lookupRoute: cachedRoutes(ctx.db, options.onRouteMiss),
   });
+  const names = new Map(route.destinations.map((d) => [d.id, d.name]));
   return {
     ...day,
+    /** Destinations marked as a Day Trip on this date. */
+    dayTrips: route.dayTrips
+      .filter((d) => d.date === date)
+      .map(({ id, destinationId }) => ({ id, destinationId, name: names.get(destinationId)! })),
     settings: {
       startTime: settings?.startTime ?? null,
       endTime: settings?.endTime ?? null,
@@ -160,6 +166,44 @@ export function deleteEntry(ctx: Ctx, tripId: string, id: string) {
     const entry = getEntry(tx, tripId, id);
     deleteRow(tx, ctx, tripId, "planEntry", schema.planEntry, entry);
     renumber(tx, ctx, tripId, entriesOf(tx, tripId, entry.date));
+  });
+}
+
+/** Closes the gaps in a day's order. */
+export function renumberDay(q: Q, ctx: Ctx, tripId: string, date: string) {
+  renumber(q, ctx, tripId, entriesOf(q, tripId, date));
+}
+
+/** Entries by id, in the order given; every one must be in the Trip. */
+const getEntries = (q: Q, tripId: string, ids: string[]) =>
+  [...new Set(ids)].map((id) => getEntry(q, tripId, id));
+
+/** Takes Visits and notes off their days, all or none; the Ideas stay on their boards. */
+export function removeEntries(ctx: Ctx, tripId: string, ids: string[]) {
+  if (!ctx.principal.canDelete) throw new DomainError("forbidden", "Deleting is not allowed");
+  return undoable(ctx, (tx, ctx) => {
+    const entries = getEntries(tx, tripId, ids);
+    for (const entry of entries) deleteRow(tx, ctx, tripId, "planEntry", schema.planEntry, entry);
+    for (const date of new Set(entries.map((e) => e.date))) renumberDay(tx, ctx, tripId, date);
+    return { removed: entries.length };
+  });
+}
+
+/** Moves entries to the end of one day, in the order given, all or none. */
+export function moveEntries(ctx: Ctx, tripId: string, ids: string[], date: string) {
+  return undoable(ctx, (tx, ctx) => {
+    checkDate(tx, tripId, date);
+    const entries = getEntries(tx, tripId, ids).filter((e) => e.date !== date);
+    let position = entriesOf(tx, tripId, date).length;
+    for (const entry of entries) {
+      patchRow(tx, ctx, tripId, "planEntry", schema.planEntry, entry, {
+        date,
+        position: position++,
+        afterBlock: null,
+      });
+    }
+    for (const from of new Set(entries.map((e) => e.date))) renumberDay(tx, ctx, tripId, from);
+    return { moved: entries.length };
   });
 }
 

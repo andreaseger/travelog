@@ -1,4 +1,4 @@
-import type { BookingStatus, SegmentMode } from "../schema/trip.ts";
+import type { LegBookingStatus, SegmentMode } from "../schema/trip.ts";
 
 export const SEGMENT_MODE_LABEL: Record<SegmentMode, string> = {
   flight: "Flight",
@@ -7,6 +7,13 @@ export const SEGMENT_MODE_LABEL: Record<SegmentMode, string> = {
   ferry: "Ferry",
   car: "Car",
 };
+
+/** What to book, in a To-do: "Book the train Seoul → Busan". Null when nothing says the mode. */
+export function bookingModeWords(modes: readonly SegmentMode[]): string | null {
+  const words = [...new Set(modes)].map((m) => SEGMENT_MODE_LABEL[m].toLowerCase());
+  if (words.length === 0) return null;
+  return words.length === 1 ? words[0]! : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`;
+}
 
 type ModeOption = { mode: SegmentMode | null; segments: readonly { mode: SegmentMode }[] };
 
@@ -32,7 +39,7 @@ export function defaultOptionTitle(option: ModeOption): string | null {
  * show (once each, cancelled ones left out) as `tentative`, so an undecided Leg reads "train or bus".
  */
 export function legModes(
-  options: readonly (ModeOption & { id: string; bookingStatus: BookingStatus })[],
+  options: readonly (ModeOption & { id: string; bookingStatus: LegBookingStatus })[],
   selectedOptionId: string | null,
 ): { modes: SegmentMode[]; tentative: boolean } {
   const selected = options.find((o) => o.id === selectedOptionId);

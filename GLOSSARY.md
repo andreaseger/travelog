@@ -23,7 +23,7 @@ The page of one Stop, one level below the Route: all of the Stop, or one of its 
 _Avoid_: Board, Days, city page
 
 **Day Trip**:
-A Destination reached and left on the same day from another Stop, without staying overnight.
+A Destination reached and left on the same day from another Stop, without staying overnight there. It either has no Stop of its own (Nara, from Osaka), or is marked for a date although it has a Stop elsewhere in the Trip (Kyoto from Osaka on 15 April, with a Kyoto Stop later).
 _Avoid_: Side trip, excursion
 
 **Leg**:
@@ -43,7 +43,7 @@ A Destination visited between two Segments of a Leg, without staying overnight, 
 _Avoid_: Layover (that means waiting at the same hub), side trip
 
 **Booking Status**:
-How far a Leg or Stay has got: idea, planned, booked or cancelled.
+How far a Leg or Stay has got: idea, planned, booked or cancelled. A Leg can also need no booking ("No booking needed"), when its ticket is bought on the spot.
 _Avoid_: State, confirmed
 
 **Home**:
@@ -103,7 +103,7 @@ Something that has to be done before or during a Trip. It is either generated fr
 _Avoid_: Task, checklist item, reminder
 
 **Conflict**:
-Something already arranged that no longer matches the route after a change, for example a hotel booked for nights that are now spent somewhere else. It is a booked Leg, a Stay (booked, or one that couldn't move with its Stop), or a Visit on a day outside its Stop or the Trip.
+Something already arranged that no longer matches the route after a change, for example a hotel booked for nights that are now spent somewhere else. It is a booked Leg, a Stay (booked, or one that couldn't move with its Stop), or a Visit on a day outside the Trip or one that is spent somewhere else and isn't a Day Trip there.
 _Avoid_: Error, invalid booking
 
 ### People

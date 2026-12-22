@@ -1,5 +1,9 @@
-import { addDays, zonedToUtc } from "./dates.ts";
+import { addDays, dateRuns, dateSpan, longDayMonth, weekdayDate, zonedToUtc } from "./dates.ts";
+import { type EntryConflict, entryConflicts } from "./entryconflicts.ts";
+import type { LatLng } from "./hops.ts";
+import { bookingModeWords, legOptionModes } from "./modes.ts";
 import {
+  type RouteDayTrip,
   nightsOf,
   onRoute,
   type RouteEntry,
@@ -19,7 +23,10 @@ export type GeneratedTodo = {
   key: string;
   kind: "gap" | "conflict";
   title: string;
-  link: { type: "stop" | "stay" | "leg" | "segment" | "entry"; id: string };
+  /** What it is about; a "day" is a date, for the Day Plan entries that don't fit it. */
+  link: { type: "stop" | "stay" | "leg" | "segment" | "day"; id: string };
+  /** The entries of a "day" Conflict and what would fix it. */
+  conflict?: EntryConflict;
 };
 
 /**
@@ -38,6 +45,9 @@ export function generateTodos(input: {
   segments: readonly RouteSegment[];
   /** Day Plan entries; left out, they aren't checked. */
   entries?: readonly RouteEntry[];
+  dayTrips?: readonly RouteDayTrip[];
+  /** Where the Destinations are, to tell a likely Day Trip from a far one. */
+  positions?: ReadonlyMap<string, LatLng>;
 }): GeneratedTodo[] {
   const { trip } = input;
   const stops = sortStops(input.stops);
@@ -70,7 +80,7 @@ export function generateTodos(input: {
       todos.push({
         key: `night-gap:${first}`,
         kind: "gap",
-        title: `No Stop for ${plural(run.length, "night")} between ${nameOf(before?.id ?? null)} and ${nameOf(after?.id ?? null)} (${run.join(", ")})`,
+        title: `No Stop for ${plural(run.length, "night")} between ${nameOf(before?.id ?? null)} and ${nameOf(after?.id ?? null)} (${dateRuns(run)})`,
         link: stopLink((after ?? before)!),
       });
       run = [];
@@ -91,7 +101,7 @@ export function generateTodos(input: {
       todos.push({
         key: `stop-overlap:${a.id}:${b.id}`,
         kind: "gap",
-        title: `The Stops in ${nameOf(a.id)} (${a.arriveDate} to ${a.departDate}) and ${nameOf(b.id)} (${b.arriveDate} to ${b.departDate}) overlap`,
+        title: `The Stops in ${nameOf(a.id)} (${dateSpan(a.arriveDate, a.departDate)}) and ${nameOf(b.id)} (${dateSpan(b.arriveDate, b.departDate)}) overlap`,
         link: stopLink(b),
       });
     }
@@ -116,7 +126,7 @@ export function generateTodos(input: {
         todos.push({
           key: `stay-gap:${stop.id}`,
           kind: "gap",
-          title: `No Stay for ${plural(uncovered.length, "night")} in ${name} (${uncovered.join(", ")})`,
+          title: `No Stay for ${plural(uncovered.length, "night")} in ${name} (${dateRuns(uncovered)})`,
           link: stopLink(stop),
         });
       }
@@ -125,11 +135,10 @@ export function generateTodos(input: {
     // leave it without a night.
     for (const stay of stays) {
       if (stay.checkInDate < stop.arriveDate || stay.checkOutDate > stop.departDate) {
-        const verb = stay.bookingStatus === "booked" ? "booked" : "planned";
         todos.push({
           key: `stay-dates:${stay.id}`,
           kind: "conflict",
-          title: `${stay.name} is ${verb} ${stay.checkInDate} to ${stay.checkOutDate}, but the Stop in ${name} is ${stop.arriveDate} to ${stop.departDate}`,
+          title: stayTitle(stay, stop, name),
           link: { type: "stay", id: stay.id },
         });
       }
@@ -173,10 +182,21 @@ export function generateTodos(input: {
       });
       continue;
     }
-    if (selected.bookingStatus !== "booked") {
-      todos.push({ key: `leg-unbooked:${leg.id}`, kind: "gap", title: `Book ${route}`, link: legLink(leg) });
-    }
     const segs = segmentsByLeg.get(leg.id) ?? [];
+    if (selected.bookingStatus !== "booked" && selected.bookingStatus !== "noBooking") {
+      const what = bookingModeWords(
+        legOptionModes({
+          mode: selected.mode ?? null,
+          segments: segs.flatMap(({ mode }) => (mode ? [{ mode }] : [])),
+        }),
+      );
+      todos.push({
+        key: `leg-unbooked:${leg.id}`,
+        kind: "gap",
+        title: what ? `Book the ${what} ${route}` : `Book ${route}`,
+        link: legLink(leg),
+      });
+    }
     const first = segs[0];
     const fromStop = stops.find((s) => s.id === leg.fromStopId);
     const expected = leg.fromStopId === null ? trip.startDate : fromStop?.departDate;
@@ -184,7 +204,7 @@ export function generateTodos(input: {
       todos.push({
         key: `leg-date:${leg.id}`,
         kind: "conflict",
-        title: `${route} is booked for ${first.departDate}, but ${leg.fromStopId === null ? "the Trip starts" : `the Stop in ${nameOf(leg.fromStopId)} ends`} ${expected}`,
+        title: `${route} is booked for ${weekdayDate(first.departDate)}, but ${leg.fromStopId === null ? "the Trip starts" : `the Stop in ${nameOf(leg.fromStopId)} ends`} on ${weekdayDate(expected)}`,
         link: legLink(leg),
       });
     }
@@ -205,34 +225,41 @@ export function generateTodos(input: {
     }
   }
 
-  // Entries are never deleted when the route changes; one left on a day outside the Trip, or a
-  // Visit on a day the route no longer passes its Destination, is a Conflict to move by hand.
-  for (const entry of input.entries ?? []) {
-    const { date } = entry;
-    let problem: string | null = null;
-    if (date < trip.startDate || date > trip.endDate) {
-      problem = `outside the Trip (${trip.startDate} to ${trip.endDate})`;
-    } else if (entry.destinationId) {
-      const places = [entry.destinationId, entry.baseDestinationId];
-      const there =
-        stops.some((s) => places.includes(s.destinationId) && s.arriveDate <= date && date <= s.departDate) ||
-        travelled.some(
-          (s) =>
-            s.stopoverDestinationId === entry.destinationId &&
-            (s.departDate === date || s.arriveDate === date),
-        );
-      if (!there) problem = `but the route isn't in ${destinationName(entry.destinationId)} that day`;
-    }
-    if (problem) {
-      todos.push({
-        key: `entry-date:${entry.id}`,
-        kind: "conflict",
-        title: `${entry.name} is planned on ${date}, ${problem}`,
-        link: { type: "entry", id: entry.id },
-      });
-    }
+  // Entries are never deleted when the route changes; those left on a day that no longer fits them
+  // are Conflicts, one per day and reason.
+  const conflicts = entryConflicts({
+    trip,
+    stops,
+    entries: input.entries ?? [],
+    dayTrips: input.dayTrips ?? [],
+    travelled,
+    destinationName,
+    positions: input.positions ?? new Map(),
+  });
+  for (const { reason, title, ...conflict } of conflicts) {
+    todos.push({
+      key: `entry-date:${conflict.date}:${reason}`,
+      kind: "conflict",
+      title,
+      link: { type: "day", id: conflict.date },
+      conflict,
+    });
   }
   return todos;
+}
+
+/** "Gion Inn is booked from 19 April, but the Stop in Kyoto starts on 20 April" */
+function stayTitle(stay: RouteStay, stop: RouteStop, stopName: string) {
+  const verb = stay.bookingStatus === "booked" ? "booked" : "planned";
+  const early = stay.checkInDate < stop.arriveDate;
+  const late = stay.checkOutDate > stop.departDate;
+  // Both ends stick out, or the Stay and the Stop share no night: say both spans.
+  const apart = stay.checkOutDate <= stop.arriveDate || stay.checkInDate >= stop.departDate;
+  if (apart || (early && late))
+    return `${stay.name} is ${verb} ${dateSpan(stay.checkInDate, stay.checkOutDate)}, but the Stop in ${stopName} is ${dateSpan(stop.arriveDate, stop.departDate)}`;
+  return early
+    ? `${stay.name} is ${verb} from ${longDayMonth(stay.checkInDate)}, but the Stop in ${stopName} starts on ${longDayMonth(stop.arriveDate)}`
+    : `${stay.name} is ${verb} until ${longDayMonth(stay.checkOutDate)}, but the Stop in ${stopName} ends on ${longDayMonth(stop.departDate)}`;
 }
 
 const stopLink = (stop: RouteStop) => ({ type: "stop" as const, id: stop.id });

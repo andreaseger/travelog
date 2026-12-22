@@ -31,6 +31,50 @@ export function dayMonth(date: string): string {
   return `${+date.slice(8, 10)} ${MONTHS[+date.slice(5, 7) - 1]}`;
 }
 
+const LONG_MONTHS = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+/** "5 October": a date in a To-do or on a button, where there is room for the month. */
+export function longDayMonth(date: string): string {
+  return `${+date.slice(8, 10)} ${LONG_MONTHS[+date.slice(5, 7) - 1]}`;
+}
+
+/** "Tue 5 October" */
+export function weekdayDate(date: string): string {
+  return `${WEEKDAYS[new Date(toUtcMs(date)).getUTCDay()]} ${longDayMonth(date)}`;
+}
+
+/** "19–25 April", or "28 April – 2 May" across months. */
+export function dateSpan(from: string, to: string): string {
+  if (from === to) return longDayMonth(from);
+  if (from.slice(0, 7) === to.slice(0, 7)) return `${+from.slice(8, 10)}–${longDayMonth(to)}`;
+  return `${longDayMonth(from)} – ${longDayMonth(to)}`;
+}
+
+/** Dates in order with neighbours joined: "3–4 April, 9 April". */
+export function dateRuns(dates: readonly string[]): string {
+  const runs: [string, string][] = [];
+  for (const date of dates) {
+    const last = runs.at(-1);
+    if (last && addDays(last[1], 1) === date) last[1] = date;
+    else runs.push([date, date]);
+  }
+  return runs.map(([from, to]) => dateSpan(from, to)).join(", ");
+}
+
 export function timeToMinutes(time: string): number {
   const [h, m] = time.split(":").map(Number);
   return h! * 60 + m!;

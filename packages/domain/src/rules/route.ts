@@ -1,3 +1,4 @@
+import type { SegmentMode } from "../schema/trip.ts";
 import { addDays } from "./dates.ts";
 
 // The slices of the route the rules work on. Database rows fit these shapes, and so does the web
@@ -30,10 +31,17 @@ export type RouteLeg = {
   selectedOptionId: string | null;
 };
 
-export type RouteLegOption = { id: string; legId: string; bookingStatus: string };
+export type RouteLegOption = {
+  id: string;
+  legId: string;
+  bookingStatus: string;
+  /** Names the vehicle in the To-do to book it ("Book the train…"). */
+  mode?: SegmentMode | null;
+};
 
 export type RouteSegment = {
   id: string;
+  mode?: SegmentMode;
   legOptionId: string;
   position: number;
   fromName: string;
@@ -59,6 +67,9 @@ export type RouteEntry = {
   destinationId: string | null;
   baseDestinationId: string | null;
 };
+
+/** A Destination visited as a Day Trip on a date, whether or not it has a Stop of its own elsewhere. */
+export type RouteDayTrip = { date: string; destinationId: string };
 
 export function sortStops<T extends { position: number }>(stops: readonly T[]): T[] {
   return [...stops].sort((a, b) => a.position - b.position);

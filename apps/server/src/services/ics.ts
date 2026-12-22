@@ -64,10 +64,10 @@ export function tripCalendar(ctx: Pick<Ctx, "db">, tripId: string, baseUrl: stri
           s.seat && `Seat: ${s.seat}`,
           s.platform && `Platform: ${s.platform}`,
           s.bookingRef && `Booking reference: ${s.bookingRef}`,
-          `Leg Option: ${option.title} (${option.bookingStatus})`,
+          `Leg Option: ${option.title} (${option.bookingStatus === "noBooking" ? "no booking needed" : option.bookingStatus})`,
           s.notes,
         ].filter((line): line is string => Boolean(line)),
-        confirmed: option.bookingStatus === "booked",
+        confirmed: option.bookingStatus === "booked" || option.bookingStatus === "noBooking",
       });
     }
   }

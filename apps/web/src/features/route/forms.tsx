@@ -4,6 +4,7 @@ import { Select, TextArea, TextField } from "../../components/Field.tsx";
 import type {
   BookingInput,
   BookingStatusValue,
+  LegBookingStatusValue,
   LegOption,
   OptionPatch,
   RouteMutations,
@@ -37,6 +38,11 @@ export const bookingStatuses: { value: BookingStatusValue; label: string }[] = [
   { value: "booked", label: "Booked" },
   { value: "cancelled", label: "Cancelled" },
 ];
+
+/** A Leg Option can also need no booking: many trains, the ticket bought on the spot. */
+export const legBookingStatuses: { value: LegBookingStatusValue; label: string }[] = bookingStatuses.flatMap(
+  (s) => (s.value === "booked" ? [s, { value: "noBooking", label: "No booking needed" }] : [s]),
+);
 
 const segmentModes = Object.entries(SEGMENT_MODE_LABEL).map(([value, label]) => ({
   value: value as SegmentMode,
@@ -380,6 +386,7 @@ export function StayForm({
   currency,
   busy,
   search,
+  pickDates = false,
   onSubmit,
   onCancel,
 }: {
@@ -390,6 +397,8 @@ export function StayForm({
   busy: boolean;
   /** Where the name's place search looks: the Stop's Destination. */
   search?: { tripId: string; destinationId: string };
+  /** Opens with the calendar, to change its dates. */
+  pickDates?: boolean;
   onSubmit: (values: StayInput) => Promise<unknown>;
   onCancel: () => void;
 }) {
@@ -398,7 +407,7 @@ export function StayForm({
     start: stay?.checkInDate ?? stop.arriveDate,
     end: stay?.checkOutDate ?? stop.departDate,
   });
-  const [calendar, setCalendar] = useState(false);
+  const [calendar, setCalendar] = useState(pickDates);
   const [name, setName] = useState(stay?.name ?? "");
   const [place, setPlace] = useState<StayPlace | null>(
     stay?.placeRef ? { ref: stay.placeRef, where: null } : null,
@@ -563,7 +572,7 @@ export function OptionEditForm({
       const price = priceText ? parseMoney(priceText, cur) : null;
       if (priceText && price === null) return setError("The price must be a number.");
       more = {
-        bookingStatus: text(data, "bookingStatus") as BookingStatusValue,
+        bookingStatus: text(data, "bookingStatus") as LegBookingStatusValue,
         price,
         currency: price === null ? null : cur,
         notes: text(data, "notes"),
@@ -597,7 +606,7 @@ export function OptionEditForm({
         <>
           <div className={styles.fieldRow3}>
             <Select label="Booking Status" name="bookingStatus" defaultValue={option.bookingStatus}>
-              {bookingStatuses.map((s) => (
+              {legBookingStatuses.map((s) => (
                 <option key={s.value} value={s.value}>
                   {s.label}
                 </option>
@@ -642,7 +651,9 @@ export function BookingForm({
   const segment = option.segments[0];
   const [departDate, setDepartDate] = useState(segment?.departDate ?? from.date);
   const [arriveDate, setArriveDate] = useState<string | null>(segment?.arriveDate ?? null);
-  const [booked, setBooked] = useState(option.bookingStatus === "booked");
+  const [booked, setBooked] = useState(
+    option.bookingStatus === "booked" || option.bookingStatus === "noBooking",
+  );
   const [bookedTouched, setBookedTouched] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const submit = async (data: FormData) => {
@@ -926,11 +937,14 @@ export type SegmentFormValues = Omit<SegmentInput, "id" | "position"> & { mode: 
 export function NotesEditor({
   label,
   value,
+  hint,
   busy,
   onSave,
 }: {
   label: string;
   value: string;
+  /** What to write here, shown while there is nothing. */
+  hint?: string;
   busy: boolean;
   onSave: (value: string) => Promise<unknown>;
 }) {
@@ -939,16 +953,20 @@ export function NotesEditor({
   if (!editing)
     return (
       <div className={styles.section}>
-        {value.trim() ? <Markdown source={value} /> : <p className={styles.muted}>No notes yet.</p>}
+        {value.trim() ? (
+          <Markdown source={value} />
+        ) : (
+          <p className={styles.muted}>{hint ?? "No notes yet."}</p>
+        )}
         <div className={styles.actions}>
           <Button
-            icon="edit"
+            icon={hint && !value.trim() ? "add" : "edit"}
             onClick={() => {
               setDraft(value);
               setEditing(true);
             }}
           >
-            Edit notes
+            {hint && !value.trim() ? "Add notes" : "Edit notes"}
           </Button>
         </div>
       </div>

@@ -1,4 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
+import { dayTripsWithin } from "../features/dayTrips.ts";
 import { stopOn, todayIso } from "../features/TripFrame.tsx";
 import { destinationQuery, ideasQuery, inboxQuery } from "./board.ts";
 import { dayQuery } from "./day.ts";
@@ -73,12 +74,15 @@ export function prefetchForOffline(client: QueryClient, tripId: string, overview
   lastPrefetch.set(tripId, now);
   const today = todayIso(overview);
   const stop = stopOn(overview, today);
+  const dates = offlineDates(
+    overview.days.map((d) => d.date),
+    today,
+    stop,
+  );
+  const dayTrips = dates.length ? dayTripsWithin(overview, dates[0]!, dates.at(-1)!) : [];
   const queries = [
-    ...offlineDates(
-      overview.days.map((d) => d.date),
-      today,
-      stop,
-    ).map((date) => client.prefetchQuery(dayQuery(tripId, date))),
+    ...dates.map((date) => client.prefetchQuery(dayQuery(tripId, date))),
+    ...dayTrips.map((d) => client.prefetchQuery(ideasQuery(tripId, d.id))),
     client.prefetchQuery(todosQuery(tripId)),
     client.prefetchQuery(inboxQuery(tripId)),
   ];

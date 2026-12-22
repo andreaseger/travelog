@@ -3,6 +3,8 @@ import { Banner, LabelTab, TextField } from "../../components/index.ts";
 import { useDayPlan, useDaySettings, type DayPlan } from "../../data/day.ts";
 import { dropDateAt } from "./dropDate.ts";
 import type { DayContext } from "./context.ts";
+import { AddDayTrip, DayTripsLine } from "./DayTripsLine.tsx";
+import { UntimedLegNotes } from "./LegNotes.tsx";
 import { DayMissing } from "./DayMissing.tsx";
 import { DayPlanList, DayTotals } from "./DayPlanList.tsx";
 import { formatDuration, longDate } from "./plan.ts";
@@ -12,7 +14,7 @@ import styles from "./day.module.css";
 /** What dragging an Idea onto the Day Plan carries: its id. */
 export const IDEA_TYPE = "application/x-travelog-idea";
 
-/** The day's own start and end time; empty goes back to the Trip default. */
+/** The day's own start and end time (empty goes back to the Trip default), and marking a Day Trip. */
 function DaySettings({ plan, ctx }: { plan: DayPlan; ctx: DayContext }) {
   const settings = useDaySettings(ctx.tripId);
   const save = (field: "startTime" | "endTime", value: string) => {
@@ -42,6 +44,7 @@ function DaySettings({ plan, ctx }: { plan: DayPlan; ctx: DayContext }) {
           onBlur={(event) => save("endTime", event.target.value)}
         />
       </div>
+      <AddDayTrip ctx={ctx} />
     </details>
   );
 }
@@ -109,7 +112,9 @@ export function DayPane({
           {ctx.dayName(date).split(" · ")[0]} · {longDate(date)}
         </h2>
         <DayTotals plan={plan} />
+        <DayTripsLine ctx={ctx} />
       </div>
+      <UntimedLegNotes overview={ctx.overview} date={date} />
       {pastEnd && (
         <Banner tone="conflict">
           The day runs {formatDuration(pastEnd.minutes)} past its end time {plan.settings.endTime}.

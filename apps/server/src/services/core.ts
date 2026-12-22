@@ -9,7 +9,12 @@ export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 export type Q = Db | Tx;
 
 /** What every service call needs: the database and who is acting. REST routes and MCP tools build it. */
-export type Ctx = { db: Db; principal: Principal };
+export type Ctx = {
+  db: Db;
+  principal: Principal;
+  /** Told the id of every change recorded, for a write that can be undone (see `undoable`). */
+  onChange?: (changeId: string) => void;
+};
 
 export type ErrorKind = "notFound" | "invalid" | "conflict" | "forbidden";
 
@@ -41,6 +46,7 @@ export type Entity =
   | "idea"
   | "planEntry"
   | "dayPlan"
+  | "dayTrip"
   | "todo"
   | "inboxItem";
 
@@ -103,8 +109,10 @@ function insertChange(
   action: "create" | "update" | "delete",
   fields: Record<string, [unknown, unknown]>,
 ) {
+  const id = crypto.randomUUID();
   q.insert(schema.change)
     .values({
+      id,
       tripId,
       entity,
       entityId,
@@ -116,6 +124,7 @@ function insertChange(
       device: ctx.principal.device ?? null,
     })
     .run();
+  ctx.onChange?.(id);
 }
 
 type Table = SQLiteTable & { id: SQLiteColumn };

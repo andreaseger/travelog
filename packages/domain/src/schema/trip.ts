@@ -26,6 +26,10 @@ const updatedAt = () =>
 export const BOOKING_STATUS = ["idea", "planned", "booked", "cancelled"] as const;
 export type BookingStatus = (typeof BOOKING_STATUS)[number];
 
+/** A Leg Option can also need no booking: travelled flexibly, the ticket bought on the spot. */
+export const LEG_BOOKING_STATUS = [...BOOKING_STATUS, "noBooking"] as const;
+export type LegBookingStatus = (typeof LEG_BOOKING_STATUS)[number];
+
 export const SEGMENT_MODE = ["flight", "train", "bus", "ferry", "car"] as const;
 export type SegmentMode = (typeof SEGMENT_MODE)[number];
 
@@ -111,7 +115,7 @@ export const tripInvite = sqliteTable(
   (t) => [uniqueIndex("trip_invite_email").on(t.tripId, t.email), index("trip_invite_by_email").on(t.email)],
 );
 
-/** A city or area. Holds the idea board. A Destination without a Stop is a Day Trip or Stopover. */
+/** A city or area. Holds the idea board. Without a Stop it is only a Day Trip or Stopover. */
 export const destination = sqliteTable(
   "destination",
   {
@@ -132,7 +136,7 @@ export const destination = sqliteTable(
     /** When lat/lng were fetched from the provider. */
     coordsFetchedAt: text("coords_fetched_at"),
     timeZone: text("time_zone").notNull(),
-    /** For Day Trips and Stopovers: the Destination they are planned from. */
+    /** Without a Stop of its own: the Destination its Day Trips are planned from. */
     baseDestinationId: text("base_destination_id"),
     notes: text("notes").notNull().default(""),
     createdAt: createdAt(),
@@ -223,7 +227,7 @@ export const legOption = sqliteTable(
     /** How you mean to travel, before (or instead of) any Segment says so. */
     mode: text("mode", { enum: SEGMENT_MODE }),
     position: integer("position").notNull().default(0),
-    bookingStatus: text("booking_status", { enum: BOOKING_STATUS }).notNull().default("idea"),
+    bookingStatus: text("booking_status", { enum: LEG_BOOKING_STATUS }).notNull().default("idea"),
     price: integer("price"),
     currency: text("currency"),
     notes: text("notes").notNull().default(""),
@@ -315,6 +319,27 @@ export const dayPlan = sqliteTable(
     updatedAt: updatedAt(),
   },
   (t) => [uniqueIndex("day_plan_trip_date").on(t.tripId, t.date)],
+);
+
+/**
+ * A Destination visited on one date as a Day Trip, from wherever the route is that day. It may
+ * have a Stop of its own elsewhere in the Trip. A Destination that is only ever a Day Trip can be
+ * linked to its base instead (`destination.baseDestinationId`), which covers every day there.
+ */
+export const dayTrip = sqliteTable(
+  "day_trip",
+  {
+    id: id(),
+    tripId: text("trip_id")
+      .notNull()
+      .references(() => trip.id, { onDelete: "cascade" }),
+    date: text("date").notNull(),
+    destinationId: text("destination_id")
+      .notNull()
+      .references(() => destination.id, { onDelete: "cascade" }),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("day_trip_once").on(t.tripId, t.date, t.destinationId)],
 );
 
 export const ENTRY_KIND = ["visit", "note"] as const;

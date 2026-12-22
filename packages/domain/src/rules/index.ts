@@ -3,6 +3,7 @@ export * from "./dates.ts";
 export * from "./daymoves.ts";
 export * from "./dayplan.ts";
 export * from "./days.ts";
+export * from "./entryconflicts.ts";
 export * from "./hops.ts";
 export * from "./modes.ts";
 export * from "./reorder.ts";

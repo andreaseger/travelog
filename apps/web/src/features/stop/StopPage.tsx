@@ -49,6 +49,7 @@ import { VisitDetail } from "../day/VisitDetail.tsx";
 import { plural } from "../route/format.ts";
 import { mapFallback } from "../route/RouteMap.tsx";
 import { StopStays } from "../route/StopStays.tsx";
+import { dayTripsOn, dayTripsWithin } from "../dayTrips.ts";
 import { destinationOf, TripFrame } from "../TripFrame.tsx";
 import { tripClock } from "../tripClock.ts";
 import { AddPlaceField, type NewIdea } from "./AddPlaceField.tsx";
@@ -104,14 +105,24 @@ export function StopPage({
     ? overview.days.filter((d) => d.date >= stop.arriveDate && d.date <= stop.departDate)
     : boardDays(overview, destination.id).flatMap((d) => overview.days.filter((o) => o.date === d.date));
   const dates = new Set(days.map((d) => d.date));
-  const sides = stop ? sideDestinations(overview, stop) : [];
+  // On a day marked as a Day Trip, that Destination's Ideas are offered next to the Stop's own.
+  const based = stop ? sideDestinations(overview, stop) : [];
+  const notBased = (d: Destination) => d.id !== destination.id && !based.includes(d);
+  const tripsToday = day
+    ? dayTripsOn(overview, day).flatMap((t) => (notBased(t.destination) ? [t.destination] : []))
+    : [];
+  const sides = [...based, ...tripsToday];
+  // On All they only give the names of the Visits on those days.
+  const guests =
+    stop && !day ? dayTripsWithin(overview, stop.arriveDate, stop.departDate).filter(notBased) : [];
 
   const detailQuery = useDestination(tripId, destination.id);
   const ideaQueries = useQueries({
-    queries: [destination, ...sides].map((d) => ideasQuery(tripId, d.id)),
+    queries: [destination, ...sides, ...guests].map((d) => ideasQuery(tripId, d.id)),
   });
   const ideasLoaded = ideaQueries[0]!.isSuccess;
-  const ideas = ideaQueries.flatMap((q) => q.data ?? []);
+  const ideas = ideaQueries.slice(0, 1 + sides.length).flatMap((q) => q.data ?? []);
+  const known = ideaQueries.flatMap((q) => q.data ?? []);
 
   // On All there is no Day Plan: the context then only serves names and languages.
   const ctx = dayContext(tripId, day ?? days[0]?.date ?? overview.trip.startDate, overview, stop?.id);
@@ -135,7 +146,7 @@ export function StopPage({
   const panel = panelState?.kind === "visit" && panelState.date !== day ? null : panelState;
   const editing = panel?.kind === "new" || panel?.kind === "edit";
   const picked =
-    panel?.kind === "idea" || panel?.kind === "edit" ? ideas.find((i) => i.id === panel.id) : null;
+    panel?.kind === "idea" || panel?.kind === "edit" ? known.find((i) => i.id === panel.id) : null;
   const planItems = plan?.items.filter(isEntry) ?? [];
   const visit = panel?.kind === "visit" ? planItems.find((i) => i.key === panel.key) : undefined;
   const nextUp = plan && day === today ? pickNextUp(plan.items, nowMinutes(ctx.timeZone)) : null;
@@ -212,13 +223,26 @@ export function StopPage({
 
   // What the list shows.
   const stopsHere = overview.stops.filter((s) => s.destinationId === destination.id);
+  const isTrip = (idea: Idea) => [...tripsToday, ...guests].some((d) => d.id === idea.destinationId);
   const groups = groupIdeas(ideas, dates, stopsHere);
+  // What a Day Trip's Destination has planned for its own Stop is that Stop's business.
+  const elsewhere = groups.elsewhere
+    .map((g) => ({ ...g, ideas: g.ideas.filter((i) => !isTrip(i)) }))
+    .filter((g) => g.ideas.length > 0);
+  /** The days here an Idea can go on: one of a Day Trip only on the days marked for it. */
+  const daysFor = (idea: Idea) =>
+    isTrip(idea)
+      ? days.filter((d) => dayTripsOn(overview, d.date).some((t) => t.destination.id === idea.destinationId))
+      : days;
   const shown = (list: readonly Idea[]) => byPriority(filterIdeas(list, filter));
   const openOwn = groups.open.filter((i) => i.destinationId === destination.id);
   const position =
     destination.lat !== null && destination.lng !== null
       ? { lat: destination.lat, lng: destination.lng }
       : null;
+
+  const sideTitle = (side: Destination) =>
+    tripsToday.includes(side) ? `Day trip: ${side.name}` : `Also from here: ${side.name}`;
 
   const rowProps = {
     langOf: ctx.langOf,
@@ -290,9 +314,10 @@ export function StopPage({
               today={today}
               stopNumber={stop?.number ?? ctx.stopNumber}
               link={stop ? stopLink(tripId, overview, stop.id, d.date) : dayLink(tripId, overview, d.date)}
-              visits={visitsOn(filterIdeas(ideas, filter), d.date)}
+              visits={visitsOn(filterIdeas(known, filter), d.date)}
               hidden={activeFilters(filter) > 0}
-              known={visitsOn(ideas, d.date).length}
+              known={visitsOn(known, d.date).length}
+              dayTrips={dayTripsOn(overview, d.date).map((t) => t.destination.name)}
               langOf={ctx.langOf}
               waiting={waiting}
               selectedId={rowProps.selectedId}
@@ -303,14 +328,10 @@ export function StopPage({
       {sides.map((side) => {
         const open = groups.open.filter((i) => i.destinationId === side.id);
         return (
-          <section key={side.id} className={board.section} aria-label={`Also from here: ${side.name}`}>
+          <section key={side.id} className={board.section} aria-label={sideTitle(side)}>
             <div className={board.sectionHead}>
-              <LabelTab as="h2">Also from here: {side.name}</LabelTab>
-              <Link
-                to="/trips/$tripId/destinations/$destinationId"
-                params={{ tripId, destinationId: side.id }}
-                className={styles.quietLink}
-              >
+              <LabelTab as="h2">{sideTitle(side)}</LabelTab>
+              <Link {...destinationLink(tripId, overview, side.id)} className={styles.quietLink}>
                 Notes and all Ideas
               </Link>
             </div>
@@ -326,7 +347,7 @@ export function StopPage({
           </section>
         );
       })}
-      {groups.elsewhere.map((group) => (
+      {elsewhere.map((group) => (
         <details key={group.label} className={styles.folded}>
           <summary>
             {group.label} <span className={styles.count}>{group.ideas.length}</span>
@@ -406,7 +427,7 @@ export function StopPage({
       idea={picked}
       stop={picked.visits.some((v) => dates.has(v.date)) ? ctx.stopNumber : undefined}
       lang={ctx.langOf(picked.destinationId) ?? null}
-      days={days}
+      days={daysFor(picked)}
       main={main()}
       onAdd={(date) => addIdea(picked, date)}
       onRemove={(v) => replan.unplan(picked, v)}
@@ -688,6 +709,7 @@ function DayInShort({
   visits,
   hidden,
   known,
+  dayTrips,
   langOf,
   waiting,
   selectedId,
@@ -701,8 +723,10 @@ function DayInShort({
   visits: { idea: Idea; visit: Idea["visits"][number] }[];
   /** A filter is on, so `visits` may leave some out. */
   hidden: boolean;
-  /** How many Visits of this Destination's Ideas the day has, filtered or not. */
+  /** How many Visits the day has whose Ideas are known here, filtered or not. */
   known: number;
+  /** The Destinations it is a Day Trip to. */
+  dayTrips: string[];
   langOf: (destinationId: string) => string | undefined;
   waiting: ReadonlySet<string>;
   selectedId: string | null;
@@ -722,6 +746,7 @@ function DayInShort({
         {day.date === today && <LabelTab variant="now">Now</LabelTab>}
         <Icon name="chevron_right" size={20} className={styles.dayChevron} />
       </Link>
+      {dayTrips.length > 0 && <p className={board.dayTrips}>Day trip to {dayTrips.join(" and ")}</p>}
       {visits.length > 0 && (
         <ol className={board.rows} aria-label={`Visits on ${name}`}>
           {visits.map(({ idea, visit }) => (

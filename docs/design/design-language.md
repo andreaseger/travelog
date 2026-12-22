@@ -49,6 +49,7 @@ Colours have roles, and a role is only used for its job.
 | Idea | ink | ink | dashed outline |
 | Planned | `#9A4F00` | `#FFB547` | solid outline |
 | Booked | `#00703A` | `#3DDC84` | fill, with a tick |
+| No booking needed | `#00703A` | `#3DDC84` | outline, with a tick (Legs only) |
 | Cancelled | muted | muted | outline, struck through |
 | Conflict | `#C8102E` | `#FF5C6C` | fill, with a warning sign |
 
@@ -161,7 +162,7 @@ The desktop top bar has: the app mark, a breadcrumb (Trip › Destination › Da
 
 - **Base map:** a Google cloud map style in greys, with pale water and parks, in light and dark (`mapStyle` in `tokens.ts`). Only Travelog's own lines and markers carry colour.
 - **Day map:** Hops are drawn in the Stop's line colour: walking as dots, transit as a 6 px solid line, taxi or car as a 4 px solid line.
-- **Route map:** Legs are drawn in ink. Booked Legs are solid, planned ones dashed and ideas dotted; flights are arcs. A selected Leg turns sign blue.
+- **Route map:** Legs are drawn in ink. Legs that are booked or need no booking are solid, planned ones dashed and ideas dotted; flights are arcs. A selected Leg turns sign blue.
 - **Markers:**
   - Stay; Visit (Stop-colour tile with its order number); Next up (the only yellow one); done (grey).
   - Selected (double ring); Idea (dashed outline); cluster (ink square with a count); you-are-here.

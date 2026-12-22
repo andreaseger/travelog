@@ -80,6 +80,7 @@ describe("boardDays", () => {
       { id: "s-osaka", number: 3, destinationId: "osaka" },
       { id: "s-kyoto", number: 4, destinationId: "kyoto" },
     ],
+    dayTrips: [],
     legs: [{ selected: { segments: [{ departDate: "2027-04-12", stopoverDestinationId: "himeji" }] } }],
     days: [
       { date: "2027-04-10", dayNumber: 10, stopIds: ["s-osaka"], isTravelDay: false },
@@ -105,6 +106,15 @@ describe("boardDays", () => {
   test("a Day Trip is planned on its base's days, a Stopover on its Travel Day", () => {
     expect(numbers(boardDays(overview, "nara"))).toEqual(numbers(boardDays(overview, "osaka")));
     expect(numbers(boardDays(overview, "himeji"))).toEqual([[12, 4]]);
+  });
+
+  test("a Destination with its own Stop is also planned on the days marked as a Day Trip", () => {
+    const marked = { ...overview, dayTrips: [{ date: "2027-04-10", destinationId: "kyoto" }] };
+    expect(numbers(boardDays(marked, "kyoto"))).toEqual([
+      [10, 3],
+      [12, 4],
+      [13, 4],
+    ]);
   });
 });
 

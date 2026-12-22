@@ -528,6 +528,12 @@
   justify-content: space-between;
   gap: var(--space-2);
 }
+/* The quiet buttons' text lines up with the card's. */
+.optionBooking {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0 calc(-1 * var(--space-3));
+}
 /* One of several Segments: mode, times, where from and to, then the ticket below. */
 .segmentLine {
   display: grid;

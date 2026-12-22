@@ -8,13 +8,15 @@ import { Icon } from "../../components/Icon.tsx";
 import { Menu } from "../../components/Menu.tsx";
 import { Separated, separated } from "../../components/Separated.tsx";
 import { useToast } from "../../components/Toast.tsx";
+import { useTripFixes } from "../../data/fixes.ts";
 import { transportIcons } from "../../design/tokens.ts";
 import { legQuery, type LegOption, type RouteMutations, type Segment } from "../../data/route.ts";
 import type { Overview } from "../../data/trip.ts";
-import { BookingForm, bookingStatuses, type LegPlace, OptionEditForm } from "./forms.tsx";
+import { BookingForm, legBookingStatuses, type LegPlace, NotesEditor, OptionEditForm } from "./forms.tsx";
 import { formatDate, formatDuration, formatMoney } from "./format.ts";
 import { ModeQuickAdd } from "./ModePicker.tsx";
 import { stopName } from "./RouteTimeline.tsx";
+import type { OpenRoute } from "./GeneratedTodo.tsx";
 import { DetailHead } from "./StopDetail.tsx";
 import { legSummary, todoOwner } from "./timeline.ts";
 import { LinkedTodos } from "./TodoPanel.tsx";
@@ -53,29 +55,34 @@ export function restoreOption(mutations: RouteMutations, legId: string, option: 
   });
 }
 
+export const LEG_NOTES_HINT = "Links, timetables, where to buy the ticket…";
+
 type OpenForm = { kind: "edit" | "booking"; optionId: string } | null;
 
 /**
  * A Leg in the detail pane or the phone's sheet: one card per Leg Option (mode, title, Booking
  * Status, and once booked its times, reference and seat), with Add booking for the usual single
- * ride. Without a Leg Option, one tap on a mode makes one. Everything else (several Segments,
- * Stopovers, platforms, notes) is on the Leg's All details page.
+ * ride, or No booking needed. Without a Leg Option, one tap on a mode makes one. The Leg's notes are
+ * below. Everything else (several Segments, Stopovers, platforms) is on the Leg's All details page.
  */
 export function LegDetail({
   tripId,
   overview,
   legId,
   mutations,
+  onOpen,
   onClose,
 }: {
   tripId: string;
   overview: Overview;
   legId: string;
   mutations: RouteMutations;
+  onOpen: OpenRoute;
   onClose?: () => void;
 }) {
   const toast = useToast();
   const leg = useQuery(legQuery(tripId, legId));
+  const fixes = useTripFixes(tripId);
   const [form, setForm] = useState<OpenForm>(null);
   const [adding, setAdding] = useState(false);
   const summary = overview.legs.find((l) => l.id === legId);
@@ -117,7 +124,13 @@ export function LegDetail({
       )}
       {travelDate && <p className={`${styles.muted} ${styles.mono}`}>{formatDate(travelDate)}</p>}
 
-      <LinkedTodos tripId={tripId} generated={generated} linkIds={[legId]} />
+      <LinkedTodos
+        tripId={tripId}
+        overview={overview}
+        generated={generated}
+        linkIds={[legId]}
+        onOpen={onOpen}
+      />
 
       <section className={styles.section} aria-label="Leg Options">
         <LabelTab as="h3">Leg Options</LabelTab>
@@ -141,6 +154,9 @@ export function LegDetail({
                 })
               }
               onStatus={(bookingStatus) => mutations.updateOption.mutate({ id: option.id, bookingStatus })}
+              deciding={fixes.busy(`status:${option.id}`)}
+              onNoBooking={() => fixes.noBooking(option, `${from} → ${to}`)}
+              onBookAfterAll={() => fixes.bookAfterAll(option, `${from} → ${to}`)}
               onEdit={() => setForm({ kind: "edit", optionId: option.id })}
               onBook={() => setForm({ kind: "booking", optionId: option.id })}
               onDelete={() => deleteOption(option)}
@@ -179,6 +195,17 @@ export function LegDetail({
         )}
       </section>
 
+      <section className={styles.section} aria-label="Notes about this Leg">
+        <LabelTab as="h3">Notes</LabelTab>
+        <NotesEditor
+          label="Notes about this Leg"
+          value={summary.notes}
+          hint={LEG_NOTES_HINT}
+          busy={mutations.updateLeg.isPending}
+          onSave={(notes) => mutations.updateLeg.mutateAsync({ id: legId, notes })}
+        />
+      </section>
+
       <div className={styles.legFoot}>
         {options.length > 0 && !adding && (
           <Button variant="quiet" icon="add" onClick={() => setAdding(true)}>
@@ -204,7 +231,10 @@ function OptionCard({
   alone,
   busy,
   onSelect,
+  deciding,
   onStatus,
+  onNoBooking,
+  onBookAfterAll,
   onEdit,
   onBook,
   onDelete,
@@ -216,7 +246,11 @@ function OptionCard({
   alone: boolean;
   busy: boolean;
   onSelect: () => void;
+  /** Its Booking Status is being saved. */
+  deciding: boolean;
   onStatus: (status: LegOption["bookingStatus"]) => void;
+  onNoBooking: () => void;
+  onBookAfterAll: () => void;
   onEdit: () => void;
   onBook: () => void;
   onDelete: () => void;
@@ -226,6 +260,10 @@ function OptionCard({
   const modes = legOptionModes(option);
   const [only] = option.segments;
   const single = option.segments.length === 1 ? only : undefined;
+  const chip = (
+    <StatusChip status={(conflict ? "conflict" : option.bookingStatus) as BookingStatus} size="s" />
+  );
+  const flexible = option.bookingStatus === "noBooking";
   return (
     <article
       className={styles.optionCard}
@@ -246,12 +284,12 @@ function OptionCard({
           )}
         </button>
         <h4 className={styles.cardTitle}>{option.title}</h4>
-        <StatusChip status={(conflict ? "conflict" : option.bookingStatus) as BookingStatus} size="s" />
+        {!flexible && chip}
         <Menu
           label={`Actions for ${option.title}`}
           items={[
             { id: "edit", label: "Change mode or title", icon: "edit", onSelect: onEdit },
-            ...bookingStatuses.map((s, i) => ({
+            ...legBookingStatuses.map((s, i) => ({
               id: s.value,
               label: `Mark as ${s.label.toLowerCase()}`,
               disabled: s.value === option.bookingStatus,
@@ -269,6 +307,8 @@ function OptionCard({
           ]}
         />
       </div>
+      {/* Too long a chip to share the title's line. */}
+      {flexible && <div>{chip}</div>}
       {children ?? (
         <>
           {summary && (
@@ -290,9 +330,7 @@ function OptionCard({
             option.segments.map((s) => <SegmentLine key={s.id} segment={s} />)
           )}
           <div className={styles.optionActions}>
-            {alone && option.selected ? (
-              <span />
-            ) : option.selected ? (
+            {alone && option.selected ? null : option.selected ? (
               <span className={styles.selectedTag}>
                 <Icon name="check_circle" filled size={18} /> Selected
               </span>
@@ -301,11 +339,25 @@ function OptionCard({
                 Select
               </Button>
             )}
-            {option.segments.length <= 1 && (
-              <Button variant="quiet" icon={single ? "edit" : "add"} onClick={onBook}>
-                {single ? "Edit booking" : "Add booking"}
-              </Button>
-            )}
+            <span className={styles.optionBooking}>
+              {flexible ? (
+                <Button variant="quiet" busy={deciding} onClick={onBookAfterAll}>
+                  I want to book it after all
+                </Button>
+              ) : (
+                option.selected &&
+                (option.bookingStatus === "idea" || option.bookingStatus === "planned") && (
+                  <Button variant="quiet" busy={deciding} onClick={onNoBooking}>
+                    No booking needed
+                  </Button>
+                )
+              )}
+              {option.segments.length <= 1 && (
+                <Button variant="quiet" icon={single && !flexible ? "edit" : "add"} onClick={onBook}>
+                  {single && !flexible ? "Edit booking" : "Add booking"}
+                </Button>
+              )}
+            </span>
           </div>
         </>
       )}

@@ -19,7 +19,7 @@ import { type Overview, useOverview } from "../../data/trip.ts";
 import { TripFrame } from "../TripFrame.tsx";
 import { NotesEditor, OptionEditForm, SegmentForm, type SegmentFormValues } from "./forms.tsx";
 import { formatDate, formatDuration, formatMoney } from "./format.ts";
-import { legPlace, modeIcon, restoreOption } from "./LegDetail.tsx";
+import { LEG_NOTES_HINT, legPlace, modeIcon, restoreOption } from "./LegDetail.tsx";
 import { ModeQuickAdd } from "./ModePicker.tsx";
 import { stopName } from "./RouteTimeline.tsx";
 import { legSummary } from "./timeline.ts";
@@ -81,6 +81,7 @@ export function LegPage({ tripId, legId }: { tripId: string; legId: string }) {
           <NotesEditor
             label="Notes about this Leg"
             value={leg.data.notes}
+            hint={LEG_NOTES_HINT}
             busy={mutations.updateLeg.isPending}
             onSave={(notes) => mutations.updateLeg.mutateAsync({ id: legId, notes })}
           />

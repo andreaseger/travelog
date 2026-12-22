@@ -6,6 +6,8 @@ import { DayPager } from "../../layouts/DayPager.tsx";
 import { dayLink } from "../stop/links.ts";
 import { TripFrame } from "../TripFrame.tsx";
 import { type DayContext } from "./context.ts";
+import { DayTripsLine } from "./DayTripsLine.tsx";
+import { LegNotes, legWithNotes, UntimedLegNotes } from "./LegNotes.tsx";
 import { DayPlanList, DayTotals } from "./DayPlanList.tsx";
 import { dropDateAt } from "./dropDate.ts";
 import { AllDaysSheet } from "./MoveSheet.tsx";
@@ -94,6 +96,7 @@ export function PhoneDay({ ctx }: { ctx: DayContext }) {
     const nextIndex = next ? plan.items.indexOf(next) : -1;
     const ticket: SegmentItem | null =
       next?.kind === "segment" ? null : nextSegment(plan.items.slice(Math.max(0, nextIndex)), now);
+    const nextLeg = next?.kind === "segment" && legWithNotes(ctx.overview, next.segment.id);
     const stay = tonight(plan);
     const keys = plan.items.map((i) => i.key);
     const later = isToday && next ? keys.slice(nextIndex + 1) : null;
@@ -121,9 +124,12 @@ export function PhoneDay({ ctx }: { ctx: DayContext }) {
               stay && `Tonight: ${stay.name}`,
             ])}
           </p>
+          <DayTripsLine ctx={ctx} />
         </header>
+        <UntimedLegNotes overview={ctx.overview} date={date} />
         {next?.kind === "visit" && <NextUpVisit item={next} items={plan.items} ctx={ctx} actions={actions} />}
         {next?.kind === "segment" && <TicketCard item={next} nextUp />}
+        {nextLeg && <LegNotes overview={ctx.overview} leg={nextLeg} />}
         {ticket && <TicketCard item={ticket} nextUp={false} />}
         {isToday && !next && plan.items.some((i) => i.kind === "visit") && (
           <p className={styles.dayDone}>Everything planned for today is done.</p>
