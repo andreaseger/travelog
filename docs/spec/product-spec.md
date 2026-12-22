@@ -5,11 +5,10 @@ Vocabulary: [`/GLOSSARY.md`](../../GLOSSARY.md). Why each choice was made: [`dec
 
 ## 1. What it is
 
-A self-hosted planner for **long, multi-city trips**, built for one traveller (plus one or two Co-editors). You plan at three zoom levels and use it from your phone during the trip:
+A self-hosted planner for **long, multi-city trips**, built for one traveller (plus one or two Co-editors). You plan at two zoom levels and use it from your phone during the trip:
 
 1. **Route:** the Stops in order, the Legs between them, how many nights in each, and where you sleep.
-2. **Destination:** an idea board of things to do in each city, pinned on a map.
-3. **Day:** each Day Plan, from the Stay and back, with travel times between Visits, handed off to Google Maps.
+2. **Stop:** the Ideas for the city, pinned on a map, and the Day Plan of each of its days, from the Stay and back with travel times between Visits. One view, on all of the Stop or on one day (decision 80).
 
 On the trip, the phone opens on **Today**, works offline for reading, and saves new finds to the **Inbox** in one tap from the phone's share menu.
 
@@ -52,8 +51,8 @@ Trip ── starts/ends at Home
 Rules worth spelling out:
 
 - **Days are derived** from the Trip's dates, so they never drift. A Day knows its Stop or Stops from the arrival and departure dates. A **Travel Day** is a Day on which a selected Leg Option has a Segment.
-- **An Idea can be scheduled more than once.** It stays on its board with "Day 5" badges. Removing a Visit never deletes the Idea.
-- **Day Trips and Stopovers** are Destinations that have no Stop. Their boards can be planned from any Day of the Stop they belong to (a Day Trip) or from their Travel Day (a Stopover).
+- **An Idea can be scheduled more than once.** It stays with its Destination, with "Day 5" badges. Removing a Visit never deletes the Idea.
+- **Day Trips and Stopovers** are Destinations that have no Stop. Their Ideas can be planned from any Day of the Stop they belong to (a Day Trip) or from their Travel Day (a Stopover).
 - **Times:** every time is stored as local time plus an IANA time zone, taken from the place's coordinates. Segments show both ends ("dep 19:25 VIE · arr 14:15+1 ICN").
 - **Booking Status:** idea → planned → booked (→ cancelled), on Leg Options and Stays.
 - **Costs:** a price and currency on Stays, Leg Options and Visits. The Trip total is in EUR, converted at the exchange rate for that date.
@@ -81,33 +80,40 @@ Rules worth spelling out:
 
 **Side panel:** To-dos due soon, the trip total, and the Trip notes.
 
-## 4. Level 2: Destination idea board
+**Opening a Stop:** click a Stop in the timeline or on the map to select it; click the selected one again (or double-click) to open its Stop view. The details panel has an "Open Osaka" button, and the route strip opens a Stop with one click from everywhere. Going back to the Route keeps that Stop selected.
 
-**Purpose:** collect what you might do in a city, long before choosing days.
+## 4. Level 2: the Stop view
 
-**Layout:** the board on the left, a Google map on the right with every Idea pin, the Stay(s) and the transit hubs.
+**Purpose:** collect what you might do in a city, long before choosing days, and turn it into days, without changing pages.
 
-- **Adding Ideas:** search Google Places; paste a Google Maps link; drop a pin on the map; or turn an Inbox item into an Idea.
-- **Idea card:** name (your own wording, or Google's shown live), category, priority (must / want / maybe), estimated duration, opening hours (live from Google), your notes and links, Visit badges ("Day 5"), and "open in Google Maps".
-- **Filters:** category, priority, unscheduled only, non-place Ideas ("try sannakji").
-- **Map:** pins coloured by category, clustered by area to help group a day by neighbourhood. Hovering a card highlights its pin, and the reverse.
-- **Day Trips and Stopovers** have boards of their own, reached from the base Stop's board ("Also from Osaka: Nara · Uji").
+**Address:** `/trips/:trip/stops/:stop`, with `?day=YYYY-MM-DD` for one day. A Stop opens on all of it, or on today while you are there. A Travel Day belongs to both its Stops; the address says which one you are in.
+
+**Layout:** a scope row across the top, the list on the left, the map of the whole Stop on the right, details in a third pane. On the phone: the scope row, the list with a button to the map, and details in a sheet.
+
+- **Scope row:** **All** ("2 open": Ideas without a day), then each day of the Stop with its number of Visits, Travel Days marked. Arrows at its ends lead to the previous and next Stop. Dropping a Visit on a day moves it there.
+- **One search and add field**, always there. It finds your own Ideas of this Destination first, then new places. On a day the main action is "+ Fri 10", which creates the Idea if it is new and schedules it in one go; "Idea only" is the second. On All it is "+ Day", then the day. An Idea that is on a day already says which. Arrows and Enter work; Enter takes the main action. A name with no fitting place becomes an Idea without one, and the full form (pin on the map, category, notes, pasted map link) is one step away.
+- **All:** the Ideas without a day (by priority, each with "+ Day"), then each day in short with its Visits, then the Stays, notes, To-dos and Delete Destination.
+- **A day:** its Day Plan (section 5), and below it the Ideas without a day, each with "+ Fri 10".
+- **Filters** fold behind one button: priority, category, Ideas without a place ("try sannakji").
+- **Idea details:** name (your own wording, or the place's), category, priority (must / want / maybe), estimated duration, opening hours, your notes and links, its days, and "open in Google Maps".
+- **Map:** always the whole Stop. On a day its Visits are numbered and joined, those of other days faded, Ideas without a day outlined. On All, everything with a day is filled. Clicking a marker opens its details. The view stays put from day to day, unless a day leaves the city (a Day Trip, a Travel Day). Hovering a row highlights its marker, and the reverse.
+- **Several Stops at one Destination** share its Ideas, and each shows only its own days. The header says which one this is ("second of 2 Stops here"). Ideas planned only on another one are folded under "Planned on your first Stop here" and can be added again.
+- **Day Trips and Stopovers** are groups of their own in the Stop they start from ("Also from here: Nara"), and their Ideas go on its days. Their notes and all their Ideas have a page (`/destinations/:destination`).
 - **Destination notes:** a Markdown page per Destination (transit card, tipping, local tips).
 - **To-dos** linked to this Destination or its Ideas ("book teamLab: opens 60 days before").
+- **Inbox** items become Ideas from the Inbox page.
 
-## 5. Level 3: Day Plans
+## 5. Day Plans
 
-**Purpose:** turn Ideas into a realistic order for each day.
-
-**Layout:** a day strip across the top (each Day of the current Stop, with Travel Days marked). Below it, the Day Plan on the left; on the right, the map with the day's route and the unscheduled Ideas of this Destination shown faded. A drawer lists the unscheduled Ideas.
+**Purpose:** turn Ideas into a realistic order for each day. A Day Plan is what the Stop view shows on one of its days. A day outside every Stop (at Home, a gap in the route) keeps a page of its own, `/days/:date`.
 
 - **Each Day Plan starts and ends at the Stay automatically.** On a Travel Day it starts out as: check-out → (luggage note) → Segment(s) and Stopover Visits → check-in.
-- **Drag Ideas** from the drawer or the map into the plan. **Reorder by dragging** any row (desktop and phone), with arrival times updating live while you drag.
+- **Drag Ideas** from the list below into the plan. **Reorder by dragging** any row (desktop and phone), with arrival times updating live while you drag.
 - **A Hop** sits between each pair of entries and shows its mode (walk / transit / taxi) and duration. Durations come from the Google Routes API and are kept for 30 days; where Google has no route, a distance-based estimate is used; you can override by hand.
 - **Times:** each entry shows an estimated arrival time, computed from the day's start time (a Trip default of 09:00, which any Day can override; a Travel Day starts from its check-out or first Segment), the Hops and each Visit's duration. **Anchors** (a reservation at 19:00, a timed entry, a Segment's departure) are fixed. Warnings appear when an estimate misses an Anchor, falls outside opening hours, or the day runs past a set end time.
 - **Total for the day:** walking time and distance, transit time, and price.
 - **Export:** "open in Google Maps" per Visit, and the whole Trip as **KML for Google My Maps** (one layer per Day or per Destination).
-- **Move a Visit to another day:** drag it onto a day in the day strip, or use "Move to…" (on the phone: long-press). A toast offers Undo; times on both days are recalculated and Anchors stay fixed.
+- **Move a Visit to another day:** drag it onto a day in the scope row, or use "Move to…" (on the phone: long-press). A toast offers Undo; times on both days are recalculated and Anchors stay fixed.
 - No automatic reordering. The agent can propose a Day Plan through MCP.
 
 ## 6. On the trip: phone

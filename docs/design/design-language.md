@@ -114,7 +114,7 @@ Idea categories: Food, Café, Bar, Temple, Museum, Park, Hike, Diving (scuba and
 | 1024–1439, desktop | List 360, map (at least 400), detail 360. With nothing selected the detail pane closes and the map takes the space. |
 | ≥ 1440, wide | The same three panes at 400, flexible, 400. |
 
-The desktop top bar has: the app mark, a breadcrumb (Trip › Destination), a switch between **Route**, **Board** and **Days** (the three zoom levels), a strip showing the route, the sync pill, search and share.
+The desktop top bar has: the app mark, a breadcrumb (Trip › Destination › Day), a **Route** button (the way back out of a Stop), a strip showing the route (a click opens that Stop), the sync pill, search and share.
 
 **Foldables** (designed for book-style phones such as the Galaxy Z Fold 8): the cover screen (about 416 × 660) gets the phone layout. The inner screen (about 880 × 660) gets the tablet layout. When the browser reports two screen segments, the split between panes follows the fold, using the CSS viewport-segment variables. Folding or unfolding keeps the same day, selection and scroll position. These sizes are estimates; check them on a real device.
 
