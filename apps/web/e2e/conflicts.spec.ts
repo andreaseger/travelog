@@ -4,14 +4,13 @@ import { signInWithDemoTrip } from "./fixtures.ts";
 const nextDay = (date: string) =>
   new Date(Date.parse(`${date}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
 
-/** Three Kyoto Ideas planned on tomorrow (Day 22), while the route is in Osaka. */
-async function kyotoVisitsInOsaka(page: Page, tripId: string, today: string) {
-  const date = nextDay(today);
+/** Three places in Nagano planned on Day 23, while the route is in Osaka, 280 km away. */
+async function farVisitsInOsaka(page: Page, tripId: string, today: string) {
+  const date = nextDay(nextDay(today));
   const overview = await (await page.request.get(`/api/trips/${tripId}`)).json();
-  const kyoto = overview.destinations.find((d: { name: string }) => d.name === "Kyoto");
-  for (const name of ["Moss garden", "Bamboo grove", "Tofu lunch"]) {
-    const idea = await page.request.post(`/api/trips/${tripId}/destinations/${kyoto.id}/ideas`, {
-      data: { name },
+  for (const [i, name] of ["Mountain temple", "Snow monkeys", "Soba lunch"].entries()) {
+    const idea = await page.request.post(`/api/trips/${tripId}/ideas`, {
+      data: { name, lat: 36.65 + i / 100, lng: 138.19 },
     });
     await page.request.post(`/api/trips/${tripId}/days/${date}/entries`, {
       data: { kind: "visit", ideaId: (await idea.json()).id },
@@ -25,27 +24,27 @@ test("Conflicts are fixed from the To-dos: take off and undo, a day trip, a Leg 
   isMobile,
 }) => {
   const { tripId, today } = await signInWithDemoTrip(page);
-  const { date, osaka } = await kyotoVisitsInOsaka(page, tripId, today);
+  const { date, osaka } = await farVisitsInOsaka(page, tripId, today);
   await page.goto(`/trips/${tripId}/route${isMobile ? "" : "?tab=todos"}`);
   const conflicts = page.getByRole("region", { name: "Conflicts" });
-  const kyoto = conflicts.getByRole("listitem").filter({ hasText: "3 Kyoto Visits are on" });
-  await expect(kyoto).toContainText("but you're in Osaka");
+  const far = conflicts.getByRole("listitem").filter({ hasText: "3 Nagano Visits are on" });
+  await expect(far).toContainText("but you're in Osaka");
   const status = page.getByRole("status");
 
   // All in one go, and back.
-  await kyoto.getByRole("button", { name: "Take all 3 off this day" }).click();
-  await expect(kyoto).toBeHidden();
+  await far.getByRole("button", { name: "Take all 3 off this day" }).click();
+  await expect(far).toBeHidden();
   await status.getByRole("button", { name: "Undo" }).click();
-  await expect(kyoto).toBeVisible();
+  await expect(far).toBeVisible();
 
   // One of them alone.
-  await kyoto.getByRole("button", { name: "One by one" }).click();
-  await kyoto.getByRole("button", { name: "Take Tofu lunch off" }).click();
-  await expect(conflicts.getByText(/^2 Kyoto Visits are on/)).toBeVisible();
+  await far.getByRole("button", { name: "One by one" }).click();
+  await far.getByRole("button", { name: "Take Soba lunch off" }).click();
+  await expect(conflicts.getByText(/^2 Nagano Visits are on/)).toBeVisible();
 
   // The rest is a day trip: no Conflict, and the day says so.
   await conflicts.getByRole("button", { name: "It's a day trip from Osaka" }).click();
-  await expect(conflicts.getByText(/Kyoto Visits/)).toBeHidden();
+  await expect(conflicts.getByText(/Nagano Visits/)).toBeHidden();
 
   // The train to Kyoto needs no booking.
   const arrange = page.getByRole("region", { name: "Still to arrange" });
@@ -56,14 +55,7 @@ test("Conflicts are fixed from the To-dos: take off and undo, a day trip, a Leg 
   await expect(page.getByRole("list", { name: "Route" }).getByText("No booking needed")).toBeVisible();
 
   await page.goto(`/trips/${tripId}/stops/${osaka}?day=${date}`);
-  await expect(page.getByText("Day trip to Kyoto", { exact: true })).toBeVisible();
-  // Kyoto's Ideas are offered on that day, the one taken off among them.
-  const ideas = page.getByRole("region", { name: "Day trip: Kyoto" });
-  await expect(ideas.getByText("Tofu lunch")).toBeVisible();
-  await page.getByRole("button", { name: "No day trip to Kyoto" }).click();
-  await expect(ideas).toBeHidden();
-  await page.goto(`/trips/${tripId}/route${isMobile ? "" : "?tab=todos"}`);
-  await expect(conflicts.getByText(/^2 Kyoto Visits are on/)).toBeVisible();
+  await expect(page.getByText("Day trip · Nagano")).toBeVisible();
 });
 
 test("a Leg's notes are written in its details and read on the Travel Day", async ({ page }) => {

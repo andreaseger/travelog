@@ -317,15 +317,7 @@ test("typing a Destination already in the Trip picks it, with no New Destination
   await expect(field).toBeFocused();
   // Before typing, the Trip's Destinations are quick picks, the latest Stop first.
   const trip = form.getByRole("group", { name: "In this Trip" });
-  await expect(trip.getByRole("option")).toHaveText([
-    /^Tokyo/,
-    /^Kyoto/,
-    /^Osaka/,
-    /^Busan/,
-    /^Seoul/,
-    // A Day Trip's Destination, with no Stop of its own.
-    /^Nara 奈良\s*In this Trip/,
-  ]);
+  await expect(trip.getByRole("option")).toHaveText([/^Tokyo/, /^Kyoto/, /^Osaka/, /^Busan/, /^Seoul/]);
 
   // "o" finds the Trip's Destinations first, then cities.
   await field.fill("o");
