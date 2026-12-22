@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { index, integer, real, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { DEFAULT_REACH_KM } from "../rules/nearness.ts";
 import type { RelativeDue } from "../rules/todos.ts";
 
 // Conventions
@@ -115,7 +116,7 @@ export const tripInvite = sqliteTable(
   (t) => [uniqueIndex("trip_invite_email").on(t.tripId, t.email), index("trip_invite_by_email").on(t.email)],
 );
 
-/** A city or area. Holds the idea board. Without a Stop it is only a Day Trip or Stopover. */
+/** A city or area you stay in or pass through. Without a Stop it is a Stopover, or was a Stop once. */
 export const destination = sqliteTable(
   "destination",
   {
@@ -136,8 +137,8 @@ export const destination = sqliteTable(
     /** When lat/lng were fetched from the provider. */
     coordsFetchedAt: text("coords_fetched_at"),
     timeZone: text("time_zone").notNull(),
-    /** Without a Stop of its own: the Destination its Day Trips are planned from. */
-    baseDestinationId: text("base_destination_id"),
+    /** How far from here Ideas count as near, in a straight line (ADR 0006). */
+    reachKm: integer("reach_km").notNull().default(DEFAULT_REACH_KM),
     notes: text("notes").notNull().default(""),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -277,13 +278,19 @@ export const segment = sqliteTable(
   (t) => [index("segment_option").on(t.legOptionId)],
 );
 
+/** A place or thing to do. It belongs to the Trip and its spot on the map (ADR 0006). */
 export const idea = sqliteTable(
   "idea",
   {
     id: id(),
-    destinationId: text("destination_id")
+    tripId: text("trip_id")
       .notNull()
-      .references(() => destination.id, { onDelete: "cascade" }),
+      .references(() => trip.id, { onDelete: "cascade" }),
+    /**
+     * The Destination it is kept with, wherever it is: a pin the user sets, or for an Idea without
+     * a location the place it was added from. Null leaves it to its spot on the map.
+     */
+    destinationId: text("destination_id").references(() => destination.id, { onDelete: "set null" }),
     name: text("name").notNull(),
     localName: text("local_name"),
     category: text("category", { enum: IDEA_CATEGORY }).notNull().default("activity"),
@@ -300,7 +307,7 @@ export const idea = sqliteTable(
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  (t) => [index("idea_destination").on(t.destinationId)],
+  (t) => [index("idea_trip").on(t.tripId), index("idea_destination").on(t.destinationId)],
 );
 
 /** Per-date settings. Days themselves are derived from the Trip dates; a row exists only to override. */
@@ -319,27 +326,6 @@ export const dayPlan = sqliteTable(
     updatedAt: updatedAt(),
   },
   (t) => [uniqueIndex("day_plan_trip_date").on(t.tripId, t.date)],
-);
-
-/**
- * A Destination visited on one date as a Day Trip, from wherever the route is that day. It may
- * have a Stop of its own elsewhere in the Trip. A Destination that is only ever a Day Trip can be
- * linked to its base instead (`destination.baseDestinationId`), which covers every day there.
- */
-export const dayTrip = sqliteTable(
-  "day_trip",
-  {
-    id: id(),
-    tripId: text("trip_id")
-      .notNull()
-      .references(() => trip.id, { onDelete: "cascade" }),
-    date: text("date").notNull(),
-    destinationId: text("destination_id")
-      .notNull()
-      .references(() => destination.id, { onDelete: "cascade" }),
-    createdAt: createdAt(),
-  },
-  (t) => [uniqueIndex("day_trip_once").on(t.tripId, t.date, t.destinationId)],
 );
 
 export const ENTRY_KIND = ["visit", "note"] as const;
@@ -373,6 +359,11 @@ export const planEntry = sqliteTable(
     /** Overrides the Idea's duration for this Visit. */
     durationMin: integer("duration_min"),
     status: text("status", { enum: ENTRY_STATUS }).notNull().default("planned"),
+    /**
+     * "It's a day trip from Osaka": the Destination this Visit may be farther from than its reach.
+     * It holds on every day the route is there, so it survives moving the Visit within the Stop.
+     */
+    dayTripFromId: text("day_trip_from_id").references(() => destination.id, { onDelete: "set null" }),
     /** Manual override of the Hop that leads to this entry. */
     hopMode: text("hop_mode", { enum: HOP_MODE }),
     hopMinutes: integer("hop_minutes"),

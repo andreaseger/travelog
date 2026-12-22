@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import type { RouteEntry } from "../../src/rules/route.ts";
 import { generateTodos, resolveDueDate } from "../../src/rules/todos.ts";
 import { leg, option, segment, stay, stop } from "./fixtures.ts";
 
@@ -234,96 +235,146 @@ describe("generateTodos: Legs off the route", () => {
 });
 
 describe("generateTodos: Day Plan entries", () => {
-  const visit = (id: string, date: string, city: string, base?: string) => ({
+  const at: Record<string, [number, number]> = {
+    seoul: [37.57, 126.98],
+    busan: [35.18, 129.08],
+    osaka: [34.69, 135.5],
+    kyoto: [35.01, 135.77],
+    fukuoka: [33.59, 130.4],
+    hiroshima: [34.39, 132.46],
+    // Between Seoul and Busan.
+    daegu: [35.87, 128.6],
+    suwon: [37.27, 127.01],
+    tokyo: [35.68, 139.76],
+  };
+  const name = (city: string) => city[0]!.toUpperCase() + city.slice(1);
+  const place = (city: string) => ({ lat: at[city]![0], lng: at[city]![1] });
+  const inTrip = ["seoul", "busan", "osaka", "kyoto", "fukuoka"];
+  const destinations = new Map(
+    inTrip.map((c) => [`d-${c}`, { id: `d-${c}`, name: name(c), reachKm: 130, ...place(c) }]),
+  );
+  const visit = (id: string, date: string, city: string, more: Partial<RouteEntry> = {}): RouteEntry => ({
     id,
-    date,
-    name: id,
-    destinationId: `d-${city}`,
-    baseDestinationId: base ? `d-${base}` : null,
-  });
-  const note = (id: string, date: string) => ({
-    id,
+    kind: "visit",
     date,
     name: id,
     destinationId: null,
-    baseDestinationId: null,
+    ...place(city),
+    area: {
+      key: `d-${city}`,
+      name: name(city),
+      ...place(city),
+      destinationId: inTrip.includes(city) ? `d-${city}` : null,
+    },
+    dayTripFromId: null,
+    ...more,
   });
-  // Roughly where they are: Kyoto is a short ride from Osaka, Seoul is not.
-  const positions = new Map([
-    ["d-osaka", { lat: 34.69, lng: 135.5 }],
-    ["d-kyoto", { lat: 35.01, lng: 135.77 }],
-    ["d-seoul", { lat: 37.57, lng: 126.98 }],
-  ]);
+  const nowhere = { lat: null, lng: null };
+  const note = (id: string, date: string): RouteEntry => ({
+    id,
+    kind: "note",
+    date,
+    name: id,
+    destinationId: null,
+    ...nowhere,
+    area: null,
+    dayTripFromId: null,
+  });
   const route = {
     ...complete(),
     trip: { ...trip, startDate: "2027-04-01", endDate: "2027-04-16" },
     stops: [...stops, stop("kyoto", 3, "2027-04-10", "2027-04-14")],
     destinationNames: new Map([...destinationNames, ["d-kyoto", "Kyoto"]]),
-    positions,
+    destinations,
   };
   type Input = Parameters<typeof generateTodos>[0];
   const conflicts = (entries: Input["entries"], more: Partial<Input> = {}) =>
     generateTodos({ ...route, ...more, entries }).filter((t) => t.key.startsWith("entry-date:"));
 
-  test("Visits at the Stop, on a Day Trip or at a Stopover fit their day", () => {
+  test("Visits within reach, on the way, at a Stopover or accepted as a Day Trip fit their day", () => {
     const segments = route.segments.map((s) =>
       s.id === "ferry" ? { ...s, stopoverDestinationId: "d-fukuoka" } : s,
     );
     const entries = [
       visit("Gyeongbokgung", "2027-04-03", "seoul"),
-      visit("Nara Park", "2027-04-09", "nara", "osaka"),
-      visit("Hakata ramen", "2027-04-08", "fukuoka"),
       visit("Fushimi Inari", "2027-04-09", "kyoto"),
+      visit("Seomun Market", "2027-04-05", "daegu"),
+      visit("Hakata ramen", "2027-04-08", "fukuoka"),
+      visit("Peace Park", "2027-04-09", "hiroshima", { dayTripFromId: "d-osaka" }),
       note("Pack", "2027-04-09"),
     ];
-    const dayTrips = [{ date: "2027-04-09", destinationId: "d-kyoto" }];
-    expect(conflicts(entries, { segments, dayTrips })).toEqual([]);
-    // The Day Trip counts on its own date only.
-    expect(conflicts([visit("Gion", "2027-04-08", "kyoto")], { dayTrips })).toHaveLength(1);
+    expect(conflicts(entries, { segments })).toEqual([]);
+    // Within reach of the Stop you leave, though in the other direction.
+    expect(conflicts([visit("Suwon", "2027-04-05", "suwon")])).toEqual([]);
+    // The way counts on the Travel Day only, and the acceptance only where it was given.
+    expect(conflicts([visit("Seomun Market", "2027-04-03", "daegu")])).toHaveLength(1);
+    expect(
+      conflicts([visit("Peace Park", "2027-04-12", "hiroshima", { dayTripFromId: "d-osaka" })]),
+    ).toHaveLength(1);
   });
 
-  test("Visits of one city on a day in another are one Conflict, likely a Day Trip when near", () => {
+  test("the reach of the Stop decides what is too far", () => {
+    const entries = [visit("Fushimi Inari", "2027-04-09", "kyoto")];
+    const reach = (reachKm: number) => ({
+      destinations: new Map([...destinations, ["d-osaka", { ...destinations.get("d-osaka")!, reachKm }]]),
+    });
+    expect(conflicts(entries, reach(50))).toEqual([]);
+    expect(conflicts(entries, reach(20))).toHaveLength(1);
+  });
+
+  test("Visits of one far area are one Conflict, with a day to move to and whether a Day Trip is likely", () => {
     const [todo, ...rest] = conflicts([
-      visit("Fushimi Inari", "2027-04-09", "kyoto"),
-      visit("Nishiki Market", "2027-04-09", "kyoto"),
-      // The first full day in Kyoto has something already.
-      visit("Gion", "2027-04-11", "kyoto"),
+      visit("Jagalchi", "2027-04-12", "busan"),
+      visit("Haeundae", "2027-04-12", "busan"),
     ]);
     expect(rest).toEqual([]);
     expect(todo).toMatchObject({
-      key: "entry-date:2027-04-09:d-kyoto",
-      title: "2 Kyoto Visits are on Fri 9 April, but you're in Osaka",
-      link: { type: "day", id: "2027-04-09" },
+      key: "entry-date:2027-04-12:d-busan",
+      title: "2 Busan Visits are on Mon 12 April, but you're in Kyoto, 609 km away",
+      link: { type: "day", id: "2027-04-12" },
       conflict: {
-        entries: [{ id: "Fushimi Inari" }, { id: "Nishiki Market" }],
-        destinationId: "d-kyoto",
-        moveTo: "2027-04-12",
-        dayTrip: { fromDestinationId: "d-osaka", near: true },
+        entries: [{ id: "Jagalchi", stopIds: ["busan"] }, { id: "Haeundae" }],
+        area: "Busan",
+        moveTo: { date: "2027-04-06", stopId: "busan" },
+        dayTrip: { fromDestinationId: "d-kyoto", likely: false },
       },
     });
-    const [far] = conflicts([visit("Bukchon", "2027-04-09", "seoul")]);
-    expect(far!.title).toBe("Bukchon (Seoul) is on Fri 9 April, but you're in Osaka");
-    expect(far!.conflict!.dayTrip!.near).toBe(false);
+    const [near] = conflicts([visit("Peace Park", "2027-04-09", "hiroshima")]);
+    expect(near!.title).toBe("Peace Park (Hiroshima) is on Fri 9 April, but you're in Osaka, 280 km away");
+    // No Stop is near Hiroshima, so there is no day to move it to.
+    expect(near!.conflict).toMatchObject({ moveTo: null, dayTrip: { likely: true } });
   });
 
-  test("Visits of several cities before any of their Stops are one Conflict", () => {
+  test("a Visit without a location only conflicts when it is kept with a city you aren't at", () => {
+    const pinned = (city: string) => ({ ...nowhere, destinationId: `d-${city}` });
+    expect(
+      conflicts([
+        visit("Eat eel", "2027-04-09", "osaka", pinned("osaka")),
+        visit("Buy stamps", "2027-04-09", "osaka", { ...nowhere, area: null }),
+      ]),
+    ).toEqual([]);
+    const [todo] = conflicts([visit("Eat bibimbap", "2027-04-09", "seoul", pinned("seoul"))]);
+    expect(todo!.conflict).toMatchObject({ area: "Seoul", moveTo: { stopId: "seoul" } });
+  });
+
+  test("Visits before any of their Stops are one Conflict", () => {
     const [todo, ...rest] = conflicts(
-      [visit("Jagalchi", "2027-04-01", "busan"), visit("Gion", "2027-04-01", "kyoto")],
+      [visit("Jagalchi", "2027-04-01", "busan"), visit("Kinkaku-ji", "2027-04-01", "kyoto")],
       { stops: route.stops.slice(1) },
     );
     expect(rest).toEqual([]);
     expect(todo).toMatchObject({
       key: "entry-date:2027-04-01:early",
       title: "2 Visits are on Thu 1 April, before you reach their city",
-      conflict: { destinationId: null, moveTo: null, dayTrip: null },
+      conflict: { area: null, moveTo: null, dayTrip: null },
     });
   });
 
-  test("a day with Visits of many wrong cities is one Conflict", () => {
+  test("a day with Visits of many wrong areas is one Conflict", () => {
     const found = conflicts([
       visit("Jagalchi", "2027-04-09", "busan"),
-      visit("Gion", "2027-04-09", "kyoto"),
       visit("Bukchon", "2027-04-09", "seoul"),
+      visit("Skytree", "2027-04-09", "tokyo"),
     ]);
     expect(found.map((t) => t.title)).toEqual(["3 Visits are on Fri 9 April, but you're in Osaka"]);
   });
@@ -333,8 +384,12 @@ describe("generateTodos: Day Plan entries", () => {
     expect(todo).toMatchObject({
       key: "entry-date:2027-04-17:outside",
       title: "1 Visit and 1 note are on Sat 17 April, after the Trip ends",
-      conflict: { destinationId: null, dayTrip: null },
+      conflict: { area: null, dayTrip: null },
     });
+  });
+
+  test("a Trip without Stops has no wrong places yet", () => {
+    expect(conflicts([visit("Gion", "2027-04-03", "kyoto")], { stops: [], legs: [] })).toEqual([]);
   });
 });
 

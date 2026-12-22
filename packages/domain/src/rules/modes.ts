@@ -47,3 +47,12 @@ export function legModes(
   const modes = options.filter((o) => o.bookingStatus !== "cancelled").flatMap(legOptionModes);
   return { modes: [...new Set(modes)], tentative: true };
 }
+
+/**
+ * Whether a Leg is a flight (drawn as an arc, and with nothing on the way): its selected Leg Option flies somewhere, or, with none
+ * chosen yet, every Leg Option it has would fly.
+ */
+export function legFlies(leg: { modes: readonly string[]; modesTentative: boolean }): boolean {
+  if (leg.modesTentative) return leg.modes.length > 0 && leg.modes.every((m) => m === "flight");
+  return leg.modes.includes("flight");
+}

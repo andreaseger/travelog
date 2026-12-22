@@ -1,9 +1,8 @@
 import { addDays, dateRuns, dateSpan, longDayMonth, weekdayDate, zonedToUtc } from "./dates.ts";
 import { type EntryConflict, entryConflicts } from "./entryconflicts.ts";
-import type { LatLng } from "./hops.ts";
 import { bookingModeWords, legOptionModes } from "./modes.ts";
+import type { NearDestination } from "./nearness.ts";
 import {
-  type RouteDayTrip,
   nightsOf,
   onRoute,
   type RouteEntry,
@@ -45,9 +44,8 @@ export function generateTodos(input: {
   segments: readonly RouteSegment[];
   /** Day Plan entries; left out, they aren't checked. */
   entries?: readonly RouteEntry[];
-  dayTrips?: readonly RouteDayTrip[];
-  /** Where the Destinations are, to tell a likely Day Trip from a far one. */
-  positions?: ReadonlyMap<string, LatLng>;
+  /** The Destinations by id, with where they are and their reach, to check the entries against. */
+  destinations?: ReadonlyMap<string, NearDestination>;
 }): GeneratedTodo[] {
   const { trip } = input;
   const stops = sortStops(input.stops);
@@ -231,10 +229,8 @@ export function generateTodos(input: {
     trip,
     stops,
     entries: input.entries ?? [],
-    dayTrips: input.dayTrips ?? [],
     travelled,
-    destinationName,
-    positions: input.positions ?? new Map(),
+    destinations: input.destinations ?? new Map(),
   });
   for (const { reason, title, ...conflict } of conflicts) {
     todos.push({
