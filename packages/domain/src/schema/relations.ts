@@ -31,6 +31,10 @@ export const relations = defineRelations(t, (r) => ({
   leg: {
     trip: r.one.trip({ from: r.leg.tripId, to: r.trip.id, optional: false }),
     options: r.many.legOption(),
+    stopovers: r.many.legStopover(),
+  },
+  legStopover: {
+    leg: r.one.leg({ from: r.legStopover.legId, to: r.leg.id, optional: false }),
   },
   legOption: {
     leg: r.one.leg({ from: r.legOption.legId, to: r.leg.id, optional: false }),
