@@ -11,6 +11,9 @@ Working list while the MVP is cleaned up in PR #1 (`dev` → `main`). Andreas dr
 ## Next
 
 - [ ] **Cache third-party data harder, on the server too** (Andreas, 22 Dec: private, single-user app). Today names, opening hours and ratings are fetched live and never stored, coordinates and travel times go after 30 days (ADR 0002). Needs: a server cache for place details, search results and routes with long lifetimes, stale data shown while refreshing, 429 backoff, and an ADR that replaces 0002's storage rules and says it departs from Google's terms.
+- [ ] **One place search, several sources**: the app asks our server only; the server picks the source (OpenStreetMap through Photon, Google for the gaps, later Overture) and keeps every saved place with its details. Same idea for routes and the map.
+- [ ] **"Out now" view**: the current Destination only, sorted by distance, today's plan on top, unplanned Ideas below, one tap to move between days, quick capture of new finds. In 2025 Andreas planned most days in Google Maps because Wanderlog was too slow on the trip, and new finds were hardly recorded.
+- [ ] Follow-up: **host the search data ourselves** in the cluster (Overture, only countries of interest; Japan and South Korea: 4.35M places, 260 MB before an index). One more source behind the same place search.
 - [ ] **UX pass with lessons from the TREK trial**: collect what annoyed and what to take over, then plan it.
 - [ ] New design system around "Quiet": own thread, branch `t3/quiet-design-system`.
 
