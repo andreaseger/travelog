@@ -17,12 +17,13 @@ import { TripFrame } from "../TripFrame.tsx";
 import { NotesEditor, StopForm, type StopPreview } from "./forms.tsx";
 import { TripDatesForm } from "./TripDatesForm.tsx";
 import { formatDate, formatMoney, plural } from "./format.ts";
+import type { OpenRoute } from "./GeneratedTodo.tsx";
 import { LegDetail } from "./LegDetail.tsx";
 import { RouteMap } from "./RouteMap.tsx";
 import { RouteTimeline, destinationName, stopName, type RouteSelection } from "./RouteTimeline.tsx";
 import { DetailHead, StopDetail } from "./StopDetail.tsx";
 import { offRouteLegs } from "./timeline.ts";
-import { openTodoCount, TodoPanel } from "./TodoPanel.tsx";
+import { openTodoCount, TodoPanel, TODOS_ID } from "./TodoPanel.tsx";
 import styles from "./Route.module.css";
 import { SEPARATOR, Separated } from "../../components/Separated.tsx";
 
@@ -32,6 +33,8 @@ export type RouteTab = "route" | "todos" | "notes";
 export type RouteSearch = {
   stop?: string;
   leg?: string;
+  /** With `stop`: open this Stay's form to change its dates, or a new one ("new"). */
+  stay?: string;
   /** Open the new-Stop form at this 0-based position. */
   add?: number;
   /** Open the Trip's dates. */
@@ -46,6 +49,7 @@ export function validateRouteSearch(search: Record<string, unknown>): RouteSearc
   return {
     stop: str(search.stop),
     leg: str(search.leg),
+    stay: str(search.stay),
     add: Number.isInteger(add) && add >= 0 ? add : undefined,
     dates: search.dates === true ? true : undefined,
     tab,
@@ -90,7 +94,8 @@ export function RouteView({
     picked.current = s.type === "stop" ? s.id : undefined;
     select(s);
   };
-  const close = () => setSearch({ tab: search.tab });
+  const open: OpenRoute = (to) => setSearch({ tab: search.tab, ...to });
+  const close = () => open({});
   const insertStop = (position: number) => setSearch({ tab: search.tab, add: position });
   const editDates = () => setSearch({ tab: search.tab, dates: true });
   // Opens the Leg, where one tap on a mode adds a Leg Option.
@@ -110,18 +115,26 @@ export function RouteView({
       <Banner
         tone="conflict"
         action={
-          tab !== "todos" && (
-            <Button variant="quiet" onClick={() => setSearch({ ...search, tab: "todos" })}>
+          (isPhone || tab !== "todos") && (
+            <Button
+              variant="quiet"
+              // The phone has them below the route, in the same page.
+              onClick={() =>
+                isPhone
+                  ? document.getElementById(TODOS_ID)?.scrollIntoView({ block: "start" })
+                  : setSearch({ ...search, tab: "todos" })
+              }
+            >
               Review
             </Button>
           )
         }
       >
-        {plural(conflicts, "Conflict")}: booked things no longer match the route.
+        {plural(conflicts, "Conflict")}: planned or booked things don't match the route.
       </Banner>
     ) : undefined;
 
-  const detailProps = { tripId, overview, mutations, onDeleted: close };
+  const detailProps = { tripId, overview, mutations, onOpen: open, onDeleted: close };
   let detail: React.ReactNode = null;
   let detailTitle = "";
   if (search.dates) {
@@ -157,6 +170,7 @@ export function RouteView({
         {...detailProps}
         stopId={stop.id}
         onInsertStop={insertStop}
+        stay={search.stay}
         editable={!isPhone}
         onClose={isPhone ? undefined : close}
       />
@@ -170,6 +184,7 @@ export function RouteView({
         tripId={tripId}
         overview={overview}
         mutations={mutations}
+        onOpen={open}
         legId={leg.id}
         onClose={isPhone ? undefined : close}
       />
@@ -203,7 +218,7 @@ export function RouteView({
           content: (
             <>
               {routeList}
-              <TodoPanel tripId={tripId} overview={overview} mutations={mutations} onFix={select} compact />
+              <TodoPanel tripId={tripId} overview={overview} mutations={mutations} onOpen={open} compact />
               <Sheet open={detail !== null} onClose={close} title={detailTitle}>
                 {detail}
               </Sheet>
@@ -237,7 +252,7 @@ export function RouteView({
           </div>
           {tab === "route" && routeList}
           {tab === "todos" && (
-            <TodoPanel tripId={tripId} overview={overview} mutations={mutations} onFix={select} />
+            <TodoPanel tripId={tripId} overview={overview} mutations={mutations} onOpen={open} />
           )}
           {tab === "notes" && (
             <div className={styles.pane}>

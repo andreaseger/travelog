@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "../../components/Button.tsx";
 import { StatusChip, type BookingStatus } from "../../components/Chip.tsx";
 import { Icon } from "../../components/Icon.tsx";
@@ -26,6 +26,8 @@ export function StopStays({
   mutations,
   editable,
   rows = false,
+  edit,
+  onEdited,
 }: {
   tripId: string;
   overview: Overview;
@@ -33,10 +35,23 @@ export function StopStays({
   mutations: RouteMutations;
   editable: boolean;
   rows?: boolean;
+  /** Opens the form of this Stay to change its dates, or a new one ("new"). */
+  edit?: string;
+  /** That form was saved or closed. */
+  onEdited?: () => void;
 }) {
   const toast = useToast();
   const detail = useQuery(stopQuery(tripId, stop.id));
-  const [stayForm, setStayForm] = useState<string | null>(null); // a Stay id, or "new"
+  const [stayForm, setOpenForm] = useState<string | null>(edit ?? null); // a Stay id, or "new"
+  const [asked, setAsked] = useState(edit);
+  if (asked !== edit) {
+    setAsked(edit);
+    if (edit) setOpenForm(edit);
+  }
+  const setStayForm = (form: string | null) => {
+    setOpenForm(form);
+    if (!form && edit) onEdited?.();
+  };
   const { name } = destinationName(overview, stop.destinationId);
   const stays = detail.data?.stays ?? [];
   const conflictStays = new Set(
@@ -68,18 +83,20 @@ export function StopStays({
       )}
       {stays.map((stay) =>
         stayForm === stay.id ? (
-          <StayForm
-            key={stay.id}
-            stop={{ ...stop, name }}
-            stay={stay}
-            currency={overview.trip.currency}
-            busy={mutations.updateStay.isPending}
-            search={search}
-            onSubmit={(values) =>
-              mutations.updateStay.mutateAsync({ id: stay.id, ...values }).then(() => setStayForm(null))
-            }
-            onCancel={() => setStayForm(null)}
-          />
+          <InView key={stay.id} when={edit === stay.id}>
+            <StayForm
+              stop={{ ...stop, name }}
+              stay={stay}
+              pickDates={edit === stay.id}
+              currency={overview.trip.currency}
+              busy={mutations.updateStay.isPending}
+              search={search}
+              onSubmit={(values) =>
+                mutations.updateStay.mutateAsync({ id: stay.id, ...values }).then(() => setStayForm(null))
+              }
+              onCancel={() => setStayForm(null)}
+            />
+          </InView>
         ) : rows ? (
           <StayRow
             key={stay.id}
@@ -101,18 +118,20 @@ export function StopStays({
       )}
       {editable &&
         (stayForm === "new" ? (
-          <StayForm
-            stop={{ ...stop, name }}
-            currency={overview.trip.currency}
-            busy={mutations.createStay.isPending}
-            search={search}
-            onSubmit={(values) =>
-              mutations.createStay
-                .mutateAsync({ ...values, id: crypto.randomUUID(), stopId: stop.id })
-                .then(() => setStayForm(null))
-            }
-            onCancel={() => setStayForm(null)}
-          />
+          <InView when={edit === "new"}>
+            <StayForm
+              stop={{ ...stop, name }}
+              currency={overview.trip.currency}
+              busy={mutations.createStay.isPending}
+              search={search}
+              onSubmit={(values) =>
+                mutations.createStay
+                  .mutateAsync({ ...values, id: crypto.randomUUID(), stopId: stop.id })
+                  .then(() => setStayForm(null))
+              }
+              onCancel={() => setStayForm(null)}
+            />
+          </InView>
         ) : (
           <div className={styles.actions}>
             <Button variant={rows ? "quiet" : "secondary"} icon="add" onClick={() => setStayForm("new")}>
@@ -122,6 +141,15 @@ export function StopStays({
         ))}
     </>
   );
+}
+
+/** Brings a form that was opened from elsewhere into view: it can be far down the pane. */
+function InView({ when, children }: { when: boolean; children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (when) box.current?.scrollIntoView({ block: "start" });
+  }, [when]);
+  return <div ref={box}>{children}</div>;
 }
 
 /** "17 Dec 15:00 → 24 Dec 11:00", each end kept on one line. */

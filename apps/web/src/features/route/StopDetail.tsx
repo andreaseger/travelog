@@ -15,6 +15,7 @@ import { stopLink } from "../stop/links.ts";
 import { formatDate, plural } from "./format.ts";
 import { destinationName } from "./RouteTimeline.tsx";
 import { todoOwner } from "./timeline.ts";
+import type { OpenRoute } from "./GeneratedTodo.tsx";
 import { StopStays } from "./StopStays.tsx";
 import { LinkedTodos } from "./TodoPanel.tsx";
 import styles from "./Route.module.css";
@@ -41,6 +42,8 @@ export function StopDetail({
   onClose,
   onDeleted,
   onInsertStop,
+  onOpen,
+  stay,
 }: {
   tripId: string;
   overview: Overview;
@@ -52,6 +55,9 @@ export function StopDetail({
   onDeleted: () => void;
   /** Opens the new-Stop form at a 0-based position. */
   onInsertStop?: (position: number) => void;
+  onOpen: OpenRoute;
+  /** The Stay whose form is open to change its dates, or "new". */
+  stay?: string;
 }) {
   const toast = useToast();
   const navigate = useNavigate();
@@ -225,6 +231,8 @@ export function StopDetail({
 
       <LinkedTodos
         tripId={tripId}
+        overview={overview}
+        onOpen={onOpen}
         generated={generated}
         linkIds={[stop.id, ...stop.stays.map((s) => s.id)]}
       />
@@ -238,7 +246,9 @@ export function StopDetail({
           overview={overview}
           stop={stop}
           mutations={mutations}
-          editable={editable}
+          editable
+          edit={stay}
+          onEdited={() => onOpen({ stop: stop.id })}
         />
       </section>
 
