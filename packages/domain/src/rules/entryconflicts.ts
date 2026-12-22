@@ -1,10 +1,12 @@
 import { addDays, dateRange, daysBetween, weekdayDate } from "./dates.ts";
 import {
   type Area,
+  CITY_KM,
   isInCity,
   isOnTheWay,
   isWithinReach,
   kmBetween,
+  type Located,
   type NearDestination,
   positionOf,
   stopsAround,
@@ -34,7 +36,8 @@ const MANY = 3;
 
 /**
  * The entries on a day outside the Trip, and the Visits too far from where the route is that day:
- * beyond the reach of the day's Stops, not on the way between them, and not accepted as a Day Trip.
+ * beyond the reach of the day's Stops, not on the way between them, not at a Stopover set on the Leg,
+ * and not accepted as a Day Trip.
  * One without a location is only wrong when it is kept with a Destination you aren't at. They are
  * grouped by date and reason: one import that put a dozen places on the wrong day is one Conflict,
  * not a dozen. `reason` is stable, for a key.
@@ -47,6 +50,8 @@ export function entryConflicts(input: {
   entries: readonly RouteEntry[];
   /** The Segments of the selected Leg Options on the route. */
   travelled: readonly RouteSegment[];
+  /** The Stopovers set on a Leg, with the day the Leg leaves and the one it arrives. */
+  stopovers?: readonly (Located & { fromDate: string; toDate: string })[];
   destinations: ReadonlyMap<string, NearDestination>;
 }): (EntryConflict & { reason: string; title: string })[] {
   const { trip, stops, destinations } = input;
@@ -76,6 +81,8 @@ export function entryConflicts(input: {
     // A city without a location can't be far from anything.
     if (places.some((d) => !positionOf(d))) return true;
     if (places.some((d) => isWithinReach(e, d))) return true;
+    const via = (input.stopovers ?? []).filter((s) => s.fromDate <= e.date && e.date <= s.toDate);
+    if (via.some((s) => (kmBetween(e, s) ?? Infinity) <= CITY_KM)) return true;
     const [from, to] = [around[0], around.at(-1)].map((s) => s && destinationOf(s));
     return !!from && !!to && isOnTheWay(e, from, to);
   };

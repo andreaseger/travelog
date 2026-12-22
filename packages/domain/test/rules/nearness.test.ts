@@ -126,6 +126,26 @@ describe("areas", () => {
     expect(names(remote.toReversed())).toEqual(expected);
   });
 
+  test("a town that is only the nearest one doesn't name the area", () => {
+    const nanto: NearCity = { name: "Nanto", lat: 36.51, lng: 136.89 };
+    const matsumoto: NearCity = { name: "Matsumoto", lat: 36.238, lng: 137.97 };
+    const village = [
+      idea("Ogimachi viewpoint", [36.26, 136.907], { city: nanto }),
+      idea("Shirakawa-go", [36.257, 136.906], { city: nanto, priority: "must" }),
+    ];
+    const cluster = [
+      idea("Matsumoto Castle", [36.2386, 137.9689], { city: matsumoto }),
+      // 15 km out, but with the others it belongs to the city.
+      idea("Hot spring", [36.12, 138.05], { city: matsumoto }),
+    ];
+    expect(names([...village, ...cluster])).toEqual({
+      "Ogimachi viewpoint": "Shirakawa-go",
+      "Shirakawa-go": "Shirakawa-go",
+      "Matsumoto Castle": "Matsumoto",
+      "Hot spring": "Matsumoto",
+    });
+  });
+
   test("an Idea without a location or a pin has no area", () => {
     expect(names([idea("Try a hot spring", [null, null]), eel])).toEqual({
       "Try a hot spring": undefined,
@@ -180,7 +200,10 @@ describe("Day Trips and Stopovers", () => {
     });
     const text = (list: { kind: "dayTrip" | "stopover"; area: Area }[] | undefined) =>
       (list ?? []).map(outingText);
-    return { day: text(result.byDate.get(date)), leg: text(result.byLeg.get("leg")) };
+    return {
+      day: text(result.byDate.get(date)),
+      leg: (result.byLeg.get("leg") ?? []).map((s) => `Stopover · ${s.name}`),
+    };
   };
 
   test("Visits outside the city make a Day Trip, each area once", () => {

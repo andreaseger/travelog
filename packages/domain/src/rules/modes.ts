@@ -35,15 +35,20 @@ export function defaultOptionTitle(option: ModeOption): string | null {
 }
 
 /**
- * The modes a Leg shows: its selected Leg Option's. With none selected, every mode its Leg Options
+ * The modes a Leg shows: its selected Leg Option's, or those of the ones chosen for its rides, in
+ * order. With none selected, every mode its Leg Options
  * show (once each, cancelled ones left out) as `tentative`, so an undecided Leg reads "train or bus".
  */
 export function legModes(
   options: readonly (ModeOption & { id: string; bookingStatus: LegBookingStatus })[],
-  selectedOptionId: string | null,
+  selectedOptionId: string | null | readonly string[],
 ): { modes: SegmentMode[]; tentative: boolean } {
-  const selected = options.find((o) => o.id === selectedOptionId);
-  if (selected) return { modes: legOptionModes(selected), tentative: false };
+  const ids = typeof selectedOptionId === "string" ? [selectedOptionId] : (selectedOptionId ?? []);
+  const [selected, ...others] = ids.flatMap((id) => options.find((o) => o.id === id) ?? []);
+  if (selected) {
+    const modes = [selected, ...others].flatMap(legOptionModes);
+    return { modes: others.length ? modes.filter((m, i) => m !== modes[i - 1]) : modes, tentative: false };
+  }
   const modes = options.filter((o) => o.bookingStatus !== "cancelled").flatMap(legOptionModes);
   return { modes: [...new Set(modes)], tentative: true };
 }

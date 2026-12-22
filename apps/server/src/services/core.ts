@@ -42,6 +42,7 @@ export type Entity =
   | "stay"
   | "leg"
   | "legOption"
+  | "legStopover"
   | "segment"
   | "idea"
   | "planEntry"

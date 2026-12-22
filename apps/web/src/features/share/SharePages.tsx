@@ -23,7 +23,7 @@ import {
 } from "../../data/share.ts";
 import { useScriptFonts } from "../../design/fonts.ts";
 import { font, transportIcons } from "../../design/tokens.ts";
-import { HopLine, SegmentTile } from "../day/DayPlanList.tsx";
+import { HopLine, RideRow, SegmentTile } from "../day/DayPlanList.tsx";
 import { formatDate, formatDuration, plural } from "../route/format.ts";
 import { legSummary, modeWords } from "../route/timeline.ts";
 import { SharedDayMap, SharedRouteMap } from "./ShareMap.tsx";
@@ -346,6 +346,7 @@ function ItemRow({ item, stop, lang }: { item: SharedItem; stop: number | undefi
       />
     );
   }
+  if ("ride" in item) return <RideRow ride={item.ride} time={item.arrive} />;
   const { entry } = item;
   if (!entry.idea)
     return (

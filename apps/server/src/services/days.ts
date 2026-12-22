@@ -1,11 +1,13 @@
 import { schema } from "@travelog/domain/db";
 import {
   buildDayPlan,
-  DAY_START,
   dayBlocks,
+  dayTravel,
   estimateHop,
   type LatLng,
+  onRoute,
   placeKey,
+  placesInOrder,
   type RouteLookup,
   travelSegments,
 } from "@travelog/domain/rules";
@@ -15,7 +17,9 @@ import { type Ctx, DomainError, deleteRow, insertRow, must, notFound, patchRow, 
 import { getIdea } from "./ideas.ts";
 import type { DaySettings, EntryCreate, EntryPatch, In } from "./inputs.ts";
 import { getDestination } from "./route.ts";
-import { getTrip, loadRoute, routeDays } from "./trips.ts";
+import { outingsOf } from "./nearness.ts";
+import { alignStopovers } from "./stopovers.ts";
+import { getTrip, loadRoute, type Route, routeDays } from "./trips.ts";
 import { undoable } from "./undo.ts";
 
 /** Travel times are kept this long (ADR 0005): good enough to plan with, and asked for once. */
@@ -81,6 +85,16 @@ function cachedRoutes(q: Q, onMiss?: (miss: RouteMiss) => void): RouteLookup {
   };
 }
 
+/** The rides and Stopovers of a day between two Stops. */
+const travelOn = (q: Q, route: Route, date: string) =>
+  dayTravel({
+    ...route,
+    date,
+    legs: route.legs.filter(onRoute(route.stops)),
+    stored: route.stopovers,
+    stopovers: outingsOf(q, route).byLeg,
+  });
+
 /**
  * One Day Plan: the derived blocks and the entries (with their Ideas) in order, each with its Hop
  * and estimated times, plus warnings and the day's travel totals.
@@ -105,6 +119,7 @@ export function getDayPlan(
     .leftJoin(schema.idea, eq(schema.idea.id, schema.planEntry.ideaId))
     .where(and(eq(schema.planEntry.tripId, tripId), eq(schema.planEntry.date, date)))
     .all();
+  const travel = travelOn(ctx.db, route, date);
   const plan = buildDayPlan({
     date,
     tripDayStart: route.trip.dayStart,
@@ -112,6 +127,7 @@ export function getDayPlan(
     dayEnd: settings?.endTime,
     stays: route.stays,
     selectedSegments: travelSegments(route),
+    travel,
     entries: rows.map(({ entry, idea }) => ({ ...entry, idea })),
     lookupRoute: cachedRoutes(ctx.db, options.onRouteMiss),
   });
@@ -122,6 +138,8 @@ export function getDayPlan(
       endTime: settings?.endTime ?? null,
       notes: settings?.notes ?? "",
     },
+    /** What puts the entries in place between two Stops, to work the day out again without the server. */
+    travel,
     ...plan,
   };
 }
@@ -139,7 +157,7 @@ export function updateDaySettings(ctx: Ctx, tripId: string, date: string, patch:
   });
 }
 
-/** Adds a Visit or note at the end of the day. */
+/** Adds a Visit or note at the end of the day, or on a Travel Day where it is on the way. */
 export function addEntry(ctx: Ctx, tripId: string, date: string, input: In<typeof EntryCreate>) {
   return ctx.db.transaction((tx) => {
     checkDate(tx, tripId, date);
@@ -235,27 +253,33 @@ export function reorderDay(ctx: Ctx, tripId: string, date: string, ids: string[]
     checkDate(tx, tripId, date);
     const entries = entriesOf(tx, tripId, date);
     const route = loadRoute(tx, tripId);
-    const blockKeys = new Set(dayBlocks(date, route.stays, travelSegments(route)).map((b) => b.key));
+    const travel = travelOn(tx, route, date);
+    const blocks = dayBlocks(date, route.stays, travelSegments(route), travel?.rides);
+    const blockKeys = new Set(blocks.map((b) => b.key));
+    const ideas = new Map(
+      tx
+        .select()
+        .from(schema.idea)
+        .where(eq(schema.idea.tripId, tripId))
+        .all()
+        .map((idea) => [idea.id, idea]),
+    );
     const byId = new Map(entries.map((e) => [e.id, e]));
     const listed = ids.filter((id) => byId.has(id));
-    const unknown = ids.filter((id) => !byId.has(id) && !blockKeys.has(id));
+    const unknown = ids.filter((id) => !byId.has(id) && !blockKeys.has(id) && !id.startsWith("ride:"));
     if (unknown.length > 0 || listed.length !== entries.length || new Set(listed).size !== listed.length) {
       throw new DomainError("invalid", "The order must list every entry of the day exactly once");
     }
-    let afterBlock = DAY_START;
-    let position = 0;
     const sendsBlocks = ids.some((id) => blockKeys.has(id));
-    for (const id of ids) {
-      const entry = byId.get(id);
-      if (!entry) {
-        afterBlock = id;
-        continue;
-      }
-      patchRow(tx, ctx, tripId, "planEntry", schema.planEntry, entry, {
-        position: position++,
-        ...(sendsBlocks ? { afterBlock } : {}),
+    const placed = entries.map((e) => ({ ...e, idea: (e.ideaId && ideas.get(e.ideaId)) || null }));
+    const places = placesInOrder(ids, blocks, placed, travel);
+    listed.forEach((id, position) => {
+      patchRow(tx, ctx, tripId, "planEntry", schema.planEntry, byId.get(id)!, {
+        position,
+        ...(sendsBlocks ? { afterBlock: places.get(id) } : {}),
       });
-    }
+    });
+    alignStopovers(tx, ctx, tripId, date);
   });
   return getDayPlan(ctx, tripId, date);
 }

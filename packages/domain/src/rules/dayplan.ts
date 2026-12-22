@@ -1,5 +1,6 @@
 import type { EntryStatus, HopMode } from "../schema/trip.ts";
 import { estimateHop } from "./hops.ts";
+import { type DayRide, type DayTravel, whereOnDay } from "./rides.ts";
 import type { RouteSegment } from "./route.ts";
 import { minutesToTime, timeToMinutes } from "./dates.ts";
 import {
@@ -16,10 +17,13 @@ import {
 // selected Leg Options departing that date, and checking in to or returning to tonight's Stay.
 // Entries remember the key of the block they follow (`afterBlock`), so a Visit can sit before
 // check-out, at a Stopover after a Segment, or after check-in, and stays there when other blocks
-// come or go.
+// come or go. One nobody placed has no key: on a day between two Stops it goes where it is, before
+// leaving the city it is in, at its Stopover between the two rides, or after arriving.
 
 /** `afterBlock` of an entry placed before every block: the morning, before check-out. */
 export const DAY_START = "start";
+/** `afterBlock` of a Visit at a Stopover that was put after every block by hand. */
+export const DAY_END = "end";
 
 export type Place = { lat: number | null; lng: number | null; placeRef?: string | null };
 
@@ -43,14 +47,17 @@ export type PlanEntry = {
   id: string;
   kind: "visit" | "note";
   position: number;
-  /** The key of the block this entry follows; `DAY_START` for before all of them, null for after. */
+  /**
+   * The key of the block this entry follows; `DAY_START` for before all of them. Null leaves its
+   * place to where it is, and without a day between two Stops means after all of them.
+   */
   afterBlock: string | null;
   anchorTime: string | null;
   durationMin: number | null;
   status: EntryStatus;
   hopMode: HopMode | null;
   hopMinutes: number | null;
-  idea: (Place & { durationMin: number }) | null;
+  idea: (Place & { durationMin: number; destinationId?: string | null }) | null;
 };
 
 export type Hop = {
@@ -78,7 +85,9 @@ export type PlanBlock<S, G> =
   | { key: "checkIn"; kind: "checkIn"; stay: S }
   | { key: string; kind: "segment"; segment: G }
   /** The end of an overnight Segment that departed on an earlier date. */
-  | { key: string; kind: "arrival"; segment: G };
+  | { key: string; kind: "arrival"; segment: G }
+  /** A ride to or from a Stopover that no Segment gives the times of. */
+  | { key: string; kind: "ride"; ride: DayRide };
 
 export type PlanItem<E, S, G> = PlanBlock<S, G> | { key: string; kind: "visit" | "note"; entry: E };
 
@@ -100,13 +109,14 @@ export function placeKey(place: Place): string | null {
 }
 
 const isTravelBlock = (block: PlanBlock<unknown, unknown>) =>
-  block.kind === "segment" || block.kind === "arrival";
+  block.kind === "segment" || block.kind === "arrival" || block.kind === "ride";
 
 /** The derived blocks of a date, in time order. */
 export function dayBlocks<S extends PlanStay, G extends PlanSegment>(
   date: string,
   stays: readonly S[],
   selectedSegments: readonly G[],
+  rides: readonly DayRide[] = [],
 ): PlanBlock<S, G>[] {
   const active = stays.filter((s) => s.bookingStatus !== "cancelled");
   const lastNight = active.find((s) => s.checkInDate < date && date <= s.checkOutDate);
@@ -128,6 +138,10 @@ export function dayBlocks<S extends PlanStay, G extends PlanSegment>(
   }
   for (const segment of arrivals) blocks.push({ key: `arrival:${segment.id}`, kind: "arrival", segment });
   for (const segment of segments) blocks.push({ key: `segment:${segment.id}`, kind: "segment", segment });
+  for (const ride of rides) {
+    const before = ride.before === null ? -1 : blocks.findIndex((b) => b.key === ride.before);
+    blocks.splice(before < 0 ? blocks.length : before, 0, { key: ride.key, kind: "ride", ride });
+  }
   if (tonight) {
     blocks.push(
       tonight.checkInDate === date
@@ -146,6 +160,7 @@ export function dayBlocks<S extends PlanStay, G extends PlanSegment>(
 function blocksBefore(blocks: readonly PlanBlock<unknown, unknown>[], afterBlock: string | null): number {
   if (afterBlock == null) return blocks.length;
   if (afterBlock === DAY_START) return 0;
+  if (afterBlock === DAY_END) return blocks.length;
   const index = blocks.findIndex((b) => b.key === afterBlock);
   if (index >= 0) return index + 1;
   if (afterBlock.startsWith("segment:") || afterBlock.startsWith("arrival:")) {
@@ -156,6 +171,95 @@ function blocksBefore(blocks: readonly PlanBlock<unknown, unknown>[], afterBlock
   return 0;
 }
 
+type Placed = Pick<PlanEntry, "id" | "kind" | "position" | "afterBlock"> & { idea: PlanEntry["idea"] };
+
+/** How many blocks come before a place on the day it belongs to, or null when nothing says so. */
+function naturalSlot(
+  blocks: readonly PlanBlock<unknown, unknown>[],
+  travel: DayTravel | null | undefined,
+  entry: Placed,
+): number | null {
+  const where = travel && whereOnDay(travel, entry);
+  if (!where) return null;
+  if (where === "reached") return blocks.length;
+  if (where === "left") {
+    const leaving = blocks.findIndex((b) => b.kind === "segment" || b.kind === "ride");
+    if (leaving >= 0) return leaving;
+    return blocks.length - (blocks.at(-1)?.key === "checkIn" ? 1 : 0);
+  }
+  const { afterBlock } = travel.stopovers[where.stopover]!;
+  const index = blocks.findIndex((b) => b.key === afterBlock);
+  return index >= 0 ? index + 1 : blocks.findLastIndex(isTravelBlock) + 1;
+}
+
+const isAtStopover = (travel: DayTravel | null | undefined, entry: Placed) => {
+  const where = travel && whereOnDay(travel, entry);
+  return !!where && typeof where === "object";
+};
+
+/**
+ * How many blocks come before each entry, by id. One placed by hand stays there; a Visit at a
+ * Stopover that only says "after check-in" was never placed (every new Visit used to end up
+ * there), so it goes where it is, like one without a place. A note goes with the entry before it.
+ */
+function slotsOf(
+  blocks: readonly PlanBlock<unknown, unknown>[],
+  entries: readonly Placed[],
+  travel: DayTravel | null | undefined,
+): Map<string, number> {
+  const firstFree = blocks.findIndex((b) => b.key !== "stay:start" && b.kind !== "arrival");
+  const min = firstFree < 0 ? blocks.length : firstFree;
+  const max = blocks.length - (blocks.at(-1)?.key === "stay:end" ? 1 : 0);
+  const slots = new Map<string, number>();
+  let last: number | null = null;
+  for (const entry of [...entries].sort((a, b) => a.position - b.position)) {
+    const { afterBlock } = entry;
+    const isGone = !!afterBlock?.startsWith("ride:") && !blocks.some((b) => b.key === afterBlock);
+    const isPlaced =
+      afterBlock !== null &&
+      !isGone &&
+      !((afterBlock === "checkIn" || afterBlock === "stay:end") && isAtStopover(travel, entry));
+    const slot: number = isPlaced
+      ? blocksBefore(blocks, afterBlock)
+      : (naturalSlot(blocks, travel, entry) ?? (travel ? last : null) ?? blocks.length);
+    last = slot;
+    slots.set(entry.id, Math.min(max, Math.max(min, slot)));
+  }
+  return slots;
+}
+
+/**
+ * What to store as `afterBlock` for a day's new order, by entry id. `keys` has every entry and
+ * block in order. A Visit put where it would go by itself stays without a key, so it follows when
+ * the rides change; between the rides themselves a Visit at a Stopover always goes by itself.
+ */
+export function placesInOrder(
+  keys: readonly string[],
+  blocks: readonly PlanBlock<unknown, unknown>[],
+  entries: readonly Placed[],
+  travel: DayTravel | null | undefined,
+): Map<string, string | null> {
+  const byId = new Map(entries.map((e) => [e.id, e]));
+  const places = new Map<string, string | null>();
+  let afterBlock = DAY_START;
+  let before = 0;
+  for (const key of keys) {
+    const entry = byId.get(key);
+    if (!entry) {
+      const index = blocks.findIndex((b) => b.key === key);
+      if (index < 0) continue;
+      afterBlock = key;
+      before = index + 1;
+      continue;
+    }
+    if (naturalSlot(blocks, travel, entry) === before) places.set(key, null);
+    else if (!isAtStopover(travel, entry)) places.set(key, afterBlock);
+    else if (afterBlock.startsWith("ride:")) places.set(key, null);
+    else places.set(key, before === blocks.length ? DAY_END : afterBlock);
+  }
+  return places;
+}
+
 /**
  * Orders entries around the blocks. Nothing goes before leaving the Stay or landing, or after
  * returning to the Stay.
@@ -163,11 +267,10 @@ function blocksBefore(blocks: readonly PlanBlock<unknown, unknown>[], afterBlock
 export function daySequence<E extends PlanEntry, S, G>(
   blocks: readonly PlanBlock<S, G>[],
   entries: readonly E[],
+  travel?: DayTravel | null,
 ): PlanItem<E, S, G>[] {
-  const firstFree = blocks.findIndex((b) => b.key !== "stay:start" && b.kind !== "arrival");
-  const min = firstFree < 0 ? blocks.length : firstFree;
-  const max = blocks.length - (blocks.at(-1)?.key === "stay:end" ? 1 : 0);
-  const slot = (e: E) => Math.min(max, Math.max(min, blocksBefore(blocks, e.afterBlock)));
+  const slots = slotsOf(blocks, entries, travel);
+  const slot = (e: E) => slots.get(e.id)!;
   const sorted = [...entries].sort((a, b) => slot(a) - slot(b) || a.position - b.position);
   const items: PlanItem<E, S, G>[] = [];
   let next = 0;
@@ -185,7 +288,8 @@ export function daySequence<E extends PlanEntry, S, G>(
  * Builds a Day Plan with its Hops and estimated times. A day that begins by landing after an
  * overnight Segment starts at the landing. Otherwise it starts at the Day's own start time, else
  * (on a Travel Day) just in time for its first Anchor (usually the first Segment) and check-out,
- * or at the Trip default when that is earlier and the Stay is kept; else at the Trip default.
+ * or at the Trip default when that is earlier and the Stay is kept or a ride comes first; else at
+ * the Trip default.
  */
 export function buildDayPlan<E extends PlanEntry, S extends PlanStay, G extends PlanSegment>(input: {
   date: string;
@@ -194,11 +298,13 @@ export function buildDayPlan<E extends PlanEntry, S extends PlanStay, G extends 
   dayEnd?: string | null;
   stays: readonly S[];
   selectedSegments: readonly G[];
+  /** Of a day between two Stops: its rides and Stopovers (see `dayTravel`). */
+  travel?: DayTravel | null;
   entries: readonly E[];
   lookupRoute?: RouteLookup;
 }): DayPlanResult<E, S, G> {
-  const blocks = dayBlocks(input.date, input.stays, input.selectedSegments);
-  const sequence = daySequence(blocks, input.entries);
+  const blocks = dayBlocks(input.date, input.stays, input.selectedSegments, input.travel?.rides);
+  const sequence = daySequence(blocks, input.entries, input.travel);
   const isTravelDay = blocks.some(isTravelBlock);
 
   let lastPlace: Place | null = null;
@@ -218,11 +324,12 @@ export function buildDayPlan<E extends PlanEntry, S extends PlanStay, G extends 
     deadline: item.kind === "checkOut" ? item.stay.checkOutTime : null,
   }));
   const first = sequence[0];
+  const isOpen = first?.key === "stay:start" || blocks.find(isTravelBlock)?.kind === "ride";
   const start =
     first?.kind === "arrival"
       ? first.segment.arriveTime
       : (input.dayStartOverride ??
-        (isTravelDay ? travelStart(timing, first?.key === "stay:start" ? input.tripDayStart : null) : null) ??
+        (isTravelDay ? travelStart(timing, isOpen ? input.tripDayStart : null) : null) ??
         input.tripDayStart);
 
   const { items: times, warnings } = computeTimes({ start, end: input.dayEnd, items: timing });
@@ -282,6 +389,9 @@ function placesOf<E extends PlanEntry, S extends PlanStay, G extends PlanSegment
       const landed = { lat: item.segment.toLat, lng: item.segment.toLng };
       return { arrival: landed, departure: landed };
     }
+    // Its estimate has the way to the station and back.
+    case "ride":
+      return { arrival: null, departure: { lat: item.ride.toLat, lng: item.ride.toLng } };
     case "visit":
     case "note": {
       const idea = item.entry.status === "skipped" ? null : item.entry.idea;
@@ -301,6 +411,7 @@ function anchorOf<E extends PlanEntry, S, G extends PlanSegment>(item: PlanItem<
 
 function durationOf<E extends PlanEntry, S, G extends PlanSegment>(item: PlanItem<E, S, G>): number {
   if (item.kind === "segment") return segmentClockMinutes(item.segment);
+  if (item.kind === "ride") return item.ride.minutes;
   if (item.kind === "visit") {
     if (item.entry.status === "skipped") return 0;
     return item.entry.durationMin ?? item.entry.idea?.durationMin ?? 0;

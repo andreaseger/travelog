@@ -19,9 +19,12 @@ import {
   StopOrder,
   StopPatch,
   StopResize,
+  StopoverCreate,
+  StopoverRemove,
 } from "../services/inputs.ts";
 import { withStayPlace } from "../services/places.ts";
 import * as route from "../services/route.ts";
+import * as stopovers from "../services/stopovers.ts";
 import { ctxOf } from "./middleware.ts";
 
 /** The Autocomplete session that picking a place ends; never stored. */
@@ -89,6 +92,14 @@ export const routeRoutes = new Hono<AppEnv>()
     route.deleteLeg(ctxOf(c), c.var.tripId, c.req.param("id"));
     return c.body(null, 204);
   })
+
+  // A Stopover: go via a place, or direct again (the answer has the changes that undo it).
+  .post("/legs/:id/stopovers", zValidator("json", StopoverCreate), (c) =>
+    c.json(stopovers.goVia(ctxOf(c), c.var.tripId, c.req.param("id"), c.req.valid("json")), 201),
+  )
+  .post("/legs/:id/direct", zValidator("json", StopoverRemove), (c) =>
+    c.json(stopovers.goDirect(ctxOf(c), c.var.tripId, c.req.param("id"), c.req.valid("json").stopover)),
+  )
 
   .post("/legs/:id/options", zValidator("json", LegOptionCreate), (c) =>
     c.json(route.createLegOption(ctxOf(c), c.var.tripId, c.req.param("id"), c.req.valid("json")), 201),

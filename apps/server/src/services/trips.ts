@@ -1,5 +1,15 @@
 import { schema } from "@travelog/domain/db";
-import { deriveDays, generateTodos, legModes, nightsOf, sortStops } from "@travelog/domain/rules";
+import {
+  chosenOptions,
+  deriveDays,
+  generateTodos,
+  legModes,
+  legRides,
+  legRuns,
+  nightsOf,
+  runsStatus,
+  sortStops,
+} from "@travelog/domain/rules";
 import type { MemberRole } from "@travelog/domain/schema";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { type Ctx, DomainError, must, notFound, type Q, recordSnapshot } from "./core.ts";
@@ -119,13 +129,36 @@ export function loadRoute(q: Q, tripId: string) {
         .orderBy(asc(schema.segment.position))
         .all()
     : [];
-  return { trip, destinations, stops, stays, legs, options, segments };
+  /** The Stopovers set on the Legs; those that only follow from Visits are in `outingsOf`. */
+  const stopovers = legIds.length
+    ? q
+        .select()
+        .from(schema.legStopover)
+        .where(inArray(schema.legStopover.legId, legIds))
+        .orderBy(asc(schema.legStopover.position))
+        .all()
+    : [];
+  return {
+    trip,
+    destinations,
+    stops,
+    stays,
+    legs: legs.map((leg) => ({ ...leg, optionIds: chosenOptions(leg, stopovers, options) })),
+    stopovers,
+    options,
+    segments,
+  };
 }
 
 export type Route = ReturnType<typeof loadRoute>;
 
 /** The route's To-dos, including Day Plan entries the route no longer fits. */
-export function routeTodos(q: Q, route: Route, areas = areasOf(q, route)) {
+export function routeTodos(
+  q: Q,
+  route: Route,
+  areas = areasOf(q, route),
+  stopovers = outingsOf(q, route, areas).byLeg,
+) {
   const entries = q
     .select({
       id: schema.planEntry.id,
@@ -152,6 +185,9 @@ export function routeTodos(q: Q, route: Route, areas = areasOf(q, route)) {
     legs: route.legs,
     options: route.options,
     segments: route.segments,
+    stopovers,
+    stored: route.stopovers,
+    today: new Date().toISOString().slice(0, 10),
     destinations: new Map(route.destinations.map((d) => [d.id, d])),
     entries: entries.map((e) => ({
       id: e.id,
@@ -175,6 +211,66 @@ export function routeDays(route: Route) {
     legs: route.legs,
     segments: route.segments,
   });
+}
+
+type Stopovers = ReturnType<typeof outingsOf>["byLeg"];
+
+/**
+ * A Leg as every screen shows it: its Stopovers, its rides with what is chosen for each, and all
+ * that is chosen put together (one Leg Option for the whole Leg, or those of its rides in order).
+ */
+export function legView(
+  route: Route,
+  leg: Route["legs"][number],
+  stopovers: Stopovers,
+  shown: (option: Route["options"][number]) => boolean = () => true,
+) {
+  const own = stopovers.get(leg.id) ?? [];
+  const options = route.options
+    .filter((o) => o.legId === leg.id)
+    .map((o) => ({ ...o, segments: route.segments.filter((sg) => sg.legOptionId === o.id) }));
+  const visible = options.filter(shown);
+  const runs = legRuns(leg, own, route.stopovers, visible);
+  const chosen = runs.flatMap(({ option }) => option ?? []);
+  const [first] = chosen;
+  const { modes, tentative } = legModes(
+    options,
+    chosen.map((o) => o.id),
+  );
+  const titles = [...new Set(chosen.map((o) => o.title))];
+  const isOneCurrency = new Set(chosen.map((o) => o.currency)).size === 1;
+  const prices = chosen.flatMap((o) => (o.price === null ? [] : [o.price]));
+  const idOf = (key: string | null) => own.find((s) => s.key === key)?.id ?? null;
+  return {
+    stopovers: own,
+    rides: legRides(leg, own, route.stopovers, visible).map((ride) => {
+      if (ride.optionId) return { ...ride, modesTentative: false };
+      // Nothing chosen: what there is for this ride, else what there is for the whole Leg.
+      const forRide = options.filter(
+        (o) =>
+          (ride.from !== null || ride.to !== null) &&
+          o.fromStopoverId === idOf(ride.from) &&
+          o.toStopoverId === idOf(ride.to) &&
+          (o.fromStopoverId !== null || o.toStopoverId !== null),
+      );
+      const whole = options.filter((o) => o.fromStopoverId === null && o.toStopoverId === null);
+      return { ...ride, modes: legModes(forRide.length ? forRide : whole, []).modes, modesTentative: true };
+    }),
+    optionCount: options.length,
+    modes,
+    modesTentative: tentative,
+    chosen: first
+      ? {
+          id: first.id,
+          title: titles.join(" + "),
+          mode: chosen.length === 1 ? first.mode : null,
+          bookingStatus: runsStatus(runs)!,
+          price: isOneCurrency && prices.length ? prices.reduce((sum, p) => sum + p, 0) : null,
+          currency: isOneCurrency ? first.currency : null,
+          segments: chosen.flatMap((o) => o.segments),
+        }
+      : null,
+  };
 }
 
 /**
@@ -235,29 +331,29 @@ export function tripOverview(ctx: Ctx, tripId: string, role: MemberRole) {
         })),
     })),
     legs: route.legs.map((leg) => {
-      const options = route.options
-        .filter((o) => o.legId === leg.id)
-        .map((o) => ({ ...o, segments: route.segments.filter((sg) => sg.legOptionId === o.id) }));
-      const selected = options.find((o) => o.id === leg.selectedOptionId);
-      const { modes, tentative } = legModes(options, leg.selectedOptionId);
+      const view = legView(route, leg, stopovers);
+      const selected = view.chosen;
       return {
         id: leg.id,
         fromStopId: leg.fromStopId,
         toStopId: leg.toStopId,
         /** Markdown; shown with the Leg and on its Travel Day, also offline. */
         notes: leg.notes,
-        /** The areas visited between its two Stops, in order, from the Visits of the Travel Day. */
-        stopovers: (stopovers.get(leg.id) ?? []).map(({ area, visits }) => ({
-          key: area.key,
-          name: area.name,
-          lat: area.lat,
-          lng: area.lng,
+        /**
+         * The places it goes through between its two Stops, in order: set on it (`given`), or
+         * following from the Visits of the Travel Day.
+         */
+        stopovers: view.stopovers.map(({ visits, ...stopover }) => ({
+          ...stopover,
           visits: visits.map((v) => ({ entryId: v.entryId, ideaId: v.id, name: v.name, date: v.date })),
         })),
-        optionCount: options.length,
+        /** One more than it has Stopovers, in order, each with what is chosen for it. */
+        rides: view.rides,
+        optionCount: view.optionCount,
         /** The selected Leg Option's modes; without one, the modes its Leg Options show (tentative). */
-        modes,
-        modesTentative: tentative,
+        modes: view.modes,
+        modesTentative: view.modesTentative,
+        /** What is chosen for the whole Leg, or for its rides put together. */
         selected: selected
           ? {
               id: selected.id,
@@ -300,7 +396,7 @@ export function tripOverview(ctx: Ctx, tripId: string, role: MemberRole) {
       /** How many Visits its Day Plan has. */
       visits: visitsOn.get(date) ?? 0,
     })),
-    todos: routeTodos(ctx.db, route, areas),
+    todos: routeTodos(ctx.db, route, areas, stopovers),
     openManualTodos: Number(openTodos?.n ?? 0),
   };
 }

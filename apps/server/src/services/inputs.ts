@@ -185,8 +185,15 @@ const LegOptionFields = z.object({
   currency: Currency.nullable().optional(),
   notes: Text.optional(),
 });
+/** Rides of a Leg in a row: from one of its Stopovers (its `key`) to another; null is the Leg's own Stop. */
+const RideSpan = z
+  .object({ from: z.string().min(1).max(300).nullable(), to: z.string().min(1).max(300).nullable() })
+  .describe(
+    "The ride it is for, on a Leg with Stopovers: the keys of the Stopovers it starts and ends at (stopovers[].key of the Leg), null for the Leg's own Stop. Both null, or left out, is the whole Leg.",
+  );
 export const LegOptionCreate = LegOptionFields.extend({
   id: Id.optional(),
+  ride: RideSpan.optional(),
   /** The mode's name ("Train") when left out. */
   title: Name.optional(),
   /** Select this option right away. */
@@ -197,7 +204,17 @@ export const LegOptionCreate = LegOptionFields.extend({
 export const LegOptionPatch = LegOptionFields.extend({
   /** null goes back to the mode's name, which then follows the mode. */
   title: Name.nullable(),
+  ride: RideSpan,
 }).partial();
+/** A Stopover set on a Leg. */
+export const StopoverCreate = z.object({
+  id: Id.optional(),
+  name: Name,
+  lat: Lat,
+  lng: Lng,
+});
+/** Which Stopover of a Leg goes, by its key; all of them when left out. */
+export const StopoverRemove = z.object({ stopover: z.string().min(1).max(300).optional() });
 /**
  * The booking of a Leg Option that is one ride: its times, reference and seat. The Leg's Stops
  * give the places and time zones, and the Leg Option its mode.
