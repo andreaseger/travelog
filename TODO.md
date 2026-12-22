@@ -8,6 +8,10 @@ Working list while the MVP is cleaned up in PR #1 (`dev` → `main`). Andreas dr
 
 ## In progress
 
+- [ ] **Stop view**: Board and Days become one view per Stop, with search and add on every day (own worktree, concept agreed with a mock-up).
+- [ ] **Conflicts you can fix from the list** (waiting for feedback on the mock-up): grouped by day, with an action each (take off the day, move, it's a day trip, fit Stop or Stay) and a link to the day. Replaces the `entry-date` item below.
+- [ ] **Legs without a booking** (same mock-up): "No booking needed" on a Leg Option ends the "Book …" To-do; the Leg's Markdown notes show in the details panel and on the Travel Day; choose the mode straight from the To-do.
+
 ## Next
 
 - [ ] **Wikivoyage as a source of Ideas**: "Suggest Ideas" on a Destination, from its see/do/eat/drink/sleep listings (coordinates, local names, often hours; Xi'an has 103, Nara 54). CC BY-SA: keep with credit. Big cities are split into district pages; the API rate-limits quick requests.
