@@ -79,6 +79,23 @@ export function resizeStop(input: {
     };
   }
 
+  return followStops(input, moved);
+}
+
+type RouteParts = {
+  stops: readonly RouteStop[];
+  stays: readonly RouteStay[];
+  legs: readonly RouteLeg[];
+  options: readonly RouteLegOption[];
+  segments: readonly RouteSegment[];
+};
+
+/** The changed Stops, with the Stays and Segments that aren't booked moved along. */
+function followStops(
+  input: RouteParts,
+  moved: ReadonlyMap<string, { arriveDate: string; departDate: string }>,
+): ResizeResult {
+  const stops = sortStops(input.stops);
   const changedStops = stops
     .filter((s) => {
       const m = moved.get(s.id);
@@ -129,4 +146,61 @@ export function resizeStop(input: {
     stays,
     segments,
   };
+}
+
+/**
+ * Gives Stops the dates a booking asks for ("start the Kyoto Stop on 19 April"). Only the ends
+ * given move. A neighbour gives way where it would overlap, and keeps its dates otherwise (nights
+ * freed are left without a Stop). As in `resizeStop`, what isn't booked moves along, the Trip's
+ * dates never change, and no Stop loses its last night: a change that needs either is refused.
+ */
+export function setStopDates(
+  input: RouteParts & {
+    trip: { startDate: string; endDate: string };
+    destinationNames?: ReadonlyMap<string, string>;
+    dates: readonly { id: string; arriveDate?: string; departDate?: string }[];
+  },
+): ResizeResult {
+  const stops = sortStops(input.stops);
+  const after = new Map(stops.map((s) => [s.id, { arriveDate: s.arriveDate, departDate: s.departDate }]));
+  const given = new Set<string>();
+  for (const { id, arriveDate, departDate } of input.dates) {
+    const stop = after.get(id);
+    if (!stop) return { ok: false, error: "No such Stop" };
+    given.add(id);
+    if (arriveDate) stop.arriveDate = arriveDate;
+    if (departDate) stop.departDate = departDate;
+  }
+  stops.forEach((s, i) => {
+    if (!given.has(s.id)) return;
+    const { arriveDate, departDate } = after.get(s.id)!;
+    const before = stops[i - 1];
+    const next = stops[i + 1];
+    // Only an end that was moved pushes a neighbour; an overlap from before is left alone.
+    if (before && !given.has(before.id) && arriveDate < s.arriveDate) {
+      const b = after.get(before.id)!;
+      if (b.departDate > arriveDate) b.departDate = arriveDate;
+    }
+    if (next && !given.has(next.id) && departDate > s.departDate) {
+      const n = after.get(next.id)!;
+      if (n.arriveDate < departDate) n.arriveDate = departDate;
+    }
+  });
+  for (const stop of stops) {
+    const { arriveDate, departDate } = after.get(stop.id)!;
+    if (arriveDate === stop.arriveDate && departDate === stop.departDate) continue;
+    const name = input.destinationNames?.get(stop.destinationId) ?? "A Stop";
+    if (arriveDate >= departDate) return { ok: false, error: `${name} would have no nights left` };
+    if (arriveDate < input.trip.startDate)
+      return {
+        ok: false,
+        error: `${name} would start on ${dayMonth(arriveDate)}, before the Trip starts on ${dayMonth(input.trip.startDate)}: move the Trip start first`,
+      };
+    if (departDate > input.trip.endDate)
+      return {
+        ok: false,
+        error: `${name} would end on ${dayMonth(departDate)}, after the Trip ends on ${dayMonth(input.trip.endDate)}: move the Trip end first`,
+      };
+  }
+  return followStops(input, after);
 }

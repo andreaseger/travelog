@@ -35,6 +35,7 @@ export type TodoPatch = InferRequestType<(typeof tripApi.todos)[":id"]["$patch"]
 export type TripInput = InferRequestType<typeof api.api.trips.$post>["json"];
 export type TripPatch = InferRequestType<typeof tripApi.$patch>["json"];
 export type BookingStatusValue = NonNullable<StayInput["bookingStatus"]>;
+export type LegBookingStatusValue = NonNullable<OptionInput["bookingStatus"]>;
 export type SegmentMode = NonNullable<OptionInput["mode"]>;
 
 /** A failed request, with the server's own message ("The next Stop would have no nights left"). */

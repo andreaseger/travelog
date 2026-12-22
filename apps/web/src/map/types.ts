@@ -51,6 +51,10 @@ export type HopLine = {
 };
 
 /** Long-distance transport between Stops, in ink: booked solid, planned dashed, idea dotted. */
+/** How a Leg is drawn by its Booking Status: one that needs no booking is as settled as a booked one. */
+export const legLineStatus = (status: string | undefined): LegLine["status"] =>
+  status === "booked" || status === "noBooking" ? "booked" : status === "planned" ? "planned" : "idea";
+
 export type LegLine = {
   id: string;
   kind: "leg";

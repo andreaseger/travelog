@@ -11,7 +11,7 @@ import { useToast } from "../../components/Toast.tsx";
 import { transportIcons } from "../../design/tokens.ts";
 import { legQuery, type LegOption, type RouteMutations, type Segment } from "../../data/route.ts";
 import type { Overview } from "../../data/trip.ts";
-import { BookingForm, bookingStatuses, type LegPlace, OptionEditForm } from "./forms.tsx";
+import { BookingForm, legBookingStatuses, type LegPlace, OptionEditForm } from "./forms.tsx";
 import { formatDate, formatDuration, formatMoney } from "./format.ts";
 import { ModeQuickAdd } from "./ModePicker.tsx";
 import { stopName } from "./RouteTimeline.tsx";
@@ -251,7 +251,7 @@ function OptionCard({
           label={`Actions for ${option.title}`}
           items={[
             { id: "edit", label: "Change mode or title", icon: "edit", onSelect: onEdit },
-            ...bookingStatuses.map((s, i) => ({
+            ...legBookingStatuses.map((s, i) => ({
               id: s.value,
               label: `Mark as ${s.label.toLowerCase()}`,
               disabled: s.value === option.bookingStatus,

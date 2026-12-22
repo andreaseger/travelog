@@ -3,13 +3,14 @@ import { lineColourForStop } from "../design/tokens.ts";
 import { Icon } from "./Icon.tsx";
 import styles from "./Chip.module.css";
 
-/** Booking Status of a Leg or Stay, plus Conflict. */
-export type BookingStatus = "idea" | "planned" | "booked" | "cancelled" | "conflict";
+/** Booking Status of a Leg or Stay (only Legs can need no booking), plus Conflict. */
+export type BookingStatus = "idea" | "planned" | "booked" | "noBooking" | "cancelled" | "conflict";
 
 const statusText: Record<BookingStatus, string> = {
   idea: "Idea",
   planned: "Planned",
   booked: "Booked",
+  noBooking: "No booking needed",
   cancelled: "Cancelled",
   conflict: "Conflict",
 };
@@ -19,7 +20,7 @@ export type ChipSize = "m" | "s";
 
 /**
  * Booking Status always pairs a word with a shape: Idea dashed, Planned outline,
- * Booked fill and tick, Cancelled struck through, Conflict fill and warning sign.
+ * Booked fill and tick, No booking needed outline and tick, Cancelled struck through, Conflict fill and warning sign.
  */
 export function StatusChip({
   status,
@@ -30,7 +31,8 @@ export function StatusChip({
   size?: ChipSize;
   children?: ReactNode;
 }) {
-  const icon = status === "booked" ? "check" : status === "conflict" ? "warning" : undefined;
+  const icon =
+    status === "booked" || status === "noBooking" ? "check" : status === "conflict" ? "warning" : undefined;
   return (
     <span className={`${styles.chip} ${styles[size]} ${styles[status]}`}>
       {icon && <Icon name={icon} filled={status === "conflict"} size={size === "m" ? 16 : 14} />}

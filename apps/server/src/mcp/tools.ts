@@ -1,11 +1,15 @@
 import { z } from "zod";
 import type { Ctx } from "../services/core.ts";
 import * as days from "../services/days.ts";
+import * as dayTrips from "../services/daytrips.ts";
 import * as ideas from "../services/ideas.ts";
 import {
   DateString,
   DayOrder,
   DaySettings,
+  DayTripCreate,
+  EntriesMove,
+  EntriesRemove,
   EntryPatch,
   IdeaCreate,
   IdeaPatch,
@@ -50,7 +54,8 @@ export const INSTRUCTIONS = `Travelog is a planner for long multi-city trips. Vo
 - Trip: the whole journey from Home and back. Destination: a city or area (holds the idea board). Stop: one stay at a Destination with arriveDate/departDate (departDate = day you leave; nights = days between).
 - Leg: transport between two Stops (fromStopId/toStopId; null means Home). Every pair of neighbouring Stops already has a Leg (Home → first Stop, each Stop → the next, last Stop → Home), made empty by the route: find its id in get_trip_overview and add Leg Options to it. Leg Option: one way to do a Leg (e.g. "KTX 09:00"); exactly one is selected. Segment: one vehicle ride inside a Leg Option, in order.
 - Stay: an accommodation booking at a Stop. Idea: something to do at a Destination. Day Plan: the ordered plan for one date; a Visit is an Idea scheduled on a date. To-do: something to do before or during the Trip. Inbox: saved links/notes not yet turned into Ideas.
-- Booking Status: idea | planned | booked | cancelled. Write "booked" only for confirmed bookings.
+- Day Trip: a Destination visited for a day from the Stop you sleep at. One without a Stop of its own has a baseDestinationId; one on given dates (also to a city that has its own Stop elsewhere in the Trip) is marked per date with add_day_trip.
+- Booking Status: idea | planned | booked | cancelled, and for Leg Options also noBooking ("No booking needed": travelled flexibly, the ticket is bought on the spot). Write "booked" only for confirmed bookings.
 Conventions:
 - Dates are "YYYY-MM-DD" (local calendar date). Times are "HH:MM" 24-hour local time; each Segment end has its own IANA time zone (departTz/arriveTz, e.g. "Asia/Seoul").
 - Money is an integer in minor units plus an ISO 4217 currency: 12 345 KRW is price 12345 currency "KRW"; 89.50 EUR is price 8950 currency "EUR".
@@ -113,7 +118,7 @@ export const TOOLS: Tool[] = [
   read(
     "get_trip_overview",
     "Trip overview",
-    "The Trip at a glance: Destinations, Stops in route order (with Stays in summary), Legs with their selected Leg Option and Segments, every Day (date, dayNumber, stopIds, isTravelDay) and the generated To-dos (gaps such as a Stop without a Stay, and Conflicts). Use it to find ids.",
+    "The Trip at a glance: Destinations, Stops in route order (with Stays in summary), Legs with their selected Leg Option and Segments, every Day (date, dayNumber, stopIds, isTravelDay), the Day Trips marked on dates (dayTrips) and the generated To-dos (gaps such as a Stop without a Stay, and Conflicts; a Conflict about Visits on the wrong day lists them in conflict.entries, with a day to move them to in conflict.moveTo). Use it to find ids.",
     { tripId },
     (ctx, a) => tripOverview(ctx, a.tripId, member(ctx, a.tripId)),
   ),
@@ -134,7 +139,7 @@ export const TOOLS: Tool[] = [
   read(
     "get_destination",
     "Get a Destination with its Ideas",
-    "A Destination (notes, Day Trips planned from it) and its idea board: every Idea with category, priority, duration, location, notes, links and the Visits that schedule it (date, dayNumber, status).",
+    "A Destination (notes, Day Trips planned from it, dates it is a Day Trip itself in dayTripDates) and its idea board: every Idea with category, priority, duration, location, notes, links and the Visits that schedule it (date, dayNumber, status).",
     { tripId, destinationId: id("Destination") },
     (ctx, a) => {
       member(ctx, a.tripId);
@@ -147,7 +152,7 @@ export const TOOLS: Tool[] = [
   read(
     "get_day_plan",
     "Get a Day Plan",
-    'The Day Plan of one date: items in order (stay/checkOut/checkIn, segment and overnight arrival blocks derived from the route, and visit/note entries), each with estimated arrive/leave times, the Hop leading to it, Anchors, plus warnings and travel totals. Entry ids and block keys (e.g. "checkOut", "segment:<id>") are what reorder_day_plan takes.',
+    'The Day Plan of one date: items in order (stay/checkOut/checkIn, segment and overnight arrival blocks derived from the route, and visit/note entries), each with estimated arrive/leave times, the Hop leading to it, Anchors, plus warnings, travel totals and the Day Trips marked on the date. Entry ids and block keys (e.g. "checkOut", "segment:<id>") are what reorder_day_plan takes.',
     { tripId, date: DateString.describe("YYYY-MM-DD within the Trip.") },
     (ctx, a) => (member(ctx, a.tripId), days.getDayPlan(ctx, a.tripId, a.date)),
   ),
@@ -184,7 +189,7 @@ export const TOOLS: Tool[] = [
   write(
     "create_leg_option",
     "Create a Leg Option",
-    `Adds one way to travel a Leg (the Legs between neighbouring Stops already exist; their ids are in get_trip_overview), optionally with all its Segments in order and select: true to make it the chosen option. Use bookingStatus "booked" when entering a confirmed booking. mode (flight, train, bus, ferry, car) says how you mean to travel even without Segments; the title then defaults to the mode's name and follows the mode until a title is given, and Segments without a mode take it.`,
+    `Adds one way to travel a Leg (the Legs between neighbouring Stops already exist; their ids are in get_trip_overview), optionally with all its Segments in order and select: true to make it the chosen option. Use bookingStatus "booked" when entering a confirmed booking, "noBooking" when none is needed. mode (flight, train, bus, ferry, car) says how you mean to travel even without Segments; the title then defaults to the mode's name and follows the mode until a title is given, and Segments without a mode take it.`,
     { tripId, legId: id("Leg"), ...LegOptionCreate.shape },
     (ctx, { tripId: t, legId, ...input }) => (member(ctx, t), route.createLegOption(ctx, t, legId, input)),
   ),
@@ -297,6 +302,20 @@ export const TOOLS: Tool[] = [
     (ctx, a) => (member(ctx, a.tripId), days.moveEntry(ctx, a.tripId, a.entryId, a.date)),
   ),
   write(
+    "move_visits",
+    "Move Visits to another day",
+    "Moves several Day Plan entries to the end of one date's plan, in the order given, all or none; for a Conflict about Visits on the wrong day.",
+    { tripId, ...EntriesMove.shape },
+    (ctx, a) => (member(ctx, a.tripId), days.moveEntries(ctx, a.tripId, a.ids, a.date)),
+  ),
+  write(
+    "add_day_trip",
+    "Mark a Day Trip",
+    "Marks a Destination as a Day Trip on a date: its Visits belong on that day although the route sleeps elsewhere. Works for a Destination with its own Stop elsewhere in the Trip, and on several dates.",
+    { tripId, date: DateString, ...DayTripCreate.shape },
+    (ctx, { tripId: t, date, ...input }) => (member(ctx, t), dayTrips.addDayTrip(ctx, t, date, input)),
+  ),
+  write(
     "reorder_day_plan",
     "Reorder a Day Plan",
     'Sets the order of a date\'s entries. ids lists every entry id of the day exactly once and may include block keys from get_day_plan ("checkOut", "segment:<id>", "checkIn") to say which entries go before or after them. Returns the updated Day Plan.',
@@ -393,6 +412,23 @@ export const TOOLS: Tool[] = [
     "Removes an entry from its Day Plan; the Idea stays on its board.",
     "Day Plan entry",
     (ctx, a) => days.deleteEntry(ctx, a.tripId, a.id),
+  ),
+  {
+    ...write(
+      "remove_visits",
+      "Remove several Visits or notes",
+      "Takes several entries off their Day Plans, all or none; the Ideas stay on their boards.",
+      { tripId, ...EntriesRemove.shape },
+      (ctx, a) => days.removeEntries(ctx, a.tripId, a.ids),
+    ),
+    access: "delete" as const,
+  },
+  remove(
+    "remove_day_trip",
+    "Unmark a Day Trip",
+    "Takes a Day Trip off its date (id from dayTrips in get_trip_overview). Its Visits stay on the day and are a Conflict again.",
+    "Day Trip",
+    (ctx, a) => dayTrips.removeDayTrip(ctx, a.tripId, a.id),
   ),
   remove("delete_todo", "Delete a To-do", "Deletes a manual To-do.", "To-do", (ctx, a) =>
     todos.deleteTodo(ctx, a.tripId, a.id),

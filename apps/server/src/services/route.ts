@@ -6,6 +6,7 @@ import {
   moveTrip,
   reorderStops,
   resizeStop,
+  setStopDates,
   shiftDates,
   sortStops,
   zonedToUtc,
@@ -27,11 +28,13 @@ import type {
   StayCreate,
   StayPatch,
   StopCreate,
+  StopDates,
   StopPatch,
   StopResize,
   TripPatch,
 } from "./inputs.ts";
 import { checkDates, getTrip, loadRoute, type Route, routeDays, routeTodos, tripFields } from "./trips.ts";
+import { undoable } from "./undo.ts";
 import { timeZoneAt } from "../integrations/timezone.ts";
 
 // Loaders: each finds a row only inside the given Trip, so an id from another Trip is a 404.
@@ -173,7 +176,13 @@ export function getDestinationDetail(ctx: Ctx, tripId: string, id: string) {
     .from(schema.destination)
     .where(and(eq(schema.destination.tripId, tripId), eq(schema.destination.baseDestinationId, id)))
     .all();
-  return { ...destination, dayTrips };
+  const dayTripDates = ctx.db
+    .select({ id: schema.dayTrip.id, date: schema.dayTrip.date })
+    .from(schema.dayTrip)
+    .where(eq(schema.dayTrip.destinationId, id))
+    .orderBy(asc(schema.dayTrip.date))
+    .all();
+  return { ...destination, dayTrips, dayTripDates };
 }
 
 function checkBase(q: Q, tripId: string, id: string | undefined, baseId: string | null | undefined) {
@@ -236,6 +245,8 @@ export function deleteDestination(ctx: Ctx, tripId: string, id: string) {
     for (const { segment } of stopovers) {
       patchRow(tx, ctx, tripId, "segment", schema.segment, segment, { stopoverDestinationId: null });
     }
+    const marked = tx.select().from(schema.dayTrip).where(eq(schema.dayTrip.destinationId, id)).all();
+    for (const row of marked) deleteRow(tx, ctx, tripId, "dayTrip", schema.dayTrip, row);
     const ideas = tx.select().from(schema.idea).where(eq(schema.idea.destinationId, id)).all();
     for (const idea of ideas) deleteIdeaRows(tx, ctx, tripId, idea);
     deleteRow(tx, ctx, tripId, "destination", schema.destination, destination);
@@ -445,7 +456,7 @@ export function applyStopChanges(
 }
 
 /**
- * Moves the Visits, notes and day settings of the Stops that moved along with them (see
+ * Moves the Visits, notes, Day Trips and day settings of the Stops that moved along with them (see
  * `moveDays`), or of every date when `moved` is a number of days the whole Trip moves. Nothing is
  * deleted: entries that land on the same date keep the order of their old dates, and two days'
  * settings that land on one date are merged.
@@ -459,7 +470,8 @@ export function moveDayPlans(
 ) {
   const entries = q.select().from(schema.planEntry).where(eq(schema.planEntry.tripId, tripId)).all();
   const days = q.select().from(schema.dayPlan).where(eq(schema.dayPlan.tripId, tripId)).all();
-  const dates = [...entries, ...days].map((row) => row.date);
+  const trips = q.select().from(schema.dayTrip).where(eq(schema.dayTrip.tripId, tripId)).all();
+  const dates = [...entries, ...days, ...trips].map((row) => row.date);
   const moves =
     typeof moved === "number"
       ? shiftDates(dates, moved)
@@ -506,6 +518,26 @@ export function moveDayPlans(
     );
     deleteRow(q, ctx, tripId, "dayPlan", schema.dayPlan, day);
   }
+
+  // One Day Trip per date and Destination: the same dance.
+  const movingTrips = trips.filter((t) => moves.has(t.date)).sort(byOldDate);
+  for (const { id } of movingTrips) {
+    q.update(schema.dayTrip)
+      .set({ date: `moving:${id}` })
+      .where(eq(schema.dayTrip.id, id))
+      .run();
+  }
+  const key = (date: string, destinationId: string) => `${date} ${destinationId}`;
+  const marked = new Set(trips.filter((t) => !moves.has(t.date)).map((t) => key(t.date, t.destinationId)));
+  for (const row of movingTrips) {
+    const date = to(row.date);
+    if (marked.has(key(date, row.destinationId))) {
+      deleteRow(q, ctx, tripId, "dayTrip", schema.dayTrip, row);
+    } else {
+      marked.add(key(date, row.destinationId));
+      patchRow(q, ctx, tripId, "dayTrip", schema.dayTrip, row, { date });
+    }
+  }
 }
 
 /** New order of the whole route; each Stop keeps its nights (see `reorderStops`). */
@@ -540,6 +572,22 @@ export function resizeTripStop(ctx: Ctx, tripId: string, id: string, input: In<t
     applyStopChanges(tx, ctx, tripId, route, result);
     moveDayPlans(tx, ctx, tripId, route.stops, result.stops);
     syncLegs(tx, ctx, tripId);
+    return { stops: stopsOf(tx, tripId) };
+  });
+}
+
+/** Gives Stops the dates their bookings ask for (see `setStopDates`); can be undone as one. */
+export function setTripStopDates(ctx: Ctx, tripId: string, input: In<typeof StopDates>) {
+  return undoable(ctx, (tx, ctx) => {
+    const route = loadRoute(tx, tripId);
+    const result = setStopDates({
+      ...route,
+      destinationNames: new Map(route.destinations.map((d) => [d.id, d.name])),
+      dates: input.stops,
+    });
+    if (!result.ok) throw invalid(result.error);
+    applyStopChanges(tx, ctx, tripId, route, result);
+    moveDayPlans(tx, ctx, tripId, route.stops, result.stops);
     return { stops: stopsOf(tx, tripId) };
   });
 }

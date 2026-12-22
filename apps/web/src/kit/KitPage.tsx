@@ -36,7 +36,7 @@ import { dayLines, dayMarkers, routeLines, routeMarkers, markerStates, visits } 
 import { KitShells } from "./KitShells.tsx";
 import styles from "./kit.module.css";
 
-const statuses: BookingStatus[] = ["idea", "planned", "booked", "cancelled", "conflict"];
+const statuses: BookingStatus[] = ["idea", "planned", "booked", "noBooking", "cancelled", "conflict"];
 
 /** Every component of the Transit kit with its states, both shells and the schematic map. */
 export function KitPage() {

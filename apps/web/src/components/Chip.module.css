@@ -43,6 +43,10 @@
   border-color: var(--booked);
   color: var(--on-booked);
 }
+.noBooking {
+  border-color: var(--booked);
+  color: var(--booked);
+}
 .cancelled {
   border-color: var(--cancelled);
   color: var(--cancelled);

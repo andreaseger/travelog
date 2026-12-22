@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { reorderStops } from "../../src/rules/reorder.ts";
-import { resizeStop } from "../../src/rules/resize.ts";
+import { resizeStop, setStopDates } from "../../src/rules/resize.ts";
 import { generateTodos } from "../../src/rules/todos.ts";
 import { leg, option, segment, stay, stop } from "./fixtures.ts";
 
@@ -85,9 +85,7 @@ describe("resizeStop", () => {
       options: [],
       segments: [],
     }).filter((t) => t.key.startsWith("night-gap:"));
-    expect(gaps.map((t) => t.title)).toEqual([
-      "No Stop for 2 nights between Osaka and Vienna (2027-04-09, 2027-04-10)",
-    ]);
+    expect(gaps.map((t) => t.title)).toEqual(["No Stop for 2 nights between Osaka and Vienna (9–10 April)"]);
   });
 
   test("shorten: the next Stop absorbs the change", () => {
@@ -147,5 +145,48 @@ describe("reorderStops", () => {
   test("the order must name every Stop exactly once", () => {
     expect(reorderStops({ stops, stays: [], orderedIds: ["busan", "seoul"] }).ok).toBe(false);
     expect(reorderStops({ stops, stays: [], orderedIds: ["busan", "busan", "osaka"] }).ok).toBe(false);
+  });
+});
+
+describe("setStopDates", () => {
+  const trip = { startDate: "2027-04-01", endDate: "2027-04-11" };
+  const set = (dates: { id: string; arriveDate?: string; departDate?: string }[]) =>
+    setStopDates({ ...base, trip, destinationNames: names, dates });
+
+  test("an earlier start takes the night from the Stop before, with what isn't booked", () => {
+    const result = set([{ id: "osaka", arriveDate: "2027-04-06" }]);
+    if (!result.ok) throw new Error(result.error);
+    expect(result.stops).toEqual([
+      { id: "busan", arriveDate: "2027-04-05", departDate: "2027-04-06" },
+      { id: "osaka", arriveDate: "2027-04-06", departDate: "2027-04-10" },
+    ]);
+    // The planned Busan hotel ends earlier; the booked ferry and the booked hotels stay.
+    expect(result.stays).toEqual([
+      { id: "busan-hotel", checkInDate: "2027-04-05", checkOutDate: "2027-04-06" },
+    ]);
+    expect(result.segments).toEqual([]);
+  });
+
+  test("a later start leaves the neighbour alone, and one given its own date moves too", () => {
+    const later = set([{ id: "osaka", arriveDate: "2027-04-08" }]);
+    expect(later.ok && later.stops.map((s) => s.id)).toEqual(["osaka"]);
+    const both = set([
+      { id: "seoul", departDate: "2027-04-04" },
+      { id: "busan", arriveDate: "2027-04-04" },
+    ]);
+    if (!both.ok) throw new Error(both.error);
+    expect(both.stops.map((s) => [s.arriveDate, s.departDate])).toEqual([
+      ["2027-04-01", "2027-04-04"],
+      ["2027-04-04", "2027-04-07"],
+    ]);
+    expect(both.segments).toEqual([{ id: "ktx", departDate: "2027-04-04", arriveDate: "2027-04-04" }]);
+  });
+
+  test("refused when a neighbour would lose its last night or the Trip is too short", () => {
+    expect(set([{ id: "osaka", arriveDate: "2027-04-05" }])).toEqual({
+      ok: false,
+      error: "Busan would have no nights left",
+    });
+    expect(set([{ id: "osaka", departDate: "2027-04-12" }])).toMatchObject({ ok: false });
   });
 });

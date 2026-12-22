@@ -118,7 +118,13 @@ export function loadRoute(q: Q, tripId: string) {
         .orderBy(asc(schema.segment.position))
         .all()
     : [];
-  return { trip, destinations, stops, stays, legs, options, segments };
+  const dayTrips = q
+    .select()
+    .from(schema.dayTrip)
+    .where(eq(schema.dayTrip.tripId, tripId))
+    .orderBy(asc(schema.dayTrip.date), asc(schema.dayTrip.createdAt))
+    .all();
+  return { trip, destinations, stops, stays, legs, options, segments, dayTrips };
 }
 
 export type Route = ReturnType<typeof loadRoute>;
@@ -138,6 +144,7 @@ export function routeTodos(q: Q, route: Route) {
     .leftJoin(schema.idea, eq(schema.idea.id, schema.planEntry.ideaId))
     .leftJoin(schema.destination, eq(schema.destination.id, schema.idea.destinationId))
     .where(eq(schema.planEntry.tripId, route.trip.id))
+    .orderBy(asc(schema.planEntry.date), asc(schema.planEntry.position))
     .all();
   return generateTodos({
     trip: route.trip,
@@ -147,6 +154,12 @@ export function routeTodos(q: Q, route: Route) {
     legs: route.legs,
     options: route.options,
     segments: route.segments,
+    dayTrips: route.dayTrips,
+    positions: new Map(
+      route.destinations.flatMap(({ id, lat, lng }) =>
+        lat != null && lng != null ? [[id, { lat, lng }] as const] : [],
+      ),
+    ),
     entries: entries.map((e) => ({
       id: e.id,
       date: e.date,
@@ -232,6 +245,8 @@ export function tripOverview(ctx: Ctx, tripId: string, role: MemberRole) {
         id: leg.id,
         fromStopId: leg.fromStopId,
         toStopId: leg.toStopId,
+        /** Markdown; shown with the Leg and on its Travel Day, also offline. */
+        notes: leg.notes,
         optionCount: options.length,
         /** The selected Leg Option's modes; without one, the modes its Leg Options show (tentative). */
         modes,
@@ -274,6 +289,8 @@ export function tripOverview(ctx: Ctx, tripId: string, role: MemberRole) {
       /** How many Visits its Day Plan has. */
       visits: visitsOn.get(date) ?? 0,
     })),
+    /** Destinations visited as a Day Trip on a date; most have a Stop of their own elsewhere. */
+    dayTrips: route.dayTrips.map(({ id, date, destinationId }) => ({ id, date, destinationId })),
     todos: routeTodos(ctx.db, route),
     openManualTodos: Number(openTodos?.n ?? 0),
   };

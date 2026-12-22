@@ -3,12 +3,16 @@ import { Hono } from "hono";
 import { z } from "zod";
 import type { AppEnv } from "../app.ts";
 import * as days from "../services/days.ts";
+import * as dayTrips from "../services/daytrips.ts";
 import { refreshDayRoutes } from "../services/hop-routes.ts";
 import * as ideas from "../services/ideas.ts";
 import {
   DateString,
   DayOrder,
   DaySettings,
+  DayTripCreate,
+  EntriesMove,
+  EntriesRemove,
   EntryCreate,
   EntryMove,
   EntryPatch,
@@ -19,8 +23,10 @@ import {
   InboxPatch,
   TodoCreate,
   TodoPatch,
+  Undo,
 } from "../services/inputs.ts";
 import * as todos from "../services/todos.ts";
+import { undoChanges } from "../services/undo.ts";
 import { ctxOf } from "./middleware.ts";
 
 const DateParam = zValidator("param", z.object({ date: DateString }));
@@ -68,6 +74,27 @@ export const planRoutes = new Hono<AppEnv>()
     await refreshDayRoutes(ctxOf(c), c.var.integrations.routes, c.var.tripId, date, ROUTES_WAIT_MS);
     return c.json(days.getDayPlan(ctxOf(c), c.var.tripId, date));
   })
+  // Several at once, in one transaction; the answer has the changes that undo it.
+  .post("/entries/remove", zValidator("json", EntriesRemove), (c) =>
+    c.json(days.removeEntries(ctxOf(c), c.var.tripId, c.req.valid("json").ids)),
+  )
+  .post("/entries/move", zValidator("json", EntriesMove), (c) => {
+    const { ids, date } = c.req.valid("json");
+    return c.json(days.moveEntries(ctxOf(c), c.var.tripId, ids, date));
+  })
+  .post("/undo", zValidator("json", Undo), (c) => {
+    undoChanges(ctxOf(c), c.var.tripId, c.req.valid("json").changes);
+    return c.body(null, 204);
+  })
+
+  .post("/days/:date/day-trips", DateParam, zValidator("json", DayTripCreate), (c) =>
+    c.json(dayTrips.addDayTrip(ctxOf(c), c.var.tripId, c.req.valid("param").date, c.req.valid("json")), 201),
+  )
+  .delete("/day-trips/:id", (c) => {
+    dayTrips.removeDayTrip(ctxOf(c), c.var.tripId, c.req.param("id"));
+    return c.body(null, 204);
+  })
+
   .patch("/entries/:id", zValidator("json", EntryPatch), (c) =>
     c.json(days.updateEntry(ctxOf(c), c.var.tripId, c.req.param("id"), c.req.valid("json"))),
   )

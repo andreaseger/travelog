@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import type { Overview } from "../../data/trip.ts";
 import { legFlies } from "../../map/lineStyle.ts";
 import { MapView } from "../../map/MapView.tsx";
-import type { LatLng, LegLine, MapMarker } from "../../map/types.ts";
+import { legLineStatus, type LatLng, type LegLine, type MapMarker } from "../../map/types.ts";
 import type { StopPreview } from "./forms.tsx";
 import type { RouteSelection } from "./RouteTimeline.tsx";
 import { destinationName } from "./RouteTimeline.tsx";
@@ -35,12 +35,11 @@ export function routeMapData(overview: Overview) {
     const a = position(leg.fromStopId);
     const b = position(leg.toStopId);
     if (!a || !b) return [];
-    const status = leg.selected?.bookingStatus;
     return [
       {
         id: leg.id,
         kind: "leg" as const,
-        status: status === "booked" ? "booked" : status === "planned" ? "planned" : "idea",
+        status: legLineStatus(leg.selected?.bookingStatus),
         flight: legFlies(leg),
         path: [a, b],
       },

@@ -15,6 +15,7 @@ import {
   StayCreate,
   StayPatch,
   StopCreate,
+  StopDates,
   StopOrder,
   StopPatch,
   StopResize,
@@ -48,6 +49,9 @@ export const routeRoutes = new Hono<AppEnv>()
   )
   .put("/stops/order", zValidator("json", StopOrder), (c) =>
     c.json(route.reorderTripStops(ctxOf(c), c.var.tripId, c.req.valid("json").ids)),
+  )
+  .put("/stops/dates", zValidator("json", StopDates), (c) =>
+    c.json(route.setTripStopDates(ctxOf(c), c.var.tripId, c.req.valid("json"))),
   )
   .patch("/stops/:id", zValidator("json", StopPatch), (c) =>
     c.json(route.updateStop(ctxOf(c), c.var.tripId, c.req.param("id"), c.req.valid("json"))),

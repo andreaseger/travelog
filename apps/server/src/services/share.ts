@@ -143,6 +143,7 @@ export function sharedOverview(ctx: Pick<Ctx, "db">, tripId: string) {
       isTravelDay,
       isHome,
     })),
+    dayTrips: route.dayTrips.map(({ date, destinationId }) => ({ date, destinationId })),
     /** Every scheduled Visit with a location, for the map. */
     visits,
   };

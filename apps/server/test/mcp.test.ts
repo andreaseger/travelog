@@ -363,3 +363,48 @@ test("on a plain-http LAN address the app runs without MCP", async () => {
   expect((await app.request("/api/health")).status).toBe(200);
   expect((await app.request("/mcp", { method: "POST" })).status).toBe(404);
 });
+
+test("a Conflict lists its Visits, and an agent clears it with a Day Trip or by moving them", async () => {
+  const { t, ana, trip, base, busan, seoulD, leg } = await setup();
+  const client = await mcpClient(t, (await connectAgent(t, ana.cookie, ALL_SCOPES)).access_token);
+  const idea = (
+    await t.call(ana.userId, "POST", `${base}/destinations/${seoulD.id}/ideas`, { name: "Bukchon" })
+  ).body;
+  const visit = await call(client, "add_visit", {
+    tripId: trip.id,
+    date: "2027-04-05",
+    ideaId: idea.id,
+    idempotencyKey: "v",
+  });
+  const conflict = async () =>
+    (await call(client, "get_trip_overview", { tripId: trip.id })).todos.find((x: any) => x.conflict)
+      ?.conflict;
+  expect(await conflict()).toMatchObject({ entries: [{ id: visit.id }], moveTo: "2027-04-02" });
+
+  const dayTrip = await call(client, "add_day_trip", {
+    tripId: trip.id,
+    date: "2027-04-05",
+    destinationId: seoulD.id,
+    idempotencyKey: "d",
+  });
+  expect(await conflict()).toBeUndefined();
+  await call(client, "remove_day_trip", { tripId: trip.id, id: dayTrip.id, idempotencyKey: "r" });
+  await call(client, "move_visits", {
+    tripId: trip.id,
+    ids: [visit.id],
+    date: (await conflict()).moveTo,
+    idempotencyKey: "m",
+  });
+  expect(await conflict()).toBeUndefined();
+
+  await call(client, "create_leg_option", {
+    tripId: trip.id,
+    legId: leg.id,
+    mode: "train",
+    bookingStatus: "noBooking",
+    idempotencyKey: "o",
+  });
+  const stop = await call(client, "get_stop", { tripId: trip.id, stopId: busan.id });
+  expect(stop.arrivingLeg.options[0].bookingStatus).toBe("noBooking");
+  expect(stop.todos.map((x: any) => x.key)).not.toContain(`leg-unbooked:${leg.id}`);
+});

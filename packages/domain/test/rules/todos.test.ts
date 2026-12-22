@@ -64,7 +64,7 @@ describe("generateTodos", () => {
     input.stays = [stay("s1", "seoul", "2027-04-01", "2027-04-03", "booked"), input.stays[2]!];
     const todos = generateTodos(input);
     expect(todos.map((t) => t.key)).toEqual(["stay-gap:seoul", "stop-no-stay:busan"]);
-    expect(todos[0]!.title).toBe("No Stay for 2 nights in Seoul (2027-04-03, 2027-04-04)");
+    expect(todos[0]!.title).toBe("No Stay for 2 nights in Seoul (3–4 April)");
     expect(todos[1]).toMatchObject({
       kind: "gap",
       title: "Find a Stay in Busan",
@@ -96,12 +96,31 @@ describe("generateTodos", () => {
     expect(keys(input)).toEqual(["leg-unselected:ktx", "leg-unbooked:ferry"]);
   });
 
+  test("the To-do to book a Leg names what to book, from its Segments or else the Leg Option", () => {
+    const input = complete();
+    input.options[1] = { ...option("ktx", "planned"), mode: "train" };
+    input.options[2] = option("ferry", "planned");
+    input.segments[2] = { ...input.segments[2]!, mode: "ferry" };
+    expect(generateTodos(input).map((t) => t.title)).toEqual([
+      "Book the train Seoul → Busan",
+      "Book the ferry Busan → Osaka",
+    ]);
+  });
+
+  test("a Leg that needs no booking is settled, also when its times no longer match the route", () => {
+    const input = complete();
+    input.options[1] = option("ktx", "noBooking");
+    input.segments[1] = segment("ktx", "ktx-o", ["2027-04-04", "10:00"], ["2027-04-04", "12:40"]);
+    expect(generateTodos(input)).toEqual([]);
+  });
+
   test("a booked Stay with nights outside its Stop is a Conflict", () => {
     const input = complete();
     input.stops = [stop("seoul", 0, "2027-04-01", "2027-04-04"), ...stops.slice(1)];
     const todos = generateTodos(input);
     expect(todos.find((t) => t.key === "stay-dates:s1")).toMatchObject({
       kind: "conflict",
+      title: "Hotel s1 is booked until 5 April, but the Stop in Seoul ends on 4 April",
       link: { type: "stay", id: "s1" },
     });
   });
@@ -156,13 +175,13 @@ describe("generateTodos: nights and Stops", () => {
       {
         key: "night-gap:2027-04-03",
         kind: "gap",
-        title: "No Stop for 2 nights between Seoul and Busan (2027-04-03, 2027-04-04)",
+        title: "No Stop for 2 nights between Seoul and Busan (3–4 April)",
         link: { type: "stop", id: "busan" },
       },
       {
         key: "night-gap:2027-04-10",
         kind: "gap",
-        title: "No Stop for 1 night between Osaka and Vienna (2027-04-10)",
+        title: "No Stop for 1 night between Osaka and Vienna (10 April)",
         link: { type: "stop", id: "osaka" },
       },
     ]);
@@ -174,7 +193,7 @@ describe("generateTodos: nights and Stops", () => {
     expect(generateTodos(input).find((t) => t.key === "stop-overlap:seoul:busan")).toEqual({
       key: "stop-overlap:seoul:busan",
       kind: "gap",
-      title: "The Stops in Seoul (2027-04-01 to 2027-04-05) and Busan (2027-04-04 to 2027-04-07) overlap",
+      title: "The Stops in Seoul (1–5 April) and Busan (4–7 April) overlap",
       link: { type: "stop", id: "busan" },
     });
   });
@@ -185,8 +204,7 @@ describe("generateTodos: nights and Stops", () => {
     input.stays[1] = stay("s2", "busan", "2027-04-04", "2027-04-05", "planned");
     expect(generateTodos(input).find((t) => t.key === "stay-dates:s2")).toMatchObject({
       kind: "conflict",
-      title:
-        "Hotel s2 is planned 2027-04-04 to 2027-04-05, but the Stop in Busan is 2027-04-05 to 2027-04-07",
+      title: "Hotel s2 is planned 4–5 April, but the Stop in Busan is 5–7 April",
     });
   });
 });
@@ -216,42 +234,107 @@ describe("generateTodos: Legs off the route", () => {
 });
 
 describe("generateTodos: Day Plan entries", () => {
-  const entry = (id: string, date: string, destinationId: string | null, baseDestinationId = null) => ({
+  const visit = (id: string, date: string, city: string, base?: string) => ({
     id,
     date,
     name: id,
-    destinationId,
-    baseDestinationId,
+    destinationId: `d-${city}`,
+    baseDestinationId: base ? `d-${base}` : null,
+  });
+  const note = (id: string, date: string) => ({
+    id,
+    date,
+    name: id,
+    destinationId: null,
+    baseDestinationId: null,
+  });
+  // Roughly where they are: Kyoto is a short ride from Osaka, Seoul is not.
+  const positions = new Map([
+    ["d-osaka", { lat: 34.69, lng: 135.5 }],
+    ["d-kyoto", { lat: 35.01, lng: 135.77 }],
+    ["d-seoul", { lat: 37.57, lng: 126.98 }],
+  ]);
+  const route = {
+    ...complete(),
+    trip: { ...trip, startDate: "2027-04-01", endDate: "2027-04-16" },
+    stops: [...stops, stop("kyoto", 3, "2027-04-10", "2027-04-14")],
+    destinationNames: new Map([...destinationNames, ["d-kyoto", "Kyoto"]]),
+    positions,
+  };
+  type Input = Parameters<typeof generateTodos>[0];
+  const conflicts = (entries: Input["entries"], more: Partial<Input> = {}) =>
+    generateTodos({ ...route, ...more, entries }).filter((t) => t.key.startsWith("entry-date:"));
+
+  test("Visits at the Stop, on a Day Trip or at a Stopover fit their day", () => {
+    const segments = route.segments.map((s) =>
+      s.id === "ferry" ? { ...s, stopoverDestinationId: "d-fukuoka" } : s,
+    );
+    const entries = [
+      visit("Gyeongbokgung", "2027-04-03", "seoul"),
+      visit("Nara Park", "2027-04-09", "nara", "osaka"),
+      visit("Hakata ramen", "2027-04-08", "fukuoka"),
+      visit("Fushimi Inari", "2027-04-09", "kyoto"),
+      note("Pack", "2027-04-09"),
+    ];
+    const dayTrips = [{ date: "2027-04-09", destinationId: "d-kyoto" }];
+    expect(conflicts(entries, { segments, dayTrips })).toEqual([]);
+    // The Day Trip counts on its own date only.
+    expect(conflicts([visit("Gion", "2027-04-08", "kyoto")], { dayTrips })).toHaveLength(1);
   });
 
-  test("an entry outside the Trip, or a Visit on a day the route isn't at its Destination, is a Conflict", () => {
-    const input = complete();
-    input.segments[2] = { ...input.segments[2]!, stopoverDestinationId: "d-fukuoka" };
-    const todos = generateTodos({
-      ...input,
-      entries: [
-        entry("Gyeongbokgung", "2027-04-03", "d-seoul"),
-        // A Day Trip from Osaka, and a Stopover on the ferry's arrival day.
-        { ...entry("Nara Park", "2027-04-09", "d-nara"), baseDestinationId: "d-osaka" },
-        entry("Hakata ramen", "2027-04-08", "d-fukuoka"),
-        entry("Jagalchi Market", "2027-04-09", "d-busan"),
-        entry("Packing note", "2027-04-12", null),
-      ],
-    });
-    expect(todos).toEqual([
-      {
-        key: "entry-date:Jagalchi Market",
-        kind: "conflict",
-        title: "Jagalchi Market is planned on 2027-04-09, but the route isn't in Busan that day",
-        link: { type: "entry", id: "Jagalchi Market" },
-      },
-      {
-        key: "entry-date:Packing note",
-        kind: "conflict",
-        title: "Packing note is planned on 2027-04-12, outside the Trip (2027-04-01 to 2027-04-10)",
-        link: { type: "entry", id: "Packing note" },
-      },
+  test("Visits of one city on a day in another are one Conflict, likely a Day Trip when near", () => {
+    const [todo, ...rest] = conflicts([
+      visit("Fushimi Inari", "2027-04-09", "kyoto"),
+      visit("Nishiki Market", "2027-04-09", "kyoto"),
+      // The first full day in Kyoto has something already.
+      visit("Gion", "2027-04-11", "kyoto"),
     ]);
+    expect(rest).toEqual([]);
+    expect(todo).toMatchObject({
+      key: "entry-date:2027-04-09:d-kyoto",
+      title: "2 Kyoto Visits are on Fri 9 April, but you're in Osaka",
+      link: { type: "day", id: "2027-04-09" },
+      conflict: {
+        entries: [{ id: "Fushimi Inari" }, { id: "Nishiki Market" }],
+        destinationId: "d-kyoto",
+        moveTo: "2027-04-12",
+        dayTrip: { fromDestinationId: "d-osaka", near: true },
+      },
+    });
+    const [far] = conflicts([visit("Bukchon", "2027-04-09", "seoul")]);
+    expect(far!.title).toBe("Bukchon (Seoul) is on Fri 9 April, but you're in Osaka");
+    expect(far!.conflict!.dayTrip!.near).toBe(false);
+  });
+
+  test("Visits of several cities before any of their Stops are one Conflict", () => {
+    const [todo, ...rest] = conflicts(
+      [visit("Jagalchi", "2027-04-01", "busan"), visit("Gion", "2027-04-01", "kyoto")],
+      { stops: route.stops.slice(1) },
+    );
+    expect(rest).toEqual([]);
+    expect(todo).toMatchObject({
+      key: "entry-date:2027-04-01:early",
+      title: "2 Visits are on Thu 1 April, before you reach their city",
+      conflict: { destinationId: null, moveTo: null, dayTrip: null },
+    });
+  });
+
+  test("a day with Visits of many wrong cities is one Conflict", () => {
+    const found = conflicts([
+      visit("Jagalchi", "2027-04-09", "busan"),
+      visit("Gion", "2027-04-09", "kyoto"),
+      visit("Bukchon", "2027-04-09", "seoul"),
+    ]);
+    expect(found.map((t) => t.title)).toEqual(["3 Visits are on Fri 9 April, but you're in Osaka"]);
+  });
+
+  test("days outside the Trip take their notes along", () => {
+    const [todo] = conflicts([visit("Gion", "2027-04-17", "kyoto"), note("Pack", "2027-04-17")]);
+    expect(todo).toMatchObject({
+      key: "entry-date:2027-04-17:outside",
+      title: "1 Visit and 1 note are on Sat 17 April, after the Trip ends",
+      conflict: { destinationId: null, dayTrip: null },
+    });
   });
 });
 

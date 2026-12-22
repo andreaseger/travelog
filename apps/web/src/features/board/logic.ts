@@ -110,6 +110,7 @@ export type BoardOverview = {
   legs: readonly {
     selected: { segments: readonly { departDate: string; stopoverDestinationId: string | null }[] } | null;
   }[];
+  dayTrips: readonly { date: string; destinationId: string }[];
   days: readonly { date: string; dayNumber: number; stopIds: readonly string[]; isTravelDay: boolean }[];
 };
 
@@ -123,7 +124,8 @@ export type BoardDay = {
 
 /**
  * The days an Idea of this Destination can be added to: the days of its Stops; for a Day Trip,
- * the days of the Stops at its base; for a Stopover, the Travel Days that pass through it.
+ * the days of the Stops at its base; for a Stopover, the Travel Days that pass through it; and the
+ * days it is marked as a Day Trip.
  */
 export function boardDays(overview: BoardOverview, destinationId: string): BoardDay[] {
   const destination = overview.destinations.find((d) => d.id === destinationId);
@@ -139,9 +141,15 @@ export function boardDays(overview: BoardOverview, destinationId: string): Board
           .map((sg) => sg.departDate) ?? [],
     ),
   );
+  const marked = new Set(
+    overview.dayTrips.filter((t) => t.destinationId === destinationId).map((t) => t.date),
+  );
   const numberOf = new Map(overview.stops.map((s) => [s.id, s.number]));
   return overview.days
-    .filter((day) => day.stopIds.some((id) => stopIds.has(id)) || stopoverDates.has(day.date))
+    .filter(
+      (day) =>
+        day.stopIds.some((id) => stopIds.has(id)) || stopoverDates.has(day.date) || marked.has(day.date),
+    )
     .map((day) => {
       const own = day.stopIds.find((id) => stopIds.has(id)) ?? day.stopIds.at(-1);
       return {

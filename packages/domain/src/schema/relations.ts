@@ -10,6 +10,7 @@ export const relations = defineRelations(t, (r) => ({
     todos: r.many.todo(),
     inbox: r.many.inboxItem(),
     dayPlans: r.many.dayPlan(),
+    dayTrips: r.many.dayTrip(),
   },
   tripMember: {
     trip: r.one.trip({ from: r.tripMember.tripId, to: r.trip.id, optional: false }),
@@ -47,6 +48,10 @@ export const relations = defineRelations(t, (r) => ({
   },
   dayPlan: {
     trip: r.one.trip({ from: r.dayPlan.tripId, to: r.trip.id, optional: false }),
+  },
+  dayTrip: {
+    trip: r.one.trip({ from: r.dayTrip.tripId, to: r.trip.id, optional: false }),
+    destination: r.one.destination({ from: r.dayTrip.destinationId, to: r.destination.id, optional: false }),
   },
   todo: {
     trip: r.one.trip({ from: r.todo.tripId, to: r.trip.id, optional: false }),

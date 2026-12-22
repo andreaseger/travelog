@@ -3,6 +3,7 @@ import {
   ENTRY_STATUS,
   HOP_MODE,
   IDEA_CATEGORY,
+  LEG_BOOKING_STATUS,
   PRIORITY,
   SEGMENT_MODE,
 } from "@travelog/domain/schema";
@@ -91,6 +92,14 @@ export const StopResize = z.object({
   mode: z.enum(["shift", "shorten"]),
 });
 
+/** The dates bookings ask for: only the ends sent move (see `setStopDates`). */
+export const StopDates = z.object({
+  stops: z
+    .array(z.object({ id: Id, arriveDate: DateString.optional(), departDate: DateString.optional() }))
+    .min(1)
+    .max(100),
+});
+
 const StayFields = z.object({
   name: Name,
   address: z.string().max(500).nullable().optional(),
@@ -159,7 +168,10 @@ const LegOptionFields = z.object({
   title: Name,
   /** How you mean to travel, even before anything is booked; null clears it. */
   mode: Mode.nullable().optional(),
-  bookingStatus: z.enum(BOOKING_STATUS).optional(),
+  bookingStatus: z
+    .enum(LEG_BOOKING_STATUS)
+    .describe("noBooking: travelled flexibly, the ticket is bought on the spot")
+    .optional(),
   price: Money.nullable().optional(),
   currency: Currency.nullable().optional(),
   notes: Text.optional(),
@@ -261,6 +273,12 @@ export const EntryPatch = EntryFields.extend({ status: z.enum(ENTRY_STATUS) }).p
 /** Entry ids and derived block keys ("checkOut", "segment:<id>", …) in the new order. */
 export const DayOrder = z.object({ ids: z.array(z.string().min(1)) });
 export const EntryMove = z.object({ date: DateString });
+const EntryIds = z.array(Id).min(1).max(500);
+export const EntriesRemove = z.object({ ids: EntryIds });
+export const EntriesMove = z.object({ ids: EntryIds, date: DateString });
+export const DayTripCreate = z.object({ id: Id.optional(), destinationId: Id });
+/** The changes to take back, as a write that can be undone returned them. */
+export const Undo = z.object({ changes: z.array(Id).min(1).max(5000) });
 export const DaySettings = z.object({
   startTime: TimeString.nullable().optional(),
   endTime: TimeString.nullable().optional(),
