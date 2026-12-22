@@ -366,7 +366,7 @@ test("on a plain-http LAN address the app runs without MCP", async () => {
 });
 
 test("a Conflict lists its Visits, and an agent clears it with a Day Trip or by moving them", async () => {
-  const { t, ana, trip, base, busan, seoulD, leg } = await setup();
+  const { t, ana, trip, base, busan, leg } = await setup();
   const client = await mcpClient(t, (await connectAgent(t, ana.cookie, ALL_SCOPES)).access_token);
   const idea = (
     await t.call(ana.userId, "POST", `${base}/ideas`, { name: "Bukchon", lat: 37.5826, lng: 126.983 })

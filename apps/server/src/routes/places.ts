@@ -2,12 +2,14 @@ import { zValidator } from "@hono/zod-validator";
 import { Hono } from "hono";
 import { z } from "zod";
 import type { AppEnv } from "../app.ts";
+import { timeZoneAt } from "../integrations/timezone.ts";
 import type { LatLng } from "../integrations/types.ts";
 import { cityFromPlace, loadCities, searchCities } from "../services/cities.ts";
 import { placeRefsNear } from "../services/ideas.ts";
 import { IdeaFromPlace } from "../services/inputs.ts";
 import { checkRef, createIdeaFromPlace, requirePlaces, staySuggestions } from "../services/places.ts";
 import { knownPlaces } from "../services/place-cache.ts";
+import { withCity } from "../services/nearness.ts";
 import { ctxOf } from "./middleware.ts";
 
 /** "lat,lng" → coordinates. */
@@ -43,6 +45,15 @@ export const placeRoutes = new Hono<AppEnv>()
       return c.json(await searchCities(index, c.var.integrations.places, q, session));
     },
   )
+  /**
+   * The city a spot on the map goes by, or null far from all of them, and the spot's time zone: what
+   * making an area of Ideas a Stop needs to know about it.
+   */
+  .get("/cities/near", zValidator("query", z.object({ at: Near.unwrap() })), (c) => {
+    const { lat, lng } = c.req.valid("query").at;
+    const city = loadCities(c.var.config.CITIES_PATH).near(lat, lng);
+    return c.json({ city, timeZone: timeZoneAt(lat, lng) });
+  })
   /** A city from one of Google's suggestions: one lookup, which ends the Autocomplete session. */
   .get(
     "/cities/:ref",
@@ -110,7 +121,10 @@ export const placeRoutes = new Hono<AppEnv>()
 /** Ideas from places, and place search for Stays (mounted at /trips/:tripId). */
 export const placeIdeaRoutes = new Hono<AppEnv>()
   .post("/ideas/from-place", zValidator("json", IdeaFromPlace), async (c) =>
-    c.json(await createIdeaFromPlace(ctxOf(c), c.var.integrations, c.var.tripId, c.req.valid("json")), 201),
+    c.json(
+      withCity(await createIdeaFromPlace(ctxOf(c), c.var.integrations, c.var.tripId, c.req.valid("json"))),
+      201,
+    ),
   )
   /** What the server already knows about the places in and near the Destination, for offline use. */
   .get("/destinations/:id/places", (c) =>

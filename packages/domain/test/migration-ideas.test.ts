@@ -19,6 +19,8 @@ const all = (sql: string) => {
   db.close();
   return rows;
 };
+const without = (rows: Row[], ...columns: string[]) =>
+  rows.map((row) => Object.fromEntries(Object.entries(row).filter(([column]) => !columns.includes(column))));
 let before: { ideas: Row[]; entries: Row[] };
 
 beforeAll(() => {
@@ -79,9 +81,7 @@ beforeAll(() => {
 
 test("every Idea is kept with all its fields and gets its Trip", () => {
   const after = all("SELECT * FROM idea ORDER BY id");
-  expect(after.map(({ trip_id, destination_id: _, ...rest }) => rest)).toEqual(
-    before.ideas.map(({ destination_id: _, ...rest }) => rest),
-  );
+  expect(without(after, "trip_id", "destination_id")).toEqual(without(before.ideas, "destination_id"));
   expect(new Set(after.map((i) => i.trip_id))).toEqual(new Set(["t"]));
 });
 
@@ -89,7 +89,7 @@ test("every Visit and note survives the rebuild of the table they refer to", () 
   const after = all("SELECT * FROM plan_entry ORDER BY id").filter((e) =>
     before.entries.some((b) => b.id === e.id),
   );
-  expect(after.map(({ day_trip_from_id: _, ...rest }) => rest)).toEqual(before.entries);
+  expect(without(after, "day_trip_from_id")).toEqual(before.entries);
   expect(all("PRAGMA foreign_key_check")).toEqual([]);
 });
 

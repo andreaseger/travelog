@@ -60,7 +60,7 @@ export function listIdeas(ctx: Ctx, tripId: string) {
 
 /** An Idea as an agent reads it: with its area and what that is to the route. */
 type Told = ReturnType<typeof listIdeas>[number];
-const told = ({ tripId: _, city: __, coordsFetchedAt: ___, ...idea }: Told) => idea;
+const told = ({ tripId: _t, city: _c, coordsFetchedAt: _f, ...idea }: Told) => idea;
 
 /** The Ideas of the Trip by area, each area with what it is to the route; those without a place last. */
 export function ideasByArea(ctx: Ctx, tripId: string) {

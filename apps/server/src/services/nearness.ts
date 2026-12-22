@@ -49,6 +49,12 @@ export function cityAt(at: { lat: number | null; lng: number | null }) {
   }
 }
 
+/** An Idea just written, with its city like those of the list, so the web app can name its area at once. */
+export const withCity = <T extends { lat: number | null; lng: number | null }>(idea: T) => ({
+  ...idea,
+  city: cityAt(idea),
+});
+
 /** The area of every Idea of the Trip. */
 export function areasOf(q: Q, route: Route): Map<string, Area> {
   const ideas: NearIdea[] = q
