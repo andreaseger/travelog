@@ -7,6 +7,7 @@ import { MarkerView } from "./MarkerView.tsx";
 import { arcPath, fitPadding, fitProjection, type Bounds, type Point } from "./projection.ts";
 import type { MapViewProps } from "./types.ts";
 import { useMapFit } from "./useMapFit.ts";
+import { useMarkerClicks } from "./useMarkerClicks.ts";
 import styles from "./Map.module.css";
 
 const MIN_ZOOM = 0.5;
@@ -36,6 +37,7 @@ export function SchematicMap({
   interactive = true,
 }: MapViewProps) {
   const mode = useColourMode();
+  const clickMarker = useMarkerClicks(onMarkerClick);
   const palette = mapStyle[mode];
   const frame = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
@@ -187,7 +189,7 @@ export function SchematicMap({
                 selected={marker.id === selectedId}
                 hovered={marker.id === hoveredId}
                 style={{ left: p.x, top: p.y }}
-                onClick={onMarkerClick && (() => onMarkerClick(marker.id))}
+                onClick={clickMarker && ((event) => clickMarker(marker.id, event))}
                 onHover={onMarkerHover && ((on) => onMarkerHover(on ? marker.id : null))}
               />
             );

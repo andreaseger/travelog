@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import type { CSSProperties, MouseEvent } from "react";
 import { Icon } from "../components/Icon.tsx";
 import { lineColourForStop } from "../design/tokens.ts";
 import type { MapMarker } from "./types.ts";
@@ -41,7 +41,7 @@ export function MarkerView({
   selected: boolean;
   hovered?: boolean;
   style?: CSSProperties;
-  onClick?: () => void;
+  onClick?: (event: MouseEvent) => void;
   onHover?: (hovering: boolean) => void;
 }) {
   const { kind } = marker;
@@ -53,7 +53,13 @@ export function MarkerView({
   return (
     <button
       type="button"
-      className={[styles.marker, styles[kind], selected && styles.selected, hovered && styles.hovered]
+      className={[
+        styles.marker,
+        styles[kind],
+        marker.faded && !selected && !hovered && styles.faded,
+        selected && styles.selected,
+        hovered && styles.hovered,
+      ]
         .filter(Boolean)
         .join(" ")}
       style={{ ...style, background: colour }}
