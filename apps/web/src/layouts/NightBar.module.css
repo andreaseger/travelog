@@ -133,16 +133,16 @@ a.name:focus-visible {
   border: 1.5px solid var(--stop, var(--ink));
   background: transparent;
 }
-.night[data-bed="none"] {
-  height: 0;
-  border-top: 2px dotted var(--stop, var(--rule));
-  background: transparent;
-}
 .night[data-when="past"] {
   border-color: var(--past);
-}
-.night[data-when="past"]:not([data-bed="none"]) {
   background: var(--past);
+}
+/* Light, behind you too: grey there means that there was a Stay. */
+.night[data-bed="none"] {
+  background: var(--stop-free, var(--free));
+}
+.night[data-bed="none"][data-when="past"] {
+  background: var(--free);
 }
 .night[data-when="tonight"] {
   height: 12px;

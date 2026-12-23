@@ -312,7 +312,15 @@ export const barStops: BarStop[] = stops.map((stop, i) => {
       const date = addDays("2026-04-01", from - 1 + n);
       return {
         date,
-        bed: stop.number < 4 ? "booked" : stop.number === 4 ? "planned" : "none",
+        // One night in Busan without a Stay, behind you.
+        bed:
+          stop.number === 2 && n === 0
+            ? "none"
+            : stop.number < 4
+              ? "booked"
+              : stop.number === 4
+                ? "planned"
+                : "none",
         when: date < trip.today ? "past" : date === trip.today ? "tonight" : undefined,
         day: `${from + n} Apr`,
         link: here,

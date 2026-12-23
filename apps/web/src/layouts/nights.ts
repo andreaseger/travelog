@@ -11,7 +11,7 @@ type Stop = Pick<Whole, "arriveDate" | "departDate"> & {
 export type Night = {
   /** The date you go to bed. */
   date: string;
-  /** Booked is filled, planned outlined, no bed yet dotted. */
+  /** Booked is filled, planned outlined, no bed yet light. */
   bed: "booked" | "planned" | "none";
   when?: "past" | "tonight";
 };

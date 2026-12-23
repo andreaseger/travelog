@@ -161,6 +161,7 @@ const roles = {
   line: "Hairlines between rows and panes",
   rule: "The line under a field, what floats",
   past: "Nights, markers and lines behind you",
+  free: "Nights without a Stay, free days",
   now: "Today, Next up. Nothing else",
   problem: "Conflicts, errors, deleting",
 } satisfies Partial<Record<keyof typeof colour.light, string>>;
