@@ -50,7 +50,11 @@ function NameFields({ user }: { user: Session["user"] }) {
         onBlur={save}
         onKeyDown={(event) => event.key === "Enter" && save()}
       />
-      <TextField label="Email" value={user.email} readOnly hint="Sign-in links go here" />
+      <dl className={styles.fact}>
+        <dt>Email</dt>
+        <dd>{user.email}</dd>
+        <dd className={styles.small}>Sign-in links go here</dd>
+      </dl>
     </div>
   );
 }
