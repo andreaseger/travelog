@@ -1,6 +1,7 @@
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { ClientResponse, InferResponseType } from "hono/client";
 import { api } from "../lib/api.ts";
+import { TripGoneError } from "./queryClient.ts";
 
 const tripApi = api.api.trips[":tripId"];
 
@@ -13,11 +14,22 @@ export async function ok<T>(res: ClientResponse<T, any, "json">): Promise<T> {
   return res.json() as Promise<T>;
 }
 
+const said = (res: { clone: () => unknown }) =>
+  (res.clone() as Response).json().then(
+    (body: { error?: string }) => body.error,
+    () => undefined,
+  );
+
 /** The compact Trip overview: Stops, Legs, Days, generated To-dos. No Ideas or Day Plan entries. */
 export const overviewQuery = (tripId: string) =>
   queryOptions({
     queryKey: ["trip", tripId, "overview"],
-    queryFn: async () => (await ok(await tripApi.$get({ param: { tripId } }))) as Overview,
+    queryFn: async () => {
+      const res = await tripApi.$get({ param: { tripId } });
+      // Only our own server's word for it: a proxy in front may answer 404 while the server restarts.
+      if (res.status === 404 && (await said(res)) === "Trip not found") throw new TripGoneError(tripId);
+      return (await ok(res)) as Overview;
+    },
   });
 
 export function useOverview(tripId: string, enabled = true) {

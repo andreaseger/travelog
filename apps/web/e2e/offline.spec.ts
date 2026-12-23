@@ -65,6 +65,41 @@ test("a Trip opened once still shows after a reload without a network", async ({
   await page.reload();
   await expect(page.getByText(shown).first()).toBeVisible();
   await expect(syncPill(page)).toContainText(/Offline · synced \d{2}:\d{2}/);
+
+  // The refreshes that failed must not empty the copy: it is still there the next time, and the next.
+  for (let i = 0; i < 2; i++) {
+    // Longer than it takes to save.
+    await page.waitForTimeout(1000);
+    expect(cached(await offlineCopy(page), "trip", tripId, "overview")).toBeTruthy();
+    await page.reload();
+    await expect(page.getByText(shown).first()).toBeVisible();
+  }
+});
+
+test("someone else signing in on this device doesn't see the Trip kept here", async ({ page, context }) => {
+  const { tripId } = await signInWithDemoTrip(page);
+  await page.goto(`/trips/${tripId}/route`);
+  await expect(syncPill(page)).toContainText("Synced");
+  await expect.poll(async () => !!cached(await offlineCopy(page), "trip", tripId, "overview")).toBe(true);
+
+  // The session ends without signing out.
+  await context.clearCookies();
+  await page.request.post("/api/test/login", { data: { email: `bo-${crypto.randomUUID()}@example.com` } });
+  await page.goto(`/trips/${tripId}/route`);
+  await expect(page.getByText("This isn't here")).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Osaka/ })).toHaveCount(0);
+  await expect.poll(async () => cached(await offlineCopy(page), "trip", tripId, "overview")).toBeUndefined();
+});
+
+test("a Trip deleted elsewhere leaves this device, too", async ({ page }) => {
+  const { tripId } = await signInWithDemoTrip(page);
+  await page.goto(`/trips/${tripId}/route`);
+  await expect(syncPill(page)).toContainText("Synced");
+  await expect.poll(async () => !!cached(await offlineCopy(page), "trip", tripId, "overview")).toBe(true);
+  expect((await page.request.delete(`/api/trips/${tripId}`)).ok()).toBe(true);
+  await page.reload();
+  await expect(page.getByText("This isn't here")).toBeVisible();
+  await expect.poll(async () => cached(await offlineCopy(page), "trip", tripId, "overview")).toBeUndefined();
 });
 
 test("offline, a day that was never loaded says so rather than that it isn't in the Trip", async ({

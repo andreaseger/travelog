@@ -19,6 +19,16 @@ Working list while the MVP is cleaned up in PR #1 (`dev` → `main`). Andreas dr
 - [ ] Documents: a title changed in Paperless stays old in Travelog; refresh it when the file is opened. Thumbnails, if titles aren't enough.
 - [ ] **UX pass with lessons from the TREK trial**: collect what annoyed and what to take over, then plan it.
 
+- [ ] **From the release review (23 Dec)**, none of it urgent:
+  - Compress what the server sends (a large Trip's Ideas are 336 KB), here or in the proxy.
+  - The calendar feed and KML load the route again for every day: 0.5 s on a large Trip.
+  - A flight that lands on an earlier date (over the date line) gives a false "Stops overlap" To-do and no Travel Day.
+  - Limit how long a Trip can be (a mistyped year), and links to http and https.
+  - Delete the stored answers for repeated writes after about 30 days.
+  - "Today" on the server is the UTC date: To-dos can be a day off around midnight.
+  - Accessibility: no `<main>` on the Trip pages, no `<h1>` on the Route.
+  - Before the repository goes public: real trip details in `docs/research/`, and a licence.
+
 ## Open questions (Andreas)
 
 - [ ] **Very long Trips in the night bar**: how they should look. Until then the blocks shrink and the bar scrolls sideways.
@@ -94,6 +104,7 @@ From the logs, reviews and our own notes. "Idea" lines are a first thought, not 
 
 ## Done
 
+- **Before the first release**: the offline copy survives several starts without a connection; someone else signing in, or a Trip that is gone, clears it; headers against framing; an empty Today says what to do; running a release again keeps its version; the README on mail, volumes, backups and going back.
 - **The Stop's name on a day, Visits in the calendar, clocks on a Leg** (decisions 95, 96); ticked Visits on past days are grey.
 - **Documents from Paperless** (decision 94, ADR 0008): link, upload and read booking confirmations and tickets on a Stay, a Leg Option, an Idea and the Trip; new ones in the Inbox with where they belong; kept on the phone for the next 7 days; "Show ticket" on a Travel Day (`feat/paperless-documents`).
 - **Details for a Stay** (decision 93): status, dates, booking reference and address to copy, price per night, contact and notes in the details pane, from the map, the lists, the Route and the phone's Today and Out now; Stay notes left the calendar feed (`feat/stay-panel`).

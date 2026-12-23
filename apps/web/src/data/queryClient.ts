@@ -8,7 +8,6 @@ import {
   MutationCache,
   QueryCache,
   QueryClient,
-  defaultShouldDehydrateQuery,
   dehydrate,
   hydrate,
   onlineManager,
@@ -40,10 +39,36 @@ function retryRead(failureCount: number, error: unknown) {
   return failureCount < 3;
 }
 
-export const queryClient = new QueryClient({
+/** The server says this Trip isn't there for this user: deleted, or no longer shared with them. */
+export class TripGoneError extends Error {
+  readonly status = 404;
+  constructor(readonly tripId: string) {
+    super("Trip not found");
+  }
+}
+
+let whenTripGone = () => {};
+/** What to do when the copy of a Trip on this device was dropped: load the page again. */
+export const onTripGone = (then: () => void) => void (whenTripGone = then);
+
+/** Nothing of a Trip the server no longer shows stays here, in memory or in the offline copy. */
+function forgetTrip(tripId: string, query: { state: { data: unknown } }) {
+  // Only the first time: loading the page again asks once more and gets the same answer.
+  if (query.state.data === undefined) return;
+  // After the query has finished with this error.
+  queueMicrotask(() => {
+    queryClient.removeQueries({ queryKey: ["trip", tripId] });
+    whenTripGone();
+  });
+}
+
+export const queryClient: QueryClient = new QueryClient({
   queryCache: new QueryCache({
     onSuccess: () => noteResult(),
-    onError: (error) => noteResult(error),
+    onError: (error, query) => {
+      noteResult(error);
+      if (error instanceof TripGoneError) forgetTrip(error.tripId, query);
+    },
   }),
   mutationCache: new MutationCache({
     onSuccess: () => noteResult(),
@@ -72,14 +97,15 @@ const CACHE_SCHEMA = 10;
 const buster = `schema-${CACHE_SCHEMA}`;
 
 /**
- * Not stored: the session (it holds a token, and the guard copes without it offline), search
+ * What has data is stored, also when refreshing it failed: without a connection every refresh fails,
+ * and the copy would lose all of it. Not stored: the session (it holds a token, and the guard copes without it offline), search
  * suggestions (`["live", …]`), a Trip's sharing settings (the secret Share link and
  * Calendar URL) and what a Share link shows (`["share", token, …]`: the token is the secret).
  */
 const shouldDehydrateQuery = (query: Query) => {
   const [first, , third] = query.queryKey;
   return (
-    defaultShouldDehydrateQuery(query) &&
+    query.state.data !== undefined &&
     first !== "session" &&
     first !== "live" &&
     first !== "share" &&
@@ -142,6 +168,19 @@ async function readQueries(): Promise<PersistedClient | undefined> {
     return { ...client, clientState: { ...client.clientState, queries: [] } };
   return client;
 }
+
+/** A stored query as it was before refreshing it failed: whether it can be refreshed now is not known yet. */
+const fresh = (query: DehydratedState["queries"][number]): typeof query => ({
+  ...query,
+  state: {
+    ...query.state,
+    status: "success",
+    error: null,
+    fetchFailureCount: 0,
+    fetchFailureReason: null,
+    fetchStatus: "idle",
+  },
+});
 
 type Persistence = { tabId: string; shouldPersistWrite: (mutation: Mutation) => boolean };
 
@@ -226,7 +265,7 @@ export async function startOfflineCache({
   watchConnectivity();
   const persistence = { tabId: await claimTab(), shouldPersistWrite };
   const queries = await readQueries();
-  if (queries) hydrate(queryClient, { queries: queries.clientState.queries, mutations: [] });
+  if (queries) hydrate(queryClient, { queries: queries.clientState.queries.map(fresh), mutations: [] });
   // Without Web Locks every tab is "main" and takes its writes back from that key.
   const own = await readJson<StoredWrites>(WRITES_KEY + persistence.tabId);
   if (own) hydrate(queryClient, { queries: [], mutations: own.mutations });

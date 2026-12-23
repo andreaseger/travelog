@@ -6,7 +6,7 @@ import { createRoot } from "react-dom/client";
 import "./data/offlineWrites.ts";
 import { shouldPersistWrite } from "./data/offline.ts";
 import { NotFound, RouteError } from "./features/RouteError.tsx";
-import { queryClient, startOfflineCache } from "./data/queryClient.ts";
+import { onTripGone, queryClient, startOfflineCache } from "./data/queryClient.ts";
 import { watchLook } from "./data/look.ts";
 import { watchSession } from "./data/session.ts";
 import { routeTree } from "./routeTree.gen.ts";
@@ -28,6 +28,7 @@ declare module "@tanstack/react-router" {
   }
 }
 
+onTripGone(() => void router.invalidate());
 watchLook();
 // The offline copy is restored before the first route loads, so cached Trips show at once.
 await startOfflineCache({ shouldPersistWrite });

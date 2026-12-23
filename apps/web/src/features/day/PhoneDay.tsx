@@ -1,9 +1,9 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { Icon, SectionTitle } from "../../components/index.ts";
+import { Button, EmptyState, Icon, SectionTitle } from "../../components/index.ts";
 import { useDayPlan, type DayPlan } from "../../data/day.ts";
 import { DayPager } from "../../layouts/DayPager.tsx";
-import { dayLink } from "../stop/links.ts";
+import { dayLink, stopLink } from "../stop/links.ts";
 import { TripFrame } from "../TripFrame.tsx";
 import { type DayContext } from "./context.ts";
 import { OutingsLine } from "./OutingsLine.tsx";
@@ -75,6 +75,7 @@ export function PhoneDay({ ctx }: { ctx: DayContext }) {
   const query = useDayPlan(tripId, date);
   const plan = query.data;
   const actions = useDayActions(ctx, plan);
+  const navigate = useNavigate();
   const go = usePhoneDayNavigation(ctx);
   const pager = usePhonePager(ctx, go);
   const [stayId, setStayId] = useState<string | null>(null);
@@ -102,6 +103,8 @@ export function PhoneDay({ ctx }: { ctx: DayContext }) {
     const keys = plan.items.map((i) => i.key);
     const later = isToday && next ? keys.slice(nextIndex + 1) : null;
     const earlier = isToday && next ? keys.slice(0, nextIndex) : null;
+    // Leaving the Stay and coming back alone is no plan.
+    const isEmpty = !plan.items.some((i) => i.kind !== "stay");
     const list = (listKeys: string[] | undefined, label: string) => (
       <DayPlanList
         plan={plan}
@@ -130,7 +133,27 @@ export function PhoneDay({ ctx }: { ctx: DayContext }) {
         {isToday && !next && plan.items.some((i) => i.kind === "visit") && (
           <p className={styles.muted}>Everything planned for today is done.</p>
         )}
-        {later ? (
+        {isEmpty && (
+          <EmptyState
+            title={isToday ? "Nothing planned today" : "Nothing planned on this day"}
+            actions={
+              ctx.stop ? (
+                <Button
+                  onClick={() => void navigate(stopLink(tripId, ctx.overview, ctx.stop!.id, date))}
+                >{`Plan ${isToday ? "today" : "this day"}`}</Button>
+              ) : (
+                <Button onClick={() => void navigate({ to: "/trips/$tripId/route", params: { tripId } })}>
+                  Open the Route
+                </Button>
+              )
+            }
+          >
+            {ctx.stop
+              ? `Add a place or pick one of the Ideas in ${ctx.destination?.name ?? "this Stop"}.`
+              : "This day is outside every Stop."}
+          </EmptyState>
+        )}
+        {isEmpty && plan.items.length === 0 ? null : later ? (
           <section className={styles.section} aria-label="Later today">
             {list(later, `Later today, ${dayLabel}`)}
           </section>

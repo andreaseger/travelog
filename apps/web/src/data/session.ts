@@ -11,13 +11,36 @@ import { clearOfflineCopy, queryClient } from "./queryClient.ts";
 // not the Documents kept here, not the caches in memory, not the last Trip opened. Other open tabs of the app are told, so
 // they forget too (they would otherwise save their copy again).
 //
+// A session can also end by itself. When someone else signs in then, the copy goes too, before
+// anything of it is sent or saved as theirs.
+//
 // Signing in again sends the writes the server refused because the session had ended. Other
 // tabs are told, so the writes they hold go too.
 
 const channel =
   typeof BroadcastChannel === "undefined" ? undefined : new BroadcastChannel("travelog-session");
 
+/** Whose copy this device has. */
+const USER = "travelog:user";
+
+/** Notes who is signed in; whether the copy here is another person's. */
+function isSomeoneElse(userId: string): boolean {
+  try {
+    const before = localStorage.getItem(USER);
+    localStorage.setItem(USER, userId);
+    return before !== null && before !== userId;
+  } catch {
+    // Storage blocked: then there is no copy that outlives the page either.
+    return false;
+  }
+}
+
 async function forgetDevice() {
+  try {
+    localStorage.removeItem(USER);
+  } catch {
+    // Storage blocked: nothing was noted.
+  }
   forgetLastTrip();
   forgetLook();
   await forgetFiles();
@@ -28,13 +51,20 @@ async function forgetDevice() {
 export function watchSession() {
   channel?.addEventListener("message", (event) => {
     if (event.data === "signed-out") void forgetDevice().then(() => window.location.assign("/login"));
+    if (event.data === "someone-else") void forgetDevice().then(() => window.location.reload());
     if (event.data === "signed-in") void queryClient.refetchQueries({ queryKey: sessionQuery.queryKey });
   });
   let signedIn = false;
   queryClient.getQueryCache().subscribe((event) => {
     if (event.type !== "updated" || event.action.type !== "success") return;
     if (event.query.queryKey[0] !== sessionQuery.queryKey[0]) return;
-    const now = !!event.query.state.data;
+    const session = event.query.state.data as { user: { id: string } } | null | undefined;
+    const now = !!session;
+    if (session && isSomeoneElse(session.user.id)) {
+      channel?.postMessage("someone-else");
+      void forgetDevice().then(() => window.location.reload());
+      return;
+    }
     if (now) resendAfterSignIn();
     // Only on the change, so tabs don't keep telling each other.
     if (now && !signedIn) channel?.postMessage("signed-in");
