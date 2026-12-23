@@ -2,6 +2,7 @@ import { schema } from "@travelog/domain/db";
 import {
   defaultOptionTitle,
   legChanges,
+  legOptionDestination,
   moveDays,
   moveTrip,
   reorderStops,
@@ -35,6 +36,14 @@ import type {
 } from "./inputs.ts";
 import { outingsOf } from "./nearness.ts";
 import {
+  allTripsSettings,
+  countriesSwitchedOff,
+  currencyFor,
+  dismissCountries,
+  wholeHome,
+  withCurrency,
+} from "./settings.ts";
+import {
   checkDates,
   getTrip,
   legView,
@@ -43,6 +52,7 @@ import {
   routeDays,
   routeTodos,
   tripFields,
+  tripRow,
 } from "./trips.ts";
 import { choose, clearChoice, isFree, rideSpan } from "./stopovers.ts";
 import { undoable } from "./undo.ts";
@@ -57,6 +67,14 @@ export function getDestination(q: Q, tripId: string, id: string) {
     .where(and(eq(schema.destination.id, id), eq(schema.destination.tripId, tripId)))
     .get();
   return must(row, "Destination");
+}
+
+/** The Destination with the settings that apply there; `own` says which it sets itself. */
+export function readDestination(q: Q, tripId: string, id: string) {
+  return must(
+    loadRoute(q, tripId).destinations.find((d) => d.id === id),
+    "Destination",
+  );
 }
 
 export function getStop(q: Q, tripId: string, id: string) {
@@ -191,12 +209,13 @@ const fetchedAt = (d: { placeRef?: string | null; lat?: number | null; lng?: num
 export function createDestination(ctx: Ctx, tripId: string, input: In<typeof DestinationCreate>) {
   return ctx.db.transaction((tx) => {
     const timeZone = zoneOf(input.timeZone, input.lat, input.lng, "A Destination");
-    return insertRow(tx, ctx, tripId, "destination", schema.destination, {
+    const { id } = insertRow(tx, ctx, tripId, "destination", schema.destination, {
       ...input,
       timeZone,
       tripId,
       coordsFetchedAt: fetchedAt(input),
     });
+    return readDestination(tx, tripId, id);
   });
 }
 
@@ -205,7 +224,11 @@ export function updateDestination(ctx: Ctx, tripId: string, id: string, patch: I
     const before = getDestination(tx, tripId, id);
     const located = "placeRef" in patch || "lat" in patch || "lng" in patch;
     const changes = located ? { ...patch, coordsFetchedAt: fetchedAt({ ...before, ...patch }) } : patch;
-    return patchRow(tx, ctx, tripId, "destination", schema.destination, before, changes);
+    // Set back by hand: the currency isn't offered again for this country.
+    if (patch.currency === null && before.currency && before.countryCode)
+      dismissCountries(tx, ctx, tripId, [before.countryCode]);
+    patchRow(tx, ctx, tripId, "destination", schema.destination, before, changes);
+    return readDestination(tx, tripId, id);
   });
 }
 
@@ -573,9 +596,20 @@ export function setTripStopDates(ctx: Ctx, tripId: string, input: In<typeof Stop
  * it the Stops stay where they are, and dates that would leave any of them out are refused.
  */
 export function updateTrip(ctx: Ctx, tripId: string, input: In<typeof TripPatch>) {
-  const { moveEverything, ...patch } = input;
+  const { moveEverything, ...rest } = input;
   return ctx.db.transaction((tx) => {
     const route = loadRoute(tx, tripId);
+    const patch = wholeHome(rest, () => ({
+      ...allTripsSettings(tx),
+      home: { name: route.trip.homeName, timeZone: route.trip.homeTimeZone },
+    }));
+    const save = (changes: typeof patch) => {
+      patchRow(tx, ctx, tripId, "trip", schema.trip, tripRow(tx, tripId), changes);
+      const after = getTrip(tx, tripId);
+      const off = countriesSwitchedOff(route, route.trip.localNames, after.localNames);
+      if (patch.localNames !== undefined) dismissCountries(tx, ctx, tripId, off);
+      return tripFields(after);
+    };
     const before = route.trip;
     if (moveEverything && patch.startDate && patch.startDate !== before.startDate) {
       const result = moveTrip({
@@ -588,7 +622,7 @@ export function updateTrip(ctx: Ctx, tripId: string, input: In<typeof TripPatch>
       applyStopChanges(tx, ctx, tripId, route, result);
       moveDayPlans(tx, ctx, tripId, route.stops, result.days);
       const changes = { ...patch, startDate: result.startDate, endDate: result.endDate };
-      return tripFields(patchRow(tx, ctx, tripId, "trip", schema.trip, before, changes));
+      return save(changes);
     }
     const startDate = patch.startDate ?? before.startDate;
     const endDate = patch.endDate ?? before.endDate;
@@ -603,7 +637,7 @@ export function updateTrip(ctx: Ctx, tripId: string, input: In<typeof TripPatch>
         `The Stops run from ${first} to ${last}, so the Trip must start by ${first} and end on ${last} or later. Move or shorten the Stops first.`,
       );
     }
-    return tripFields(patchRow(tx, ctx, tripId, "trip", schema.trip, before, patch));
+    return save(patch);
   });
 }
 
@@ -620,8 +654,9 @@ export function createStay(
 ) {
   checkRange(input.checkInDate, input.checkOutDate, "A Stay");
   return ctx.db.transaction((tx) => {
-    getStop(tx, tripId, stopId);
-    return insertRow(tx, ctx, tripId, "stay", schema.stay, { ...input, stopId });
+    const { destinationId } = getStop(tx, tripId, stopId);
+    const values = withCurrency(input, null, () => currencyFor(tx, tripId, destinationId));
+    return insertRow(tx, ctx, tripId, "stay", schema.stay, { ...values, stopId });
   });
 }
 
@@ -629,7 +664,10 @@ export function updateStay(ctx: Ctx, tripId: string, id: string, patch: In<typeo
   return ctx.db.transaction((tx) => {
     const before = getStay(tx, tripId, id);
     checkRange(patch.checkInDate ?? before.checkInDate, patch.checkOutDate ?? before.checkOutDate, "A Stay");
-    return patchRow(tx, ctx, tripId, "stay", schema.stay, before, patch);
+    const values = withCurrency(patch, before, () =>
+      currencyFor(tx, tripId, getStop(tx, tripId, before.stopId).destinationId),
+    );
+    return patchRow(tx, ctx, tripId, "stay", schema.stay, before, values);
   });
 }
 
@@ -744,10 +782,24 @@ function checkSegment(
   if (s.stopoverDestinationId) getDestination(q, tripId, s.stopoverDestinationId);
 }
 
+/** New prices of a Leg are in the currency of where the ride starts, or the Trip's when that is Home. */
+function legCurrency(
+  q: Q,
+  tripId: string,
+  leg: { fromStopId: string | null },
+  option: { fromStopoverId: string | null },
+) {
+  const { stops, stopovers, destinations } = loadRoute(q, tripId);
+  const from = stops.find((s) => s.id === leg.fromStopId)?.destinationId ?? null;
+  return currencyFor(q, tripId, legOptionDestination(option, from, stopovers, destinations)?.id);
+}
+
 export function createLegOption(ctx: Ctx, tripId: string, legId: string, input: In<typeof LegOptionCreate>) {
   return ctx.db.transaction((tx) => {
     const leg = getLeg(tx, tripId, legId);
-    const { segments: inputSegments = [], select, title, ride, ...values } = input;
+    const { segments: inputSegments = [], select, title, ride, ...given } = input;
+    const span = ride ? rideSpan(tx, ctx, tripId, legId, ride) : { fromStopoverId: null, toStopoverId: null };
+    const values = withCurrency(given, null, () => legCurrency(tx, tripId, leg, span));
     const segments = inputSegments.map((s) => newSegment(s, values.mode));
     const fallback = defaultOptionTitle({ mode: values.mode ?? null, segments });
     if (!title && !fallback) throw invalid("A Leg Option needs a title or a mode");
@@ -756,7 +808,7 @@ export function createLegOption(ctx: Ctx, tripId: string, legId: string, input: 
       ...values,
       title: title ?? fallback!,
       titleCustom: !!title,
-      ...(ride && rideSpan(tx, ctx, tripId, legId, ride)),
+      ...span,
       legId,
       position: count,
     });
@@ -780,7 +832,10 @@ export function createLegOption(ctx: Ctx, tripId: string, legId: string, input: 
 export function updateLegOption(ctx: Ctx, tripId: string, id: string, patch: In<typeof LegOptionPatch>) {
   return ctx.db.transaction((tx) => {
     const before = getOption(tx, tripId, id);
-    const { title, ride, ...rest } = patch;
+    const { title, ride, ...given } = patch;
+    const rest = withCurrency(given, before, () =>
+      legCurrency(tx, tripId, getLeg(tx, tripId, before.legId), before),
+    );
     const mode = rest.mode === undefined ? before.mode : rest.mode;
     if (title === null && !defaultOptionTitle({ mode, segments: segmentModes(tx, id) }))
       throw invalid("A Leg Option needs a title or a mode");

@@ -26,6 +26,7 @@ import {
   SegmentPatch,
   StayCreate,
   StayPatch,
+  TripSettings,
   StopoverCreate,
   StopoverRemove,
   TodoCreate,
@@ -59,14 +60,15 @@ export const INSTRUCTIONS = `Travelog is a planner for long multi-city trips. Vo
 - Trip: the whole journey from Home and back. Destination: a city or area you stay in or pass through. Stop: one stay at a Destination with arriveDate/departDate (departDate = day you leave; nights = days between).
 - Leg: transport between two Stops (fromStopId/toStopId; null means Home). Every pair of neighbouring Stops already has a Leg (Home → first Stop, each Stop → the next, last Stop → Home), made empty by the route: find its id in get_trip_overview and add Leg Options to it. Leg Option: one way to do a Leg (e.g. "KTX 09:00"); one is selected for the whole Leg, or one for each ride when it has Stopovers. Segment: one vehicle ride inside a Leg Option, in order.
 - Stay: an accommodation booking at a Stop. Idea: a place or something to do. Day Plan: the ordered plan for one date; a Visit is an Idea scheduled on a date. To-do: something to do before or during the Trip. Inbox: saved links/notes not yet turned into Ideas.
-- An Idea belongs to the Trip and its spot on the map, not to a Destination: give it lat/lng and it shows at every Stop near it. Near is up to the Destination's reachKm in a straight line (130 unless set; update_destination changes it). destinationId is only a pin ("keep it with Kyoto"), for an Idea without a location or one to count as in a city it isn't in.
+- An Idea belongs to the Trip and its spot on the map, not to a Destination: give it lat/lng and it shows at every Stop near it. Near is up to the Destination's reachKm in a straight line. destinationId is only a pin ("keep it with Kyoto"), for an Idea without a location or one to count as in a city it isn't in.
 - Day Trip and Stopover need nothing special: schedule the Visit on the day. A Stopover can also be set before anything is planned there, with add_stopover; its Visits then join it.
 - Ride: a Leg with Stopovers consists of rides (first Stop → Stopover, Stopover → next Stop). A Leg Option is for the whole Leg unless its ride says which ones it is for; each ride has its own To-dos.
 - A Visit outside the city makes the day a Day Trip there; on a Travel Day it is a Stopover instead, whichever way it lies. No Destination is needed for it. A Visit beyond the reach is a Conflict until it is moved, removed or accepted with accept_day_trip.
 - Booking Status: idea | planned | booked | cancelled, and for Leg Options also noBooking ("No booking needed": travelled flexibly, the ticket is bought on the spot). Write "booked" only for confirmed bookings.
+- Settings inherit: all Trips → Trip → Stop (kept on its Destination). get_trip_overview has the values that apply (trip, and reachKm and currency of each Destination), what all Trips and the Trip set themselves (settings) and what a Destination does (own); null there means inherited. update_trip_settings and update_destination set them; null inherits again.
 Conventions:
 - Dates are "YYYY-MM-DD" (local calendar date). Times are "HH:MM" 24-hour local time; each Segment end has its own IANA time zone (departTz/arriveTz, e.g. "Asia/Seoul").
-- Money is an integer in minor units plus an ISO 4217 currency: 12 345 KRW is price 12345 currency "KRW"; 89.50 EUR is price 8950 currency "EUR".
+- Money is an integer in minor units plus an ISO 4217 currency: 12 345 KRW is price 12345 currency "KRW"; 89.50 EUR is price 8950 currency "EUR". Without a currency, a new price gets the one set for its Stop or Trip (a Leg: the Stop it leaves).
 - Ids are strings. Start with list_trips, then get_trip_overview for the ids of Stops, Destinations and Legs.
 - Every write takes an idempotencyKey: a fresh unique string per intended change (e.g. a UUID). Retrying with the same key returns the first result and writes nothing again. Updates change only the fields you send.
 - Every change is recorded in the Trip's history as made by you.`;
@@ -157,9 +159,9 @@ export const TOOLS: Tool[] = [
   read(
     "get_destination",
     "Get a Destination",
-    "A Destination with its notes, location, time zone and reach (reachKm). Its Ideas are in list_ideas.",
+    "A Destination with its notes, location, time zone and the settings that apply there (reachKm, currency; own says which it sets itself). Its Ideas are in list_ideas.",
     { tripId, destinationId: id("Destination") },
-    (ctx, a) => (member(ctx, a.tripId), route.getDestination(ctx.db, a.tripId, a.destinationId)),
+    (ctx, a) => (member(ctx, a.tripId), route.readDestination(ctx.db, a.tripId, a.destinationId)),
   ),
   read(
     "get_day_plan",
@@ -278,11 +280,20 @@ export const TOOLS: Tool[] = [
     (ctx, { tripId: t, stayId, ...patch }) => (member(ctx, t), route.updateStay(ctx, t, stayId, patch)),
   ),
 
+  // Settings that inherit
+  write(
+    "update_trip_settings",
+    "Update a Trip's settings",
+    "Sets what this Trip does differently from the defaults for all Trips: the distance for near Ideas, the currency of new prices and of totals, whose local names are shown, when days start, and Home. null inherits a setting again. A Stop's own distance and currency are set with update_destination.",
+    { tripId, ...TripSettings.shape },
+    (ctx, { tripId: t, ...patch }) => (member(ctx, t), route.updateTrip(ctx, t, patch)),
+  ),
+
   // Destinations and Ideas
   write(
     "update_destination",
     "Update a Destination",
-    "Changes a Destination, e.g. its notes or its reach (reachKm: how far from it Ideas count as near).",
+    "Changes a Destination, e.g. its notes, and the settings of the Stops there: reachKm (how far from it Ideas count as near) and currency (of new prices); null inherits them from the Trip again.",
     { tripId, destinationId: id("Destination"), ...DestinationPatch.shape },
     (ctx, { tripId: t, destinationId, ...patch }) => (
       member(ctx, t),
@@ -292,7 +303,7 @@ export const TOOLS: Tool[] = [
   write(
     "create_idea",
     "Create an Idea",
-    'Adds an Idea to the Trip. Give it lat/lng (WGS-84) whenever you can: that is what shows it at the Stops near it; without a location, send the destinationId it belongs to. name in English, localName in local script; placeRef like "google:<placeId>" when known; durationMin is the expected time spent.',
+    'Adds an Idea to the Trip. Give it lat/lng (WGS-84) whenever you can: that is what shows it at the Stops near it; without a location, send the destinationId it belongs to. name in English, localName in local script (always send it when known: the settings of the Trip decide whether it is shown); placeRef like "google:<placeId>" when known; durationMin is the expected time spent.',
     { tripId, ...IdeaCreate.shape },
     (ctx, { tripId: t, ...input }) => (member(ctx, t), ideas.createIdea(ctx, t, input)),
   ),

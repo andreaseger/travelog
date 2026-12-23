@@ -16,8 +16,8 @@ function dayLabel(startDate: string, n: number) {
 
 async function openSettings(page: Page, tripId: string) {
   await page.goto(`/trips/${tripId}/route`);
-  await page.getByRole("button", { name: "Sharing and settings" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Sharing and settings" })).toBeVisible();
+  await page.getByRole("button", { name: "Trip settings" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Trip settings" })).toBeVisible();
 }
 
 test("desktop: the Owner shares the Trip read-only, then revokes the Share link", async ({
@@ -84,7 +84,7 @@ test("phone: the More tab leads the Owner to sharing", async ({ page }, info) =>
   phoneOnly(info.project.name);
   const { tripId } = await signInWithDemoTrip(page);
   await page.goto(`/trips/${tripId}/more`);
-  await page.getByRole("link", { name: /Sharing and settings/ }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Sharing and settings" })).toBeVisible();
+  await page.getByRole("link", { name: /Trip settings/ }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Trip settings" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Share link" })).toBeVisible();
 });

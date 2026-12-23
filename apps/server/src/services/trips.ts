@@ -15,6 +15,15 @@ import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { type Ctx, DomainError, must, notFound, type Q, recordSnapshot } from "./core.ts";
 import type { In, TripCreate } from "./inputs.ts";
 import { areasOf, outingsOf } from "./nearness.ts";
+import {
+  allTripsSettings,
+  ownOfDestination,
+  ownOfTrip,
+  tripSuggestion,
+  wholeHome,
+  withDestinationSettings,
+  withTripSettings,
+} from "./settings.ts";
 
 /** The member's role, or a 404 for everyone else: a Trip you can't see doesn't exist for you. */
 export function requireMember(q: Q, tripId: string, userId: string): MemberRole {
@@ -27,9 +36,17 @@ export function requireMember(q: Q, tripId: string, userId: string): MemberRole 
   return member.role;
 }
 
-export function getTrip(q: Q, tripId: string) {
+/** The Trip as it is stored: what it inherits is null. */
+export function tripRow(q: Q, tripId: string) {
   return must(q.select().from(schema.trip).where(eq(schema.trip.id, tripId)).get(), "Trip");
 }
+
+/** The Trip with the settings that apply to it, its own or inherited. */
+export function getTrip(q: Q, tripId: string) {
+  return withTripSettings(tripRow(q, tripId), allTripsSettings(q));
+}
+
+export type Trip = ReturnType<typeof getTrip>;
 
 export function listTrips(ctx: Ctx) {
   return ctx.db
@@ -48,7 +65,7 @@ export function listTrips(ctx: Ctx) {
 }
 
 /** The Trip's own fields as every member sees them; the Share link and ICS tokens are the Owner's. */
-export function tripFields(trip: typeof schema.trip.$inferSelect) {
+export function tripFields(trip: Trip) {
   return {
     id: trip.id,
     name: trip.name,
@@ -58,6 +75,9 @@ export function tripFields(trip: typeof schema.trip.$inferSelect) {
     homeTimeZone: trip.homeTimeZone,
     dayStart: trip.dayStart,
     currency: trip.currency,
+    totalsCurrency: trip.totalsCurrency,
+    localNames: trip.localNames,
+    reachKm: trip.reachKm,
     notes: trip.notes,
   };
 }
@@ -69,12 +89,13 @@ export function checkDates(start: string, end: string) {
 export function createTrip(ctx: Ctx, input: In<typeof TripCreate>) {
   checkDates(input.startDate, input.endDate);
   return ctx.db.transaction((tx) => {
-    const trip = tx.insert(schema.trip).values(input).returning().get();
+    const values = wholeHome(input, () => allTripsSettings(tx));
+    const trip = tx.insert(schema.trip).values(values).returning().get();
     recordSnapshot(tx, ctx, trip.id, "trip", "create", trip);
     tx.insert(schema.tripMember)
       .values({ tripId: trip.id, userId: ctx.principal.userId, role: "owner" })
       .run();
-    return tripFields(trip);
+    return tripFields(getTrip(tx, trip.id));
   });
 }
 
@@ -91,15 +112,25 @@ export function deleteTrip(ctx: Ctx, tripId: string, role: MemberRole) {
   });
 }
 
-/** Everything about the route of a Trip: small tables, loaded whole. Ideas and Day Plans are not part of it. */
+/**
+ * Everything about the route of a Trip: small tables, loaded whole. Ideas and Day Plans are not part
+ * of it. The Trip and its Destinations carry the settings that apply to them, so nothing that reads
+ * a route has to know where a value comes from; `own` says what a Destination sets itself.
+ */
 export function loadRoute(q: Q, tripId: string) {
-  const trip = getTrip(q, tripId);
+  const allTrips = allTripsSettings(q);
+  const row = tripRow(q, tripId);
+  const trip = withTripSettings(row, allTrips);
   const destinations = q
     .select()
     .from(schema.destination)
     .where(eq(schema.destination.tripId, tripId))
     .orderBy(asc(schema.destination.name))
-    .all();
+    .all()
+    .map((d) => ({
+      ...withDestinationSettings(d, { allTrips, trip: ownOfTrip(row) }),
+      own: ownOfDestination(d),
+    }));
   const stops = sortStops(q.select().from(schema.stop).where(eq(schema.stop.tripId, tripId)).all());
   const stopIds = stops.map((s) => s.id);
   const stays = stopIds.length
@@ -140,6 +171,7 @@ export function loadRoute(q: Q, tripId: string) {
     : [];
   return {
     trip,
+    settings: { allTrips, trip: ownOfTrip(row) },
     destinations,
     stops,
     stays,
@@ -238,8 +270,8 @@ export function legView(
     chosen.map((o) => o.id),
   );
   const titles = [...new Set(chosen.map((o) => o.title))];
-  const isOneCurrency = new Set(chosen.map((o) => o.currency)).size === 1;
-  const prices = chosen.flatMap((o) => (o.price === null ? [] : [o.price]));
+  const priced = chosen.filter((o) => o.price !== null);
+  const isOneCurrency = new Set(priced.map((o) => o.currency)).size === 1;
   const idOf = (key: string | null) => own.find((s) => s.key === key)?.id ?? null;
   return {
     stopovers: own,
@@ -265,8 +297,8 @@ export function legView(
           title: titles.join(" + "),
           mode: chosen.length === 1 ? first.mode : null,
           bookingStatus: runsStatus(runs)!,
-          price: isOneCurrency && prices.length ? prices.reduce((sum, p) => sum + p, 0) : null,
-          currency: isOneCurrency ? first.currency : null,
+          price: isOneCurrency ? priced.reduce((sum, o) => sum + o.price!, 0) : null,
+          currency: isOneCurrency ? priced[0]!.currency : null,
           segments: chosen.flatMap((o) => o.segments),
         }
       : null,
@@ -299,17 +331,24 @@ export function tripOverview(ctx: Ctx, tripId: string, role: MemberRole) {
   const stopovers = outingsOf(ctx.db, route, areas).byLeg;
   return {
     trip: tripFields(trip),
+    /** What all Trips and this one set themselves; the Trip above has the values that apply. */
+    settings: route.settings,
+    /** Local names and a currency to offer for a country new to the Trip, or null. */
+    suggestion: tripSuggestion(route),
     role,
     destinations: route.destinations.map((d) => ({
       id: d.id,
       name: d.name,
       localName: d.localName,
+      localNameHidden: d.localNameHidden,
       lang: d.lang,
       countryCode: d.countryCode,
       lat: d.lat,
       lng: d.lng,
       timeZone: d.timeZone,
       reachKm: d.reachKm,
+      currency: d.currency,
+      own: d.own,
     })),
     stops: route.stops.map((s, i) => ({
       id: s.id,

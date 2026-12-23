@@ -8,6 +8,7 @@ import { useOverview, type Overview } from "../data/trip.ts";
 import { DesktopShell, type Crumb } from "../layouts/DesktopShell.tsx";
 import { PhoneShell, type PhoneTab } from "../layouts/PhoneShell.tsx";
 import { RouteStrip } from "../layouts/RouteStrip.tsx";
+import { Suggestion } from "./settings/Suggestion.tsx";
 import { stopLink } from "./stop/links.ts";
 import { SyncStatus } from "./SyncStatus.tsx";
 import { tripClock } from "./tripClock.ts";
@@ -70,6 +71,15 @@ export function TripFrame(props: TripFrameProps) {
     },
   });
   const isPhone = useIsPhone();
+  // Offered where the route is planned, not on the settings pages or out and about.
+  const planning =
+    props.view && !pathname.endsWith("/settings") && (!props.phone || props.phone.tab === "route");
+  const banner = (
+    <>
+      {planning && overview?.suggestion && <Suggestion tripId={tripId} overview={overview} />}
+      {props.banner}
+    </>
+  );
   const today = todayIso(overview);
   // Place names in local script need their Noto face; load the ones this Trip uses.
   useScriptFonts(
@@ -96,7 +106,7 @@ export function TripFrame(props: TripFrameProps) {
         title={phone.title}
         status={<SyncStatus tripId={tripId} />}
         pager={phone.pager}
-        banner={props.banner}
+        banner={banner}
         activeTab={phone.tab}
         onTabChange={goTab}
         inboxCount={inboxCount}
@@ -120,14 +130,12 @@ export function TripFrame(props: TripFrameProps) {
         aria-current={here("inbox")}
         onClick={() => void navigate({ to: "/trips/$tripId/inbox", params: { tripId } })}
       />
-      {overview?.role === "owner" && (
-        <IconButton
-          icon="share"
-          label="Sharing and settings"
-          aria-current={here("settings")}
-          onClick={() => void navigate({ to: "/trips/$tripId/settings", params: { tripId } })}
-        />
-      )}
+      <IconButton
+        icon="settings"
+        label="Trip settings"
+        aria-current={here("settings")}
+        onClick={() => void navigate({ to: "/trips/$tripId/settings", params: { tripId } })}
+      />
     </>
   );
   return (
@@ -159,7 +167,7 @@ export function TripFrame(props: TripFrameProps) {
       status={<SyncStatus tripId={tripId} />}
       actions={actions}
       subBar={props.subBar}
-      banner={props.banner}
+      banner={banner}
       list={props.list}
       listLabel={props.listLabel}
       map={props.map}

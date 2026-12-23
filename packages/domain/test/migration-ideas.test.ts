@@ -81,7 +81,9 @@ beforeAll(() => {
 
 test("every Idea is kept with all its fields and gets its Trip", () => {
   const after = all("SELECT * FROM idea ORDER BY id");
-  expect(without(after, "trip_id", "destination_id")).toEqual(without(before.ideas, "destination_id"));
+  expect(without(after, "trip_id", "destination_id", "local_name_hidden")).toEqual(
+    without(before.ideas, "destination_id"),
+  );
   expect(new Set(after.map((i) => i.trip_id))).toEqual(new Set(["t"]));
 });
 

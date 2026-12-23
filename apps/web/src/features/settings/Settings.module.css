@@ -1,4 +1,4 @@
-/* Trip settings and sharing (Owner only). */
+/* Settings: a Trip's, your own and the defaults for all Trips. */
 
 .page {
   display: flex;
@@ -8,6 +8,8 @@
   max-width: 720px;
   margin: 0 auto;
   padding: var(--space-6) var(--space-4) var(--space-12);
+  /* The buttons' tooltips reach past the edge; don't let them make a phone scroll sideways. */
+  overflow-x: clip;
 }
 .page p {
   margin: 0;
@@ -100,4 +102,78 @@
   display: flex;
   align-items: center;
   gap: var(--space-1);
+}
+
+/* One setting: its field, and below it where the value comes from. */
+.settings {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.setting {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  margin: 0;
+  padding: 0 0 var(--space-3);
+  border: 0;
+  border-bottom: var(--hairline) solid var(--line);
+}
+.settingLabel {
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  font-weight: 800;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-2);
+  margin: var(--space-2) 0;
+}
+.page .source,
+.source {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-2);
+  min-height: var(--target-min);
+  margin: 0;
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+}
+.another {
+  margin-top: var(--space-2);
+}
+.page .link {
+  color: var(--sign-blue);
+}
+/* The two parts of Settings: yours, and what all Trips share. */
+.part {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+.part + .part {
+  padding-top: var(--space-8);
+  border-top: var(--outline) solid var(--ink);
+}
+.partTitle {
+  margin: 0;
+  font-size: var(--text-h2);
+  line-height: var(--leading-h2);
+  font-weight: 800;
+}
+.back {
+  color: var(--sign-blue);
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
+  font-weight: 700;
+}
+/* The two answers to a suggestion, side by side. */
+.answers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
 }

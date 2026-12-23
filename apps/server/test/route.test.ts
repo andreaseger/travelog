@@ -289,7 +289,7 @@ describe("route", () => {
     // The Trip end stays: the two freed nights are nights without a Stop.
     expect(trip.endDate).toBe("2027-04-10");
     expect(todos.find((t: any) => t.key === "night-gap:2027-04-08")?.title).toBe(
-      "No Stop for 2 nights between Osaka and Home (8–9 April)",
+      "No Stop for 2 nights between Osaka and Vienna (8–9 April)",
     );
     expect(todos.find((t: any) => t.key.startsWith("entry-date:"))).toMatchObject({
       key: `entry-date:2027-04-04:${f.seoulD.id}`,
@@ -436,7 +436,7 @@ describe("route", () => {
     ]);
     // The booked KTX on Apr 5 makes no Travel Day, no calendar event and no part of the total.
     expect(overview.days[4].isTravelDay).toBe(false);
-    expect(overview.totals.eur).toBe(0);
+    expect(overview.totals.amount).toBe(0);
     const { icsUrl } = (await f.call(OWNER, "GET", `${f.base}/sharing`)).body;
     expect(await (await f.app.request(new URL(icsUrl).pathname)).text()).not.toContain("KTX 101");
   });

@@ -11,7 +11,7 @@ One whole journey, from leaving home to coming back.
 _Avoid_: Journey, plan, collection
 
 **Destination**:
-A city or area you stay in, such as Seoul or Osaka. It has notes and a Reach, which every Stop there shares. Ideas belong to the Trip, not to it.
+A city or area you stay in, such as Seoul or Osaka. It has notes, a Reach and a currency for new prices, which every Stop there shares. Ideas belong to the Trip, not to it.
 _Avoid_: Location, city, region, place
 
 **Stop**:
@@ -65,7 +65,7 @@ Something you might do on the Trip. It belongs to the Trip and its spot on the m
 _Avoid_: Location, place, POI, wishlist item
 
 **Reach**:
-How far around a Destination counts as near, in a straight line: 130 km unless changed. A Visit beyond it is a Conflict.
+How far around a Destination counts as near, in a straight line: 130 km unless changed for all Trips, a Trip or the Destination. A Visit beyond it is a Conflict. The settings call it "Day trip distance".
 _Avoid_: Radius, range
 
 **Area**:
@@ -111,6 +111,23 @@ _Avoid_: Explore, map view
 **Find**:
 A place you come across on the way and record from Out now. It becomes an Idea right away, or an Inbox item while offline.
 _Avoid_: Capture, discovery
+
+### Settings
+
+**Defaults for all Trips**:
+The values every Trip uses until it sets its own: Reach, currencies, local names, when days start and Home. A Stop can differ from its Trip in Reach and in the currency of new prices.
+_Avoid_: Global settings, preferences
+
+**Local name**:
+The name of a place in the language of its country, such as 大阪. A Trip says which languages it shows; views meant for showing to somebody there always have it.
+_Avoid_: Native name, translation
+
+**Currency for new prices**:
+What a price starts in when it is added, resolved for the place it belongs to. Changing it leaves the prices already there alone.
+
+**Currency for totals**:
+What sums are converted to, and what "≈ €165" next to a price in another currency is in.
+_Avoid_: Base currency, main currency
 
 ### Keeping track
 

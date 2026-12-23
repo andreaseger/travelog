@@ -8,6 +8,7 @@ import {
   Pictogram,
   PlaceName,
   PriorityChip,
+  type LocalName,
 } from "../../components/index.ts";
 import type { Idea, Visit } from "../../data/board.ts";
 import { placeSourceName, usePlaceDetails, usePlacesEnabled } from "../../data/places.ts";
@@ -20,7 +21,8 @@ import styles from "./Board.module.css";
 export type IdeaDetailProps = {
   idea: Idea;
   stop?: number;
-  lang: string | null;
+  /** Its local name, if the Trip shows it. */
+  local: LocalName | undefined;
   /** Where it is: "Nara, 30 km away". */
   where?: string | null;
   days: readonly BoardDay[];
@@ -79,7 +81,7 @@ const sourceCredit = (ref: string) =>
 export function IdeaDetail({
   idea,
   stop,
-  lang,
+  local,
   where,
   days,
   main,
@@ -107,10 +109,7 @@ export function IdeaDetail({
         <Pictogram category={idea.category} stop={stop} size={56} />
         <div>
           <h2 className={styles.detailName}>
-            <PlaceName
-              name={idea.name}
-              local={idea.localName ? { text: idea.localName, lang: lang ?? "" } : undefined}
-            />
+            <PlaceName name={idea.name} local={local} />
           </h2>
           {where && <p className={styles.meta}>{where}</p>}
           {address && <p className={styles.meta}>{address}</p>}

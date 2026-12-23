@@ -3,13 +3,16 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "../../components/Button.tsx";
 import { StatusChip, type BookingStatus } from "../../components/Chip.tsx";
 import { Icon } from "../../components/Icon.tsx";
+import { Separated } from "../../components/Separated.tsx";
 import { Menu } from "../../components/Menu.tsx";
 import { useToast } from "../../components/Toast.tsx";
 import { stopQuery, type RouteMutations, type Stay } from "../../data/route.ts";
 import type { Overview } from "../../data/trip.ts";
+import { PriceText } from "../PriceField.tsx";
 import { bookingStatuses, StayForm } from "./forms.tsx";
-import { formatDate, formatMoney, formatShortDate } from "./format.ts";
+import { formatDate, formatShortDate } from "./format.ts";
 import { destinationName } from "./RouteTimeline.tsx";
+import { destinationOf } from "../TripFrame.tsx";
 import { todoOwner } from "./timeline.ts";
 import styles from "./Route.module.css";
 import stayStyles from "./Stay.module.css";
@@ -52,6 +55,7 @@ export function StopStays({
     setOpenForm(form);
     if (!form && edit) onEdited?.();
   };
+  const { currency } = destinationOf(overview, stop.destinationId) ?? overview.trip;
   const { name } = destinationName(overview, stop.destinationId);
   const stays = detail.data?.stays ?? [];
   const conflictStays = new Set(
@@ -88,7 +92,7 @@ export function StopStays({
               stop={{ ...stop, name }}
               stay={stay}
               pickDates={edit === stay.id}
-              currency={overview.trip.currency}
+              currency={currency}
               busy={mutations.updateStay.isPending}
               search={search}
               onSubmit={(values) =>
@@ -121,7 +125,7 @@ export function StopStays({
           <InView when={edit === "new"}>
             <StayForm
               stop={{ ...stop, name }}
-              currency={overview.trip.currency}
+              currency={currency}
               busy={mutations.createStay.isPending}
               search={search}
               onSubmit={(values) =>
@@ -166,7 +170,16 @@ function StayRow({ stay, conflict, onEdit }: { stay: Stay; conflict: boolean; on
       <Icon name="bed" size={20} className={stayStyles.rowIcon} />
       <h4 className={stayStyles.rowName}>{stay.name}</h4>
       <StatusChip status={(conflict ? "conflict" : stay.bookingStatus) as BookingStatus} size="s" />
-      <span className={stayStyles.rowDates}>{stayDates(stay)}</span>
+      <span className={stayStyles.rowDates}>
+        <Separated
+          parts={[
+            stayDates(stay),
+            stay.price !== null && stay.currency && (
+              <PriceText key="price" price={stay.price} currency={stay.currency} />
+            ),
+          ]}
+        />
+      </span>
       {onEdit && (
         <Button variant="quiet" icon="edit" aria-label={`Edit ${stay.name}`} onClick={onEdit}>
           Edit
@@ -210,7 +223,9 @@ function StayCard({
         <span className={`${styles.ticket} ${styles.small}`}>
           {stay.address && <span>{stay.address}</span>}
           {stay.price !== null && stay.currency && (
-            <span className={styles.mono}>{formatMoney(stay.price, stay.currency)}</span>
+            <span className={styles.mono}>
+              <PriceText price={stay.price} currency={stay.currency} />
+            </span>
           )}
           {stay.bookingRef && <span className={styles.mono}>Ref {stay.bookingRef}</span>}
         </span>

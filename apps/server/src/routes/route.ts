@@ -32,7 +32,7 @@ const PlaceSession = { session: z.string().max(200).optional() };
 
 /** Destinations, Stops, Stays, Legs, Leg Options and Segments of one Trip (mounted at /trips/:tripId). */
 export const routeRoutes = new Hono<AppEnv>()
-  .get("/destinations/:id", (c) => c.json(route.getDestination(c.var.db, c.var.tripId, c.req.param("id"))))
+  .get("/destinations/:id", (c) => c.json(route.readDestination(c.var.db, c.var.tripId, c.req.param("id"))))
   .post("/destinations", zValidator("json", DestinationCreate), (c) =>
     c.json(route.createDestination(ctxOf(c), c.var.tripId, c.req.valid("json")), 201),
   )

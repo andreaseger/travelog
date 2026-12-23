@@ -14,6 +14,7 @@ import { idempotency, permission, tripMember } from "./routes/middleware.ts";
 import { placeIdeaRoutes, placeRoutes } from "./routes/places.ts";
 import { planRoutes } from "./routes/plan.ts";
 import { routeRoutes } from "./routes/route.ts";
+import { defaultsRoutes, ratesRoutes } from "./routes/settings.ts";
 import { shareRoutes, sharingRoutes } from "./routes/sharing.ts";
 import { tripRoutes } from "./routes/trips.ts";
 import { cachedPlaces } from "./services/place-cache.ts";
@@ -129,6 +130,10 @@ export function createApp(deps: AppDeps) {
     .use("/places/*", requireAuth)
     .route("/places", placeRoutes)
     .route("/share", shareRoutes)
+    .use("/defaults/*", requireAuth, permission)
+    .route("/defaults", defaultsRoutes)
+    .use("/rates/*", requireAuth)
+    .route("/rates", ratesRoutes)
     // "/x/*" also matches "/x". Order matters: unknown Trips are a 404 before any 403.
     .use("/trips/*", requireAuth)
     .use("/trips/:tripId/*", tripMember)

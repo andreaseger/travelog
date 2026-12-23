@@ -137,12 +137,7 @@ export function OutNow({ ctx }: { ctx: DayContext }) {
     <ListRow
       key={idea.id}
       media={<Pictogram category={idea.category} size={28} />}
-      title={
-        <PlaceName
-          name={idea.name}
-          local={idea.localName ? { text: idea.localName, lang: ctx.langOf(idea) ?? "und" } : undefined}
-        />
-      }
+      title={<PlaceName name={idea.name} local={ctx.localOf(idea)} />}
       meta={separated([
         meters !== null && formatDistance(meters),
         idea.priority === "must" && "Must do",
@@ -174,7 +169,7 @@ export function OutNow({ ctx }: { ctx: DayContext }) {
               stop={ctx.stopNumber}
               category={idea.category}
               name={`${i + 1}. ${idea.name}`}
-              local={ctx.localOf(item.entry)}
+              local={ctx.localOf(idea)}
               meta={separated([
                 categoryLabel(idea.category),
                 formatDuration(item.entry.durationMin ?? idea.durationMin),

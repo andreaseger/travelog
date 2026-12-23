@@ -23,13 +23,14 @@ import { type CalendarBand, RangeCalendar } from "../RangeCalendar.tsx";
 import { rangeSummary } from "../dateRange.ts";
 import { StayDatesLine } from "./StayDatesLine.tsx";
 import { StayNameField, type StayPlace } from "./StayNameField.tsx";
-import { formatDate, moneyInput, parseMoney } from "./format.ts";
+import { formatDate } from "./format.ts";
 import { ModePicker } from "./ModePicker.tsx";
 import type { LatLng } from "../../map/types.ts";
 import { findDestinations } from "./destinationSearch.ts";
 import { RouteMap } from "./RouteMap.tsx";
 import { destinationName } from "./RouteTimeline.tsx";
 import { newStopDates } from "./timeline.ts";
+import { PriceField, readPrice } from "../PriceField.tsx";
 import styles from "./Route.module.css";
 
 export const bookingStatuses: { value: BookingStatusValue; label: string }[] = [
@@ -60,13 +61,13 @@ const languages = [
 const languageNames = new Intl.DisplayNames(["en"], { type: "language" });
 
 /** The usual scripts, plus `current` when a picked city brought another one (Russian, Greek…). */
-function languageOptions(current: string) {
+export function languageOptions(current: string) {
   if (!current || languages.some((l) => l.value === current)) return languages;
   return [...languages, { value: current, label: languageNames.of(current) ?? current }];
 }
 
 /** Every IANA zone the browser knows, for the time zone fields. */
-function TimeZoneList({ id }: { id: string }) {
+export function TimeZoneList({ id }: { id: string }) {
   const zones = Intl.supportedValuesOf("timeZone");
   return (
     <datalist id={id}>
@@ -407,6 +408,7 @@ export function StayForm({
   /** The Stop and its Destination's name: its nights are marked, and the calendar stays near them. */
   stop: { number: number; arriveDate: string; departDate: string; name: string };
   stay?: Stay;
+  /** For a new price. */
   currency: string;
   busy: boolean;
   /** Where the name's place search looks: the Stop's Destination. */
@@ -428,7 +430,6 @@ export function StayForm({
   );
   // One Autocomplete session from the first keystroke to saving the picked place.
   const [session] = useState(() => crypto.randomUUID());
-  const stayCurrency = stay?.currency ?? currency;
   // Two weeks either side of the Stop, and wherever the Stay already is.
   const near = { min: addDays(stop.arriveDate, -14), max: addDays(stop.departDate, 14) };
   const min = stay && stay.checkInDate < near.min ? stay.checkInDate : near.min;
@@ -441,10 +442,8 @@ export function StayForm({
     if (!checkInDate) return setError("Pick the check-in day on the calendar.");
     if (!checkOutDate) return setError("Pick the check-out day on the calendar.");
     if (checkOutDate <= checkInDate) return setError("Check-out must be after check-in.");
-    const cur = text(data, "currency").toUpperCase() || currency;
-    const priceText = text(data, "price");
-    const price = priceText ? parseMoney(priceText, cur) : null;
-    if (priceText && price === null) return setError("The price must be a number.");
+    const price = readPrice(data, currency);
+    if ("error" in price) return setError(price.error);
     try {
       await onSubmit({
         name: name.trim(),
@@ -457,8 +456,7 @@ export function StayForm({
         bookingStatus: text(data, "bookingStatus") as BookingStatusValue,
         address: optional(data, "address"),
         bookingRef: optional(data, "bookingRef"),
-        price,
-        currency: price === null ? null : cur,
+        ...price,
       });
     } catch (e) {
       setError((e as Error).message);
@@ -531,14 +529,7 @@ export function StayForm({
         hint={place ? "Your own copy, for the driver: Google's address isn't stored." : undefined}
       />
       <div className={styles.fieldRow}>
-        <TextField
-          label="Price"
-          name="price"
-          inputMode="decimal"
-          mono
-          defaultValue={moneyInput(stay?.price, stayCurrency)}
-        />
-        <TextField label="Currency" name="currency" mono maxLength={3} defaultValue={stayCurrency} />
+        <PriceField price={stay?.price ?? null} currency={stay?.currency ?? null} newCurrency={currency} />
       </div>
       <TextField
         label="Booking reference"
@@ -560,12 +551,15 @@ export type LegPlace = { name: string; timeZone: string; date: string };
  */
 export function OptionEditForm({
   option,
+  currency = "EUR",
   busy,
   full = false,
   onSubmit,
   onCancel,
 }: {
   option: LegOption;
+  /** For a new price. */
+  currency?: string;
   busy: boolean;
   /** Also its Booking Status, price and notes: the Leg's All details page. */
   full?: boolean;
@@ -574,21 +568,17 @@ export function OptionEditForm({
 }) {
   const [mode, setMode] = useState<SegmentMode | null>(option.mode);
   const [error, setError] = useState<string | null>(null);
-  const currency = option.currency ?? "EUR";
   const submit = async (data: FormData) => {
     setError(null);
     const title = text(data, "title");
     if (!title && !mode && option.segments.length === 0) return setError("Pick a mode or give it a title.");
     let more: OptionPatch = {};
     if (full) {
-      const cur = text(data, "currency").toUpperCase() || currency;
-      const priceText = text(data, "price");
-      const price = priceText ? parseMoney(priceText, cur) : null;
-      if (priceText && price === null) return setError("The price must be a number.");
+      const price = readPrice(data, currency);
+      if ("error" in price) return setError(price.error);
       more = {
         bookingStatus: text(data, "bookingStatus") as LegBookingStatusValue,
-        price,
-        currency: price === null ? null : cur,
+        ...price,
         notes: text(data, "notes"),
       };
     }
@@ -626,14 +616,7 @@ export function OptionEditForm({
                 </option>
               ))}
             </Select>
-            <TextField
-              label="Price"
-              name="price"
-              inputMode="decimal"
-              mono
-              defaultValue={moneyInput(option.price, currency)}
-            />
-            <TextField label="Currency" name="currency" mono maxLength={3} defaultValue={currency} />
+            <PriceField price={option.price} currency={option.currency} newCurrency={currency} />
           </div>
           <TextArea label="Notes" name="notes" rows={3} defaultValue={option.notes} />
         </>

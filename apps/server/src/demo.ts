@@ -30,6 +30,7 @@ export function seedDemoTrip(db: Db, userId: string, now = new Date()) {
         endDate: day(49),
         homeName: "Vienna",
         homeTimeZone: HOME,
+        localNames: ["ko", "ja"],
         notes:
           "## Money\nT-money in Korea, Suica in Japan. Most places take cards; carry some cash for markets.\n\n## Phone\neSIM covers both countries.",
       })

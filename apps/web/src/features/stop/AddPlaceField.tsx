@@ -2,7 +2,15 @@
 // stay in the text field, which points at the current row with aria-activedescendant.
 /* oxlint-disable jsx-a11y/prefer-tag-over-role, jsx-a11y/interactive-supports-focus, jsx-a11y/click-events-have-key-events */
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
-import { Button, Icon, IconButton, Pictogram, separated, TextField } from "../../components/index.ts";
+import {
+  Button,
+  Icon,
+  IconButton,
+  Pictogram,
+  separated,
+  TextField,
+  type LocalName,
+} from "../../components/index.ts";
 import type { Idea } from "../../data/board.ts";
 import { useIsOnline } from "../../data/connectivity.ts";
 import { placeSourceName, type PlaceSuggestion } from "../../data/places.ts";
@@ -36,6 +44,7 @@ export function AddPlaceField({
   label,
   ideas,
   where,
+  localOf,
   days,
   day,
   near,
@@ -49,6 +58,8 @@ export function AddPlaceField({
   ideas: readonly Idea[];
   /** Where an Idea is: "In Osaka", "Nara, 30 km away". */
   where: (idea: Idea) => string | null;
+  /** Its local name, if the Trip shows it. */
+  localOf: (idea: Idea) => LocalName | undefined;
   /** The days a result can go on. */
   days: readonly BoardDay[];
   /** The day shown; undefined on all of the Stop. */
@@ -166,7 +177,7 @@ export function AddPlaceField({
       return {
         media: <Pictogram category={idea.category} />,
         name: idea.name,
-        meta: separated(["Your Idea", where(idea), categoryLabels[idea.category], idea.localName]),
+        meta: separated(["Your Idea", where(idea), categoryLabels[idea.category], localOf(idea)?.text]),
       };
     }
     if (row.kind === "place")

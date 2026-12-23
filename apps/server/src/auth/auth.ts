@@ -128,7 +128,20 @@ export function createAuth({ db, config, sendMail }: AuthDeps) {
           });
         },
       }),
-      passkey({ rpID: base.hostname, rpName: "Travelog", origin: origins }),
+      passkey({
+        rpID: base.hostname,
+        rpName: "Travelog",
+        origin: origins,
+        authentication: {
+          // better-auth doesn't keep when a passkey was last used; the settings page shows it.
+          afterVerification: async ({ clientData }) => {
+            db.update(schema.passkey)
+              .set({ lastUsedAt: new Date() })
+              .where(eq(schema.passkey.credentialID, clientData.id))
+              .run();
+          },
+        },
+      }),
       // Signs the MCP access tokens; the session JWT header is not needed.
       jwt({ disableSettingJwtHeader: true }),
       mcp({

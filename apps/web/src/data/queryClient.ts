@@ -68,7 +68,7 @@ export const queryClient = new QueryClient({
  * drops every cached query once (queued writes are kept), so the Trip is gone offline until it
  * is opened online again.
  */
-const CACHE_SCHEMA = 7;
+const CACHE_SCHEMA = 8;
 const buster = `schema-${CACHE_SCHEMA}`;
 
 /**

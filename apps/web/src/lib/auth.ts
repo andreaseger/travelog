@@ -60,3 +60,18 @@ export async function requireSession({
 export function safeRedirect(target: unknown): string {
   return typeof target === "string" && /^\/(?![/\\])/.test(target) ? target : "/";
 }
+
+/** Browsers offer passkeys only on https and on localhost; plain http has no such API. */
+export function passkeysSupported() {
+  return typeof window !== "undefined" && window.isSecureContext && "PublicKeyCredential" in window;
+}
+
+/** A name for the passkey list, e.g. "Android phone" or "Mac". */
+export function deviceName(ua = navigator.userAgent) {
+  if (/Android/i.test(ua)) return "Android phone";
+  if (/iPhone|iPad/i.test(ua)) return "iPhone or iPad";
+  if (/Mac/i.test(ua)) return "Mac";
+  if (/Windows/i.test(ua)) return "Windows PC";
+  if (/Linux/i.test(ua)) return "Linux computer";
+  return "This device";
+}

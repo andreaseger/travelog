@@ -4,10 +4,12 @@ import { areaOnRoute } from "@travelog/domain/rules";
 import type { Ctx } from "./core.ts";
 import { getDayPlan } from "./days.ts";
 import { areasOf, stopsNear } from "./nearness.ts";
+import { shownNames } from "./settings.ts";
 import { loadRoute, routeDays } from "./trips.ts";
 
 // KML for Google My Maps: one Folder per Day or per Destination, which My Maps imports as layers.
-// Only Ideas with coordinates become placemarks. Names are English plus local script; descriptions
+// Only Ideas with coordinates become placemarks. Names are English plus the local name
+// where the Trip shows it; descriptions
 // carry the notes and a Google Maps link.
 
 export type KmlGrouping = "day" | "destination";
@@ -97,11 +99,13 @@ function destinationFolders(ctx: Ctx, route: Route) {
     .orderBy(asc(schema.idea.name))
     .all();
   const areas = areasOf(ctx.db, route);
+  const local = shownNames(route);
   const stops = stopsNear(route);
   const nameOf = (stopId: string) => stops.find((s) => s.id === stopId)!.destination.name;
   const folders = new Map<string, string[]>();
   // Two Stops at one Destination share a folder.
-  for (const { destination } of stops) folders.set(bilingual(destination.name, destination.localName), []);
+  for (const { destination } of stops)
+    folders.set(bilingual(destination.name, local.destination(destination)), []);
   const add = (name: string, mark: string) => {
     const marks = folders.get(name);
     if (marks) marks.push(mark);
@@ -111,13 +115,13 @@ function destinationFolders(ctx: Ctx, route: Route) {
   for (const idea of ideas) {
     const area = areas.get(idea.id)!;
     const place = areaOnRoute(area, stops);
-    const mark = placemark(idea, bilingual(idea.name, idea.localName), [
+    const mark = placemark(idea, bilingual(idea.name, local.idea(idea)), [
       `${idea.category} · ${idea.priority}`,
       ...(place.kind !== "in" && area.name !== idea.name ? [area.name] : []),
     ]);
     if (place.kind === "in" || place.kind === "near") {
       const { destination } = stops.find((s) => s.id === place.stopId)!;
-      add(bilingual(destination.name, destination.localName), mark);
+      add(bilingual(destination.name, local.destination(destination)), mark);
     } else if (place.kind === "onTheWay") {
       add(`On the way ${nameOf(place.fromStopId)} → ${nameOf(place.toStopId)}`, mark);
     } else elsewhere.push(mark);
@@ -127,6 +131,7 @@ function destinationFolders(ctx: Ctx, route: Route) {
 }
 
 function dayFolders(ctx: Ctx, tripId: string, route: Route) {
+  const local = shownNames(route);
   const datesWithVisits = new Set(
     ctx.db
       .selectDistinct({ date: schema.planEntry.date })
@@ -152,7 +157,7 @@ function dayFolders(ctx: Ctx, tripId: string, route: Route) {
     const marks = visits.map((item, i) => {
       const idea = item.entry.idea!;
       const when = item.anchor ? `At ${item.anchor}` : `About ${item.arrive}`;
-      return placemark(idea, `${i + 1}. ${bilingual(idea.name, idea.localName)}`, [when]);
+      return placemark(idea, `${i + 1}. ${bilingual(idea.name, local.idea(idea))}`, [when]);
     });
     return [folder(name, marks)];
   });

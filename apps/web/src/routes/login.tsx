@@ -3,7 +3,15 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import { useSignOut } from "../features/SignOut.tsx";
 import { api } from "../lib/api.ts";
-import { authClient, refreshSession, safeRedirect, useSession, type Session } from "../lib/auth.ts";
+import {
+  authClient,
+  deviceName,
+  passkeysSupported,
+  refreshSession,
+  safeRedirect,
+  useSession,
+  type Session,
+} from "../lib/auth.ts";
 import { useAppConfig } from "../lib/config.ts";
 import s from "./-login.module.css";
 
@@ -242,10 +250,6 @@ function SignedIn({ session }: { session: Session }) {
   );
 }
 
-function passkeysSupported() {
-  return typeof window !== "undefined" && "PublicKeyCredential" in window;
-}
-
 async function conditionalMediationAvailable() {
   if (!passkeysSupported()) return false;
   try {
@@ -269,15 +273,4 @@ function rememberOffer() {
   } catch {
     // Private mode: the offer just comes back next time.
   }
-}
-
-/** A name for the passkey list, e.g. "Android phone" or "Mac". */
-function deviceName() {
-  const ua = navigator.userAgent;
-  if (/Android/i.test(ua)) return "Android phone";
-  if (/iPhone|iPad/i.test(ua)) return "iPhone or iPad";
-  if (/Mac/i.test(ua)) return "Mac";
-  if (/Windows/i.test(ua)) return "Windows PC";
-  if (/Linux/i.test(ua)) return "Linux computer";
-  return "This device";
 }

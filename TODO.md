@@ -8,11 +8,11 @@ Working list while the MVP is cleaned up in PR #1 (`dev` → `main`). Andreas dr
 
 ## In progress
 
-- [ ] **Settings that inherit** (being built, `feat/inherited-and-user-settings`): defaults for all Trips → Trip → Stop, each value says where it comes from and can go back to the inherited one. First ones: day trip distance and currency for new prices (three levels), local names, currency of totals (now always EUR; `trip.currency` exists, but Leg prices start at EUR), day start, Home (two levels). Where the entry points go is up to the design thread.
+_Nothing right now._
 
 ## Next
 
-- [ ] **Quiet restyle**: after Settings, on its own branch, merged as a whole. Plan and rules are on `t3/quiet-design-system` (`docs/design/quiet-rollout.md`); its decisions 83–85 become 85–87.
+- [ ] **Quiet restyle**: on its own branch, merged as a whole. Plan and rules are on `t3/quiet-design-system` (`docs/design/quiet-rollout.md`); its decisions 83–85 become 85–87.
 - [ ] **Wikivoyage as a source of Ideas**: "Suggest Ideas" on a Destination, from its see/do/eat/drink/sleep listings (coordinates, local names, often hours; Xi'an has 103, Nara 54). CC BY-SA: keep with credit. Big cities are split into district pages; the API rate-limits quick requests.
 - [ ] **Out now, next steps** after trying it: the next ticket on a Travel Day, reordering the day there, today's opening hours in the list.
 - [ ] Ideas from OpenStreetMap open in Google Maps as a bare pin (Google's links take a spot or a name, not both); Apple Maps, Amap and `geo:` links carry the name.
@@ -96,6 +96,7 @@ From the logs, reviews and our own notes. "Idea" lines are a first thought, not 
 
 ## Done
 
+- Settings that inherit, and your own (decision 84): defaults for all Trips → Trip → Stop with where each value comes from; local names per language; totals in any currency and "≈ €" next to other prices; passkeys and signed-in devices under Settings (`feat/inherited-and-user-settings`)
 - Stopovers on the Route (decision 83): stations and Rides in the list, the map line bends through them, "Go via …" / "Go direct instead", a way to travel and To-dos per Ride; a Travel Day in the order it is travelled; a lone Idea names its own area (`feat/route-stopovers`)
 - Ideas live on the map (decision 82, ADR 0006): one list per Trip; a Stop shows the city, what is near it (adjustable reach) and what is on the way; Day Trips and Stopovers follow from the Visits; the Ideas view next to the Route is where a Trip without Stops starts.
 - Stop view (decision 80): Board and Days are one view per Stop, with search and add on every day; a second click on the Route opens it.

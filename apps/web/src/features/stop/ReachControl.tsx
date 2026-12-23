@@ -1,6 +1,7 @@
-import { CITY_KM, MAX_REACH_KM } from "@travelog/domain/rules";
+import { CITY_KM, MAX_REACH_KM, resolveSetting, type SettingLevels } from "@travelog/domain/rules";
 import { useState } from "react";
 import { Button, FilterChip, TextField } from "../../components/index.ts";
+import { SettingSource } from "../settings/SettingFields.tsx";
 import styles from "./Stop.module.css";
 
 const CHOICES = [CITY_KM, 50, 100, 200, 300];
@@ -14,6 +15,7 @@ const reachText = (km: number) => (km <= CITY_KM ? "City only" : `Within ${km} k
 export function ReachControl({
   name,
   reachKm,
+  levels,
   draft,
   onDraft,
   onSave,
@@ -21,9 +23,12 @@ export function ReachControl({
   /** The Destination's. */
   name: string;
   reachKm: number;
+  /** Down to the Stop, to say where the distance comes from. */
+  levels: SettingLevels;
   draft: number | null;
   onDraft: (km: number | null) => void;
-  onSave: (km: number) => void;
+  /** Null goes back to the distance of the Trip. */
+  onSave: (km: number | null) => void;
 }) {
   const [typed, setTyped] = useState<string | null>(null);
   const open = draft !== null;
@@ -82,6 +87,15 @@ export function ReachControl({
             }}
             onBlur={save}
             onKeyDown={(event) => event.key === "Enter" && save()}
+          />
+          <SettingSource
+            setting="reachKm"
+            levels={levels}
+            onReset={() => {
+              setTyped(null);
+              onDraft(resolveSetting("reachKm", levels).inherited);
+              onSave(null);
+            }}
           />
         </fieldset>
       )}

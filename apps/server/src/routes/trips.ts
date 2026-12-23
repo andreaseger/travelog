@@ -2,10 +2,11 @@ import { zValidator } from "@hono/zod-validator";
 import { Hono } from "hono";
 import { z } from "zod";
 import type { AppEnv } from "../app.ts";
-import { TripCreate, TripPatch } from "../services/inputs.ts";
+import { SuggestionAnswer, TripCreate, TripPatch } from "../services/inputs.ts";
 import { updateTrip } from "../services/route.ts";
 import { createTrip, deleteTrip, listChanges, listTrips, tripOverview } from "../services/trips.ts";
 import { tripTotals } from "../services/money.ts";
+import { answerSuggestion } from "../services/settings.ts";
 import { ctxOf } from "./middleware.ts";
 
 export const tripRoutes = new Hono<AppEnv>()
@@ -21,6 +22,10 @@ export const tripRoutes = new Hono<AppEnv>()
   )
   .delete("/:tripId", (c) => {
     deleteTrip(ctxOf(c), c.var.tripId, c.var.role);
+    return c.body(null, 204);
+  })
+  .post("/:tripId/suggestion", zValidator("json", SuggestionAnswer), (c) => {
+    answerSuggestion(ctxOf(c), c.var.tripId, c.req.valid("json"));
     return c.body(null, 204);
   })
   .get(

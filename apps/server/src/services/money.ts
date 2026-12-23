@@ -1,27 +1,18 @@
 import type { Db } from "@travelog/domain/db";
 import { schema } from "@travelog/domain/db";
-import { onRoute } from "@travelog/domain/rules";
-import { and, between, eq, inArray, ne } from "drizzle-orm";
+import { convertMoney, currencyOfCountry, onRoute } from "@travelog/domain/rules";
+import { and, asc, between, eq, inArray, ne } from "drizzle-orm";
 import type { RatesProvider } from "../integrations/types.ts";
 import type { Ctx } from "./core.ts";
-import { loadRoute } from "./trips.ts";
+import { getTrip, loadRoute } from "./trips.ts";
 
-// Prices are converted to EUR at the rate of the date they apply to (spec §2). Dates in the future
-// use today's rate; rates are cached in `exchange_rate`, one row per date and currency.
+// Prices are converted to the totals' currency at the rate of the date they apply to (spec §2).
+// Dates in the future use today's rate; rates are against the euro and cached in `exchange_rate`,
+// one row per date and currency.
 
 export type Price = { amount: number; currency: string; date: string };
 export type MissingRate = { currency: string; date: string };
-export type EurTotal = { eur: number; missingRates: MissingRate[] };
-
-/** Fraction digits of a currency (JPY and KRW 0, EUR 2); null for an unknown code. */
-export function minorDigits(currency: string): number | null {
-  try {
-    return new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions()
-      .maximumFractionDigits!;
-  } catch {
-    return null;
-  }
-}
+export type Total = { amount: number; currency: string; missingRates: MissingRate[] };
 
 const today = (now: Date) => now.toISOString().slice(0, 10);
 
@@ -83,51 +74,106 @@ async function ratesFor(
 }
 
 /**
- * Sums prices in EUR minor units (cents). A price whose rate is unknown is left out of the sum
- * and listed in `missingRates`, so the UI can say the total is incomplete.
+ * Sums prices in `currency`, in its minor units. A price whose rate is unknown is left out of the
+ * sum, and what is missing listed in `missingRates`, so the UI can say the total is incomplete.
  */
-export async function sumInEur(
+export async function sumPrices(
   db: Db,
   provider: RatesProvider | null,
   prices: Price[],
-  options: { now?: Date; timeoutMs?: number } = {},
-): Promise<EurTotal> {
+  options: { currency: string; now?: Date; timeoutMs?: number },
+): Promise<Total> {
+  const { currency } = options;
   const now = options.now ?? new Date();
   const latest = today(now);
-  const atDate = (p: Price) => ({ ...p, rateDate: p.date > latest ? latest : p.date });
-  const dated = prices.map(atDate);
-  const foreign = dated.filter((p) => p.currency !== "EUR");
+  const dated = prices.map((p) => ({ ...p, rateDate: p.date > latest ? latest : p.date }));
+  /** The rates one price needs: none in the totals' own currency. */
+  const needs = (p: Price) =>
+    p.currency === currency ? [] : [p.currency, currency].filter((c) => c !== "EUR");
   const rates = await ratesFor(
     db,
     provider,
-    foreign.map((p) => ({ date: p.rateDate, currency: p.currency })),
+    dated.flatMap((p) => needs(p).map((c) => ({ date: p.rateDate, currency: c }))),
     options.timeoutMs ?? 2000,
     now,
   );
 
-  let cents = 0;
+  let sum = 0;
   const missing = new Map<string, MissingRate>();
   for (const p of dated) {
-    const digits = minorDigits(p.currency);
-    const rate = p.currency === "EUR" ? 1 : rates.get(`${p.rateDate}|${p.currency}`);
-    if (digits === null || !rate) {
-      missing.set(`${p.currency}|${p.date}`, { currency: p.currency, date: p.date });
-      continue;
-    }
-    cents += ((p.amount / 10 ** digits) * 100) / rate;
+    const rateOf = (c: string) => rates.get(`${p.rateDate}|${c}`);
+    const amount = convertMoney(p.amount, p.currency, currency, rateOf);
+    if (amount !== null) sum += amount;
+    else
+      for (const c of needs(p).filter((c) => !rateOf(c)))
+        missing.set(`${c}|${p.date}`, { currency: c, date: p.date });
   }
   return {
-    eur: Math.round(cents),
+    amount: Math.round(sum),
+    currency,
     missingRates: [...missing.values()].sort(
       (a, b) => a.date.localeCompare(b.date) || a.currency.localeCompare(b.currency),
     ),
   };
 }
 
+/** The currencies the ECB publishes: asked for in one go. */
+const COMMON =
+  "AUD BRL CAD CHF CNY CZK DKK GBP HKD HUF IDR ILS INR ISK JPY KRW MXN MYR NOK NZD PHP PLN RON SEK SGD THB TRY USD ZAR";
+
+/**
+ * The latest known rate of each currency, for showing about what a price is. `others` are the
+ * currencies in use that the ECB doesn't publish; each is asked for on its own, so one the source
+ * doesn't know costs only itself.
+ */
+export async function latestRates(
+  db: Db,
+  provider: RatesProvider | null,
+  others: readonly string[],
+  now = new Date(),
+): Promise<Record<string, number>> {
+  const date = today(now);
+  const common = COMMON.split(" ");
+  const wanted = [common, ...others.filter((c) => c !== "EUR" && !common.includes(c)).map((c) => [c])];
+  await Promise.all(
+    wanted.map((list) =>
+      ratesFor(
+        db,
+        provider,
+        list.map((currency) => ({ date, currency })),
+        2000,
+        now,
+      ),
+    ),
+  );
+  const rows = db.select().from(schema.exchangeRate).orderBy(asc(schema.exchangeRate.date)).all();
+  return Object.fromEntries(rows.map((r) => [r.currency, r.rate]));
+}
+
+/** The currencies of the user's Trips: set for them, spent in them, or used in their countries. */
+export function currenciesInUse(ctx: Ctx): string[] {
+  const { userId } = ctx.principal;
+  const mine = ctx.db
+    .select({ tripId: schema.tripMember.tripId })
+    .from(schema.tripMember)
+    .where(eq(schema.tripMember.userId, userId))
+    .all();
+  const found = mine.flatMap(({ tripId }) => {
+    const { trip, destinations, stays, options } = loadRoute(ctx.db, tripId);
+    return [
+      trip.currency,
+      trip.totalsCurrency,
+      ...destinations.flatMap((d) => [d.currency, d.countryCode && currencyOfCountry(d.countryCode)]),
+      ...[...stays, ...options, ...tripPrices(ctx, tripId)].map((p) => p.currency),
+    ];
+  });
+  return [...new Set(found.filter((c): c is string => !!c))];
+}
+
 /**
  * Every price of a Trip with the date it applies to: Stays (check-in date) unless cancelled, the
- * selected Leg Options of the Legs on the route, one for each ride or several (their first departure), and Visits on the Trip's
- * dates unless skipped. A price without a currency is in the Trip's currency.
+ * selected Leg Options of the Legs on the route, one for each ride or several (their first
+ * departure), and Visits on the Trip's dates unless skipped.
  */
 export function tripPrices(ctx: Ctx, tripId: string): Price[] {
   const route = loadRoute(ctx.db, tripId);
@@ -172,7 +218,8 @@ export function tripPrices(ctx: Ctx, tripId: string): Price[] {
   return prices;
 }
 
-/** The Trip total in EUR, for the overview. */
+/** The Trip total in the currency the Trip's totals are in, for the overview. */
 export function tripTotals(ctx: Ctx, provider: RatesProvider | null, tripId: string, timeoutMs?: number) {
-  return sumInEur(ctx.db, provider, tripPrices(ctx, tripId), { timeoutMs });
+  const currency = getTrip(ctx.db, tripId).totalsCurrency;
+  return sumPrices(ctx.db, provider, tripPrices(ctx, tripId), { currency, timeoutMs });
 }

@@ -1,6 +1,5 @@
 import { sql } from "drizzle-orm";
 import { index, integer, real, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
-import { DEFAULT_REACH_KM } from "../rules/nearness.ts";
 import type { RelativeDue } from "../rules/todos.ts";
 
 // Conventions
@@ -61,16 +60,39 @@ export type IdeaCategory = (typeof IDEA_CATEGORY)[number];
 export const MEMBER_ROLE = ["owner", "coeditor"] as const;
 export type MemberRole = (typeof MEMBER_ROLE)[number];
 
+/**
+ * The settings that inherit (rules/settings.ts): null takes the value of the level above. The same
+ * columns on a Trip and on the defaults for all Trips.
+ */
+const ownSettings = () => ({
+  /** Home's two columns are set together or not at all. */
+  homeName: text("home_name"),
+  homeTimeZone: text("home_time_zone"),
+  /** Default start of a Day Plan, "HH:MM"; a Day can override it. */
+  dayStart: text("day_start"),
+  /** The currency new prices get. */
+  currency: text("currency"),
+  totalsCurrency: text("totals_currency"),
+  /** The languages (BCP 47) whose local names are shown; an empty list shows none. */
+  localNames: text("local_names", { mode: "json" }).$type<string[]>(),
+  reachKm: integer("reach_km"),
+});
+
+/** The defaults for all Trips of this server: one row, with the id "all". */
+export const tripDefaults = sqliteTable("trip_defaults", {
+  id: text("id").primaryKey(),
+  ...ownSettings(),
+  updatedAt: updatedAt(),
+});
+
 export const trip = sqliteTable("trip", {
   id: id(),
   name: text("name").notNull(),
   startDate: text("start_date").notNull(),
   endDate: text("end_date").notNull(),
-  homeName: text("home_name").notNull().default("Home"),
-  homeTimeZone: text("home_time_zone").notNull().default("Europe/Vienna"),
-  /** Default start of a Day Plan, "HH:MM"; a Day can override it. */
-  dayStart: text("day_start").notNull().default("09:00"),
-  currency: text("currency").notNull().default("EUR"),
+  ...ownSettings(),
+  /** Countries whose names and currency were offered and turned down (`suggestSettings`). */
+  dismissedCountries: text("dismissed_countries", { mode: "json" }).$type<string[]>().notNull().default([]),
   notes: text("notes").notNull().default(""),
   /** Read-only share link token; null when no link is active. */
   shareToken: text("share_token").unique(),
@@ -127,6 +149,8 @@ export const destination = sqliteTable(
     name: text("name").notNull(),
     /** Name in local script, e.g. 東京. */
     localName: text("local_name"),
+    /** Never shown next to the name, even with its language switched on. */
+    localNameHidden: integer("local_name_hidden", { mode: "boolean" }).notNull().default(false),
     /** BCP 47 tag of the local script, e.g. "ja", "ko", "zh-Hans". */
     lang: text("lang"),
     countryCode: text("country_code"),
@@ -137,8 +161,10 @@ export const destination = sqliteTable(
     /** When lat/lng were fetched from the provider. */
     coordsFetchedAt: text("coords_fetched_at"),
     timeZone: text("time_zone").notNull(),
-    /** How far from here Ideas count as near, in a straight line (ADR 0006). */
-    reachKm: integer("reach_km").notNull().default(DEFAULT_REACH_KM),
+    /** How far from here Ideas count as near, in a straight line (ADR 0006); null as the Trip says. */
+    reachKm: integer("reach_km"),
+    /** The currency new prices here get; null as the Trip says. */
+    currency: text("currency"),
     notes: text("notes").notNull().default(""),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -323,6 +349,8 @@ export const idea = sqliteTable(
     destinationId: text("destination_id").references(() => destination.id, { onDelete: "set null" }),
     name: text("name").notNull(),
     localName: text("local_name"),
+    /** Never shown next to the name, even with its language switched on. */
+    localNameHidden: integer("local_name_hidden", { mode: "boolean" }).notNull().default(false),
     category: text("category", { enum: IDEA_CATEGORY }).notNull().default("activity"),
     priority: text("priority", { enum: PRIORITY }).notNull().default("want"),
     durationMin: integer("duration_min").notNull().default(60),
@@ -440,7 +468,7 @@ export const routeCache = sqliteTable(
 );
 
 /**
- * Exchange rates for the EUR totals: how many units of `currency` one euro bought on `date`.
+ * Exchange rates for totals and converted prices: how many units of `currency` one euro bought on `date`.
  * `rateDate` is the day the rate was published (the last working day on or before `date`).
  */
 export const exchangeRate = sqliteTable(

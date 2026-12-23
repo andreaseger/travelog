@@ -5,6 +5,7 @@ import { Icon } from "../../components/Icon.tsx";
 import { PlaceName } from "../../components/Row.tsx";
 import { lineColourForStop, transportIcons } from "../../design/tokens.ts";
 import type { Overview } from "../../data/trip.ts";
+import { destinationLocalName } from "../localName.ts";
 import { formatDate, formatDuration, formatShortDate, plural } from "./format.ts";
 import {
   legSummary,
@@ -42,7 +43,7 @@ export function destinationName(overview: Overview, destinationId: string) {
   const d = overview.destinations.find((x) => x.id === destinationId);
   return {
     name: d?.name ?? "?",
-    local: d?.localName ? { text: d.localName, lang: d.lang ?? "und" } : undefined,
+    local: d && destinationLocalName(overview, d),
   };
 }
 

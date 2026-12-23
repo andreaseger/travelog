@@ -7,7 +7,8 @@ import type { Overview } from "../../data/trip.ts";
 import { useIsPhone } from "../../lib/useMediaQuery.ts";
 import type { LatLng, MapMarker } from "../../map/index.ts";
 import type { useReplan } from "../day/useReplan.ts";
-import { languageOf, whereIs, type Nearness } from "../nearness.ts";
+import { ideaLocalName } from "../localName.ts";
+import { whereIs, type Nearness } from "../nearness.ts";
 import type { NewIdea } from "../stop/AddPlaceField.tsx";
 import { dayOfMonth } from "./AddToDay.tsx";
 import { IdeaDetail } from "./IdeaDetail.tsx";
@@ -227,7 +228,7 @@ export function useIdeaPanel({
       key={picked.id}
       idea={picked}
       stop={stopOf(picked)}
-      lang={languageOf(overview, picked) ?? null}
+      local={ideaLocalName(overview, picked)}
       where={whereIs(picked, areas, from)}
       days={daysFor(picked)}
       main={mainFor?.(picked)}

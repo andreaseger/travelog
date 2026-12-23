@@ -17,7 +17,8 @@ import { useDestination, type Idea } from "../../data/board.ts";
 import { useIsOnline } from "../../data/connectivity.ts";
 import { useDayPlan } from "../../data/day.ts";
 import { useWaitingIds } from "../../data/offline.ts";
-import { useRouteMutations, useSetReach } from "../../data/route.ts";
+import { useRouteMutations } from "../../data/route.ts";
+import { useSetStopSettings } from "../../data/settings.ts";
 import type { Overview } from "../../data/trip.ts";
 import { useIsPhone } from "../../lib/useMediaQuery.ts";
 import { MapView } from "../../map/index.ts";
@@ -42,9 +43,11 @@ import { isEntry, nowMinutes, pickNextUp } from "../day/plan.ts";
 import { useDayActions } from "../day/useDayActions.tsx";
 import { useReplan } from "../day/useReplan.ts";
 import { VisitDetail } from "../day/VisitDetail.tsx";
+import { destinationLocalName } from "../localName.ts";
 import { destinationOfStop, kmText, stopIdeas, stopoversOn, useNearness, whereIs } from "../nearness.ts";
 import { plural } from "../route/format.ts";
 import { mapFallback } from "../route/RouteMap.tsx";
+import { StopSettings } from "../settings/StopSettings.tsx";
 import { StopStays } from "../route/StopStays.tsx";
 import { TripFrame } from "../TripFrame.tsx";
 import { tripClock } from "../tripClock.ts";
@@ -93,7 +96,7 @@ export function StopPage({
 
   const detailQuery = useDestination(tripId, destination.id);
   const { query: ideasQuery, ideas, areas, outings } = useNearness(tripId, overview);
-  const setReach = useSetReach(tripId);
+  const setOwn = useSetStopSettings(tripId);
 
   // On All there is no Day Plan: the context then only serves names and languages.
   const ctx = dayContext(tripId, day ?? days[0]?.date ?? overview.trip.startDate, overview, stop.id);
@@ -224,7 +227,7 @@ export function StopPage({
   const openByItself = openAreas(nearGroups, (key) => !!stopAtArea(key));
 
   const rowProps = {
-    langOf: ctx.langOf,
+    localOf: ctx.localOf,
     day,
     days,
     selectedId: panel.editing ? null : selectedId,
@@ -255,9 +258,10 @@ export function StopPage({
     <ReachControl
       name={destination.name}
       reachKm={destination.reachKm}
+      levels={{ ...overview.settings, stop: destination.own }}
       draft={reachDraft}
       onDraft={setReachDraft}
-      onSave={(reachKm) => setReach.mutate({ id: destination.id, reachKm })}
+      onSave={(reachKm) => setOwn.mutate({ id: destination.id, own: { reachKm } })}
     />
   );
   const nearRows = areaFolds(nearGroups, destination.name, (key) => openByItself.has(key));
@@ -266,6 +270,7 @@ export function StopPage({
     <div className={styles.pane}>
       <Header overview={overview} destination={destination} stop={stop} />
       <AddPlaceField
+        localOf={ctx.localOf}
         label={
           day ? `Search or add a place for ${shortDate(day)}` : `Search or add a place in ${destination.name}`
         }
@@ -382,7 +387,7 @@ export function StopPage({
             visits={visitsOn(filterIdeas(onDays, filter), d.date)}
             hidden={activeFilters(filter) > 0}
             outings={(outings.get(d.date) ?? []).map(outingText)}
-            langOf={ctx.langOf}
+            localOf={ctx.localOf}
             waiting={waiting}
             selectedId={rowProps.selectedId}
             onSelect={rowProps.onSelect}
@@ -400,6 +405,7 @@ export function StopPage({
         );
       })}
       {!day && <Stays tripId={tripId} overview={overview} stop={stop} />}
+      {!day && <StopSettings tripId={tripId} overview={overview} destination={destination} />}
       {!day && detailQuery.data && (
         <>
           <DestinationNotes tripId={tripId} destination={detailQuery.data} />
@@ -553,14 +559,7 @@ function Header({
       <div className={board.titleLine}>
         <StopCode stop={stop.number} size="m" />
         <h1 className={board.title}>
-          <PlaceName
-            name={destination.name}
-            local={
-              destination.localName
-                ? { text: destination.localName, lang: destination.lang ?? "und" }
-                : undefined
-            }
-          />
+          <PlaceName name={destination.name} local={destinationLocalName(overview, destination)} />
         </h1>
       </div>
       <p className={board.meta}>
@@ -626,7 +625,7 @@ function DayInShort({
   visits,
   hidden,
   outings,
-  langOf,
+  localOf,
   waiting,
   selectedId,
   onSelect,
@@ -641,7 +640,7 @@ function DayInShort({
   hidden: boolean;
   /** "Day trip · Nara", "Stopover · Himeji". */
   outings: string[];
-  langOf: DayContext["langOf"];
+  localOf: DayContext["localOf"];
   waiting: ReadonlySet<string>;
   selectedId: string | null;
   onSelect: (ideaId: string) => void;
@@ -672,12 +671,7 @@ function DayInShort({
                   <Pictogram category={idea.category} stop={stopNumber} muted={visit.status !== "planned"} />
                 }
                 tone={visit.status === "planned" ? "default" : "muted"}
-                title={
-                  <PlaceName
-                    name={idea.name}
-                    local={idea.localName ? { text: idea.localName, lang: langOf(idea) ?? "und" } : undefined}
-                  />
-                }
+                title={<PlaceName name={idea.name} local={localOf(idea)} />}
                 meta={separated([
                   formatDuration(idea.durationMin),
                   categoryLabels[idea.category],
