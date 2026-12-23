@@ -5,6 +5,9 @@ import type { LatLng, MapLine, MapMarker } from "./types.ts";
 /** Which side of its marker a name stands on. */
 export type LabelSide = "right" | "left" | "below" | "above";
 
+/** Where a marker's name stands; with a `width` in px, that is all the room it has, without its time. */
+export type Label = { side: LabelSide; width?: number };
+
 type Box = { left: number; right: number; top: number; bottom: number };
 
 /** Rough width of a character of Inter at 13 px, and of one of a CJK script. */
@@ -16,6 +19,8 @@ const GAP = 8;
 const GAP_Y = 4;
 /** The world is this wide in px at zoom step 0 (see groupMarkers.ts). */
 const WORLD_PX = 512;
+/** What a name too long for its place is cut to: about 20, 16 and 12 letters. */
+const CUTS = [150, 120, 90];
 const SIDES = ["right", "left", "below", "above"] as const;
 
 export const textWidth = (text: string) =>
@@ -49,6 +54,15 @@ const byStop = (a: MapMarker, b: MapMarker) =>
 const overlaps = (a: Box, b: Box) =>
   a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
 
+/** Whether a name covers a marker; the corners of a round one are free. */
+const covers = (name: Box, { x, y, r, round }: { x: number; y: number; r: number; round: boolean }) =>
+  round
+    ? Math.hypot(
+        x - Math.min(Math.max(x, name.left), name.right),
+        y - Math.min(Math.max(y, name.top), name.bottom),
+      ) < r
+    : overlaps(name, { left: x - r, right: x + r, top: y - r, bottom: y + r });
+
 /** Whether the line from `a` to `b` goes through the box (Liang and Barsky's clipping). */
 function crosses(box: Box, a: Point, b: Point): boolean {
   let [from, to] = [0, 1];
@@ -72,11 +86,12 @@ function crosses(box: Box, a: Point, b: Point): boolean {
 
 /**
  * Which markers show their name, and on which side, for a world `512 × 2^step` px wide. The first
- * side that is free of markers, names and lines, else one that only a Leg crosses. Two names never
- * lie over each other: the less important one is left out (what you picked, then where you are, then
- * Stops by their nights, then places). The first few may lie over a place's marker, never over a
- * Stop's, and none over `taken`: what lies on the map itself, such as its zoom buttons, by two of its
- * corners. A name that is left out is in the tooltip and in the list beside the map.
+ * side that is free of markers, names and lines. A Stop's or a Stopover's may cross a Leg if it has
+ * to, and a Visit still to come is cut to the room there is. Two names never lie over each other: the
+ * less important one is left out (what you picked, then where you are, then Stops by their nights, then
+ * what is next up, then places, those done last). The first few may lie over a single place's marker,
+ * never over a Stop's or a group's, and none over `taken`: what lies on the map itself, such as its
+ * zoom buttons, by two of its corners. A name that is left out is in the tooltip and in the list beside the map.
  */
 export function labelSides(
   markers: readonly MapMarker[],
@@ -84,7 +99,7 @@ export function labelSides(
   keep: readonly (string | null | undefined)[] = [],
   lines: readonly MapLine[] = [],
   taken: readonly (readonly [LatLng, LatLng])[] = [],
-): Map<string, LabelSide> {
+): Map<string, Label> {
   const world = WORLD_PX * 2 ** step;
   const px = (at: { lat: number; lng: number }): Point => {
     const { x, y } = mercator(at);
@@ -108,8 +123,8 @@ export function labelSides(
     .filter(({ marker }) => marker.kind !== "ideaDot")
     .map(({ marker, x, y, r }) => ({
       id: marker.id,
-      stop: marker.kind === "stop",
-      box: { left: x - r, right: x + r, top: y - r, bottom: y + r },
+      kind: marker.kind,
+      at: { x, y, r, round: marker.kind === "cluster" || marker.kind === "stay" || marker.kind === "you" },
     }));
   const pathsOf = (own: readonly MapLine[]) =>
     own.map((line) =>
@@ -134,12 +149,13 @@ export function labelSides(
       bottom: Math.max(p.y, q.y),
     };
   });
-  const sides = new Map<string, LabelSide>();
+  const sides = new Map<string, Label>();
   for (const { marker, x, y, r, rank: order } of placed
     .filter((p) => p.rank !== null)
     .sort((a, b) => a.rank! - b.rank! || (a.rank! === 1 ? byStop(a.marker, b.marker) : 0))) {
-    const width = textWidth([marker.label, marker.local?.text, marker.time].filter(Boolean).join(" "));
-    const box = (side: LabelSide): Box => {
+    const name = textWidth([marker.label, marker.local?.text].filter(Boolean).join(" "));
+    const full = marker.time ? name + textWidth(` ${marker.time}`) : name;
+    const box = (side: LabelSide, width = full): Box => {
       if (side === "right" || side === "left") {
         const left = side === "right" ? x + r + GAP : x - r - GAP - width;
         return { left, right: left + width, top: y - HEIGHT / 2, bottom: y + HEIGHT / 2 };
@@ -147,19 +163,32 @@ export function labelSides(
       const top = side === "below" ? y + r + GAP_Y : y - r - GAP_Y - HEIGHT;
       return { left: x - width / 2, right: x + width / 2, top, bottom: top + HEIGHT };
     };
+    const others = tiles.filter((t) => t.id !== marker.id);
+    const single = (kind: MapMarker["kind"]) => kind !== "stop" && kind !== "cluster";
     const noName = SIDES.filter((s) => !names.some((n) => overlaps(box(s), n)));
-    const clearOf = (side: LabelSide, all: boolean) =>
-      !tiles.some((t) => t.id !== marker.id && (all || t.stop) && overlaps(box(side), t.box));
-    const clear = noName.filter((s) => clearOf(s, true));
+    const clear = noName.filter((s) => !others.some((t) => covers(box(s), t.at)));
     const side =
       clear.find((s) => !onLine(box(s))) ??
       // A Leg is thin enough to read a name on it, the way through a day isn't.
-      clear.find((s) => order! <= 2 || !onHop(box(s))) ??
-      (order! <= 2 ? noName.find((s) => clearOf(s, false)) : undefined) ??
+      (order! <= 3 ? clear.find((s) => order! <= 2 || !onHop(box(s))) : undefined) ??
+      (order! <= 2
+        ? noName.find((s) => !others.some((t) => !single(t.kind) && covers(box(s), t.at)))
+        : undefined) ??
       (order === 0 ? noName[0] : undefined);
-    if (!side) continue;
-    sides.set(marker.id, side);
-    names.push(box(side));
+    let label: Label | undefined = side && { side };
+    if (!label && marker.kind === "visit") {
+      const free = (b: Box) =>
+        !names.some((n) => overlaps(b, n)) && !others.some((t) => covers(b, t.at)) && !onLine(b);
+      for (const width of [name, ...CUTS.filter((cut) => cut < name)]) {
+        const beside = (["right", "left"] as const).find((s) => free(box(s, width)));
+        if (!beside) continue;
+        label = { side: beside, width };
+        break;
+      }
+    }
+    if (!label) continue;
+    sides.set(marker.id, label);
+    names.push(box(label.side, label.width));
   }
   return sides;
 }
