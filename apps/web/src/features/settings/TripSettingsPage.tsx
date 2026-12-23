@@ -387,7 +387,7 @@ export function TripSettingsPage({ tripId }: { tripId: string }) {
           text: (
             <>
               Change only what is different on this Trip. The rest follows{" "}
-              <Link to="/settings" hash="defaults" className={styles.link}>
+              <Link to="/settings" search={{ from: tripId }} hash="defaults" className={styles.link}>
                 Settings
               </Link>
               .

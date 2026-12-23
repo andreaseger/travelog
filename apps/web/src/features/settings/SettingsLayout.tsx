@@ -38,6 +38,7 @@ export function SettingsLayout({
           <Link
             key={s.id}
             to="."
+            search
             hash={s.id}
             replace
             activeOptions={{ includeHash: true }}

@@ -61,7 +61,7 @@ export function SettingSource<K extends SettingKey>({
           Trip settings
         </Link>
       ) : (
-        <Link to="/settings" hash="defaults">
+        <Link to="/settings" search={{ from: tripId }} hash="defaults">
           Settings
         </Link>
       )}

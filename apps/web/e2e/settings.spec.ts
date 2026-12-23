@@ -24,6 +24,8 @@ test("desktop: a default shows on a Trip and its Stops until they set their own,
   await page.getByRole("button", { name: "Menu", exact: true }).click();
   await page.getByRole("menuitem", { name: "Settings", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Settings" })).toBeVisible();
+  // Not opened from a Trip: it leads back to all of them, whichever was open before.
+  await expect(page.getByRole("banner").getByRole("link", { name: "All Trips" })).toBeVisible();
   const prices = setting(page, "New prices in");
   await prices.getByRole("combobox").selectOption("CHF");
   await expect(prices.getByRole("button", { name: "Back to EUR" })).toBeVisible();
@@ -32,6 +34,11 @@ test("desktop: a default shows on a Trip and its Stops until they set their own,
   await page.getByRole("button", { name: "Menu", exact: true }).click();
   await page.getByRole("menuitem", { name: "Trip settings" }).click();
   await expect(prices.getByRole("combobox")).toHaveValue("CHF");
+  await prices.getByRole("link", { name: "Settings" }).click();
+  await page.getByRole("navigation", { name: "On this page" }).getByRole("link", { name: "Account" }).click();
+  await page.getByRole("banner").getByRole("link", { name: "Korea → Japan" }).click();
+  await expect(page).toHaveURL(new RegExp(`/trips/${tripId}/route`));
+  await page.goto(`/trips/${tripId}/settings`);
   await expect(prices).toContainText("From Settings");
   await prices.getByRole("combobox").selectOption("USD");
   await expect(prices.getByRole("button", { name: "Back to CHF" })).toBeVisible();

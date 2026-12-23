@@ -1,4 +1,4 @@
-import { useLocation, useNavigate } from "@tanstack/react-router";
+import { useLocation, useNavigate, useParams } from "@tanstack/react-router";
 import { Menu, type MenuItem } from "../components/index.ts";
 import { useSignOut } from "./SignOut.tsx";
 
@@ -39,6 +39,7 @@ export function TripMenu({ tripId, inboxCount }: { tripId: string; inboxCount: n
 /** What belongs to you, on every page; `items` come before it. */
 export function AppMenu({ items = [] }: { items?: MenuItem[] }) {
   const navigate = useNavigate();
+  const { tripId } = useParams({ strict: false });
   const pathname = useLocation({ select: (l) => l.pathname });
   const signOut = useSignOut();
   return (
@@ -62,7 +63,7 @@ export function AppMenu({ items = [] }: { items?: MenuItem[] }) {
             label: "Settings",
             icon: "settings",
             current: pathname === "/settings",
-            onSelect: () => void navigate({ to: "/settings" }),
+            onSelect: () => void navigate({ to: "/settings", search: { from: tripId } }),
           },
           {
             id: "signOut",

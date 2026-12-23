@@ -1,7 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import { useLocation } from "@tanstack/react-router";
+import { useLocation, useSearch } from "@tanstack/react-router";
 import { useEffect } from "react";
-import { lastTripId } from "../../data/prefetch.ts";
 import { defaultsQuery } from "../../data/settings.ts";
 import { useOverview } from "../../data/trip.ts";
 import { PageShell } from "../../layouts/PageShell.tsx";
@@ -39,7 +38,7 @@ function Agents({ url }: { url: string }) {
 
 /** What is yours on every Trip, and in between what every Trip on this server starts from. */
 export function SettingsPage() {
-  const tripId = lastTripId();
+  const { from: tripId } = useSearch({ from: "/settings" });
   const trip = useOverview(tripId ?? "", !!tripId).data?.trip;
   const mcpUrl = useAppConfig().data?.mcpUrl;
   const defaults = useQuery(defaultsQuery);
@@ -94,7 +93,7 @@ export function SettingsPage() {
           ? { label: trip.name, link: { to: "/trips/$tripId", params: { tripId } } }
           : { label: "All Trips", link: { to: "/" } }
       }
-      status={<SyncStatus tripId={tripId ?? undefined} />}
+      status={<SyncStatus tripId={tripId} />}
       menu={<AppMenu />}
     >
       <SettingsLayout

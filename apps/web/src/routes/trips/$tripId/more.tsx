@@ -61,7 +61,7 @@ function Page() {
           label="Settings"
           text="Theme, Stops, map app, account"
           chevron
-          link={{ to: "/settings" }}
+          link={{ to: "/settings", search: { from: tripId } }}
         />
         <ActionRow icon="logout" label="Sign out" disabled={signOut.busy} onClick={signOut.signOut} />
       </nav>
