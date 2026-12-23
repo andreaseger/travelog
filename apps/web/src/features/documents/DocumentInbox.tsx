@@ -90,43 +90,38 @@ export function DocumentInbox({ tripId, tripName }: { tripId: string; tripName: 
                         icon: ownerIcon.trip,
                         onSelect: () => wholeTrip(document),
                       },
-                      {
-                        id: "not",
-                        label: "Not for this Trip",
-                        icon: "close",
-                        onSelect: () => notHere(document),
-                      },
                     ]}
                   />
                 }
               />
               <div className={styles.newActions}>
                 {match ? (
-                  <>
-                    <Button
-                      icon={ownerIcon[match.ownerType]}
-                      busy={busy}
-                      onClick={() => linkTo(document, match, ownerName(match))}
-                    >
-                      Link to {ownerName(match)}
-                    </Button>
+                  <Button
+                    icon={ownerIcon[match.ownerType]}
+                    busy={busy}
+                    onClick={() => linkTo(document, match, ownerName(match))}
+                  >
+                    Link to {ownerName(match)}
+                  </Button>
+                ) : (
+                  <Button busy={busy} onClick={() => setChoosing(document)}>
+                    Choose where it belongs…
+                  </Button>
+                )}
+                <div>
+                  {match ? (
                     <Button variant="text" onClick={() => setChoosing(document)}>
                       Somewhere else…
                     </Button>
-                  </>
-                ) : (
-                  <>
-                    <Button busy={busy} onClick={() => setChoosing(document)}>
-                      Choose where it belongs…
-                    </Button>
+                  ) : (
                     <Button variant="text" onClick={() => wholeTrip(document)}>
                       Whole Trip
                     </Button>
-                  </>
-                )}
-                <Button variant="text" onClick={() => notHere(document)}>
-                  Not for this Trip
-                </Button>
+                  )}
+                  <Button variant="text" onClick={() => notHere(document)}>
+                    Not for this Trip
+                  </Button>
+                </div>
               </div>
             </li>
           );

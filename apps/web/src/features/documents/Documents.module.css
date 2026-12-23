@@ -147,6 +147,13 @@
 }
 
 /* New in Paperless, in the Inbox: what to do with one stands below its words. */
+.newItem {
+  margin: 0 calc(-1 * var(--row-bleed, 0px));
+  padding: 0 var(--row-bleed, 0px) var(--space-3);
+}
+.newItem:last-child {
+  padding-bottom: 0;
+}
 .newItem + .newItem {
   border-top: var(--hairline) solid var(--line);
 }
@@ -155,10 +162,22 @@
 }
 .newActions {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-2);
+  flex-direction: column;
+  align-items: flex-start;
   /* Below the words, past the icon. */
-  padding: 0 0 var(--space-4) 32px;
+  padding-left: 32px;
+}
+/* A long name goes on in a second line. */
+.newActions > button {
+  max-width: 100%;
+  padding-block: var(--space-1);
+  text-align: start;
+  white-space: normal;
+}
+.newActions > div {
+  display: flex;
+  flex-wrap: wrap;
+  margin-left: calc(-1 * var(--space-2));
 }
 .picker {
   display: flex;
