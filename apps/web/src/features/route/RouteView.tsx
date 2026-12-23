@@ -35,7 +35,7 @@ import { LegDetail } from "./LegDetail.tsx";
 import { RouteMap } from "./RouteMap.tsx";
 import { RouteTimeline, destinationName, stopName, type RouteSelection } from "./RouteTimeline.tsx";
 import { DetailHead, StopDetail } from "./StopDetail.tsx";
-import { offRouteLegs } from "./timeline.ts";
+import { legRoute, offRouteLegs } from "./timeline.ts";
 import { openTodoCount, TodoPanel, TODOS_ID } from "./TodoPanel.tsx";
 import styles from "./Route.module.css";
 import board from "../board/Board.module.css";
@@ -267,7 +267,7 @@ function LoadedRoute({ tripId, search, setSearch, overview }: RouteViewProps & {
     );
   } else if (selected?.type === "leg" && overview.legs.some((l) => l.id === selected.id)) {
     const leg = overview.legs.find((l) => l.id === selected.id)!;
-    detailTitle = `${stopName(overview, leg.fromStopId)} → ${stopName(overview, leg.toStopId)}`;
+    detailTitle = legRoute(leg, [stopName(overview, leg.fromStopId), stopName(overview, leg.toStopId)]);
     detail = (
       <LegDetail
         key={leg.id}

@@ -379,6 +379,11 @@ export function seedDemoTrip(db: Db, userId: string, now = new Date()) {
       true,
     );
 
+    // On the way to Tokyo a day in Nagoya, which the direct train above doesn't know of yet.
+    tx.insert(schema.legStopover)
+      .values({ id: id(), legId: toTokyo, position: 0, name: "Nagoya", lat: 35.1815, lng: 136.9066 })
+      .run();
+
     const home = leg(tokyoStop, null);
     option(
       home,
@@ -464,6 +469,8 @@ export function seedDemoTrip(db: Db, userId: string, now = new Date()) {
       ["Naramachi", "ならまち", "cafe", "maybe", 60, 34.6779, 135.8293],
       ["Himeji Castle", "姫路城", "museum", "want", 150, 34.8394, 134.6939],
       ["Itsukushima Shrine", "厳島神社", "temple", "want", 180, 34.296, 132.3199],
+      ["Nagoya Castle", "名古屋城", "museum", "want", 90, 35.1847, 136.8997],
+      ["Atsuta Shrine", "熱田神宮", "temple", "maybe", 60, 35.1273, 136.9087],
       ["Ulsanbawi Rock", "울산바위", "hike", "maybe", 240, 38.1977, 128.4703],
       ["Sokcho Fish Market", "속초관광수산시장", "food", "maybe", 60, 38.2043, 128.5899],
     ]);
@@ -534,6 +541,7 @@ export function seedDemoTrip(db: Db, userId: string, now = new Date()) {
       .values({ id: id(), tripId, date: day(27), startTime: "06:45" })
       .run();
     plan(27, [["Fushimi Inari Taisha", { anchorTime: "07:30" }], ["Nishiki Market"]]);
+    plan(32, [["Nagoya Castle"]]);
     plan(35, [["teamLab Planets", { anchorTime: "10:00" }], ["Tsukiji Outer Market"]]);
 
     tx.insert(schema.todo)
