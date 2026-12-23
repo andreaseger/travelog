@@ -69,7 +69,7 @@ When on, Stops take four colours in turn, by Stop number:
 - **Place names:** the name in 600, then the local script on the same line in 400 and muted (`Shitenno-ji 四天王寺`). In the detail pane and in Next up it goes on its own line. When a row is too narrow, the local script is cut before the name.
 - **Local names** follow the Trip's setting for local names; a Trip without one shows none, and nothing reserves space for it.
 - **Figures** are tabular (`tnum`) only where they stand in a column or change in place: times in a day, the day bar, the calendar, Next up. Elsewhere it widens hyphens and dates.
-- **Numbers:** 24-hour clock (`07:30`), `2 h 35`, `35 min`, `Tue 21 Apr`, `19 – 26 Apr`. A price in another currency has the converted one after it, muted: `¥1,280 · ≈ €165`.
+- **Numbers:** 24-hour clock (`07:30`), also in the fields where a time is typed and in every browser: `9`, `930` and `09:30` all work. `2 h 35`, `35 min`, `Tue 21 Apr`, `19 – 26 Apr`. A price in another currency has the converted one after it, muted: `¥1,280 · ≈ €165`.
 
 ## Status
 
@@ -182,7 +182,7 @@ Both have the section names at the left on desktop, sections separated by hairli
 **A setting that inherits** (All Trips → Trip → Stop) shows the value it has, never an empty field:
 
 - *Inherited:* the value in muted 400, and below it "From Settings" or "From Trip settings" (a link there).
-- *Its own:* the value in ink, and below it a text button that names the result: "Back to 130 km".
+- *Its own:* a value that differs from the inherited one (the same value stored again counts as inherited, but stays stored): in ink, and below it a text button that names the result: "Back to 130 km".
 
 ## Map
 
@@ -206,7 +206,7 @@ Both have the section names at the left on desktop, sections separated by hairli
 
 - **Hops:** ink; walking as dots, transit and car solid (3 px). The next one blue, those done grey.
 - **Reach:** a thin `--rule` ring, dashed, only while you change it.
-- Names beside markers are ink, 13 px, 600 for the selected one. They stay clear of each other, of Hops and of the zoom buttons; one without room is left out. Places done on other days show theirs only when selected.
+- Names beside markers are ink, 13 px, 600 for the selected one. They stay clear of each other, of Stops, groups, Hops, the route line and the zoom buttons; one without room is left out, the less important first. Only the name of a Stop or Stopover may cross the line, when no other side is free. A Visit still to come gets its name before done places, cut short if need be. Places done on other days show theirs only when selected.
 - The Stay stays where it is: Visits it would cover stand beside it. Every map has its list beside it (on the phone, one tap away).
 
 ## Motion and accessibility

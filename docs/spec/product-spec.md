@@ -57,7 +57,7 @@ Rules worth spelling out:
 - **Times:** every time is stored as local time plus an IANA time zone, taken from the place's coordinates. Segments show both ends ("dep 19:25 VIE · arr 14:15+1 ICN").
 - **Booking Status:** idea → planned → booked (→ cancelled), on Leg Options and Stays. A Leg Option can also be **No booking needed** (the ticket is bought on the spot): it counts as settled, asks for no booking and causes no Conflict.
 - **Costs:** a price and currency on Stays, Leg Options and Visits. A new price starts in the currency set for its place (a Leg Option's is that of the Stop it leaves); any price can use another, and changing the setting never changes a price. Totals are in the Trip's currency for totals, converted at the exchange rate for that date. A price in another currency has about how much that is next to it ("¥1,280 · ≈ €8"), also while typing and offline, at the latest known rate; without a rate nothing is shown.
-- **Settings inherit** (decision 84): all Trips → Trip → Stop. Each level stores only what differs, says where a value comes from, and can go back to the one above.
+- **Settings inherit** (decision 84): all Trips → Trip → Stop. A level counts as having its own value only when it differs from the one above; it says where a value comes from, and can go back to the one above.
 
 | Setting | All Trips | Trip | Stop |
 | --- | --- | --- | --- |
@@ -184,7 +184,7 @@ The second tab of the Route level (Route, Ideas, To-dos, Notes; on the phone Rou
 - **Login:** built-in passkeys, with an email magic link as a fallback, sent through plain SMTP (settings via environment variables, any existing mail provider). The app can be exposed publicly (for example through Tailscale Funnel or an ingress).
 - **Settings** (`/settings`): yours (theme, Stops monochrome or coloured, map app on this device, name, passkeys, devices signed in), the defaults for all Trips, how to connect an agent, and the app's version and credits. **Trip settings:** the Trip's name and dates, its own defaults, people, Share link, calendar and export. Changes save by themselves and a toast says for whom ("Saved for all Trips"); only the Trip's dates have a Save button, because a new start can move everything. Passkeys can be added, renamed and removed; the sign-in link by email always works, so nobody locks themselves out. The defaults belong to the instance: anyone `ALLOWED_EMAILS` lets in may change them, a Co-editor who was only invited to a Trip may not. Trip settings are open to Co-editors, except who has access, which is the Owner's.
 - **Roles:** Owner and Co-editor. Edits merge field by field, and only a clash on the very same field is resolved by "last write wins". A plain history of changes ("changed by Agent", "changed by Andreas · phone") makes merges easy to trace.
-- **Share link:** read-only and revocable. It shows the route, dates, Day Plans and the map; it hides booking references, tickets, costs, seats and room details.
+- **Share link:** read-only and revocable. It shows the route, dates, Day Plans and the map; it hides booking references, tickets, costs, seats and room details. The route looks as in the planner, but every night is a filled block and Stays have no mark, because the link doesn't tell whether a Stay is booked.
 - **ICS feed:** a secret calendar URL per Trip containing the Segments and Stay check-ins and check-outs, so the phone and watch calendars pick them up.
 
 ## 9. MCP server (MVP)
