@@ -8,7 +8,9 @@ import {
   useRef,
   useState,
   type ReactNode,
+  type RefObject,
 } from "react";
+import { createPortal } from "react-dom";
 import { Icon } from "./Icon.tsx";
 import styles from "./Toast.module.css";
 
@@ -32,6 +34,22 @@ type ToastApi = {
 };
 
 const ToastContext = createContext<ToastApi | null>(null);
+type Hosts = (change: (open: HTMLElement[]) => HTMLElement[]) => void;
+const ToastHostContext = createContext<Hosts | null>(null);
+
+/**
+ * While a modal dialog is open, everything outside it is covered and can't be used. The toasts move
+ * into it, so that Undo can be reached.
+ */
+export function useToastHost(dialog: RefObject<HTMLElement | null>, open: boolean) {
+  const setHosts = useContext(ToastHostContext);
+  useEffect(() => {
+    const element = dialog.current;
+    if (!open || !element || !setHosts) return;
+    setHosts((hosts) => [...hosts, element]);
+    return () => setHosts((hosts) => hosts.filter((host) => host !== element));
+  }, [dialog, open, setHosts]);
+}
 
 export function useToast(): ToastApi {
   const api = useContext(ToastContext);
@@ -43,6 +61,8 @@ export function useToast(): ToastApi {
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<ToastEntry[]>([]);
   const nextId = useRef(1);
+  const [hosts, setHosts] = useState<HTMLElement[]>([]);
+  const host = hosts.at(-1);
 
   const dismiss = useCallback((id: number) => setToasts((list) => list.filter((t) => t.id !== id)), []);
   const show = useCallback((toast: ToastInput) => {
@@ -60,14 +80,18 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     [show, dismiss],
   );
 
+  const region = (
+    <section className={styles.region} aria-label="Notifications" aria-live="polite">
+      {toasts.map((toast) => (
+        <ToastView key={toast.id} toast={toast} onDismiss={() => dismiss(toast.id)} />
+      ))}
+    </section>
+  );
+
   return (
     <ToastContext.Provider value={api}>
-      {children}
-      <section className={styles.region} aria-label="Notifications" aria-live="polite">
-        {toasts.map((toast) => (
-          <ToastView key={toast.id} toast={toast} onDismiss={() => dismiss(toast.id)} />
-        ))}
-      </section>
+      <ToastHostContext.Provider value={setHosts}>{children}</ToastHostContext.Provider>
+      {host ? createPortal(region, host) : region}
     </ToastContext.Provider>
   );
 }
