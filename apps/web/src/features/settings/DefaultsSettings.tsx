@@ -49,7 +49,7 @@ export function DefaultsSettings() {
                 <ListRow
                   media={<Icon name="luggage" size={24} />}
                   title={
-                    <Link to="/trips/$tripId/settings" params={{ tripId: trip.id }}>
+                    <Link to="/trips/$tripId/settings" params={{ tripId: trip.id }} className={styles.link}>
                       {trip.name}
                     </Link>
                   }

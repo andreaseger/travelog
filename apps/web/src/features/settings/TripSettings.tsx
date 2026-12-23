@@ -36,7 +36,7 @@ export function TripSettings({ tripId, overview }: { tripId: string; overview: O
       <Section title="Settings of this Trip">
         <p className={styles.text}>
           Change only what is different for this Trip. The rest follows the{" "}
-          <Link to="/settings" hash="defaults">
+          <Link to="/settings" hash="defaults" className={styles.link}>
             Defaults for all Trips
           </Link>
           .
@@ -64,7 +64,13 @@ export function TripSettings({ tripId, overview }: { tripId: string; overview: O
                   <ListRow
                     media={<Icon name="location_city" size={24} />}
                     title={
-                      stop ? <Link {...stopLink(tripId, overview, stop.id, null)}>{d.name}</Link> : d.name
+                      stop ? (
+                        <Link {...stopLink(tripId, overview, stop.id, null)} className={styles.link}>
+                          {d.name}
+                        </Link>
+                      ) : (
+                        d.name
+                      )
                     }
                     meta={separated(ownText(d.own))}
                   />

@@ -15,7 +15,7 @@ export function Suggestion({ tripId, overview }: { tripId: string; overview: Ove
   const reply = (accept: boolean) => answer.mutate({ countryCode: suggestion.countryCode, accept });
   return (
     <Banner
-      icon="translate"
+      icon={suggestion.language ? "translate" : "payments"}
       action={
         <span className={styles.answers}>
           <Button onClick={() => reply(true)}>Yes</Button>

@@ -57,13 +57,11 @@ function NameSection({ user }: { user: Session["user"] }) {
         }}
       >
         <TextField label="Name" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} />
-        <Button
-          type="submit"
-          busy={rename.isPending}
-          disabledReason={!wanted ? "Type a name" : wanted === user.name ? "Nothing changed yet" : undefined}
-        >
-          Save name
-        </Button>
+        {wanted && wanted !== user.name && (
+          <Button type="submit" busy={rename.isPending}>
+            Save name
+          </Button>
+        )}
       </form>
       <TextField label="Email" value={user.email} readOnly />
     </Section>

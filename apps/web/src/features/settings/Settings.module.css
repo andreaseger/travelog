@@ -8,6 +8,8 @@
   max-width: 720px;
   margin: 0 auto;
   padding: var(--space-6) var(--space-4) var(--space-12);
+  /* The buttons' tooltips reach past the edge; don't let them make a phone scroll sideways. */
+  overflow-x: clip;
 }
 .page p {
   margin: 0;
@@ -140,6 +142,12 @@
   font-size: var(--text-small);
   line-height: var(--leading-small);
 }
+.another {
+  margin-top: var(--space-2);
+}
+.page .link {
+  color: var(--sign-blue);
+}
 /* The two parts of Settings: yours, and what all Trips share. */
 .part {
   display: flex;
@@ -157,6 +165,7 @@
   font-weight: 800;
 }
 .back {
+  color: var(--sign-blue);
   display: inline-flex;
   align-items: center;
   min-height: var(--target-min);

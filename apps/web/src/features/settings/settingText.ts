@@ -26,12 +26,17 @@ export const languageName = (tag: string) => languages.of(tag) ?? tag;
 /** "Japanese yen (JPY)", or the code alone when it has no name. */
 export function currencyName(code: string): string {
   const name = currencyWords(code);
-  return name === code ? code : `${name} (${code})`;
+  return name === code ? code : `${name[0]!.toUpperCase()}${name.slice(1)} (${code})`;
 }
 
 /** "Japanese yen", "US dollar"; `amount` 2 gives the plural. */
 export function currencyWords(code: string, amount = 1): string {
-  const format = new Intl.NumberFormat("en", { style: "currency", currency: code, currencyDisplay: "name" });
+  const format = new Intl.NumberFormat("en", {
+    style: "currency",
+    currency: code,
+    currencyDisplay: "name",
+    maximumFractionDigits: 0,
+  });
   return format.formatToParts(amount).find((part) => part.type === "currency")?.value ?? code;
 }
 

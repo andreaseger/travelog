@@ -80,17 +80,29 @@ test("phone: local names for all Trips, more of them on one Trip, and back", asy
 
   await page.goto(`/trips/${id}/more`);
   await page.getByRole("link", { name: /^Trip settings/ }).click();
-  await expect(names.getByRole("button", { name: "Thai", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(names.getByRole("button", { name: "Thai", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
   await expect(names).toContainText("From all Trips");
   await names.getByRole("button", { name: "Korean", exact: true }).click();
   // The Trip takes the list over and adds to it.
-  await expect(names.getByRole("button", { name: "Thai", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(names.getByRole("button", { name: "Thai", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
   await names.getByRole("button", { name: "Back to Thai" }).click();
-  await expect(names.getByRole("button", { name: "Korean", exact: true })).toHaveAttribute("aria-pressed", "false");
+  await expect(names.getByRole("button", { name: "Korean", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
 
   await page.goto("/settings");
   await names.getByRole("button", { name: "Back to none" }).click();
-  await expect(names.getByRole("button", { name: "Thai", exact: true })).toHaveAttribute("aria-pressed", "false");
+  await expect(names.getByRole("button", { name: "Thai", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
 });
 
 test("local names show only in the languages switched on, except to the driver", async ({ page }) => {
@@ -103,7 +115,10 @@ test("local names show only in the languages switched on, except to the driver",
   await page.goto(`/trips/${tripId}/settings`);
   const names = setting(page, "Local names");
   await names.getByRole("button", { name: "Japanese", exact: true }).click();
-  await expect(names.getByRole("button", { name: "Japanese", exact: true })).toHaveAttribute("aria-pressed", "false");
+  await expect(names.getByRole("button", { name: "Japanese", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
   await expect.poll(async () => (await overviewOf(page, tripId)).trip.localNames).toEqual(["ko"]);
 
   await page.goto(`${path}?day=${today}`);

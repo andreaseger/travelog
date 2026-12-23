@@ -200,6 +200,7 @@ export function LocalNamesSetting({
             {!props.readOnly && (
               <Select
                 label="Another language"
+                className={styles.another}
                 value=""
                 onChange={(event) => set([...on, localNameLanguage(event.target.value)])}
               >
