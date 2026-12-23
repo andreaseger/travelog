@@ -10,13 +10,14 @@ import {
 } from "../../data/day.ts";
 import type { DayContext } from "./context.ts";
 import { MoveSheet } from "./MoveSheet.tsx";
-import { changedTimes, isFrame, movedKeys, orderOf, recomputePlan, type VisitItem } from "./plan.ts";
+import { changedTimes, isEntry, isFrame, movedKeys, orderOf, recomputePlan, type VisitItem } from "./plan.ts";
+import { VisitSheet } from "./VisitSheet.tsx";
 import { ShowDriver, type DriverPlace } from "./ShowDriver.tsx";
 
 /** How long a time a reorder changed stays marked. */
 const CHANGED_MS = 3000;
 
-export type DayActions = ReturnType<typeof useDayActions>;
+export type DayActions = Omit<ReturnType<typeof useDayActions>, "overlays">;
 
 /**
  * Everything a Day Plan screen does to its Visits, with the toasts (and Undo) and the overlays
@@ -31,6 +32,7 @@ export function useDayActions(ctx: DayContext, plan: DayPlan | undefined) {
   const removeEntry = useRemoveEntry(tripId);
   const addVisit = useAddVisit(tripId);
   const [moving, setMoving] = useState<VisitItem | null>(null);
+  const [sheet, setSheet] = useState<{ key: string; nextUp: boolean } | null>(null);
   const [driver, setDriver] = useState<DriverPlace | null>(null);
   const [changed, setChanged] = useState<ReadonlySet<string>>(new Set());
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -111,8 +113,35 @@ export function useDayActions(ctx: DayContext, plan: DayPlan | undefined) {
     });
   };
 
+  const act = {
+    reorder,
+    moveBy,
+    moveTo,
+    remove,
+    status,
+    openMove: setMoving,
+    /** The phone's sheet with everything to do with one entry. */
+    openSheet: (item: VisitItem, nextUp = false) => setSheet({ key: item.key, nextUp }),
+    showDriver,
+    showDriverFor: setDriver,
+    changed,
+  };
+  // It follows the plan: gone from this day, gone from the screen.
+  const inSheet = sheet && plan?.items.filter(isEntry).find((i) => i.key === sheet.key);
+
   const overlays: ReactNode = (
     <>
+      {plan && sheet && inSheet && (
+        <VisitSheet
+          key={sheet.key}
+          item={inSheet}
+          plan={plan}
+          ctx={ctx}
+          actions={act}
+          nextUp={sheet.nextUp}
+          onClose={() => setSheet(null)}
+        />
+      )}
       <MoveSheet
         ctx={ctx}
         name={moving ? nameOf(moving) : ""}
@@ -125,16 +154,5 @@ export function useDayActions(ctx: DayContext, plan: DayPlan | undefined) {
     </>
   );
 
-  return {
-    reorder,
-    moveBy,
-    moveTo,
-    remove,
-    status,
-    openMove: setMoving,
-    showDriver,
-    showDriverFor: setDriver,
-    changed,
-    overlays,
-  };
+  return { ...act, overlays };
 }

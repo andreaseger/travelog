@@ -1,0 +1,38 @@
+/* A row that does something or leads somewhere. Tokens only: see docs/design/design-language.md. */
+.action {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  width: calc(100% + 2 * var(--pane-pad));
+  min-height: 56px;
+  margin: 0 calc(-1 * var(--pane-pad));
+  padding: 0 var(--pane-pad);
+  border: 0;
+  border-top: var(--hairline) solid var(--line);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+}
+button.action,
+a.action {
+  cursor: pointer;
+}
+.action:is(a, button):hover {
+  background: var(--row-hover);
+}
+.words {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.text {
+  color: var(--muted);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+}
+.chevron {
+  color: var(--muted);
+}

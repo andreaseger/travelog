@@ -70,6 +70,10 @@
 .full {
   height: calc(100% - var(--space-12));
 }
+.fit {
+  height: auto;
+  max-height: calc(100% - var(--space-12));
+}
 .side {
   width: min(400px, 100%);
   height: 100%;
@@ -123,8 +127,33 @@
 .side .header {
   padding-top: var(--space-2);
 }
-.title {
+.heading {
   flex: 1;
+  min-width: 0;
+}
+.plainHeader {
+  min-height: 0;
+  padding: 0 var(--pane-pad) var(--space-3);
+  border-bottom: 0;
+}
+/* The tabs' line lies on the header's. */
+.withTabs {
+  align-items: flex-end;
+  min-height: 48px;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+.withTabs > fieldset {
+  flex: 1;
+  margin-bottom: calc(-1 * var(--hairline));
+}
+.subtitle {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+}
+.title {
   margin: 0;
   font-size: var(--text-h2);
   line-height: var(--leading-h2);
@@ -138,6 +167,9 @@
   overflow: hidden auto;
   padding: var(--space-3) var(--pane-pad) var(--space-5);
   overscroll-behavior: contain;
+}
+.plainHeader + .content {
+  padding-top: 0;
 }
 /* Up to the edges: what is in it brings its own room. */
 .bare {

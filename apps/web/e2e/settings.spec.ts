@@ -210,10 +210,18 @@ test("a new country's currency is offered once: accepted for its Stops, or turne
 }) => {
   const { tripId } = await signInWithDemoTrip(page);
   const offer = page.getByRole("status").filter({ hasText: "?" });
-  // The Route says its Conflict first: one banner at a time. A Stop asks about its own country.
+  // The Conflict comes first, on every page. Once it is solved, a Stop asks about its own country.
   await page.goto(`/trips/${tripId}/route`);
   await expect(page.getByText("1 Conflict")).toBeVisible();
   await expect(offer).toHaveCount(0);
+  await page.goto((await stopPath(page, tripId, "Seoul")).path);
+  await expect(page.getByRole("heading", { level: 1, name: /Seoul/ })).toBeVisible();
+  await expect(offer).toHaveCount(0);
+  const { stops } = await overviewOf(page, tripId);
+  const kyoto = stops[3];
+  await page.request.patch(`/api/trips/${tripId}/stays/${kyoto.stays[0].id}`, {
+    data: { checkInDate: kyoto.arriveDate },
+  });
   await page.goto((await stopPath(page, tripId, "Seoul")).path);
   await expect(offer).toContainText("Use South Korean won in Seoul and Busan?");
   await offer.getByRole("button", { name: "Yes" }).click();

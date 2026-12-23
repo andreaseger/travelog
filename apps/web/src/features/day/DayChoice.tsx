@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from "react";
 import { Icon } from "../../components/index.ts";
 import { weekdayOf } from "./plan.ts";
 import styles from "./DayChoice.module.css";
@@ -12,7 +13,7 @@ const DOTS = 5;
  * Days to choose from, side by side: the weekday, the day of the month, and below a dot for each Visit
  * and a train on a Travel Day. Behind you grey, today blue.
  */
-export function DayChoice({
+export function DayChoice<D extends ChoiceDay>({
   label,
   days,
   today,
@@ -20,28 +21,50 @@ export function DayChoice({
   chosen,
   current,
   onPick,
+  strip,
+  wordOf,
 }: {
   /** Names the list: "Add Senso-ji to a day". */
   label?: string;
-  days: readonly ChoiceDay[];
+  days: readonly D[];
   today: string;
   /** "Day 21 · Tue 21 Apr". */
-  nameOf: (day: ChoiceDay) => string;
+  nameOf: (day: D) => string;
   /** Days it is on already, for days that switch on and off. */
   chosen?: (date: string) => boolean;
   /** The day it is on now; it can't be picked. */
   current?: string;
   onPick: (date: string) => void;
+  /** One row that scrolls sideways, starting at this day or the first one after it. */
+  strip?: { from: string };
+  /** What a day holds in a word, in place of the dots. */
+  wordOf?: (day: D) => string;
 }) {
+  const list = useRef<HTMLUListElement>(null);
+  const from = strip?.from;
+  useLayoutEffect(() => {
+    const row = list.current;
+    if (!row || !from) return;
+    const first = [...row.children].find((li) => (li as HTMLElement).dataset.date! >= from) as
+      | HTMLElement
+      | undefined;
+    if (first)
+      row.scrollLeft = first.offsetLeft - row.offsetLeft - parseFloat(getComputedStyle(row).paddingLeft);
+  }, [from]);
   return (
-    <ul className={styles.days} aria-label={label}>
+    <ul ref={list} className={strip ? styles.strip : styles.days} aria-label={label}>
       {days.map((day) => {
         const on = chosen?.(day.date);
-        const name = [nameOf(day), day.isTravelDay && "Travel Day", day.date === today && "today"]
+        const name = [
+          nameOf(day),
+          !day.isTravelDay && wordOf?.(day),
+          day.isTravelDay && "Travel Day",
+          day.date === today && "today",
+        ]
           .filter(Boolean)
           .join(", ");
         return (
-          <li key={day.date}>
+          <li key={day.date} data-date={day.date}>
             <button
               type="button"
               className={styles.day}
@@ -55,9 +78,11 @@ export function DayChoice({
             >
               <span className={styles.weekday}>{weekdayOf(day.date)}</span>
               <span className={styles.date}>{+day.date.slice(8, 10)}</span>
-              <span className={styles.holds}>
+              <span className={wordOf && !on ? styles.word : styles.holds}>
                 {on ? (
                   <Icon name="check" size={14} />
+                ) : wordOf ? (
+                  wordOf(day)
                 ) : (
                   <>
                     {Array.from({ length: Math.min(DOTS, day.visits) }, (_, i) => (

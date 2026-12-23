@@ -3,6 +3,7 @@ import { useState, type ReactNode } from "react";
 import {
   HopRow,
   Icon,
+  IconButton,
   ListRow,
   Menu,
   CategoryIcon,
@@ -246,19 +247,12 @@ export function DayPlanList({
     const menu: MenuItem[] = [];
     if (idea) {
       menu.push(
-        phone
-          ? {
-              id: "navigate",
-              label: "Navigate",
-              icon: "near_me",
-              onSelect: () => maps.open(maps.directions(idea, item.hop?.mode).href),
-            }
-          : {
-              id: "maps",
-              label: `Open in ${maps.name}`,
-              icon: "open_in_new",
-              onSelect: () => maps.open(maps.place(idea).href),
-            },
+        {
+          id: "maps",
+          label: `Open in ${maps.name}`,
+          icon: "open_in_new",
+          onSelect: () => maps.open(maps.place(idea).href),
+        },
         { id: "driver", label: "Show driver", icon: "fullscreen", onSelect: () => actions.showDriver(item) },
       );
     }
@@ -328,7 +322,18 @@ export function DayPlanList({
     if (item.kind === "ride") return <RideRow ride={item.ride} time={time} />;
     if (!isEntry(item)) return <StayRow item={item} time={time} warning={warning} />;
     const { entry } = item;
-    const menu = <Menu label={`Actions for ${visitName(item)}`} items={menuFor(item, index)} />;
+    const actionsFor = `Actions for ${visitName(item)}`;
+    const menu = phone ? (
+      <IconButton
+        icon="more_horiz"
+        label={actionsFor}
+        tooltip={false}
+        aria-haspopup="dialog"
+        onClick={() => actions.openSheet(item)}
+      />
+    ) : (
+      <Menu label={actionsFor} items={menuFor(item, index)} />
+    );
     if (item.kind === "note" || !entry.idea) {
       return (
         <ListRow
@@ -413,7 +418,7 @@ export function DayPlanList({
         }}
         onDropInPlace={(id) => {
           const item = movable.find((m) => m.key === id);
-          if (item && isEntry(item)) actions.openMove(item);
+          if (item && isEntry(item)) (phone ? actions.openSheet : actions.openMove)(item);
         }}
         renderItem={(item, { handle, overlay }) => (
           <>

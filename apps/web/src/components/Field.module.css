@@ -54,6 +54,10 @@
 .control:focus-visible {
   outline: none;
 }
+/* The browser's arrow for a list of suggestions: it opens while typing. */
+.control[list]::-webkit-calendar-picker-indicator {
+  display: none !important;
+}
 .control::placeholder {
   color: var(--muted);
   opacity: 1;

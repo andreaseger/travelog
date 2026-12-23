@@ -115,7 +115,7 @@ export function DestinationTodos({
         <p className={styles.quiet}>Nothing to do for {destination.name} yet.</p>
       )}
       {adding && (
-        <form className={styles.addLine} onSubmit={add} ref={(form) => form?.querySelector("input")?.focus()}>
+        <form className={styles.addLine} onSubmit={add} ref={focusFirst}>
           <TextField label="New To-do" value={title} onChange={(e) => setTitle(e.target.value)} />
           <Button type="submit" busy={create.isPending}>
             Add

@@ -431,7 +431,7 @@
   justify-content: space-between;
   min-height: var(--control);
 }
-.segmentsHead > button:last-child {
+.segmentsHead > :is(button, div):last-child {
   margin-right: -8px;
 }
 .segmentsHead > h4,

@@ -65,7 +65,7 @@ test("an Idea near a Stop makes its day a day trip, and the reach decides what i
   await himeji.getByRole("button", { name: /^Himeji Castle/ }).click();
   await himeji.getByRole("button", { name: /^Add Himeji Castle to / }).click();
   await expect(page.getByRole("list", { name: /^Day Plan/ })).toContainText("Himeji Castle");
-  await expect(page.getByText("Day trip to Himeji Castle")).toBeVisible();
+  await expect(page.getByText("Day Trip to Himeji Castle")).toBeVisible();
 });
 
 test("removing a Stop keeps its Ideas on the Trip, by area in the Ideas view", async ({ page, isMobile }) => {

@@ -15,6 +15,8 @@ export type Spot = {
   idea: Idea;
   /** The Visit planned on another day, if any: putting it on this day moves that one. */
   visit: Badge | null;
+  /** The date it was done on, if that is behind it. */
+  done: string | null;
   /** As the crow flies; null for an Idea without a location. */
   meters: number | null;
 };
@@ -36,22 +38,24 @@ export function aroundYou(
 
 /**
  * Everything else around, nearest first: Ideas without a Visit on `date`, whether
- * unplanned, skipped before or planned for another day. What has been done already is left out.
+ * unplanned, skipped before, planned for another day or done on one.
  * Ideas without a location come last.
  */
 export function nearby(ideas: readonly Idea[], date: string, from: LatLng | null): Spot[] {
   return ideas
-    .filter((idea) => {
-      if (idea.visits.some((v) => v.date === date)) return false;
-      return !idea.visits.some((v) => v.status === "done") || idea.visits.some((v) => v.status === "planned");
-    })
+    .filter((idea) => !idea.visits.some((v) => v.date === date))
     .map((idea) => {
       const at = positionOf(idea);
       const planned = idea.visits
         .filter((v) => v.status === "planned")
         .sort((a, b) => a.date.localeCompare(b.date));
+      const done = idea.visits
+        .flatMap((v) => (v.status === "done" ? [v.date] : []))
+        .sort()
+        .at(-1);
       return {
         idea,
+        done: (!planned.length && done) || null,
         visit: planned.find((v) => v.date > date) ?? planned[0] ?? null,
         meters: from && at ? distanceMeters(from, at) : null,
       };

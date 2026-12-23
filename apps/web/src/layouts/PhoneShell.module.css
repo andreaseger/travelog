@@ -31,6 +31,12 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.title > h1 {
+  margin: 0;
+  overflow: hidden;
+  font: inherit;
+  text-overflow: ellipsis;
+}
 .end {
   display: flex;
   flex-shrink: 0;

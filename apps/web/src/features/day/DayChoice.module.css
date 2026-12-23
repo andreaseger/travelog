@@ -67,3 +67,27 @@
 .day[data-when="today"] :is(.weekday, .date) {
   color: var(--now);
 }
+/* Up to the edges of the sheet, so it reads as scrolling sideways. */
+.strip {
+  position: relative;
+  display: flex;
+  gap: 2px;
+  margin: 0 calc(-1 * var(--pane-pad));
+  padding: 0 calc(var(--pane-pad) - 6px);
+  overflow-x: auto;
+  list-style: none;
+  scrollbar-width: none;
+}
+.strip > li {
+  flex: 0 0 66px;
+  min-width: 0;
+}
+.word {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

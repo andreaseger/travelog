@@ -1,17 +1,10 @@
 import { distanceMeters, estimateHop, positionOf, type LatLng } from "@travelog/domain/rules";
-import {
-  Button,
-  LinkButton,
-  CategoryIcon,
-  PlaceName,
-  PriorityText,
-  separated,
-} from "../../components/index.ts";
+import { Button, LinkButton, priorityText, separated } from "../../components/index.ts";
 import type { Idea } from "../../data/board.ts";
 import { useMapLinks } from "../../lib/mapApp.ts";
 import { usePlaceHours } from "../board/IdeaDetail.tsx";
 import { categoryLabel, type DayContext } from "../day/context.ts";
-import { DayGrid } from "../day/MoveSheet.tsx";
+import { DayStrip } from "../day/MoveSheet.tsx";
 import { formatDistance, formatDuration, type VisitItem } from "../day/plan.ts";
 import styles from "./Out.module.css";
 
@@ -52,34 +45,31 @@ export function PlaceCard({
   const status = item?.entry.status;
   return (
     <article className={styles.card} aria-label={idea.name}>
-      <div className={styles.cardHead}>
-        <CategoryIcon category={idea.category} />
-        <div className={styles.cardText}>
-          {local && (
-            <p className={styles.local}>
-              <PlaceName name="" local={local} />
-            </p>
-          )}
-          <p className={styles.muted}>
-            {separated([
-              categoryLabel(idea.category),
-              formatDuration(item?.entry.durationMin ?? idea.durationMin),
-              item && `${item.anchor ? "Anchor" : "about"} ${item.arrive}`,
-            ])}
+      <div>
+        {local && (
+          <p className={styles.local} lang={local.lang}>
+            {local.text}
           </p>
-          {meters !== null && (
-            <p className={styles.muted}>
-              {formatDistance(meters)} from {from!.name}
-            </p>
-          )}
-        </div>
-        <PriorityText priority={idea.priority} />
+        )}
+        <p className={styles.muted}>
+          {separated([
+            categoryLabel(idea.category),
+            priorityText[idea.priority],
+            formatDuration(item?.entry.durationMin ?? idea.durationMin),
+            item && `${item.anchor ? "fixed at" : "about"} ${item.arrive}`,
+          ])}
+        </p>
+        {meters !== null && (
+          <p className={styles.muted}>
+            {formatDistance(meters)} from {from!.name}
+          </p>
+        )}
       </div>
       <div className={styles.pair}>
-        <LinkButton variant="primary" size="large" icon="near_me" {...maps.directions(idea, mode)}>
+        <LinkButton variant="primary" size="large" {...maps.directions(idea, mode)}>
           Navigate
         </LinkButton>
-        <Button size="large" icon="fullscreen" onClick={onShowDriver}>
+        <Button size="large" onClick={onShowDriver}>
           Show driver
         </Button>
       </div>
@@ -100,11 +90,19 @@ export function PlaceCard({
       )}
       <section className={styles.days} aria-label={plannedOn ? "Move to a day" : "Add to a day"}>
         <h3 className={styles.heading}>{plannedOn ? "Move to" : "Add to"}</h3>
-        <DayGrid days={ctx.stopDays} ctx={ctx} current={plannedOn ?? undefined} onPick={onPlan} />
+        <DayStrip
+          days={ctx.stopDays}
+          ctx={ctx}
+          marked={plannedOn ?? undefined}
+          from={ctx.stopDays.find((d) => d.date >= ctx.today)?.date}
+          onPick={onPlan}
+        />
         {plannedOn && (
-          <Button variant="text" icon="event_busy" onClick={onUnplan}>
-            Take off {ctx.dayName(plannedOn)}
-          </Button>
+          <div className={styles.textActions}>
+            <Button variant="text" icon="event_busy" onClick={onUnplan}>
+              Take off {ctx.dayName(plannedOn)}
+            </Button>
+          </div>
         )}
       </section>
       {idea.notes && <p className={styles.notes}>{idea.notes}</p>}
@@ -114,9 +112,11 @@ export function PlaceCard({
           <dd>{hours}</dd>
         </dl>
       )}
-      <LinkButton variant="text" icon="open_in_new" {...maps.place(idea)}>
-        Open in {maps.name}
-      </LinkButton>
+      <div className={styles.textActions}>
+        <LinkButton variant="text" icon="open_in_new" {...maps.place(idea)}>
+          Open in {maps.name}
+        </LinkButton>
+      </div>
     </article>
   );
 }

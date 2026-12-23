@@ -15,7 +15,6 @@ import { NextUpVisit, TicketCard } from "./NextUpCard.tsx";
 import { longDate, nextSegment, nowMinutes, pickNextUp, type SegmentItem } from "./plan.ts";
 import { useDayActions } from "./useDayActions.tsx";
 import styles from "./day.module.css";
-import { separated } from "../../components/Separated.tsx";
 import { DayMissing } from "./DayMissing.tsx";
 
 /** Goes to a day on the phone: Today for today's date, else that day in its Stop. */
@@ -117,13 +116,7 @@ export function PhoneDay({ ctx }: { ctx: DayContext }) {
       <div className={styles.today}>
         <header>
           <h1 className={styles.paneTitle}>{longDate(date)}</h1>
-          <p className={styles.muted}>
-            {separated([
-              ctx.destination?.name ?? ctx.overview.trip.homeName,
-              dayLabel,
-              stay && `Tonight: ${stay.name}`,
-            ])}
-          </p>
+          {stay && <p className={styles.muted}>Tonight: {stay.name}</p>}
           <OutingsLine tripId={tripId} overview={ctx.overview} date={date} />
         </header>
         <UntimedLegNotes overview={ctx.overview} date={date} />
@@ -132,11 +125,10 @@ export function PhoneDay({ ctx }: { ctx: DayContext }) {
         {nextLeg && <LegNotes overview={ctx.overview} leg={nextLeg} />}
         {ticket && <TicketCard item={ticket} nextUp={false} />}
         {isToday && !next && plan.items.some((i) => i.kind === "visit") && (
-          <p className={styles.dayDone}>Everything planned for today is done.</p>
+          <p className={styles.muted}>Everything planned for today is done.</p>
         )}
         {later ? (
           <section className={styles.section} aria-label="Later today">
-            <SectionTitle as="h2">Later today</SectionTitle>
             {list(later, `Later today, ${dayLabel}`)}
           </section>
         ) : (

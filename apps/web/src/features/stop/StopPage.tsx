@@ -561,7 +561,7 @@ export function StopPage({
       detail={detail ?? undefined}
       phone={{
         tab: "route",
-        title: day ? barTitle : <h1 className={styles.barTitle}>{barTitle}</h1>,
+        title: day ? barTitle : <h1>{barTitle}</h1>,
         back: {
           label: "Back to the Route",
           onClick: () =>

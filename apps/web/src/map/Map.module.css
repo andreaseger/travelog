@@ -40,7 +40,7 @@
 /* Zoom and fit: one block with a hairline around it, top right. */
 .controls {
   position: absolute;
-  top: var(--space-4);
+  top: var(--map-controls-top, var(--space-4));
   right: var(--space-4);
   z-index: var(--z-map-controls);
   display: flex;

@@ -21,6 +21,7 @@ import {
   type InboxItem,
 } from "../../data/board.ts";
 import { useOverview, type Overview } from "../../data/trip.ts";
+import { useIsPhone } from "../../lib/useMediaQuery.ts";
 import { ideaLink } from "../stop/links.ts";
 import { TripFrame, stopOn, todayIso } from "../TripFrame.tsx";
 import { categoryLabels, priorityLabels } from "./logic.ts";
@@ -194,6 +195,7 @@ export function InboxPage({ tripId }: { tripId: string }) {
   const remove = useDeleteInboxItem(tripId);
   const create = useCreateInboxItem(tripId);
   const toast = useToast();
+  const isPhone = useIsPhone();
   const [converting, setConverting] = useState<InboxItem | null>(null);
   if (!overview) return null;
 
@@ -218,7 +220,7 @@ export function InboxPage({ tripId }: { tripId: string }) {
   const list = (
     <div className={`${styles.pane} ${styles.narrow}`}>
       <header className={styles.header}>
-        <h1 className={styles.title}>Inbox</h1>
+        {!isPhone && <h1 className={styles.title}>Inbox</h1>}
         <p className={styles.meta}>Saved links and notes. Make each one an Idea, or delete it.</p>
       </header>
       <AddToInbox tripId={tripId} hintId={current?.destinationId ?? null} />
@@ -280,5 +282,12 @@ export function InboxPage({ tripId }: { tripId: string }) {
     </div>
   );
 
-  return <TripFrame tripId={tripId} listLabel="Inbox" list={list} phone={{ tab: "inbox", title: "Inbox" }} />;
+  return (
+    <TripFrame
+      tripId={tripId}
+      listLabel="Inbox"
+      list={list}
+      phone={{ tab: "inbox", title: <h1>Inbox</h1> }}
+    />
+  );
 }

@@ -6,12 +6,6 @@
   line-height: var(--leading-body);
   font-weight: 600;
 }
-.monoLarge {
-  font-variant-numeric: tabular-nums;
-  font-size: var(--text-h2);
-  line-height: var(--leading-h2);
-  font-weight: 600;
-}
 .muted {
   margin: 0;
   color: var(--muted);
@@ -152,7 +146,7 @@
   flex-direction: column;
   gap: var(--space-4);
 }
-.today header {
+.today > header {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
@@ -163,87 +157,129 @@
   align-items: stretch;
   gap: var(--space-2);
 }
-.section > :first-child {
+.section > h2:first-child {
   align-self: flex-start;
-}
-.dayDone {
-  margin: 0;
-  padding: var(--space-4);
-  border: var(--hairline) solid var(--line);
-  border-radius: var(--radius);
-  font-weight: 600;
 }
 .earlier {
   border-top: var(--hairline) solid var(--line);
 }
 
-.nextUp,
-.ticket {
+/* Next up: no card, the size does it. */
+.nextUp {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-4);
-  border-radius: var(--radius);
-  background: var(--panel);
+  padding: var(--space-1) 0 6px;
 }
-.nextUp {
-  border-top: 6px solid var(--now);
+.nextWhen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding-bottom: var(--space-4);
+  color: var(--now);
+  font-weight: 600;
 }
-.ticket {
-  border: var(--hairline) solid var(--rule);
-}
-.nextHead {
+.nextUpWord {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: 6px;
+}
+.nextTime {
+  /* The first digit stands in line with the words. */
+  margin-left: -3px;
+  font-size: var(--text-time);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.045em;
 }
 .nextName {
   margin: 0;
-  font-size: var(--text-h2);
-  line-height: var(--leading-h2);
+  font-size: var(--text-h1);
+  line-height: var(--leading-h1);
   font-weight: 600;
+  letter-spacing: var(--tight-h1);
+  overflow-wrap: anywhere;
+}
+.nextLocal {
+  margin: var(--space-1) 0 0;
+  font-size: 20px;
+  line-height: 28px;
+}
+.nextHop {
+  padding-top: var(--space-3);
 }
 .nextMeta {
+  margin: 0;
+  color: var(--muted);
+}
+/* The icons line up with the edge, not their larger targets. */
+.nextActions {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto auto;
+  align-items: center;
+  gap: var(--space-1);
+  margin-right: -10px;
+  padding-top: var(--space-4);
+}
+.nextActions > :first-child {
+  margin-right: var(--space-1);
+}
+.nextActions > * {
+  min-width: 0;
+  padding-inline: var(--space-2);
+}
+.ticket {
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-4) 0;
+  border-top: var(--hairline) solid var(--line);
+}
+.ticketWord {
   margin: 0;
   color: var(--muted);
   font-size: var(--text-small);
   line-height: var(--leading-small);
 }
-.nextActions {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-2);
-}
-.nextActions > * {
-  min-width: 0;
-}
-.nextStatus {
-  display: flex;
-  gap: var(--space-2);
+.ticketName {
+  margin: 0;
+  font-size: var(--text-h2);
+  line-height: var(--leading-h2);
+  font-weight: 600;
+  letter-spacing: var(--tight-h2);
 }
 .ticketRoute {
-  display: flex;
-  flex-wrap: wrap;
+  margin: var(--space-1) 0 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.ticketActions {
+  display: grid;
+  align-items: start;
+  grid-template-columns: 1fr 1fr;
   gap: var(--space-2);
-  margin: 0;
+  padding-top: var(--space-4);
+}
+.ticketActions > * {
+  min-width: 0;
 }
 .ticketDetails {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
-  gap: var(--space-2);
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+  gap: var(--space-2) var(--space-3);
   margin: 0;
+  padding-top: var(--space-4);
 }
 .ticketDetails dt {
   color: var(--muted);
   font-size: var(--text-small);
   line-height: var(--leading-small);
-  font-weight: 600;
 }
 .ticketDetails dd {
   margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
-/* Show driver: the whole screen in ink. */
+/* Show driver: the whole screen, read at arm's length. */
 .driver {
   position: fixed;
   inset: 0;
@@ -254,58 +290,45 @@
   margin: 0;
   padding: 0;
   border: 0;
-  background: var(--ink);
-  color: var(--ground);
+  background: var(--ground);
+  color: var(--ink);
 }
 .driver::backdrop {
-  background: var(--ink);
+  background: var(--ground);
 }
 .driverBody {
   display: flex;
   flex-direction: column;
   gap: var(--space-6);
   min-height: 100%;
-  padding: calc(var(--space-4) + env(safe-area-inset-top)) var(--space-6)
+  padding: calc(var(--space-2) + env(safe-area-inset-top)) var(--pane-pad)
     calc(var(--space-6) + env(safe-area-inset-bottom));
 }
 .driverClose {
   display: flex;
   justify-content: flex-end;
+  margin-right: -10px;
 }
+/* `--ems` is how wide a line of it is (driverEms). */
 .driverName {
   margin: auto 0 0;
-  font-size: var(--text-h1);
-  line-height: var(--leading-h1);
+  font-size: clamp(32px, calc((100vw - 2 * var(--pane-pad)) / var(--ems)), 128px);
+  line-height: 1.15;
   font-weight: 600;
   overflow-wrap: anywhere;
 }
 .driverAddress {
   margin: 0;
-  font-size: var(--text-h2);
-  line-height: var(--leading-h2);
-  font-weight: 600;
+  font-size: 20px;
+  line-height: 28px;
 }
 .driverLine {
   margin: 0 0 auto;
-  font-size: var(--text-h1);
-  line-height: var(--leading-h1);
+  font-size: 24px;
+  line-height: 34px;
   font-weight: 600;
-}
-/* "Full ink screen" means dark in both modes: in dark mode ink turns light, so use the ground. */
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .driver,
-  :root:not([data-theme="light"]) .driver::backdrop {
-    background: var(--ground);
-    color: var(--ink);
-  }
-}
-:root[data-theme="dark"] .driver,
-:root[data-theme="dark"] .driver::backdrop {
-  background: var(--ground);
-  color: var(--ink);
 }
 .driverEnglish {
   margin: 0;
-  font-size: var(--text-small);
-  line-height: var(--leading-small);
+  color: var(--muted);
 }

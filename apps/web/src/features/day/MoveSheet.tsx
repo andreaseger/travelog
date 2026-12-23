@@ -2,6 +2,7 @@ import { Button, SectionTitle, Select, Sheet, StopNumber } from "../../component
 import { stopOn } from "../TripFrame.tsx";
 import type { DayContext, TripDay } from "./context.ts";
 import { DayChoice } from "./DayChoice.tsx";
+import { useDayWords } from "./dayWords.ts";
 import styles from "./day.module.css";
 
 /** A run of days of the Trip to choose from. */
@@ -23,6 +24,40 @@ export function DayGrid({
       today={ctx.today}
       nameOf={(day) => ctx.dayName(day.date)}
       current={current}
+      onPick={onPick}
+    />
+  );
+}
+
+/** Every other day of the Trip in one row to swipe through, from the one after `current` (or `from`) on. */
+export function DayStrip({
+  ctx,
+  current,
+  marked,
+  from,
+  days = ctx.overview.days,
+  onPick,
+}: {
+  ctx: DayContext;
+  /** The day it is on, left out. */
+  current?: string;
+  /** The day it is on, shown as such. */
+  marked?: string;
+  from?: string;
+  days?: readonly TripDay[];
+  onPick: (date: string) => void;
+}) {
+  const wordOf = useDayWords(ctx);
+  const others = days.filter((d) => d.date !== current);
+  const start = from ?? others.find((d) => !current || d.date > current)?.date ?? others.at(-1)?.date;
+  return (
+    <DayChoice
+      days={others}
+      today={ctx.today}
+      nameOf={(day) => ctx.dayName(day.date)}
+      wordOf={wordOf}
+      current={marked}
+      strip={start ? { from: start } : undefined}
       onPick={onPick}
     />
   );

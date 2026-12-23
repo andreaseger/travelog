@@ -250,3 +250,20 @@ export function driverLine(lang: string | null | undefined): { text: string; lan
   if (base === "zh") return { text: "请带我去这里。", lang: "zh-Hans" };
   return { text: "Please take me here.", lang: "en" };
 }
+
+/**
+ * How many ems wide a line of a name may get, to show it as large as it goes: a short one on one line, a
+ * longer one on up to three, never breaking a word in Latin or Hangul.
+ */
+export function driverEms(name: string): number {
+  const width = (text: string) =>
+    Array.from(text).reduce(
+      (sum, c) => sum + (/[\u1100-\u11ff\u2e80-\u9fff\uac00-\ud7af\uff00-\uff60]/.test(c) ? 1 : 0.62),
+      0,
+    );
+  const words = name.split(/\s+/);
+  // Chinese and Japanese may break anywhere.
+  const longest = Math.max(...words.map((w) => (/[\u3040-\u30ff\u4e00-\u9fff]/.test(w) ? 1 : width(w))));
+  const all = width(name);
+  return Math.round(Math.max(all <= 6 ? all : (all / 3) * 1.15, longest, 1) * 100) / 100;
+}

@@ -1,6 +1,6 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type CSSProperties } from "react";
 import { IconButton } from "../../components/index.ts";
-import { driverLine } from "./plan.ts";
+import { driverEms, driverLine } from "./plan.ts";
 import styles from "./day.module.css";
 
 export type DriverPlace = {
@@ -12,7 +12,7 @@ export type DriverPlace = {
 };
 
 /**
- * Show driver: the whole screen in ink, the place's name in local script as large as it goes,
+ * Show driver: the whole screen, the place's name in local script as large as it goes,
  * the address and a polite line for the driver; the English name stays small at the bottom.
  */
 export function ShowDriver({ place, onClose }: { place: DriverPlace | null; onClose: () => void }) {
@@ -40,7 +40,11 @@ export function ShowDriver({ place, onClose }: { place: DriverPlace | null; onCl
           <div className={styles.driverClose}>
             <IconButton icon="close" label="Close" tooltip={false} onClick={onClose} />
           </div>
-          <p className={styles.driverName} lang={place.localName ? lang : "en"}>
+          <p
+            className={styles.driverName}
+            style={{ "--ems": driverEms(place.localName ?? place.name) } as CSSProperties}
+            lang={place.localName ? lang : "en"}
+          >
             {place.localName ?? place.name}
           </p>
           {place.address && (

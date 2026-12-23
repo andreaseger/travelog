@@ -349,6 +349,18 @@ function LoadedRoute({ tripId, search, setSearch, overview }: RouteViewProps & {
   const showTab = (next: RouteTab) =>
     setSearch({ ...search, tab: next === "route" && overview.stops.length ? undefined : next });
 
+  const todoPane = <TodoPanel tripId={tripId} overview={overview} mutations={mutations} onOpen={open} />;
+  const notesPane = (
+    <NotesEditor
+      // The phone's bar says Trip notes already.
+      title={isPhone ? overview.trip.name : "Trip notes"}
+      label="Trip notes"
+      value={overview.trip.notes}
+      busy={mutations.patchTrip.isPending}
+      onSave={(notes) => mutations.patchTrip.mutateAsync({ notes })}
+    />
+  );
+
   if (isPhone) {
     const onIdeas = tab === "ideas";
     const onMap = onIdeas && mapShown;
@@ -357,6 +369,30 @@ function LoadedRoute({ tripId, search, setSearch, overview }: RouteViewProps & {
         {detail}
       </Sheet>
     );
+    // Opened from More, which they go back to.
+    if (tab === "todos" || tab === "notes") {
+      return (
+        <TripFrame
+          tripId={tripId}
+          view="route"
+          list={null}
+          phone={{
+            tab: "more",
+            title: <h1>{tab === "todos" ? "To-dos" : "Trip notes"}</h1>,
+            back: {
+              label: "Back to More",
+              onClick: () => void navigate({ to: "/trips/$tripId/more", params: { tripId } }),
+            },
+            content: (
+              <div className={styles.flush}>
+                {tab === "todos" ? todoPane : notesPane}
+                {sheet}
+              </div>
+            ),
+          }}
+        />
+      );
+    }
     return (
       <TripFrame
         tripId={tripId}
@@ -438,18 +474,8 @@ function LoadedRoute({ tripId, search, setSearch, overview }: RouteViewProps & {
           </div>
           {tab === "route" && routeList}
           {tab === "ideas" && ideasPane}
-          {tab === "todos" && (
-            <TodoPanel tripId={tripId} overview={overview} mutations={mutations} onOpen={open} />
-          )}
-          {tab === "notes" && (
-            <NotesEditor
-              title="Trip notes"
-              label="Trip notes"
-              value={overview.trip.notes}
-              busy={mutations.patchTrip.isPending}
-              onSave={(notes) => mutations.patchTrip.mutateAsync({ notes })}
-            />
-          )}
+          {tab === "todos" && todoPane}
+          {tab === "notes" && notesPane}
         </>
       }
       map={map}

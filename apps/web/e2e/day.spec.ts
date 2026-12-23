@@ -123,6 +123,38 @@ test("desktop: Move to another day takes a Visit to another day, and Undo brings
   ).toContainText("Shinsekai kushikatsu");
 });
 
+test("phone: a row's sheet skips a Visit, moves another to tomorrow, and edits the next", async ({
+  page,
+}, info) => {
+  phoneOnly(info.project.name);
+  const { tripId } = await signInWithDemoTrip(page);
+  await page.goto(`/trips/${tripId}/today`);
+  const nextUp = page.getByRole("article", { name: "Next up" });
+  const dinner = "Teamwork okonomiyaki dinner";
+
+  await nextUp.getByRole("button", { name: "Actions for Shinsekai kushikatsu" }).click();
+  await page
+    .getByRole("dialog", { name: "Shinsekai kushikatsu" })
+    .getByRole("button", { name: /^Skip/ })
+    .click();
+  await expect(nextUp).toContainText(dinner);
+
+  await nextUp.getByRole("button", { name: `Actions for ${dinner}` }).click();
+  const sheet = page.getByRole("dialog", { name: dinner });
+  await expect(sheet).toContainText("Today 19:00, fixed time · 1 h 30");
+  await sheet.getByRole("button", { name: /^Edit/ }).click();
+  await expect(sheet.getByLabel("Anchor time")).toHaveValue("19:00");
+  await sheet.getByRole("button", { name: "Close details" }).click();
+  await expect(sheet).toBeHidden();
+
+  await nextUp.getByRole("button", { name: `Actions for ${dinner}` }).click();
+  await sheet.getByRole("button", { name: /^Day 22 · .+, Nara$/ }).click();
+  await expect(page.getByRole("region", { name: "Notifications" })).toContainText(
+    `${dinner} moved to Day 22`,
+  );
+  await expect(page.getByText("Everything planned for today is done.")).toBeVisible();
+});
+
 test("phone: Show driver shows the place in local script", async ({ page }, info) => {
   phoneOnly(info.project.name);
   const { tripId } = await signInWithDemoTrip(page);

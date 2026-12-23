@@ -1,112 +1,77 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { Button } from "../../../components/Button.tsx";
-import { SectionTitle } from "../../../components/Labels.tsx";
-import { Icon } from "../../../components/Icon.tsx";
-import { useRouteMutations } from "../../../data/route.ts";
+import { createFileRoute } from "@tanstack/react-router";
+import { ActionRow, separated } from "../../../components/index.ts";
 import { useOverview } from "../../../data/trip.ts";
-import { NotesEditor } from "../../../features/NotesEditor.tsx";
-import styles from "../../../features/route/Route.module.css";
+import styles from "../../../features/More.module.css";
+import { plural } from "../../../features/route/format.ts";
+import { openTodoCount } from "../../../features/route/TodoPanel.tsx";
 import { DataCredits, ServerVersion } from "../../../features/ServerVersion.tsx";
-import { ideasLink, stopLink } from "../../../features/stop/links.ts";
-import { destinationOf, todayIso, TripFrame } from "../../../features/TripFrame.tsx";
 import { useSignOut } from "../../../features/SignOut.tsx";
+import { ideasLink } from "../../../features/stop/links.ts";
+import { TripFrame } from "../../../features/TripFrame.tsx";
 
 export const Route = createFileRoute("/trips/$tripId/more")({
   component: Page,
 });
 
-/** The phone's More tab: Trip notes, the planning views, other Trips and signing out. */
+/** The phone's More tab: what belongs to the Trip, then what belongs to you. */
 function Page() {
   const { tripId } = Route.useParams();
   const overview = useOverview(tripId).data;
-  const mutations = useRouteMutations(tripId);
   const signOut = useSignOut();
-  // The Stop under way, else the next one.
-  const today = todayIso(overview);
-  const stop = overview && (overview.stops.find((s) => today <= s.departDate) ?? overview.stops.at(-1));
+  const params = { tripId };
+  const conflicts = overview?.todos.filter((t) => t.kind === "conflict").length ?? 0;
+  const open = overview ? openTodoCount(overview) - conflicts : 0;
+  const settings = "/trips/$tripId/settings";
   const content = (
-    <div className={styles.pane}>
-      <section className={styles.section} aria-label="Planning">
-        <SectionTitle as="h2">Planning</SectionTitle>
-        <nav className={styles.moreLinks} aria-label="Planning views">
-          <Link to="/trips/$tripId/route" params={{ tripId }} className={styles.tripCard}>
-            <Icon name="route" size={24} />
-            <span className={styles.tripCardText}>
-              <strong>Route</strong>
-            </span>
-            <Icon name="chevron_right" size={24} />
-          </Link>
-          <Link {...ideasLink(tripId)} className={styles.tripCard}>
-            <Icon name="lightbulb" size={24} />
-            <span className={styles.tripCardText}>
-              <strong>Ideas</strong>
-              <span className={`${styles.small} ${styles.muted}`}>Every place, by area</span>
-            </span>
-            <Icon name="chevron_right" size={24} />
-          </Link>
-          {stop && (
-            <Link {...stopLink(tripId, overview, stop.id)} className={styles.tripCard}>
-              <Icon name="location_city" size={24} />
-              <span className={styles.tripCardText}>
-                <strong>{destinationOf(overview, stop.destinationId)?.name}</strong>
-                <span className={`${styles.small} ${styles.muted}`}>Its Ideas, days, Stays and notes</span>
-              </span>
-              <Icon name="chevron_right" size={24} />
-            </Link>
-          )}
-        </nav>
-      </section>
-      <section className={styles.section} aria-label="Settings">
-        <SectionTitle as="h2">Settings</SectionTitle>
-        <nav className={styles.moreLinks} aria-label="Settings">
-          <Link to="/trips/$tripId/settings" params={{ tripId }} className={styles.tripCard}>
-            <Icon name="tune" size={24} />
-            <span className={styles.tripCardText}>
-              <strong>Trip settings</strong>
-              <span className={`${styles.small} ${styles.muted}`}>
-                Dates, currencies, local names, Co-editors, Share link, calendar
-              </span>
-            </span>
-            <Icon name="chevron_right" size={24} />
-          </Link>
-          <Link to="/settings" className={styles.tripCard}>
-            <Icon name="settings" size={24} />
-            <span className={styles.tripCardText}>
-              <strong>Settings</strong>
-              <span className={`${styles.small} ${styles.muted}`}>
-                Map app, passkeys, defaults for all Trips
-              </span>
-            </span>
-            <Icon name="chevron_right" size={24} />
-          </Link>
-        </nav>
-      </section>
-      {overview && (
-        <div className={styles.flush}>
-          <NotesEditor
-            title="Trip notes"
-            label="Trip notes"
-            value={overview.trip.notes}
-            busy={mutations.patchTrip.isPending}
-            onSave={(notes) => mutations.patchTrip.mutateAsync({ notes })}
-          />
-        </div>
-      )}
-      <section className={styles.section} aria-label="Account">
-        <SectionTitle as="h2">Account</SectionTitle>
-        <div className={styles.actions}>
-          <Link to="/" className={styles.linkButton}>
-            All Trips
-          </Link>
-        </div>
-        <Button icon="logout" onClick={signOut.signOut} disabled={signOut.busy}>
-          Sign out
-        </Button>
-        {signOut.dialog}
-        <ServerVersion className={`${styles.small} ${styles.muted}`} />
-        <DataCredits className={`${styles.small} ${styles.muted}`} />
-      </section>
+    <div className={styles.more}>
+      <nav aria-label="This Trip">
+        <h2 className={styles.heading}>{overview?.trip.name}</h2>
+        <ActionRow
+          icon="checklist"
+          label="To-dos"
+          text={separated([conflicts > 0 && plural(conflicts, "Conflict"), open > 0 && `${open} to do`])}
+          chevron
+          link={{ to: "/trips/$tripId/route", params, search: { tab: "todos" } }}
+        />
+        <ActionRow
+          icon="lightbulb"
+          label="Ideas"
+          text="Every place, by area"
+          chevron
+          link={ideasLink(tripId)}
+        />
+        <ActionRow
+          icon="sticky_note_2"
+          label="Trip notes"
+          chevron
+          link={{ to: "/trips/$tripId/route", params, search: { tab: "notes" } }}
+        />
+        <ActionRow
+          icon="group"
+          label="Share this Trip"
+          chevron
+          link={{ to: settings, params, hash: "share" }}
+        />
+        <ActionRow icon="edit_note" label="Trip settings" chevron link={{ to: settings, params }} />
+      </nav>
+      <nav aria-label="Travelog">
+        <h2 className={styles.heading}>Travelog</h2>
+        <ActionRow icon="luggage" label="All Trips" chevron link={{ to: "/" }} />
+        <ActionRow
+          icon="settings"
+          label="Settings"
+          text="Theme, Stops, map app, account"
+          chevron
+          link={{ to: "/settings" }}
+        />
+        <ActionRow icon="logout" label="Sign out" disabled={signOut.busy} onClick={signOut.signOut} />
+      </nav>
+      {signOut.dialog}
+      <footer className={styles.about}>
+        <ServerVersion />
+        <DataCredits />
+      </footer>
     </div>
   );
-  return <TripFrame tripId={tripId} list={content} phone={{ tab: "more", title: "More", content }} />;
+  return <TripFrame tripId={tripId} list={content} phone={{ tab: "more", title: <h1>More</h1>, content }} />;
 }

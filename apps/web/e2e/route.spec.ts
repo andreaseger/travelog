@@ -31,7 +31,7 @@ test.describe("desktop", () => {
     await expect(page.getByRole("alert").filter({ hasText: "1 Conflict" })).toBeVisible();
     const route = page.getByRole("list", { name: "Route" });
     await expect(route.getByRole("img", { name: "Conflict" }).first()).toBeVisible();
-    await expect(route.getByText(/Gion Machiya Stay is booked/)).toBeVisible();
+    await expect(route.getByText(/^Booked from .+, but this Stop starts on/)).toBeVisible();
 
     await page.getByRole("button", { name: "Leg Seoul to Busan: KTX 10:00" }).click();
     const detail = page.getByRole("region", { name: "Details" });
@@ -63,13 +63,14 @@ test.describe("desktop", () => {
 
     // The title was only the mode's name, so it follows the mode.
     await car.getByRole("button", { name: "Change the mode of Car" }).click();
-    await car.getByRole("button", { name: "Bus" }).click();
-    await car.getByRole("button", { name: "Save" }).click();
+    const edit = detail.getByRole("region", { name: "Edit Car" });
+    await edit.getByRole("button", { name: "Bus" }).click();
+    await edit.getByRole("button", { name: "Save" }).click();
     const bus = detail.getByRole("article", { name: "Bus", exact: true });
     await expect(bus).toBeVisible();
 
     await bus.getByRole("button", { name: "Add booking" }).click();
-    const form = bus.getByRole("form", { name: "Booking for Bus" });
+    const form = detail.getByRole("form", { name: "Booking for Bus" });
     await form.getByLabel("Time").first().fill("08:10");
     await form.getByLabel("Time").last().fill("12:35");
     await form.getByLabel("Booking reference").fill("KOBUS-4711");
