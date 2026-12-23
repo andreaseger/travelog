@@ -13,6 +13,9 @@ async function serviceWorkerReady(page: Page) {
   });
 }
 
+const inboxItem = (page: Page, name: string) =>
+  page.getByRole("list", { name: "Inbox items" }).getByRole("button", { name });
+
 type OfflineCopy = {
   clientState: {
     queries: { queryKey: string[]; state: { data: unknown } }[];
@@ -93,7 +96,7 @@ test("after signing out, the Trip is no longer available offline", async ({ page
   // The phone signs out from its More tab, the desktop from the sign-in page.
   await page.goto(info.project.name === "phone" ? `/trips/${tripId}/more` : "/login");
   await page.getByRole("button", { name: "Sign out" }).click();
-  await expect(page.getByRole("heading", { name: "Travelog" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Send me a link" })).toBeVisible();
   expect(cached(await offlineCopy(page), "trip", tripId, "overview")).toBeUndefined();
   expect(await page.evaluate(() => localStorage.getItem("travelog:lastTrip"))).toBeNull();
 
@@ -143,7 +146,7 @@ test("a write refused because the session ended is sent after signing in again",
   await context.setOffline(true);
   const link = `https://example.com/udon-${crypto.randomUUID()}`;
   await page.getByLabel("Paste a link or write a note").fill(link);
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: "Save to the Inbox" }).click();
   await expect(syncPill(page)).toContainText("Offline · 1 waiting");
 
   // The session ends while offline: the write gets 401 when it is sent, and stays queued.
@@ -151,7 +154,7 @@ test("a write refused because the session ended is sent after signing in again",
   await context.setOffline(false);
   const signIn = page.getByRole("button", { name: "Sign in again to send 1 change" });
   await expect(signIn).toBeVisible();
-  await expect(page.getByRole("link", { name: link })).toBeVisible();
+  await expect(inboxItem(page, link)).toBeVisible();
 
   await signIn.click();
   await expect(page).toHaveURL(/\/login\?redirect=/);
@@ -185,7 +188,7 @@ test("a write queued in a tab that was closed is sent by another open tab, once"
   await context.setOffline(true);
   const link = `https://example.com/soba-${crypto.randomUUID()}`;
   await page.getByLabel("Paste a link or write a note").fill(link);
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: "Save to the Inbox" }).click();
   await expect(syncPill(page)).toContainText("Offline · 1 waiting");
   // The other tab keeps saving its own state, which doesn't have the write.
   await other.goto(`/trips/${tripId}/route`);
@@ -216,7 +219,8 @@ test("sharing a link to the app saves it to the Inbox", async ({ page }) => {
 
   await page.getByRole("button", { name: "Open Inbox" }).click();
   await expect(page).toHaveURL(`/trips/${tripId}/inbox`);
-  await expect(page.getByRole("link", { name: link })).toBeVisible();
+  await inboxItem(page, "Ramen").click();
+  await expect(page.getByRole("link", { name: "Open the link" })).toHaveAttribute("href", link);
   const items = (await (await page.request.get(`/api/trips/${tripId}/inbox`)).json()) as {
     url: string;
     title: string;

@@ -725,3 +725,17 @@ describe("a Leg between every pair of neighbours", () => {
     ]);
   });
 });
+
+test("the list of Trips has the nights of their Stops with the beds for them, in route order", async () => {
+  const f = await routeFixture();
+  const [trip] = (await f.call(OWNER, "GET", "/trips")).body;
+  expect(trip).toMatchObject({ id: f.base.split("/")[2], role: "owner" });
+  expect(trip.stops.map((s: { id: string }) => s.id)).toEqual([f.seoul.id, f.busan.id, f.osaka.id]);
+  const { stops } = (await f.call(OWNER, "GET", f.base)).body;
+  for (const [i, stop] of stops.entries()) {
+    expect(trip.stops[i]).toMatchObject({ arriveDate: stop.arriveDate, departDate: stop.departDate });
+    expect(trip.stops[i].stays.map((s: { bookingStatus: string }) => s.bookingStatus)).toEqual(
+      stop.stays.map((s: { bookingStatus: string }) => s.bookingStatus),
+    );
+  }
+});

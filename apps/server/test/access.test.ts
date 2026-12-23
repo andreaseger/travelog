@@ -38,7 +38,14 @@ test("a Co-editor has the same edit rights as the Owner, but can't delete the Tr
   const trip = await tripOf(t, "alice");
   t.db.insert(schema.tripMember).values({ tripId: trip.id, userId: "carol", role: "coeditor" }).run();
   expect((await t.call("carol", "GET", "/trips")).body).toEqual([
-    { id: trip.id, name: "Trip", startDate: "2027-04-01", endDate: "2027-04-03", role: "coeditor" },
+    {
+      id: trip.id,
+      name: "Trip",
+      startDate: "2027-04-01",
+      endDate: "2027-04-03",
+      role: "coeditor",
+      stops: [],
+    },
   ]);
   expect((await t.call("carol", "PATCH", `/trips/${trip.id}`, { notes: "Bring adapters" })).status).toBe(200);
   expect((await t.call("carol", "DELETE", `/trips/${trip.id}`)).status).toBe(403);
