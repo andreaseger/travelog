@@ -2,15 +2,23 @@ import { CITY_KM, kmBetween } from "@travelog/domain/rules";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Banner } from "../../components/Banner.tsx";
-import { Button } from "../../components/Button.tsx";
-import { LabelTab, StopCode } from "../../components/Chip.tsx";
-import { EmptyState } from "../../components/EmptyState.tsx";
-import { Icon } from "../../components/Icon.tsx";
-import { Segmented } from "../../components/Segmented.tsx";
-import { Sheet } from "../../components/Sheet.tsx";
-import { SortableList } from "../../components/SortableList.tsx";
-import { useToast } from "../../components/Toast.tsx";
+import {
+  Banner,
+  Button,
+  Details,
+  DetailSection,
+  EmptyState,
+  Icon,
+  IconButton,
+  ListRow,
+  PaneHead,
+  separated,
+  Sheet,
+  SortableList,
+  StopNumber,
+  Tabs,
+  useToast,
+} from "../../components/index.ts";
 import { cityNearQuery } from "../../data/cities.ts";
 import { useIsOnline } from "../../data/connectivity.ts";
 import { useRouteMutations, type RouteMutations } from "../../data/route.ts";
@@ -25,22 +33,21 @@ import { useReplan } from "../day/useReplan.ts";
 import { daysNear, useNearness } from "../nearness.ts";
 import { stopLink } from "../stop/links.ts";
 import { TripFrame } from "../TripFrame.tsx";
-import { NotesEditor, StopForm, type StopPreview } from "./forms.tsx";
+import { NotesEditor } from "../NotesEditor.tsx";
+import { StopForm, type StopPreview } from "./forms.tsx";
 import { TripDatesForm } from "./TripDatesForm.tsx";
-import { formatDate, formatMoney, plural } from "./format.ts";
+import { formatDate, formatDateRange, formatMoney, plural } from "./format.ts";
 import { ideaSections, type AreaGroup } from "./ideaAreas.ts";
 import { IdeasPane } from "./IdeasPane.tsx";
 import type { OpenRoute } from "./GeneratedTodo.tsx";
 import { LegDetail } from "./LegDetail.tsx";
 import { RouteMap } from "./RouteMap.tsx";
 import { RouteTimeline, destinationName, stopName, type RouteSelection } from "./RouteTimeline.tsx";
-import { DetailHead, StopDetail } from "./StopDetail.tsx";
-import { legRoute, offRouteLegs } from "./timeline.ts";
+import { StopDetail } from "./StopDetail.tsx";
+import { conflictText, legRoute, offRouteLegs } from "./timeline.ts";
 import { openTodoCount, TodoPanel, TODOS_ID } from "./TodoPanel.tsx";
 import styles from "./Route.module.css";
 import board from "../board/Board.module.css";
-import stopStyles from "../stop/Stop.module.css";
-import { SEPARATOR, Separated } from "../../components/Separated.tsx";
 
 export type RouteTab = "route" | "ideas" | "todos" | "notes";
 
@@ -144,7 +151,6 @@ function LoadedRoute({ tripId, search, setSearch, overview }: RouteViewProps & {
     // One without a place can go on any day.
     daysFor: (idea) =>
       areas.has(idea.id) || !overview.stops.length ? daysNear(overview, idea) : overview.days,
-    stopOf: () => undefined,
     onMade: ({ lat, lng }) => {
       // A place added beyond the map's edge is shown all the same.
       if (lat == null || lng == null || !view) return;
@@ -191,15 +197,15 @@ function LoadedRoute({ tripId, search, setSearch, overview }: RouteViewProps & {
     );
   };
 
-  const conflicts = overview.todos.filter((t) => t.kind === "conflict").length;
+  const conflicts = overview.todos.filter((t) => t.kind === "conflict");
   const banner =
-    conflicts > 0 ? (
+    conflicts.length > 0 ? (
       <Banner
-        tone="conflict"
+        tone="problem"
         action={
           (isPhone || tab !== "todos") && (
             <Button
-              variant="quiet"
+              variant="text"
               // The phone has them below the route, in the same page.
               onClick={() =>
                 isPhone
@@ -212,7 +218,7 @@ function LoadedRoute({ tripId, search, setSearch, overview }: RouteViewProps & {
           )
         }
       >
-        {plural(conflicts, "Conflict")}: planned or booked things don't match the route.
+        <b>{plural(conflicts.length, "Conflict")}.</b> {conflictText(conflicts)}
       </Banner>
     ) : undefined;
 
@@ -225,35 +231,39 @@ function LoadedRoute({ tripId, search, setSearch, overview }: RouteViewProps & {
   } else if (search.dates) {
     detailTitle = "Trip dates";
     detail = (
-      <div className={styles.pane}>
-        {!isPhone && <DetailHead label="Trip dates" onClose={close} />}
-        <TripDatesForm overview={overview} mutations={mutations} onDone={close} />
-      </div>
+      <Details>
+        <PaneHead title="Trip dates" onClose={close} />
+        <div className={styles.formPane}>
+          <TripDatesForm overview={overview} mutations={mutations} onDone={close} />
+        </div>
+      </Details>
     );
   } else if (search.add !== undefined) {
     detailTitle = "New Stop";
     detail = (
-      <div className={styles.pane}>
-        {!isPhone && <DetailHead label="New Stop" onClose={close} />}
-        {search.area && ideasQuery.isLoading ? null : (
-          <NewStop
-            // Another area starts the form again.
-            key={search.area ?? ""}
-            group={areaGroup(overview, ideas, areas, search.area)}
-            overview={overview}
-            position={Math.min(search.add, overview.stops.length)}
-            mutations={mutations}
-            onDone={(id) => setSearch({ tab: search.tab, stop: id })}
-            onCancel={close}
-            onPreview={setPreview}
-            showMap={isPhone}
-          />
-        )}
-      </div>
+      <Details>
+        <PaneHead title="New Stop" onClose={close} />
+        <div className={styles.formPane}>
+          {search.area && ideasQuery.isLoading ? null : (
+            <NewStop
+              // Another area starts the form again.
+              key={search.area ?? ""}
+              group={areaGroup(overview, ideas, areas, search.area)}
+              overview={overview}
+              position={Math.min(search.add, overview.stops.length)}
+              mutations={mutations}
+              onDone={(id) => setSearch({ tab: search.tab, stop: id })}
+              onCancel={close}
+              onPreview={setPreview}
+              showMap={isPhone}
+            />
+          )}
+        </div>
+      </Details>
     );
   } else if (selected?.type === "stop" && overview.stops.some((s) => s.id === selected.id)) {
     const stop = overview.stops.find((s) => s.id === selected.id)!;
-    detailTitle = `Stop ${String(stop.number).padStart(2, "0")}`;
+    detailTitle = `Stop ${stop.number}`;
     detail = (
       <StopDetail
         key={stop.id}
@@ -262,7 +272,7 @@ function LoadedRoute({ tripId, search, setSearch, overview }: RouteViewProps & {
         onInsertStop={insertStop}
         stay={search.stay}
         editable={!isPhone}
-        onClose={isPhone ? undefined : close}
+        onClose={close}
       />
     );
   } else if (selected?.type === "leg" && overview.legs.some((l) => l.id === selected.id)) {
@@ -276,7 +286,7 @@ function LoadedRoute({ tripId, search, setSearch, overview }: RouteViewProps & {
         mutations={mutations}
         onOpen={open}
         legId={leg.id}
-        onClose={isPhone ? undefined : close}
+        onClose={close}
       />
     );
   }
@@ -339,14 +349,50 @@ function LoadedRoute({ tripId, search, setSearch, overview }: RouteViewProps & {
   const showTab = (next: RouteTab) =>
     setSearch({ ...search, tab: next === "route" && overview.stops.length ? undefined : next });
 
+  const todoPane = <TodoPanel tripId={tripId} overview={overview} mutations={mutations} onOpen={open} />;
+  const notesPane = (
+    <NotesEditor
+      // The phone's bar says Trip notes already.
+      title={isPhone ? overview.trip.name : "Trip notes"}
+      label="Trip notes"
+      value={overview.trip.notes}
+      busy={mutations.patchTrip.isPending}
+      onSave={(notes) => mutations.patchTrip.mutateAsync({ notes })}
+    />
+  );
+
   if (isPhone) {
     const onIdeas = tab === "ideas";
     const onMap = onIdeas && mapShown;
     const sheet = (
-      <Sheet open={detail !== null} onClose={close} title={detailTitle}>
+      <Sheet bare open={detail !== null} onClose={close} title={detailTitle}>
         {detail}
       </Sheet>
     );
+    // Opened from More, which they go back to.
+    if (tab === "todos" || tab === "notes") {
+      return (
+        <TripFrame
+          tripId={tripId}
+          view="route"
+          list={null}
+          phone={{
+            tab: "more",
+            title: <h1>{tab === "todos" ? "To-dos" : "Trip notes"}</h1>,
+            back: {
+              label: "Back to More",
+              onClick: () => void navigate({ to: "/trips/$tripId/more", params: { tripId } }),
+            },
+            content: (
+              <div className={styles.flush}>
+                {tab === "todos" ? todoPane : notesPane}
+                {sheet}
+              </div>
+            ),
+          }}
+        />
+      );
+    }
     return (
       <TripFrame
         tripId={tripId}
@@ -358,11 +404,20 @@ function LoadedRoute({ tripId, search, setSearch, overview }: RouteViewProps & {
           tab: "route",
           title: overview.trip.name,
           fullBleed: onMap,
+          action: onIdeas && (
+            <IconButton
+              icon={mapShown ? "list" : "map"}
+              label={mapShown ? "List" : "Map"}
+              size={24}
+              tooltip={false}
+              onClick={() => setMapShown((m) => !m)}
+            />
+          ),
           content: (
             <>
               {!onMap && (
                 <div className={styles.phoneTabs}>
-                  <Segmented
+                  <Tabs
                     label="Show"
                     value={onIdeas ? "ideas" : "route"}
                     onChange={showTab}
@@ -374,16 +429,9 @@ function LoadedRoute({ tripId, search, setSearch, overview }: RouteViewProps & {
                 </div>
               )}
               {onIdeas ? (
-                <>
-                  {mapShown ? map : ideasPane}
-                  <div className={mapShown ? stopStyles.switchOnMap : stopStyles.switch}>
-                    <Button icon={mapShown ? "list" : "map"} onClick={() => setMapShown((m) => !m)}>
-                      {mapShown ? "List" : "Map"}
-                    </Button>
-                  </div>
-                </>
+                <>{mapShown ? map : ideasPane}</>
               ) : (
-                <>
+                <div className={styles.flush}>
                   {routeList}
                   <TodoPanel
                     tripId={tripId}
@@ -392,7 +440,7 @@ function LoadedRoute({ tripId, search, setSearch, overview }: RouteViewProps & {
                     onOpen={open}
                     compact
                   />
-                </>
+                </div>
               )}
               {sheet}
             </>
@@ -412,34 +460,22 @@ function LoadedRoute({ tripId, search, setSearch, overview }: RouteViewProps & {
       list={
         <>
           <div className={styles.listHead}>
-            <Segmented
+            <Tabs
               label="Show"
               value={tab}
               onChange={showTab}
               options={[
                 { value: "route", label: "Route" },
                 { value: "ideas", label: "Ideas" },
-                { value: "todos", label: todoCount ? `To-dos ${todoCount}` : "To-dos" },
+                { value: "todos", label: "To-dos", count: todoCount },
                 { value: "notes", label: "Notes" },
               ]}
             />
           </div>
           {tab === "route" && routeList}
           {tab === "ideas" && ideasPane}
-          {tab === "todos" && (
-            <TodoPanel tripId={tripId} overview={overview} mutations={mutations} onOpen={open} />
-          )}
-          {tab === "notes" && (
-            <div className={styles.pane}>
-              <LabelTab as="h2">Trip notes</LabelTab>
-              <NotesEditor
-                label="Trip notes"
-                value={overview.trip.notes}
-                busy={mutations.patchTrip.isPending}
-                onSave={(notes) => mutations.patchTrip.mutateAsync({ notes })}
-              />
-            </div>
-          )}
+          {tab === "todos" && todoPane}
+          {tab === "notes" && notesPane}
         </>
       }
       map={map}
@@ -532,7 +568,6 @@ function RouteList({
   if (stops.length === 0)
     return (
       <EmptyState
-        icon="route"
         title="No Stops yet"
         actions={
           <Button variant="primary" icon="add" onClick={() => onInsertStop(0)}>
@@ -544,51 +579,51 @@ function RouteList({
       </EmptyState>
     );
 
+  const datesLabel = `Trip dates ${formatDate(trip.startDate)} to ${formatDate(trip.endDate)}: change`;
+  const dates = formatDateRange(trip.startDate, trip.endDate);
   return (
     <>
-      <div className={styles.pane}>
-        <p className={styles.summary}>
-          <Separated
-            parts={[
-              <button
-                key="dates"
-                type="button"
-                className={styles.datesButton}
-                aria-label={`Trip dates ${formatDate(trip.startDate)} to ${formatDate(trip.endDate)}: change`}
-                onClick={onEditDates}
-              >
-                <span className={styles.mono}>
-                  {formatDate(trip.startDate)} – {formatDate(trip.endDate)}
-                </span>
-                <Icon name="edit_calendar" size={16} />
-              </button>,
-              plural(overview.days.length, "day"),
+      <header className={styles.routeHead}>
+        <div>
+          {compact ? (
+            <strong>{dates}</strong>
+          ) : (
+            <button
+              type="button"
+              className={styles.datesButton}
+              aria-label={datesLabel}
+              onClick={onEditDates}
+            >
+              {dates}
+              <Icon name="edit_calendar" size={18} />
+            </button>
+          )}
+          <p className={styles.quiet}>
+            {separated([
+              !compact && plural(overview.days.length, "day"),
               plural(stops.length, "Stop"),
               plural(nights, "night"),
-            ]}
-          />
-        </p>
-        {!compact && (
-          <div className={styles.actions}>
-            {reordering ? (
-              <Button variant="primary" icon="check" onClick={() => setReordering(false)}>
-                Done
-              </Button>
-            ) : (
-              <>
-                <Button variant="primary" icon="add" onClick={() => onInsertStop(stops.length)}>
-                  Add Stop
-                </Button>
-                <Button icon="swap_vert" onClick={() => setReordering(true)} disabled={stops.length < 2}>
-                  Reorder
-                </Button>
-              </>
-            )}
-          </div>
+            ])}
+          </p>
+        </div>
+        {compact ? (
+          <IconButton icon="edit_calendar" size={24} label={datesLabel} onClick={onEditDates} />
+        ) : reordering ? (
+          <Button onClick={() => setReordering(false)}>Done</Button>
+        ) : (
+          <>
+            <IconButton
+              icon="swap_vert"
+              label="Reorder Stops"
+              disabledReason={stops.length < 2 ? "There is only one Stop" : undefined}
+              onClick={() => setReordering(true)}
+            />
+            <IconButton icon="add" label="Add Stop" onClick={() => onInsertStop(stops.length)} />
+          </>
         )}
-      </div>
+      </header>
       {reordering ? (
-        <div className={styles.timeline}>
+        <div className={styles.reorder}>
           <SortableList
             label="Stops in order"
             items={stops}
@@ -605,15 +640,19 @@ function RouteList({
               });
             }}
             renderItem={(stop, { handle }) => (
-              <div className={styles.reorderRow}>
-                <StopCode stop={stop.number} />
-                <span>{destinationName(overview, stop.destinationId).name}</span>
-                <span className={`${styles.small} ${styles.muted}`}>{plural(stop.nights, "night")}</span>
-                {handle}
-              </div>
+              <ListRow
+                media={
+                  <span className={styles.reorderNumber}>
+                    <StopNumber stop={stop.number} />
+                  </span>
+                }
+                title={destinationName(overview, stop.destinationId).name}
+                trailing={<span className={styles.quiet}>{plural(stop.nights, "night")}</span>}
+                handle={handle}
+              />
             )}
           />
-          <p className={`${styles.small} ${styles.muted}`}>
+          <p className={styles.quiet}>
             Each Stop keeps its nights. Legs that no longer connect neighbours are listed below the route.
           </p>
         </div>
@@ -624,15 +663,11 @@ function RouteList({
           onSelect={onSelect}
           onAddLeg={compact ? undefined : onAddLeg}
           onAddOption={compact ? undefined : onAddOption}
-          compact={compact}
         />
       )}
       {off.length > 0 && (
-        <section className={styles.offRoute} aria-label="Legs off the route">
-          <LabelTab as="h3">Legs off the route</LabelTab>
-          <p className={`${styles.small} ${styles.muted}`}>
-            These Legs connect Stops that are no longer next to each other.
-          </p>
+        <DetailSection title="Legs off the route">
+          <p className={styles.quiet}>These Legs connect Stops that are no longer next to each other.</p>
           {off.map((leg) => (
             <button
               key={leg.id}
@@ -640,25 +675,25 @@ function RouteList({
               className={styles.linkButton}
               onClick={() => onSelect({ type: "leg", id: leg.id })}
             >
-              {stopName(overview, leg.fromStopId)} → {stopName(overview, leg.toStopId)}
-              {leg.selected && `${SEPARATOR}${leg.selected.title}`}
+              {separated([
+                `${stopName(overview, leg.fromStopId)} → ${stopName(overview, leg.toStopId)}`,
+                leg.selected?.title,
+              ])}
             </button>
           ))}
-        </section>
+        </DetailSection>
       )}
       {!compact && (
-        <div className={styles.footer}>
-          <div className={styles.totalLine}>
+        <div className={styles.total}>
+          <div>
             <strong>Trip total</strong>
-            <span className={styles.mono}>
-              {formatMoney(overview.totals.amount, overview.totals.currency)}
-            </span>
+            <strong>{formatMoney(overview.totals.amount, overview.totals.currency)}</strong>
           </div>
-          <span className={`${styles.small} ${styles.muted}`}>
+          <p className={styles.quiet}>
             {overview.totals.missingRates.length > 0
               ? `Without ${plural(overview.totals.missingRates.length, "price")} that have no exchange rate yet (${[...new Set(overview.totals.missingRates.map((m) => m.currency))].join(", ")}).`
               : `Stays, selected Leg Options and Visits, in ${overview.totals.currency} at each date's rate.`}
-          </span>
+          </p>
         </div>
       )}
     </>

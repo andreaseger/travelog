@@ -9,6 +9,13 @@ function dayLabel(start: string, n: number) {
   return `${d.getUTCDate()} ${months[d.getUTCMonth()]}`;
 }
 
+/** "29 Dec – 3 Jan" or, in one month, "11 – 23 Dec": Day `from` to Day `to` as the Route writes it. */
+function dayRange(start: string, from: number, to: number) {
+  const [a, b] = [dayLabel(start, from), dayLabel(start, to)];
+  const sameMonth = a.split(" ")[1] === b.split(" ")[1];
+  return `${sameMonth ? a.split(" ")[0] : a} – ${b}`;
+}
+
 const stopButtons = (page: Page) =>
   page.getByRole("list", { name: "Route" }).getByRole("button", { name: /^Stop \d/ });
 
@@ -23,8 +30,8 @@ test.describe("desktop", () => {
     await expect(stopButtons(page)).toHaveText([/Seoul/, /Busan/, /Osaka/, /Kyoto/, /Tokyo/]);
     await expect(page.getByRole("alert").filter({ hasText: "1 Conflict" })).toBeVisible();
     const route = page.getByRole("list", { name: "Route" });
-    await expect(route.getByText("Conflict", { exact: true })).toBeVisible();
-    await expect(route.getByText(/Gion Machiya Stay is booked/)).toBeVisible();
+    await expect(route.getByRole("img", { name: "Conflict" }).first()).toBeVisible();
+    await expect(route.getByText(/^Booked from .+, but this Stop starts on/)).toBeVisible();
 
     await page.getByRole("button", { name: "Leg Seoul to Busan: KTX 10:00" }).click();
     const detail = page.getByRole("region", { name: "Details" });
@@ -46,9 +53,9 @@ test.describe("desktop", () => {
     await page.goto(`/trips/${tripId}/route`);
     await page.getByRole("button", { name: "Leg Seoul to Busan: KTX 10:00" }).click();
     const detail = page.getByRole("region", { name: "Details" });
-    await detail.getByRole("button", { name: "Another option" }).click();
+    await detail.getByRole("button", { name: "Add another Leg Option" }).click();
     await detail
-      .getByRole("group", { name: "Another option by" })
+      .getByRole("group", { name: "Another Leg Option by" })
       .getByRole("button", { name: "Car" })
       .click();
     const car = detail.getByRole("article", { name: "Car" });
@@ -56,13 +63,14 @@ test.describe("desktop", () => {
 
     // The title was only the mode's name, so it follows the mode.
     await car.getByRole("button", { name: "Change the mode of Car" }).click();
-    await car.getByRole("button", { name: "Bus" }).click();
-    await car.getByRole("button", { name: "Save" }).click();
+    const edit = detail.getByRole("region", { name: "Edit Car" });
+    await edit.getByRole("button", { name: "Bus" }).click();
+    await edit.getByRole("button", { name: "Save" }).click();
     const bus = detail.getByRole("article", { name: "Bus", exact: true });
     await expect(bus).toBeVisible();
 
     await bus.getByRole("button", { name: "Add booking" }).click();
-    const form = bus.getByRole("form", { name: "Booking for Bus" });
+    const form = detail.getByRole("form", { name: "Booking for Bus" });
     await form.getByLabel("Time").first().fill("08:10");
     await form.getByLabel("Time").last().fill("12:35");
     await form.getByLabel("Booking reference").fill("KOBUS-4711");
@@ -72,7 +80,7 @@ test.describe("desktop", () => {
 
     await expect(bus.getByText("08:10 → 12:35")).toBeVisible();
     await expect(bus.getByText("Ref KOBUS-4711")).toBeVisible();
-    await expect(bus.getByText("Booked", { exact: true })).toBeVisible();
+    await expect(bus.getByText(/^Booked/)).toBeVisible();
     await bus.getByRole("button", { name: "Select Bus" }).click();
     await expect(page.getByRole("button", { name: "Leg Seoul to Busan: Bus" })).toContainText(
       "08:10 → 12:35",
@@ -91,7 +99,7 @@ test.describe("desktop", () => {
     const kyoto = page
       .getByRole("listitem")
       .filter({ has: page.getByRole("button", { name: /^Stop 4: Kyoto/ }) });
-    await expect(kyoto).toContainText(`${dayLabel(startDate, 27)} → ${dayLabel(startDate, 32)}`);
+    await expect(kyoto).toContainText(dayRange(startDate, 27, 32));
     // Tokyo didn't move.
     await expect(page.getByRole("button", { name: "Stop 5: Tokyo, 17 nights" })).toBeVisible();
     await expect(page.getByRole("status").filter({ hasText: "Osaka: 8 nights" })).toBeVisible();
@@ -161,8 +169,8 @@ test("a new Trip from the list gets its first Stop and its Legs", async ({ page 
     .getByRole("button", { name: "Train" })
     .click();
   await expect(detail.getByRole("article", { name: "Train, selected" })).toBeVisible();
-  const leg = route.getByRole("button", { name: "Leg Vienna to Lisbon: Train, by train" });
-  await expect(leg.getByText("train", { exact: true })).toBeVisible();
+  const leg = route.getByRole("button", { name: "Leg Vienna to Lisbon: Train" });
+  await expect(leg).toBeVisible();
 });
 
 /** The New Stop's place on a map before it is saved: the Route map, or on the phone the form's own. */
@@ -246,7 +254,7 @@ test("a new Stop's dates are picked on one calendar within the Trip, which addin
   await expect(calendarDay(calendar, addDays(endDate, -2))).toHaveAttribute("aria-label", /Arrive/);
   await expect(calendarDay(calendar, addDays(endDate, -1))).toHaveAttribute(
     "aria-label",
-    /Stop 05 Tokyo night/,
+    /Stop 5 Tokyo night/,
   );
   // The day after the Trip can't be picked (it is in the month shown unless the Trip ends on a
   // month's last day; the calendar never pages past the Trip).
@@ -300,7 +308,7 @@ test("the Trip's dates open from the Route header, and moving the start moves ev
   const seoul = page
     .getByRole("listitem")
     .filter({ has: page.getByRole("button", { name: /^Stop 1: Seoul/ }) });
-  await expect(seoul).toContainText(`${dayLabel(startDate, 9)} → ${dayLabel(startDate, 21)}`);
+  await expect(seoul).toContainText(dayRange(startDate, 9, 21));
   const overview = await (await page.request.get(`/api/trips/${tripId}`)).json();
   expect(overview.trip).toMatchObject({ startDate: addDays(startDate, 7), endDate: addDays(endDate, 7) });
   expect(overview.stops[0]).toMatchObject({ arriveDate: addDays(startDate, 8) });
@@ -321,7 +329,7 @@ test("typing a Destination already in the Trip picks it, with no New Destination
 
   // "o" finds the Trip's Destinations first, then cities.
   await field.fill("o");
-  await expect(trip.getByRole("option").first()).toHaveText(/^Osaka 大阪\s*Stop 03/);
+  await expect(trip.getByRole("option").first()).toHaveText(/^Osaka 大阪\s*Stop 3/);
   await expect(form.getByRole("group", { name: "Cities" }).getByRole("option").first()).toBeVisible();
 
   await field.fill("Osa");

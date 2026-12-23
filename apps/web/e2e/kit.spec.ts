@@ -5,10 +5,10 @@ test("the kit page renders the components, the map and the shells", async ({ pag
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("/kit");
 
-  await expect(page.getByRole("heading", { name: "Transit UI kit" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Change nights…" })).toBeVisible();
-  await expect(page.getByText("Booked", { exact: true }).first()).toBeVisible();
-  await expect(page.getByText("Schematic map · no Google key").first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Quiet UI kit" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Save Stay" }).first()).toBeVisible();
+  await expect(page.getByRole("img", { name: "Booked", exact: false }).first()).toBeVisible();
+  await expect(page.getByText("Schematic map").first()).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Days" }).first()).toBeAttached();
   expect(errors).toEqual([]);
 });

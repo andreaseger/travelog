@@ -4,12 +4,17 @@
   min-width: 0;
 }
 .line {
-  display: flex;
-  align-items: flex-end;
-  gap: var(--space-2);
+  position: relative;
 }
-.field {
-  flex: 1;
+/* At the end of the field, for an Idea written by hand. */
+.form {
+  position: absolute;
+  right: calc((var(--field) - var(--control)) / 2);
+  bottom: calc((var(--field) - var(--control)) / 2);
+  color: var(--muted);
+}
+.field input {
+  padding-right: var(--space-8);
 }
 /* The placeholder says the same and more room is worth it here; screen readers get the label. */
 .field label {
@@ -20,7 +25,7 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
-/* Floats under the field, over the list: flat, with an ink outline and no shadow. */
+/* Floats under the field, over the list: flat, with an outline and no shadow. */
 .results {
   position: absolute;
   z-index: var(--z-map-controls);
@@ -31,8 +36,8 @@
   max-height: min(32rem, 60dvh);
   overflow-y: auto;
   overscroll-behavior: contain;
-  border: var(--outline) solid var(--ink);
-  border-radius: var(--radius-m);
+  border: var(--hairline) solid var(--rule);
+  border-radius: var(--radius);
   background: var(--ground);
 }
 .row {
@@ -44,7 +49,7 @@
   border-bottom: var(--hairline) solid var(--line);
 }
 .row[aria-selected="true"] {
-  background: var(--info-tint);
+  background: var(--panel);
 }
 .what {
   display: flex;
@@ -68,7 +73,7 @@
   font: inherit;
   font-size: var(--text-body);
   line-height: var(--leading-body);
-  font-weight: 700;
+  font-weight: 600;
   text-align: left;
   overflow-wrap: anywhere;
 }
@@ -93,7 +98,7 @@ button.name:hover {
   color: var(--muted);
   font-size: var(--text-small);
   line-height: var(--leading-small);
-  font-weight: 700;
+  font-weight: 600;
   white-space: nowrap;
 }
 .days {

@@ -1,69 +1,60 @@
-/* Rows are 40 px on the desktop and 56 px on the phone; the whole row is the target. */
+/* A row reaches the edges of its pane (--row-bleed is the pane's padding), so that its hairline, its
+   hover and its selection do too. The whole row is the target. */
 .row {
-  --row-time: 56px;
   position: relative;
   isolation: isolate;
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  min-height: var(--row-desktop);
-  padding: var(--space-2) 0;
-  border-bottom: var(--hairline) solid var(--line);
+  min-height: max(40px, var(--control));
+  margin: 0 calc(-1 * var(--row-bleed, 0px));
+  padding: var(--space-2) var(--row-bleed, 0px);
+  border-top: var(--hairline) solid var(--line);
 }
-@media (max-width: 599.98px) {
-  .row {
-    min-height: var(--row-phone);
-  }
+/* A list that starts right under a line (a sheet's header, a frame) needs no second one. */
+[data-under-line] > .row:first-child,
+[data-under-line] > :first-child > .row:first-child,
+[data-under-line] > :first-child > :first-child > .row:first-child {
+  border-top-color: transparent;
 }
 /* Each row is its own stacking context, so a row's open menu would sit under the rows after it. */
 .row:has([aria-haspopup="menu"][aria-expanded="true"]) {
   z-index: var(--z-dialog);
 }
-.selected::before {
-  content: "";
-  position: absolute;
-  inset: 0 calc(-1 * var(--space-3));
-  z-index: -1;
-  background: var(--info-tint);
+.row:has(.rowButton:hover) {
+  background: var(--row-hover);
 }
-.row:has(.rowButton:hover)::before {
-  content: "";
-  position: absolute;
-  inset: 0 calc(-1 * var(--space-3));
-  z-index: -1;
+.row.selected {
   background: var(--panel);
-}
-.selected:has(.rowButton:hover)::before {
-  background: var(--info-tint);
 }
 
 .leading {
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
   flex-shrink: 0;
-  width: var(--row-time);
+  min-width: 46px;
 }
-.time,
-.timeNow {
-  font-family: var(--font-mono);
+.icon {
+  color: var(--muted);
+}
+.time {
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
-  font-size: var(--text-mono);
-  line-height: var(--leading-mono);
+}
+/* Now: the time, the icon and the words. */
+.nextUp .time,
+.nextUp .icon,
+.now {
+  color: var(--now);
+}
+.now {
   font-weight: 600;
 }
-.timeNow {
-  padding: 1px 3px 0;
-  margin-left: -3px;
-  border-radius: var(--radius-s);
-  background: var(--sign-yellow);
-  color: var(--on-sign-yellow);
-  font-weight: 700;
-}
-
 /* A time a reorder just changed stays marked for 3 s. */
 .timeChanged {
-  color: var(--sign-blue);
-  text-decoration: underline var(--outline);
+  text-decoration: underline 2px;
   text-underline-offset: 3px;
 }
 
@@ -74,10 +65,8 @@
   min-width: 0;
 }
 .title {
-  font-size: var(--text-h3);
-  line-height: var(--leading-h3);
-  font-weight: 700;
   overflow: hidden;
+  font-weight: 600;
   text-overflow: ellipsis;
 }
 .rowButton {
@@ -86,9 +75,7 @@
   background: none;
   color: inherit;
   font: inherit;
-  font-weight: 700;
-  font-size: var(--text-h3);
-  line-height: var(--leading-h3);
+  font-weight: 600;
   text-align: left;
   cursor: pointer;
 }
@@ -102,8 +89,9 @@
   outline: none;
 }
 .rowButton:focus-visible::after {
-  outline: var(--focus-ring) solid var(--focus);
-  outline-offset: var(--focus-offset);
+  border-radius: var(--radius);
+  outline: var(--ring) solid var(--ink);
+  outline-offset: calc(-1 * var(--ring));
 }
 /* Inline text, not flex: a flex line drops the spaces around separators. */
 .meta {
@@ -112,33 +100,31 @@
   color: var(--muted);
 }
 .local {
+  /* On the next line as a whole rather than broken apart. */
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  color: var(--muted);
   font-weight: 400;
-}
-.anchor {
-  margin-left: var(--space-1);
-  vertical-align: -2px;
+  letter-spacing: 0;
 }
 .mutedRow .title,
 .mutedRow .time {
   color: var(--muted);
+  font-weight: 400;
 }
 .struck {
   text-decoration: line-through;
-  text-decoration-thickness: 2px;
 }
 .warning {
   display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  color: var(--conflict);
-  font-weight: 700;
+  align-items: baseline;
+  gap: 6px;
+  color: var(--problem);
 }
 .waiting {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
-  color: var(--ink);
-  font-weight: 700;
+  gap: var(--space-1);
   white-space: nowrap;
   vertical-align: bottom;
 }
@@ -149,52 +135,69 @@
   z-index: 1;
   display: flex;
   align-items: center;
-  gap: var(--space-2);
   flex-shrink: 0;
 }
+/* The icon of a last button lines up with the marks, not its larger target. */
+.trailing:last-child > button:last-child:not([data-words], [data-filled]),
+.trailing:last-child > div:last-child {
+  margin-right: -8px;
+}
+.trailing {
+  gap: var(--space-1);
+}
 .handle {
+  margin-left: calc(-1 * var(--space-2));
   margin-right: calc(-1 * var(--space-2));
 }
 
-.tick {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--target-min);
-  height: var(--target-min);
-  padding: 0;
-  border: var(--outline-quiet) solid var(--line-strong);
-  border-radius: var(--radius-m);
-  background: var(--ground);
-  color: var(--ink);
-  cursor: pointer;
-}
-.tick:hover {
-  background: var(--panel);
-  border-color: var(--ink);
-}
 .tick[aria-pressed="true"] {
-  background: var(--ink);
-  border-color: var(--ink);
-  color: var(--ground);
+  background: transparent;
+  color: var(--muted);
 }
 
+/* The travel to the next place belongs to the row above it: no hairline between them. */
 .hop {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
-  min-height: 32px;
-  padding-left: calc(56px + var(--space-3) + 6px);
+  gap: var(--space-3);
+  min-height: 34px;
+  padding: 0 0 var(--space-2) 58px;
   color: var(--muted);
   font-size: var(--text-small);
   line-height: var(--leading-small);
-  border-bottom: var(--hairline) solid var(--line);
 }
-.hopText {
-  flex: 1;
+.hopButton {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+/* The line is small, what you hit is not. */
+.hopButton::after {
+  content: "";
+  position: absolute;
+  inset: -9px -12px;
+}
+.hopButton:hover {
+  color: var(--ink);
+}
+@media (pointer: coarse) {
+  .hopButton::after {
+    inset: -13px -12px;
+  }
+}
+.hopIcon {
+  margin: 0 1px;
 }
 .plainHop {
   min-height: 0;
-  padding-left: 0;
-  border-bottom: 0;
+  padding: 0;
+  font-size: inherit;
+  line-height: inherit;
 }

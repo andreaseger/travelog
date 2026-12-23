@@ -1,0 +1,219 @@
+/* The route, top to bottom. See docs/design/design-language.md, The Route list. */
+.timeline {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* An icon or number, the text, and at the right what every row has in one column. */
+.row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr) auto;
+  column-gap: 10px;
+  padding: 0 var(--pane-pad);
+  border-top: var(--hairline) solid var(--line);
+}
+.row:last-child {
+  border-bottom: var(--hairline) solid var(--line);
+}
+/* The head above brings its line. */
+.row:first-child {
+  border-top: 0;
+}
+.row:has(.rowButton:hover):not([data-selected]) {
+  background: var(--row-hover);
+}
+.row[data-selected] {
+  background: var(--panel);
+}
+/* The title covers the whole row. */
+.rowButton {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.rowButton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.rowButton:focus-visible {
+  outline: none;
+}
+.rowButton:focus-visible::after {
+  outline: var(--ring) solid var(--ink);
+  outline-offset: calc(-1 * var(--ring));
+}
+
+.home {
+  align-items: center;
+  min-height: 40px;
+}
+.home strong {
+  font-weight: 600;
+}
+/* Home and the way from or to it belong together, and so do the rides of a Leg and its Stopovers. */
+.home:first-child + .leg,
+.leg + .home,
+.leg[data-inside] {
+  border-top-color: transparent;
+}
+
+.stop {
+  padding-top: var(--space-3);
+  padding-bottom: var(--space-3);
+}
+.number {
+  color: var(--muted);
+  font-size: var(--text-h2);
+  line-height: var(--leading-h2);
+}
+.lines {
+  display: flex;
+  flex-direction: column;
+  grid-column: 2 / -1;
+  gap: 6px;
+  min-width: 0;
+}
+.titleLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  column-gap: var(--space-2);
+}
+.name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--text-h2);
+  line-height: var(--leading-h2);
+  font-weight: 600;
+  letter-spacing: var(--tight-h2);
+}
+.nightLine,
+.stay {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.nights {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  height: 12px;
+}
+.nights > * {
+  max-width: 10px;
+}
+.nightCount {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--muted);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+}
+.stay {
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+}
+.stayName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.meta {
+  color: var(--muted);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  font-variant-numeric: tabular-nums;
+}
+.muted {
+  color: var(--muted);
+}
+
+.leg {
+  align-items: center;
+  min-height: 40px;
+}
+.modes {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--muted);
+}
+/* "train or bus" needs more room than the column. */
+.leg:has(.modes > :nth-child(2)) {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+.or {
+  font-size: var(--text-small);
+}
+.legText {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 10px;
+  min-width: 0;
+  padding: 9px 0;
+}
+.times {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.later {
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+/* Marks stand in one column, above what the row's button covers, so that their tooltips show. */
+.mark {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  justify-content: center;
+  width: 14px;
+}
+.action {
+  position: relative;
+  z-index: 1;
+  margin: 0 -11px 0 0;
+}
+.stopover {
+  justify-self: start;
+  width: 10px;
+  height: 10px;
+  margin-left: 5px;
+  border: 1.5px solid var(--ink);
+}
+.stopover[data-planned] {
+  background: var(--ink);
+}
+.stopover[data-past] {
+  border-color: var(--past);
+}
+.stopover[data-past][data-planned] {
+  background: var(--past);
+}
+.notes {
+  display: flex;
+  flex-direction: column;
+  grid-column: 2 / -1;
+  gap: var(--space-1);
+  padding-bottom: 10px;
+}
+.note {
+  color: var(--muted);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+}
+.note[data-kind="conflict"] {
+  color: var(--problem);
+}

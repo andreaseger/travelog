@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { SettingsPage } from "../../../features/settings/SettingsPage.tsx";
+import { TripSettingsPage } from "../../../features/settings/TripSettingsPage.tsx";
 
 export const Route = createFileRoute("/trips/$tripId/settings")({
   component: Page,
@@ -7,5 +7,5 @@ export const Route = createFileRoute("/trips/$tripId/settings")({
 
 function Page() {
   const { tripId } = Route.useParams();
-  return <SettingsPage tripId={tripId} />;
+  return <TripSettingsPage tripId={tripId} />;
 }

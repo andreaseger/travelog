@@ -1,0 +1,10 @@
+.page {
+  max-width: 480px;
+  margin: 0 auto;
+  padding: min(120px, 12dvh) var(--pane-pad);
+}
+@media (min-width: 600px) {
+  .inFrame {
+    padding: var(--space-4) var(--pane-pad);
+  }
+}

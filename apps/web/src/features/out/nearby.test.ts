@@ -32,11 +32,12 @@ test("lists what isn't on the day, nearest first, with the Visit that would move
     TODAY,
     NAMBA,
   );
-  expect(spots.map((s) => [s.idea.name, s.visit?.date ?? null])).toEqual([
-    ["skipped before", null],
-    ["tomorrow", "2026-12-24"],
-    ["far", null],
-    ["nowhere", null],
+  expect(spots.map((s) => [s.idea.name, s.visit?.date ?? null, s.done])).toEqual([
+    ["skipped before", null, null],
+    ["tomorrow", "2026-12-24", null],
+    ["far", null, null],
+    ["nowhere", null, null],
+    ["done before", null, "2026-12-22"],
   ]);
   expect(spots[1]!.meters).toBeGreaterThan(200);
   expect(spots[1]!.meters).toBeLessThan(300);

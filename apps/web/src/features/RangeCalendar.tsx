@@ -14,6 +14,7 @@ import {
   type RefObject,
 } from "react";
 import { IconButton } from "../components/Button.tsx";
+import { stopTone } from "../design/tokens.ts";
 import {
   addMonths,
   localeWeekStart,
@@ -31,7 +32,7 @@ import { formatDate } from "./route/format.ts";
 import styles from "./RangeCalendar.module.css";
 
 /** Nights spent somewhere else, such as another Stop: `end` is its departure, not a night. */
-export type CalendarBand = { start: string; end: string; label: string; colour: string };
+export type CalendarBand = { start: string; end: string; label: string; stop: number };
 
 export type RangeCalendarProps = {
   /** Names the calendar, e.g. "Arrive and Depart". */
@@ -289,7 +290,7 @@ export function RangeCalendar({
                           {nights.length > 0 && (
                             <span className={styles.bands} aria-hidden="true">
                               {nights.map((b) => (
-                                <span key={b.label + b.start} style={{ background: b.colour }} />
+                                <span key={b.label + b.start} data-stop={stopTone(b.stop)} />
                               ))}
                             </span>
                           )}
@@ -308,7 +309,7 @@ export function RangeCalendar({
               <li>
                 <span className={styles.bandKey} aria-hidden="true">
                   {shownBands.slice(0, 3).map((b) => (
-                    <span key={b.label + b.start} style={{ background: b.colour }} />
+                    <span key={b.label + b.start} data-stop={stopTone(b.stop)} />
                   ))}
                 </span>
                 {bandsLabel}

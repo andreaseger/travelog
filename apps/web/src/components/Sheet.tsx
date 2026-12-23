@@ -11,8 +11,17 @@ export const SHEET_PEEK_HEIGHT = 112;
 const detents: SheetDetent[] = ["peek", "half", "full"];
 
 export type SheetProps = {
+  /** Names the sheet, also when `tabs` stand in its place. */
   title: ReactNode;
+  /** The content brings its own heading and close button; the title only names the sheet. */
+  bare?: boolean;
   children: ReactNode;
+  /** One muted line below the title. */
+  subtitle?: ReactNode;
+  /** In place of the title: which of a few lists the sheet shows (`Tabs`). */
+  tabs?: ReactNode;
+  /** As high as what is in it, for a few actions; it closes by the grabber, the scrim or Esc. */
+  fit?: boolean;
   /** Optional actions in the sheet header, before the close button. */
   actions?: ReactNode;
   /**
@@ -31,7 +40,11 @@ export type SheetProps = {
 /** A bottom sheet on the phone, a drawer docked on the right on bigger screens. */
 export function Sheet({
   title,
+  bare,
   children,
+  subtitle,
+  tabs,
+  fit = false,
   actions,
   modal = true,
   open = true,
@@ -88,6 +101,10 @@ export function Sheet({
     if (!start || !panel.current) return;
     const moved = start.startY - event.clientY;
     panel.current.style.height = "";
+    if (fit) {
+      if (moved < 8) onClose?.();
+      return;
+    }
     if (Math.abs(moved) < 8) {
       // A tap cycles through the heights.
       setDetent(detents[(detents.indexOf(detent) + 1) % detents.length]!);
@@ -103,7 +120,11 @@ export function Sheet({
   const body = (
     <div
       ref={panel}
-      className={[styles.panel, bottom ? styles.bottom : styles.side, bottom && styles[detent]]
+      className={[
+        styles.panel,
+        bottom ? styles.bottom : styles.side,
+        bottom && (fit ? styles.fit : styles[detent]),
+      ]
         .filter(Boolean)
         .join(" ")}
     >
@@ -111,11 +132,15 @@ export function Sheet({
         <button
           type="button"
           className={styles.grabber}
-          aria-label={`Sheet height: ${detent}. Change height`}
+          aria-label={fit ? "Close" : `Sheet height: ${detent}. Change height`}
           onPointerDown={onGrabberDown}
           onPointerMove={onGrabberMove}
           onPointerUp={onGrabberUp}
           onKeyDown={(event) => {
+            if (fit) {
+              if (event.key === "Enter" || event.key === " ") onClose?.();
+              return;
+            }
             if (event.key === "ArrowUp") setDetent(detents[Math.min(2, detents.indexOf(detent) + 1)]!);
             else if (event.key === "ArrowDown") setDetent(detents[Math.max(0, detents.indexOf(detent) - 1)]!);
             else if (event.key === "Enter" || event.key === " ")
@@ -125,20 +150,42 @@ export function Sheet({
           }}
         />
       )}
-      <header className={styles.header}>
-        <h2 id={titleId} className={styles.title}>
-          {title}
-        </h2>
-        {actions}
-        {onClose && <IconButton icon="close" label="Close" tooltip={false} onClick={onClose} />}
-      </header>
-      <div className={styles.content}>{children}</div>
+      {!bare && (
+        <header
+          className={[styles.header, tabs && styles.withTabs, fit && styles.plainHeader]
+            .filter(Boolean)
+            .join(" ")}
+        >
+          {tabs || (
+            <div className={styles.heading}>
+              <h2 id={titleId} className={styles.title}>
+                {title}
+              </h2>
+              {subtitle && <p className={styles.subtitle}>{subtitle}</p>}
+            </div>
+          )}
+          {actions}
+          {onClose && !(fit && bottom) && (
+            <IconButton icon="close" label="Close" tooltip={false} onClick={onClose} />
+          )}
+        </header>
+      )}
+      <div
+        className={bare ? `${styles.content} ${styles.bare}` : styles.content}
+        data-under-line={bare || fit ? undefined : ""}
+      >
+        {children}
+      </div>
     </div>
   );
 
+  const named =
+    bare || tabs
+      ? { "aria-label": typeof title === "string" ? title : undefined }
+      : { "aria-labelledby": titleId };
   if (!modal) {
     return (
-      <section aria-labelledby={titleId} className={`${styles.inline} ${bottom ? "" : styles.inlineSide}`}>
+      <section {...named} className={`${styles.inline} ${bottom ? "" : styles.inlineSide}`}>
         {body}
       </section>
     );
@@ -146,7 +193,7 @@ export function Sheet({
   return (
     <dialog
       ref={dialog}
-      aria-labelledby={titleId}
+      {...named}
       className={`${styles.dialog} ${bottom ? styles.dialogBottom : styles.dialogSide}`}
       onCancel={(event) => {
         event.preventDefault();

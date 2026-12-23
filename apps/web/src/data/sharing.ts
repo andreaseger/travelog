@@ -28,7 +28,7 @@ export function useSharingMutations(tripId: string) {
   const toast = useToast();
   const param = { tripId };
   const key = sharingQuery(tripId).queryKey;
-  const onError = (error: Error) => toast.show({ message: error.message, icon: "error" });
+  const onError = (error: Error) => toast.show({ message: error.message });
   const setLinks = (links: Links) =>
     client.setQueryData<Sharing>(key, (before) => (before ? { ...before, ...links } : before));
   const refetch = () => client.invalidateQueries({ queryKey: key });

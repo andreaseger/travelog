@@ -1,8 +1,10 @@
 import type { ReactNode } from "react";
-import { transportIcons } from "../design/tokens.ts";
+import { ideaCategoryIcons, transportIcons } from "../design/tokens.ts";
+import { IconButton } from "./Button.tsx";
 import { Icon } from "./Icon.tsx";
-import { Pictogram, type IdeaCategory } from "./Pictogram.tsx";
+import type { IdeaCategory } from "./Labels.tsx";
 import { Separated } from "./Separated.tsx";
+import { MarkShape } from "./StatusMark.tsx";
 import styles from "./Row.module.css";
 
 /** A place name in local script, tagged with its language so the right Noto face is used. */
@@ -25,26 +27,26 @@ export function PlaceName({ name, local }: { name: string; local?: LocalName }) 
 }
 
 export type ListRowProps = {
-  /** Mono time or a small icon in the left column. */
+  /** The time, in a column down the list. */
   leading?: ReactNode;
-  /** A pictogram or Stop code. */
+  /** The icon before the title. */
   media?: ReactNode;
   title: ReactNode;
   meta?: ReactNode;
-  /** Last item: a status chip or an action. Its right edge lines up down the list. */
+  /** Last item: a status mark or one action, in one column down the list. */
   trailing?: ReactNode;
   /** A drag handle, from SortableList. */
   handle?: ReactNode;
   /** Makes the whole row open something (a detail pane); the title becomes the button. */
   onSelect?: () => void;
-  /** A selected row stretches its background outwards instead of moving its content in. */
+  /** On panel, across the full width of the pane. */
   selected?: boolean;
   /** Muted text for done or skipped rows. */
   tone?: "default" | "muted";
   className?: string;
 };
 
-/** One line of title and one of meta, a mono time on the left, the trailing chip or action on the right. */
+/** A title and one second line, the time or an icon on the left, a mark or one action on the right. */
 export function ListRow({
   leading,
   media,
@@ -94,17 +96,18 @@ export type VisitState = "default" | "nextUp" | "done" | "skipped";
 export type VisitRowProps = {
   /** Estimated arrival `HH:MM`, or the Anchor's fixed time. */
   time?: string;
-  stop: number;
   category: IdeaCategory;
+  /** The category in words, for its icon. */
+  categoryLabel?: string;
   name: string;
   local?: LocalName;
   meta?: ReactNode;
   state?: VisitState;
-  /** A fixed time: a reservation, a timed ticket, a departure. */
+  /** A fixed time (a reservation, a timed ticket, a departure): a lock under the time. */
   anchor?: boolean;
   /** The time just changed (a reorder moved it); marked for a few seconds. */
   timeChanged?: boolean;
-  /** Shown instead of the meta line, in red: "Arrives 10 min before it closes". */
+  /** Shown instead of `meta`, in red: "Arrives 10 min before it closes". */
   warning?: string;
   /** An offline edit that the server doesn't have yet. */
   waiting?: boolean;
@@ -116,11 +119,11 @@ export type VisitRowProps = {
   handle?: ReactNode;
 };
 
-/** A Visit in a Day Plan: time, pictogram in the Stop colour, name and meta, done tick or chip, drag handle. */
+/** A Visit in a Day Plan: time, category, name and second line, done tick, menu and drag handle. */
 export function VisitRow({
   time,
-  stop,
   category,
+  categoryLabel,
   name,
   local,
   meta,
@@ -137,55 +140,64 @@ export function VisitRow({
 }: VisitRowProps) {
   const done = state === "done";
   const skipped = state === "skipped";
-  const leading =
-    time === undefined ? undefined : state === "nextUp" ? (
-      <span className={styles.timeNow}>{time}</span>
-    ) : (
+  const leading = time !== undefined && (
+    <>
       <span className={timeChanged ? `${styles.time} ${styles.timeChanged}` : styles.time}>{time}</span>
-    );
+      {anchor && <Icon name="lock" size={14} className={styles.icon} label={`Fixed at ${time}`} />}
+    </>
+  );
   const title = (
     <span className={skipped ? styles.struck : undefined}>
       <PlaceName name={name} local={local} />
-      {anchor && <Icon name="schedule" size={16} className={styles.anchor} label="Anchor: fixed time" />}
     </span>
   );
-  const metaLine = warning ? (
+  const says = warning ? (
     <span className={styles.warning}>
-      <Icon name="warning" filled size={16} />
+      <MarkShape status="conflict" size={11} />
       {warning}
     </span>
+  ) : skipped ? (
+    "Skipped"
   ) : (
-    (meta || waiting || skipped) && (
-      <Separated
-        parts={[
-          skipped ? "Skipped" : meta,
-          waiting && (
-            <span className={styles.waiting}>
-              <Icon name="cloud_sync" size={16} />
-              waiting
-            </span>
-          ),
-        ]}
-      />
-    )
+    meta
+  );
+  const metaLine = (says || waiting || state === "nextUp") && (
+    <Separated
+      parts={[
+        state === "nextUp" && <span className={styles.now}>Next up</span>,
+        says,
+        waiting && (
+          <span className={styles.waiting}>
+            <Icon name="cloud_upload" size={16} />
+            waiting
+          </span>
+        ),
+      ]}
+    />
   );
   const tick = onToggleDone && (
-    <button
-      type="button"
+    <IconButton
+      icon="check"
+      size={22}
+      label={`${name} done`}
+      pressed={done}
       className={styles.tick}
-      aria-pressed={done}
-      aria-label={`${name} done`}
       onClick={onToggleDone}
-    >
-      <Icon name="check" size={22} />
-    </button>
+    />
   );
   return (
     <ListRow
-      leading={leading}
-      media={<Pictogram category={category} stop={stop} muted={done || skipped} />}
+      leading={leading || undefined}
+      media={
+        <Icon
+          // With a tick button at the other end one tick is enough.
+          name={done && !tick ? "check" : ideaCategoryIcons[category]}
+          className={styles.icon}
+          label={done && !tick ? "Done" : categoryLabel}
+        />
+      }
       title={title}
-      meta={metaLine}
+      meta={metaLine || undefined}
       trailing={
         tick || trailing ? (
           <>
@@ -198,6 +210,7 @@ export function VisitRow({
       onSelect={onSelect}
       selected={selected}
       tone={done || skipped ? "muted" : "default"}
+      className={state === "nextUp" ? styles.nextUp : undefined}
     />
   );
 }
@@ -205,31 +218,49 @@ export function VisitRow({
 export type HopMode = keyof typeof transportIcons;
 
 /**
- * The travel between two Day Plan entries: mode and duration, `≈` for an estimate,
- * and an optional action such as Change.
+ * The travel between two Day Plan entries: how, as an icon, and how long, `≈` for an estimate. With
+ * `onChange` the line is a button with a small arrow that leads to the choices.
  */
 export function HopRow({
   mode,
+  how,
   text,
   estimate,
-  action,
+  onChange,
   plain,
 }: {
   mode: HopMode;
+  /** The way of travel in words, for the icon: "By transit". */
+  how: string;
   text: string;
   estimate?: boolean;
-  action?: ReactNode;
-  /** Without the indent and hairline of a Day Plan, e.g. inside the Next up card. */
+  onChange?: () => void;
+  /** Without the indent of a Day Plan, e.g. in Next up. */
   plain?: boolean;
 }) {
+  const line = (
+    <>
+      {estimate && <span title="Estimate">≈ </span>}
+      {text}
+    </>
+  );
   return (
     <div className={plain ? `${styles.hop} ${styles.plainHop}` : styles.hop}>
-      <Icon name={transportIcons[mode]} size={16} />
-      <span className={styles.hopText}>
-        {estimate && <span title="Estimate">≈ </span>}
-        {text}
-      </span>
-      {action}
+      <Icon name={transportIcons[mode]} size={18} className={styles.hopIcon} label={how} />
+      {onChange ? (
+        <button
+          type="button"
+          className={styles.hopButton}
+          aria-label={`${how}, ${text}: change`}
+          data-tip="Change how you get there"
+          onClick={onChange}
+        >
+          <span>{line}</span>
+          <Icon name="expand_more" size={16} />
+        </button>
+      ) : (
+        <span>{line}</span>
+      )}
     </div>
   );
 }

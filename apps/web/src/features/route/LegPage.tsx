@@ -1,13 +1,25 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { legOptionModes, SEGMENT_MODE_LABEL } from "@travelog/domain/rules";
+import { SEGMENT_MODE_LABEL } from "@travelog/domain/rules";
 import { useState } from "react";
-import { Button } from "../../components/Button.tsx";
-import { LabelTab, StatusChip, type BookingStatus } from "../../components/Chip.tsx";
-import { Dialog } from "../../components/Dialog.tsx";
-import { EmptyState } from "../../components/EmptyState.tsx";
-import { Icon } from "../../components/Icon.tsx";
-import { useToast } from "../../components/Toast.tsx";
+import {
+  Button,
+  DetailHead,
+  Details,
+  DetailSection,
+  Dialog,
+  EmptyState,
+  Facts,
+  Icon,
+  IconButton,
+  Loading,
+  Menu,
+  separated,
+  StatusMark,
+  statusText,
+  useToast,
+  type BookingStatus,
+} from "../../components/index.ts";
 import {
   legQuery,
   type LegOption,
@@ -19,9 +31,10 @@ import { type Overview, useOverview } from "../../data/trip.ts";
 import { TripFrame } from "../TripFrame.tsx";
 import { legOptionCurrency } from "../price.ts";
 import { PriceText } from "../PriceField.tsx";
-import { NotesEditor, OptionEditForm, SegmentForm, type SegmentFormValues } from "./forms.tsx";
+import { NotesEditor } from "../NotesEditor.tsx";
+import { OptionEditForm, SegmentForm, type SegmentFormValues } from "./forms.tsx";
 import { formatDate, formatDuration } from "./format.ts";
-import { LEG_NOTES_HINT, legPlace, modeIcon, restoreOption } from "./LegDetail.tsx";
+import { LEG_NOTES_HINT, legPlace, modeIcon, restoreOption } from "./legParts.ts";
 import { ModeQuickAdd } from "./ModePicker.tsx";
 import { stopName } from "./RouteTimeline.tsx";
 import { legRoute, legSummary, rideEnds } from "./timeline.ts";
@@ -46,10 +59,10 @@ export function LegPage({ tripId, legId }: { tripId: string; legId: string }) {
       : "Leg";
 
   let content: React.ReactNode;
-  if (!overview || leg.isPending) content = <p className={styles.muted}>Loading…</p>;
+  if (!overview || leg.isPending) content = <Loading />;
   else if (!summary || !leg.data)
     content = (
-      <EmptyState icon="route" title="This Leg is gone">
+      <EmptyState title="This Leg is gone">
         It was deleted, or its Stops were.{" "}
         <Link to="/trips/$tripId/route" params={{ tripId }} className={styles.linkButton}>
           Back to the Route
@@ -71,41 +84,31 @@ export function LegPage({ tripId, legId }: { tripId: string; legId: string }) {
             mutations={mutations}
           />
         ))}
-        <ModeQuickAdd
-          label={options.length ? "Add another Leg Option by" : "How do you plan to travel?"}
-          busy={mutations.createOption.isPending ? (mutations.createOption.variables?.mode ?? null) : null}
-          onPick={(mode) =>
-            mutations.createOption.mutate({ legId, mode, ...(options.length === 0 && { select: true }) })
-          }
-        />
-        <section className={styles.section} aria-label="Notes about this Leg">
-          <LabelTab as="h2">Notes</LabelTab>
-          <NotesEditor
-            label="Notes about this Leg"
-            value={leg.data.notes}
-            hint={LEG_NOTES_HINT}
-            busy={mutations.updateLeg.isPending}
-            onSave={(notes) => mutations.updateLeg.mutateAsync({ id: legId, notes })}
+        <DetailSection label="New Leg Option">
+          <ModeQuickAdd
+            label={options.length ? "Add another Leg Option by" : "How do you plan to travel?"}
+            busy={mutations.createOption.isPending ? (mutations.createOption.variables?.mode ?? null) : null}
+            onPick={(mode) =>
+              mutations.createOption.mutate({ legId, mode, ...(options.length === 0 && { select: true }) })
+            }
           />
-        </section>
-        <div className={styles.actions}>
-          <Button variant="danger" icon="delete" onClick={() => setConfirmDelete(true)}>
-            Delete Leg
-          </Button>
-        </div>
+        </DetailSection>
+        <NotesEditor
+          label="Notes about this Leg"
+          value={leg.data.notes}
+          hint={LEG_NOTES_HINT}
+          busy={mutations.updateLeg.isPending}
+          onSave={(notes) => mutations.updateLeg.mutateAsync({ id: legId, notes })}
+        />
         <Dialog
           open={confirmDelete}
           onClose={() => setConfirmDelete(false)}
-          label="Delete Leg"
           title={`Delete the Leg ${title}?`}
           actions={
             <>
-              <Button variant="quiet" onClick={() => setConfirmDelete(false)}>
-                Cancel
-              </Button>
+              <Button onClick={() => setConfirmDelete(false)}>Cancel</Button>
               <Button
                 variant="danger"
-                icon="delete"
                 busy={mutations.deleteLeg.isPending}
                 onClick={() =>
                   mutations.deleteLeg.mutate(legId, {
@@ -133,32 +136,49 @@ export function LegPage({ tripId, legId }: { tripId: string; legId: string }) {
     );
   }
 
+  const departs = summary?.selected?.segments[0]?.departDate;
   const page = (
     <div className={styles.legPage}>
-      <div className={styles.legPageHead}>
+      <div className={styles.back}>
         <Link
           to="/trips/$tripId/route"
           params={{ tripId }}
           search={{ leg: legId }}
-          className={styles.linkButton}
+          className={styles.allDetails}
         >
-          ← Route
+          <Icon name="arrow_back" size={20} />
+          Route
         </Link>
-        <h1 className={styles.h1}>{title}</h1>
-        {summary?.selected?.segments[0] && (
-          <p className={`${styles.muted} ${styles.mono}`}>
-            {formatDate(summary.selected.segments[0].departDate)}
-          </p>
-        )}
       </div>
-      {content}
+      <Details>
+        <DetailHead
+          kind={separated(["Leg", departs && formatDate(departs)])}
+          title={title}
+          as="h1"
+          actions={
+            leg.data && (
+              <Menu
+                label="Actions for this Leg"
+                items={[
+                  {
+                    id: "delete",
+                    label: "Delete Leg",
+                    icon: "delete",
+                    onSelect: () => setConfirmDelete(true),
+                  },
+                ]}
+              />
+            )
+          }
+        />
+        {content}
+      </Details>
     </div>
   );
   return (
     <TripFrame
       tripId={tripId}
       view="route"
-      crumbs={[{ label: title }]}
       listLabel={`Leg ${title}`}
       list={page}
       phone={{ tab: "route", title, content: page }}
@@ -187,11 +207,10 @@ function OptionSection({
   const toast = useToast();
   const [form, setForm] = useState<Form>(null);
   const close = () => setForm(null);
-  const modes = [...new Set(legOptionModes(option))];
   const leg = overview.legs.find((l) => l.id === legId);
   /** The rides it is for, on a Leg with Stopovers. */
   const rides =
-    leg?.stopovers.length &&
+    !!leg?.stopovers.length &&
     (option.fromStopoverId || option.toStopoverId
       ? rideEnds(leg, { from: option.fromStopoverId, to: option.toStopoverId }, [
           stopName(overview, fromStopId),
@@ -216,22 +235,46 @@ function OptionSection({
     ).then(close);
 
   return (
-    <section
-      className={styles.legOption}
-      aria-label={`Leg Option ${option.title}`}
-      data-selected={option.selected || undefined}
-    >
-      <div className={styles.optionHead}>
-        <span className={styles.modeTile} aria-hidden="true">
-          {modes.length ? (
-            modes.map((m) => <Icon key={m} name={modeIcon(m)} filled size={20} />)
-          ) : (
-            <Icon name="commute" size={20} />
-          )}
+    <DetailSection
+      title={option.title}
+      label={`Leg Option ${option.title}`}
+      action={
+        <span className={styles.icons}>
+          <IconButton icon="edit" label="Edit Leg Option" onClick={() => setForm({ kind: "option" })} />
+          <Menu
+            label={`Actions for ${option.title}`}
+            items={[
+              {
+                id: "delete",
+                label: "Delete Leg Option",
+                icon: "delete",
+                onSelect: () =>
+                  mutations.deleteOption.mutate(option.id, {
+                    onSuccess: () =>
+                      toast.undoable(`${option.title} deleted`, () =>
+                        restoreOption(mutations, legId, option),
+                      ),
+                  }),
+              },
+            ]}
+          />
         </span>
-        <h2 className={`${styles.h3} ${styles.optionTitle}`}>{option.title}</h2>
-        <StatusChip status={option.bookingStatus as BookingStatus} />
-      </div>
+      }
+    >
+      <p className={styles.statusLine}>
+        <StatusMark status={option.bookingStatus as BookingStatus}>
+          {separated([statusText[option.bookingStatus as BookingStatus], option.selected && "Selected"])}
+        </StatusMark>
+        {!option.selected && (
+          <Button
+            busy={mutations.selectOption.isPending && mutations.selectOption.variables === option.id}
+            onClick={() => mutations.selectOption.mutate(option.id)}
+            aria-label={`Select ${option.title}`}
+          >
+            Select
+          </Button>
+        )}
+      </p>
       {form?.kind === "option" ? (
         <OptionEditForm
           option={option}
@@ -242,62 +285,45 @@ function OptionSection({
           onCancel={close}
         />
       ) : (
-        <>
-          <dl className={styles.fields}>
-            <Field label="Mode">
-              {option.mode ? SEGMENT_MODE_LABEL[option.mode] : "None: its Segments say"}
-            </Field>
-            {rides && <Field label="For">{rides}</Field>}
-            {summary && (
-              <Field label="Times" mono>
-                {summary.times} · {formatDuration(summary.minutes)}
-              </Field>
-            )}
-            {option.price !== null && option.currency && (
-              <Field label="Price" mono>
-                <PriceText price={option.price} currency={option.currency} />
-              </Field>
-            )}
-            {option.notes && <Field label="Notes">{option.notes}</Field>}
-          </dl>
-          <div className={styles.actions}>
-            {option.selected ? (
-              <span className={styles.selectedTag}>
-                <Icon name="check_circle" filled size={18} /> Selected
-              </span>
-            ) : (
-              <Button
-                busy={mutations.selectOption.isPending && mutations.selectOption.variables === option.id}
-                onClick={() => mutations.selectOption.mutate(option.id)}
-                aria-label={`Select ${option.title}`}
-              >
-                Select
-              </Button>
-            )}
-            <Button icon="edit" onClick={() => setForm({ kind: "option" })}>
-              Edit Leg Option
-            </Button>
-            <Button
-              variant="danger"
-              icon="delete"
-              onClick={() =>
-                mutations.deleteOption.mutate(option.id, {
-                  onSuccess: () =>
-                    toast.undoable(`${option.title} deleted`, () => restoreOption(mutations, legId, option)),
-                })
-              }
-            >
-              Delete
-            </Button>
-          </div>
-        </>
+        <div className={styles.facts}>
+          <Facts
+            facts={[
+              // Its Segments say how they are travelled.
+              option.segments.length === 0 && {
+                label: "Mode",
+                value: option.mode ? SEGMENT_MODE_LABEL[option.mode] : "Not chosen yet",
+              },
+              rides && { label: "For", value: rides },
+              summary && {
+                label: "Times",
+                value: separated([summary.times, formatDuration(summary.minutes)]),
+              },
+              option.price !== null &&
+                !!option.currency && {
+                  label: "Price",
+                  value: <PriceText price={option.price} currency={option.currency} />,
+                },
+              option.notes && {
+                label: "Notes",
+                value: <span className={styles.preLine}>{option.notes}</span>,
+              },
+            ]}
+          />
+        </div>
       )}
 
-      <LabelTab as="h3">Segments</LabelTab>
+      <div className={styles.segmentsHead}>
+        <h4>Segments</h4>
+        {form?.kind !== "segment" && (
+          <IconButton
+            icon="add"
+            label="Add a Segment"
+            onClick={() => setForm({ kind: "segment", id: null })}
+          />
+        )}
+      </div>
       {option.segments.length === 0 && form?.kind !== "segment" && (
-        <p className={`${styles.small} ${styles.muted}`}>
-          None yet: add one per ride, with a Stopover between two.
-        </p>
+        <p className={styles.quiet}>None yet: add one per ride, with a Stopover between two.</p>
       )}
       {option.segments.map((s, i) =>
         form?.kind === "segment" && form.id === s.id ? (
@@ -329,7 +355,7 @@ function OptionSection({
           />
         ),
       )}
-      {form?.kind === "segment" && form.id === null ? (
+      {form?.kind === "segment" && form.id === null && (
         <SegmentForm
           defaults={nextDefaults}
           destinations={destinations}
@@ -337,23 +363,8 @@ function OptionSection({
           onSubmit={saveSegment(null)}
           onCancel={close}
         />
-      ) : (
-        <div className={styles.actions}>
-          <Button variant="quiet" icon="add" onClick={() => setForm({ kind: "segment", id: null })}>
-            Add a Segment
-          </Button>
-        </div>
       )}
-    </section>
-  );
-}
-
-function Field({ label, mono, children }: { label: string; mono?: boolean; children: React.ReactNode }) {
-  return (
-    <>
-      <dt>{label}</dt>
-      <dd className={mono ? styles.mono : undefined}>{children}</dd>
-    </>
+    </DetailSection>
   );
 }
 
@@ -373,60 +384,33 @@ function SegmentFields({
 }) {
   const end = (name: string, code: string | null) => (code ? `${name} (${code})` : name);
   return (
-    <article className={styles.segmentCard} aria-label={`Segment ${index + 1}`}>
-      <div className={styles.optionHead}>
+    <article className={styles.facts} aria-label={`Segment ${index + 1}`}>
+      <div className={styles.segmentsHead}>
         <Icon name={modeIcon(s.mode)} size={20} />
-        <h4 className={`${styles.cardTitle} ${styles.optionTitle}`}>
-          {[s.carrier, s.number].filter(Boolean).join(" ") || SEGMENT_MODE_LABEL[s.mode]}
-        </h4>
+        <h5>{[s.carrier, s.number].filter(Boolean).join(" ") || SEGMENT_MODE_LABEL[s.mode]}</h5>
+        <IconButton icon="edit" label={`Edit Segment ${index + 1}`} onClick={onEdit} />
+        <Menu
+          label={`Actions for Segment ${index + 1}`}
+          items={[{ id: "delete", label: "Delete Segment", icon: "delete", onSelect: onDelete }]}
+        />
       </div>
-      <dl className={styles.fields}>
-        <Field label="Mode">{SEGMENT_MODE_LABEL[s.mode]}</Field>
-        <Field label="Depart" mono>
-          {formatDate(s.departDate)} {s.departTime} · {s.departTz}
-        </Field>
-        <Field label="From">{end(s.fromName, s.fromCode)}</Field>
-        <Field label="Arrive" mono>
-          {formatDate(s.arriveDate)} {s.arriveTime} · {s.arriveTz}
-        </Field>
-        <Field label="To">{end(s.toName, s.toCode)}</Field>
-        {s.carrier && <Field label="Carrier">{s.carrier}</Field>}
-        {s.number && (
-          <Field label="Number" mono>
-            {s.number}
-          </Field>
-        )}
-        {s.bookingRef && (
-          <Field label="Booking reference" mono>
-            {s.bookingRef}
-          </Field>
-        )}
-        {s.seat && (
-          <Field label="Seat" mono>
-            {s.seat}
-          </Field>
-        )}
-        {s.coach && (
-          <Field label="Coach" mono>
-            {s.coach}
-          </Field>
-        )}
-        {s.platform && (
-          <Field label="Platform" mono>
-            {s.platform}
-          </Field>
-        )}
-        {stopover && <Field label="Stopover after it">{stopover}</Field>}
-        {s.notes && <Field label="Notes">{s.notes}</Field>}
-      </dl>
-      <div className={styles.actions}>
-        <Button variant="quiet" icon="edit" onClick={onEdit} aria-label={`Edit Segment ${index + 1}`}>
-          Edit
-        </Button>
-        <Button variant="quiet" icon="delete" onClick={onDelete} aria-label={`Delete Segment ${index + 1}`}>
-          Delete
-        </Button>
-      </div>
+      <Facts
+        facts={[
+          { label: "Mode", value: SEGMENT_MODE_LABEL[s.mode] },
+          { label: "Depart", value: separated([`${formatDate(s.departDate)} ${s.departTime}`, s.departTz]) },
+          { label: "From", value: end(s.fromName, s.fromCode) },
+          { label: "Arrive", value: separated([`${formatDate(s.arriveDate)} ${s.arriveTime}`, s.arriveTz]) },
+          { label: "To", value: end(s.toName, s.toCode) },
+          s.carrier && { label: "Carrier", value: s.carrier },
+          s.number && { label: "Number", value: s.number },
+          s.bookingRef && { label: "Booking reference", value: s.bookingRef },
+          s.seat && { label: "Seat", value: s.seat },
+          s.coach && { label: "Coach", value: s.coach },
+          s.platform && { label: "Platform", value: s.platform },
+          stopover && { label: "Stopover after it", value: stopover },
+          s.notes && { label: "Notes", value: <span className={styles.preLine}>{s.notes}</span> },
+        ]}
+      />
     </article>
   );
 }

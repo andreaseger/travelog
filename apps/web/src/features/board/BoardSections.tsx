@@ -1,6 +1,14 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
-import { Button, Dialog, LabelTab, ListRow, TextArea, TextField, useToast } from "../../components/index.ts";
+import {
+  Button,
+  DetailSection,
+  Dialog,
+  IconButton,
+  separated,
+  TextField,
+  useToast,
+} from "../../components/index.ts";
 import {
   useCreateTodo,
   useSaveDestinationNotes,
@@ -11,10 +19,13 @@ import {
 } from "../../data/board.ts";
 import { useDeleteDestination } from "../../data/route.ts";
 import type { Overview } from "../../data/trip.ts";
-import { Markdown } from "./Markdown.tsx";
+import { NotesEditor } from "../NotesEditor.tsx";
+import { TodoRow } from "../TodoRow.tsx";
+import todoStyles from "../TodoRow.module.css";
 import { shortDate } from "./logic.ts";
 import styles from "./Board.module.css";
-import { separated } from "../../components/Separated.tsx";
+
+const focusFirst = (form: HTMLFormElement | null) => form?.querySelector("input")?.focus();
 
 /** The Destination's notes: Markdown, shown rendered, edited as text. */
 export function DestinationNotes({
@@ -24,54 +35,23 @@ export function DestinationNotes({
   tripId: string;
   destination: DestinationDetail;
 }) {
-  const [draft, setDraft] = useState<string | null>(null);
   const save = useSaveDestinationNotes(tripId, destination.id);
   const toast = useToast();
+  const { name } = destination;
   return (
-    <section className={styles.section} aria-label={`${destination.name} notes`}>
-      <div className={styles.sectionHead}>
-        <LabelTab as="h2">Notes</LabelTab>
-        {draft === null && (
-          <Button variant="quiet" icon="edit" onClick={() => setDraft(destination.notes)}>
-            Edit notes
-          </Button>
-        )}
-      </div>
-      {draft === null ? (
-        destination.notes.trim() ? (
-          <Markdown source={destination.notes} />
-        ) : (
-          <p className={`${styles.muted} ${styles.small}`}>
-            Transit card, tipping, local tips: anything worth knowing about {destination.name}.
-          </p>
-        )
-      ) : (
-        <form
-          className={styles.form}
-          onSubmit={(event) => {
-            event.preventDefault();
-            save.mutate(draft, {
-              onSuccess: () => setDraft(null),
-              onError: () => toast.show({ message: "The notes didn't save. Try again.", icon: "error" }),
-            });
-          }}
-        >
-          <TextArea
-            label={`Notes for ${destination.name} (Markdown)`}
-            rows={8}
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            hint="## Heading, - list item, **bold**, [link](https://…)"
-          />
-          <div className={styles.editActions}>
-            <Button onClick={() => setDraft(null)}>Cancel</Button>
-            <Button type="submit" busy={save.isPending}>
-              Save notes
-            </Button>
-          </div>
-        </form>
-      )}
-    </section>
+    <NotesEditor
+      label={`${name} notes`}
+      field={`Notes for ${name} (Markdown)`}
+      hint={`Transit card, tipping, local tips: anything worth knowing about ${name}.`}
+      value={destination.notes}
+      busy={save.isPending}
+      onSave={(notes) =>
+        save.mutateAsync(notes).catch((error: unknown) => {
+          toast.show({ message: "The notes didn't save. Try again." });
+          throw error;
+        })
+      }
+    />
   );
 }
 
@@ -88,6 +68,7 @@ export function DestinationTodos({
   const todos = useTodos(tripId);
   const toggle = useToggleTodo(tripId);
   const create = useCreateTodo(tripId);
+  const [adding, setAdding] = useState(false);
   const [title, setTitle] = useState("");
   const ideaNames = new Map(ideas.map((i) => [i.id, i.name]));
   const mine = (todos.data?.manual ?? []).filter(
@@ -100,50 +81,53 @@ export function DestinationTodos({
     if (!title.trim()) return;
     create.mutate(
       { title: title.trim(), linkType: "destination", linkId: destination.id },
-      { onSuccess: () => setTitle("") },
+      {
+        onSuccess: () => {
+          setTitle("");
+          setAdding(false);
+        },
+      },
     );
   };
   return (
-    <section className={styles.section} aria-label={`${destination.name} To-dos`}>
-      <div className={styles.sectionHead}>
-        <LabelTab as="h2">To-dos</LabelTab>
-      </div>
-      {mine.map((todo) => (
-        <ListRow
-          key={todo.id}
-          tone={todo.done ? "muted" : "default"}
-          title={todo.title}
-          meta={separated([
-            todo.linkType === "idea" && todo.linkId ? ideaNames.get(todo.linkId) : null,
-            todo.due ? `due ${shortDate(todo.due)}` : null,
-            todo.done ? "done" : null,
-          ])}
-          trailing={
-            <Button
-              variant="quiet"
-              icon={todo.done ? "undo" : "check"}
-              onClick={() => toggle.mutate({ id: todo.id, done: !todo.done })}
-              aria-label={todo.done ? `Mark ${todo.title} not done` : `Mark ${todo.title} done`}
-            >
-              {todo.done ? "Reopen" : "Done"}
-            </Button>
-          }
-        />
-      ))}
-      {!mine.length && todos.isSuccess && (
-        <p className={`${styles.muted} ${styles.small}`}>Nothing to do for {destination.name} yet.</p>
+    <DetailSection
+      title="To-dos"
+      label={`${destination.name} To-dos`}
+      action={!adding && <IconButton icon="add" label="Add a To-do" onClick={() => setAdding(true)} />}
+    >
+      {mine.length > 0 && (
+        <ul className={todoStyles.list}>
+          {mine.map((todo) => (
+            <TodoRow
+              key={todo.id}
+              title={todo.title}
+              done={todo.done}
+              onToggle={() => toggle.mutate({ id: todo.id, done: !todo.done })}
+              meta={separated([
+                todo.linkType === "idea" && todo.linkId ? ideaNames.get(todo.linkId) : null,
+                todo.due ? `Due ${shortDate(todo.due)}` : null,
+              ])}
+            />
+          ))}
+        </ul>
       )}
-      <form className={styles.addLine} onSubmit={add}>
-        <TextField label="New To-do" value={title} onChange={(e) => setTitle(e.target.value)} />
-        <Button type="submit" icon="add" busy={create.isPending}>
-          Add
-        </Button>
-      </form>
-    </section>
+      {!mine.length && !adding && todos.isSuccess && (
+        <p className={styles.quiet}>Nothing to do for {destination.name} yet.</p>
+      )}
+      {adding && (
+        <form className={styles.addLine} onSubmit={add} ref={focusFirst}>
+          <TextField label="New To-do" value={title} onChange={(e) => setTitle(e.target.value)} />
+          <Button type="submit" busy={create.isPending}>
+            Add
+          </Button>
+          <Button variant="text" onClick={() => setAdding(false)}>
+            Cancel
+          </Button>
+        </form>
+      )}
+    </DetailSection>
   );
 }
-
-const stopCode = (n: number) => String(n).padStart(2, "0");
 
 /**
  * Deletes the Destination and its notes, after a dialog; its Ideas stay on the Trip. Only once no
@@ -168,35 +152,31 @@ export function DeleteDestination({
     stops.length === 0
       ? undefined
       : stops.length === 1
-        ? `${name} still has Stop ${stopCode(stops[0]!)}: remove the Stop first`
-        : `${name} still has Stops ${stops.map(stopCode).join(", ")}: remove them first`;
+        ? `${name} still has Stop ${stops[0]}: remove the Stop first`
+        : `${name} still has Stops ${stops.join(", ")}: remove them first`;
 
   return (
-    <section className={styles.section} aria-label={`Delete ${name}`}>
-      <div className={styles.actions}>
-        <Button variant="danger" icon="delete" disabledReason={blocked} onClick={() => setConfirm(true)}>
+    <DetailSection label={`Delete ${name}`}>
+      <div>
+        <Button icon="delete" disabledReason={blocked} onClick={() => setConfirm(true)}>
           Delete Destination
         </Button>
       </div>
       <Dialog
         open={confirm}
         onClose={() => setConfirm(false)}
-        label="Delete Destination"
         title={`Delete ${name}?`}
         actions={
           <>
-            <Button variant="quiet" onClick={() => setConfirm(false)}>
-              Cancel
-            </Button>
+            <Button onClick={() => setConfirm(false)}>Cancel</Button>
             <Button
               variant="danger"
-              icon="delete"
               busy={remove.isPending}
               onClick={() =>
                 remove.mutate(destination.id, {
                   onSuccess: () => {
                     setConfirm(false);
-                    toast.show({ message: `${name} deleted`, icon: "delete" });
+                    toast.show({ message: `${name} deleted` });
                     void navigate({
                       to: "/trips/$tripId/route",
                       params: { tripId },
@@ -216,6 +196,6 @@ export function DeleteDestination({
           The Ideas there stay on the Trip: you find them under Ideas on the Route.
         </p>
       </Dialog>
-    </section>
+    </DetailSection>
   );
 }

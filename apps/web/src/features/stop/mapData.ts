@@ -15,7 +15,8 @@ export const ideaMarker = (ideaId: string) => `idea:${ideaId}`;
 
 /**
  * The map of a whole Stop, always with the same places. On a day its Visits are numbered and
- * joined by their Hops, and other days' Visits stand back; without one every Visit is filled.
+ * joined by their Hops, and other days' Visits stand back; without one every Visit is filled, grey
+ * with a tick once it is done.
  * Ideas without a day are outlines, faded when they are planned on another Stop.
  *
  * `fitTo` and `fitKey` keep the view still from day to day: it shows the city, not all that is near
@@ -31,6 +32,7 @@ export function stopMapData({
   ideas,
   plan,
   nextUpKey,
+  today,
   reachKm = null,
 }: {
   /** The Stop's, to fit the map again for another one. */
@@ -44,6 +46,8 @@ export function stopMapData({
   /** The day shown; undefined for all of the Stop. */
   plan?: DayPlan;
   nextUpKey?: string | null;
+  /** The days before it are behind you. */
+  today: string;
   /** Draws a ring this far around the Destination. */
   reachKm?: number | null;
 }) {
@@ -52,7 +56,10 @@ export function stopMapData({
   const inCity = (idea: Pick<Idea, "destinationId" | "lat" | "lng">) =>
     middle ? (kmBetween(idea, middle) ?? Infinity) <= CITY_KM : isInCity(idea, destination);
   const visits = plan?.items.filter(isEntry) ?? [];
-  const onDay = planMapData(plan?.items ?? [], () => stopNumber, nextUpKey);
+  const onDay = planMapData(plan?.items ?? [], () => stopNumber, {
+    nextUpKey,
+    past: !!plan && plan.date < today,
+  });
   const inPlan = new Set(visits.map((v) => v.entry.ideaId));
   const drawn = new Set(onDay.markers.map((m) => m.id));
   const markers: MapMarker[] = [];
@@ -67,16 +74,20 @@ export function stopMapData({
   for (const idea of ideas) {
     const position = located(idea);
     if (!position || inPlan.has(idea.id)) continue;
-    const here = idea.visits.some((v) => days.has(v.date));
+    const here = idea.visits.filter((v) => days.has(v.date));
+    const done = here.some((v) => v.status === "done") && !here.some((v) => v.status === "planned");
+    const past = here.length > 0 && here.every((v) => v.date < today);
     if (inCity(idea)) own.push(ideaMarker(idea.id));
     markers.push({
       id: ideaMarker(idea.id),
-      kind: here ? "visit" : "idea",
-      stop: here ? stopNumber : undefined,
+      // On a day, what another day holds stands back whether it is done or not.
+      kind: !here.length ? "idea" : done && !plan ? "done" : "visit",
+      stop: here.length ? stopNumber : undefined,
       position,
       label: idea.name,
       icon: ideaCategoryIcons[idea.category],
-      faded: here ? !!plan : idea.visits.length > 0,
+      when: past ? "past" : undefined,
+      faded: here.length ? !!plan : idea.visits.length > 0,
     });
   }
   const onMap = visits.filter((v) => drawn.has(v.key));

@@ -11,13 +11,12 @@ import {
   type RefObject,
 } from "react";
 import { createPortal } from "react-dom";
-import { Icon } from "./Icon.tsx";
+import { IconButton } from "./Button.tsx";
 import styles from "./Toast.module.css";
 
 export type ToastInput = {
   /** What just happened: "Kappabashi moved to Thu 23". */
   message: string;
-  icon?: string;
   /** Usually Undo. Running it dismisses the toast. */
   action?: { label: string; onAction: () => void };
   /** Milliseconds before it goes; 6 s by default, `Infinity` to stay. Hover and focus pause it. */
@@ -57,7 +56,7 @@ export function useToast(): ToastApi {
   return api;
 }
 
-/** Holds the toasts: bottom of the screen on the phone (above the tab bar), bottom-left on the desktop. */
+/** Holds the toasts: bottom centre, on the phone above the tab bar. */
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<ToastEntry[]>([]);
   const nextId = useRef(1);
@@ -74,8 +73,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     () => ({
       show,
       dismiss,
-      undoable: (message, onUndo) =>
-        show({ message, icon: "check", action: { label: "Undo", onAction: onUndo } }),
+      undoable: (message, onUndo) => show({ message, action: { label: "Undo", onAction: onUndo } }),
     }),
     [show, dismiss],
   );
@@ -125,7 +123,6 @@ function ToastView({ toast, onDismiss }: { toast: ToastEntry; onDismiss: () => v
 
   return (
     <output ref={element} className={styles.toast}>
-      <Icon name={toast.icon ?? "check"} size={20} />
       <span className={styles.message}>{toast.message}</span>
       {toast.action && (
         <button
@@ -139,9 +136,9 @@ function ToastView({ toast, onDismiss }: { toast: ToastEntry; onDismiss: () => v
           {toast.action.label}
         </button>
       )}
-      <button type="button" className={styles.close} aria-label="Dismiss" onClick={onDismiss}>
-        <Icon name="close" size={18} />
-      </button>
+      {toast.duration === Infinity && (
+        <IconButton icon="close" label="Dismiss" size={18} className={styles.close} onClick={onDismiss} />
+      )}
     </output>
   );
 }

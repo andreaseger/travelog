@@ -1,6 +1,6 @@
 import { isInCity, positionOf } from "@travelog/domain/rules";
 import { useState, type ReactNode } from "react";
-import { Button, IconButton, LabelTab, Menu, useToast } from "../../components/index.ts";
+import { Button, Details, IconButton, Menu, PaneHead, useToast } from "../../components/index.ts";
 import { useDeleteIdea, useKeepWith, useSaveIdea, type Idea, type IdeaInput } from "../../data/board.ts";
 import { useIdeaFromPlace, type IdeaFromPlaceInput } from "../../data/places.ts";
 import type { Overview } from "../../data/trip.ts";
@@ -9,6 +9,7 @@ import type { LatLng, MapMarker } from "../../map/index.ts";
 import type { useReplan } from "../day/useReplan.ts";
 import { ideaLocalName } from "../localName.ts";
 import { whereIs, type Nearness } from "../nearness.ts";
+import { tripClock } from "../tripClock.ts";
 import type { NewIdea } from "../stop/AddPlaceField.tsx";
 import { dayOfMonth } from "./AddToDay.tsx";
 import { IdeaDetail } from "./IdeaDetail.tsx";
@@ -36,7 +37,6 @@ export function useIdeaPanel({
   onSelect,
   near,
   daysFor,
-  stopOf,
   mainFor,
   onMade,
 }: {
@@ -55,8 +55,6 @@ export function useIdeaPanel({
   /** Where searches look. */
   near: LatLng | null;
   daysFor: (idea: Idea) => readonly BoardDay[];
-  /** The Stop number that colours it, once it is on one of the days here. */
-  stopOf: (idea: Idea) => number | undefined;
   mainFor?: (idea: Idea) => { label: string; icon: string; onClick: () => void } | undefined;
   /** An Idea was added. */
   onMade?: (idea: Partial<Idea>) => void;
@@ -130,7 +128,6 @@ export function useIdeaPanel({
       const why = error instanceof Error ? error.message : "try again";
       toast.show({
         message: `${idea.kind === "link" ? "The place" : idea.name} wasn't added: ${why}`,
-        icon: "error",
       });
       return false;
     }
@@ -146,7 +143,7 @@ export function useIdeaPanel({
         {
           onSuccess: () => {
             open(picked.id);
-            toast.show({ message: `${input.name} saved`, icon: "check" });
+            toast.show({ message: `${input.name} saved` });
           },
         },
       );
@@ -169,7 +166,7 @@ export function useIdeaPanel({
               : `${idea.name} isn't kept with ${nameOf(before ?? "")} any more`,
             () => keepWith.mutate({ id: idea.id, destinationId: before }),
           ),
-        onError: () => toast.show({ message: `${idea.name} didn't change. Try again.`, icon: "error" }),
+        onError: () => toast.show({ message: `${idea.name} didn't change. Try again.` }),
       },
     );
   };
@@ -177,13 +174,13 @@ export function useIdeaPanel({
     const kept = idea.destinationId;
     if (kept && (!from || kept === from.id))
       return (
-        <Button icon="keep_off" onClick={() => keep(idea, null)}>
+        <Button variant="text" icon="keep_off" onClick={() => keep(idea, null)}>
           Don't keep with {nameOf(kept)}
         </Button>
       );
     if (from)
       return isInCity(idea, from) ? null : (
-        <Button icon="keep" onClick={() => keep(idea, from.id)}>
+        <Button variant="text" icon="keep" onClick={() => keep(idea, from.id)}>
           Keep with {from.name}
         </Button>
       );
@@ -192,6 +189,8 @@ export function useIdeaPanel({
       <Menu
         label={`Keep ${idea.name} with a Destination`}
         text="Keep with"
+        variant="text"
+        align="start"
         icon="keep"
         items={ids.map((id) => ({ id, label: nameOf(id), icon: "keep", onSelect: () => keep(idea, id) }))}
       />
@@ -227,10 +226,10 @@ export function useIdeaPanel({
     <IdeaDetail
       key={picked.id}
       idea={picked}
-      stop={stopOf(picked)}
       local={ideaLocalName(overview, picked)}
       where={whereIs(picked, areas, from)}
       days={daysFor(picked)}
+      today={tripClock(overview).date}
       main={mainFor?.(picked)}
       keep={keepButton(picked)}
       onAdd={(date) => replan.planFor(picked, null, date)}
@@ -244,11 +243,11 @@ export function useIdeaPanel({
       onDelete={() => {
         close();
         deleteIdea.mutate(picked.id, {
-          onSuccess: () => toast.show({ message: `${picked.name} deleted`, icon: "delete" }),
-          onError: () => toast.show({ message: `${picked.name} wasn't deleted. Try again.`, icon: "error" }),
+          onSuccess: () => toast.show({ message: `${picked.name} deleted` }),
+          onError: () => toast.show({ message: `${picked.name} wasn't deleted. Try again.` }),
         });
       }}
-      onClose={isPhone ? undefined : close}
+      onClose={close}
     />
   ) : null;
 
@@ -266,13 +265,10 @@ export function useIdeaPanel({
     title: editing ? title : (picked?.name ?? ""),
     /** The same as a detail pane; the form gets its heading and close button. */
     pane: editing ? (
-      <div className={styles.pane}>
-        <div className={styles.detailHead}>
-          <LabelTab>{title}</LabelTab>
-          <IconButton icon="close" label="Close" onClick={close} />
-        </div>
-        {content}
-      </div>
+      <Details>
+        <PaneHead title={title} onClose={close} />
+        <div className={styles.detailForm}>{content}</div>
+      </Details>
     ) : (
       content
     ),

@@ -1,7 +1,9 @@
 // Fake data for the kit page: a Korea → Japan trip, seen on Day 21 in Tokyo.
-import type { IdeaCategory } from "../components/Pictogram.tsx";
+import type { IdeaCategory } from "../components/Labels.tsx";
 import type { LocalName } from "../components/Row.tsx";
-import { dateRange } from "../layouts/dayPager.ts";
+import type { LinkProps } from "@tanstack/react-router";
+import { addDays, dateRange } from "../layouts/dayPager.ts";
+import type { BarStop } from "../layouts/NightBar.tsx";
 import type { LatLng, MapLine, MapMarker } from "../map/types.ts";
 
 export const trip = {
@@ -162,7 +164,7 @@ const categoryIcon: Partial<Record<IdeaCategory, string>> = {
 
 const hopModes = ["walk", "walk", "transit", "walk", "transit"] as const;
 
-/** Hops between the Stay and the Visits, in the Tokyo line colour. */
+/** Hops between the Stay and the Visits, in Tokyo. */
 export function dayLines(order: readonly string[] = visits.map((v) => v.id)): MapLine[] {
   const byId = new Map(visits.map((v) => [v.id, v.position]));
   const points = [stay.position, ...order.map((id) => byId.get(id)!), stay.position];
@@ -177,8 +179,12 @@ export function dayLines(order: readonly string[] = visits.map((v) => v.id)): Ma
 
 export const routeMarkers: MapMarker[] = stops.map((s) => ({
   id: `stop-${s.number}`,
-  kind: "stay",
-  label: `${String(s.number).padStart(2, "0")} ${s.name}`,
+  kind: "stop",
+  label: s.name,
+  local: s.local,
+  stop: s.number,
+  number: s.number,
+  when: s.number < currentStop ? "past" : s.number === currentStop ? "now" : undefined,
   position: s.position,
 }));
 
@@ -187,6 +193,7 @@ export const routeLines: MapLine[] = [
     id: "leg-1",
     kind: "leg",
     status: "booked",
+    when: "past",
     label: "KTX · 2 h 40",
     path: [stops[0]!.position, stops[1]!.position],
   },
@@ -194,6 +201,7 @@ export const routeLines: MapLine[] = [
     id: "leg-2",
     kind: "leg",
     status: "planned",
+    when: "past",
     flight: true,
     label: "Flight PUS → KIX",
     path: [stops[1]!.position, stops[2]!.position],
@@ -215,28 +223,102 @@ export const routeLines: MapLine[] = [
 ];
 
 export const markerStates: MapMarker[] = [
-  { id: "m-stay", kind: "stay", label: "Stay", position: { lat: 0, lng: 0 } },
+  { id: "m-stop", kind: "stop", label: "A Stop to come", stop: 4, number: 4, position: { lat: 0, lng: 0 } },
   {
-    id: "m-visit",
-    kind: "visit",
-    label: "Visit",
-    stop: 4,
-    icon: "shopping_bag",
-    number: 2,
+    id: "m-stop-now",
+    kind: "stop",
+    label: "Where you are",
+    stop: 3,
+    number: 3,
+    when: "now",
     position: { lat: 0, lng: 0 },
   },
-  { id: "m-next", kind: "nextUp", label: "Next up", icon: "temple_buddhist", position: { lat: 0, lng: 0 } },
-  { id: "m-done", kind: "done", label: "Done", number: 1, position: { lat: 0, lng: 0 } },
   {
-    id: "m-selected",
-    kind: "visit",
+    id: "m-stop-past",
+    kind: "stop",
+    label: "A Stop behind you",
+    stop: 2,
+    number: 2,
+    when: "past",
+    position: { lat: 0, lng: 0 },
+  },
+  {
+    id: "m-stop-selected",
+    kind: "stop",
     label: "Selected",
     stop: 4,
-    icon: "shopping_bag",
+    number: 4,
+    position: { lat: 0, lng: 0 },
+  },
+  { id: "m-stopover", kind: "stopover", label: "Stopover", position: { lat: 0, lng: 0 } },
+  { id: "m-visit", kind: "visit", label: "On a day", icon: "restaurant", position: { lat: 0, lng: 0 } },
+  {
+    id: "m-number",
+    kind: "visit",
+    label: "Later that day",
+    icon: "restaurant",
+    number: 3,
+    position: { lat: 0, lng: 0 },
+  },
+  {
+    id: "m-next",
+    kind: "nextUp",
+    label: "Next up",
+    icon: "restaurant",
     number: 2,
     position: { lat: 0, lng: 0 },
   },
-  { id: "m-idea", kind: "idea", label: "Idea", icon: "local_cafe", position: { lat: 0, lng: 0 } },
-  { id: "m-cluster", kind: "cluster", label: "Cluster", number: 12, position: { lat: 0, lng: 0 } },
-  { id: "m-you", kind: "you", label: "You are here", position: { lat: 0, lng: 0 } },
+  { id: "m-done", kind: "done", label: "Done", number: 1, position: { lat: 0, lng: 0 } },
+  { id: "m-idea", kind: "idea", label: "No day yet", icon: "local_cafe", position: { lat: 0, lng: 0 } },
+  {
+    id: "m-other",
+    kind: "visit",
+    label: "On another day",
+    icon: "restaurant",
+    faded: true,
+    position: { lat: 0, lng: 0 },
+  },
+  { id: "m-selected", kind: "visit", label: "Selected", icon: "restaurant", position: { lat: 0, lng: 0 } },
+  { id: "m-stay", kind: "stay", label: "Your Stay", position: { lat: 0, lng: 0 } },
+  {
+    id: "m-cluster",
+    kind: "cluster",
+    label: "12 places close together",
+    number: 12,
+    position: { lat: 0, lng: 0 },
+  },
+  { id: "m-dot", kind: "ideaDot", label: "In the background", position: { lat: 0, lng: 0 } },
+  { id: "m-preview", kind: "preview", label: "Not saved yet", position: { lat: 0, lng: 0 } },
+  { id: "m-you", kind: "you", label: "You", position: { lat: 0, lng: 0 } },
 ];
+
+/** Links on the kit page stay on it, and aren't taken for the page shown. */
+export const here = {
+  to: "/kit",
+  hash: "shells",
+  activeOptions: { includeHash: true },
+} satisfies LinkProps;
+
+/** The same Trip in the night bar: booked up to where you are, then planned, then no Stay yet. */
+export const barStops: BarStop[] = stops.map((stop, i) => {
+  const from = 1 + stops.slice(0, i).reduce((sum, s) => sum + s.nights, 0);
+  return {
+    id: String(stop.number),
+    number: stop.number,
+    name: stop.name,
+    local: stop.local,
+    from: `${from} Apr`,
+    nights: Array.from({ length: stop.nights }, (_, n) => {
+      const date = addDays("2026-04-01", from - 1 + n);
+      return {
+        date,
+        bed: stop.number < 4 ? "booked" : stop.number === 4 ? "planned" : "none",
+        when: date < trip.today ? "past" : date === trip.today ? "tonight" : undefined,
+        day: `${from + n} Apr`,
+        link: here,
+      } as const;
+    }),
+    conflicts: stop.number === 5 ? 1 : 0,
+    link: here,
+  };
+});

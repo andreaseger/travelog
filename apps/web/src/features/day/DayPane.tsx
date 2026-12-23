@@ -1,13 +1,14 @@
-import { useState, type DragEvent } from "react";
-import { Banner, LabelTab, TextField } from "../../components/index.ts";
+import { useState, type DragEvent, type ReactNode } from "react";
+import { MarkShape, Menu, TextField, separated } from "../../components/index.ts";
 import { useDayPlan, useDaySettings, type DayPlan } from "../../data/day.ts";
 import { dropDateAt } from "./dropDate.ts";
 import type { DayContext } from "./context.ts";
 import { OutingsLine } from "./OutingsLine.tsx";
 import { UntimedLegNotes } from "./LegNotes.tsx";
 import { DayMissing } from "./DayMissing.tsx";
-import { DayPlanList, DayTotals } from "./DayPlanList.tsx";
-import { formatDuration, longDate } from "./plan.ts";
+import { DayPlanList, DayTotals, dayInShort } from "./DayPlanList.tsx";
+import { DayTitle } from "./DayTitle.tsx";
+import { formatDuration } from "./plan.ts";
 import type { DayActions } from "./useDayActions.tsx";
 import styles from "./day.module.css";
 
@@ -22,42 +23,38 @@ function DaySettings({ plan, ctx }: { plan: DayPlan; ctx: DayContext }) {
     if (next !== plan.settings[field]) settings.mutate({ date: ctx.date, [field]: next });
   };
   return (
-    <details className={styles.settings}>
-      <summary>Day settings</summary>
-      <div className={styles.fieldPair}>
-        <TextField
-          key={`start-${plan.settings.startTime}`}
-          label="Start"
-          type="time"
-          mono
-          defaultValue={plan.settings.startTime ?? ""}
-          hint={plan.settings.startTime ? "This day only" : `Starts ${plan.start}`}
-          onBlur={(event) => save("startTime", event.target.value)}
-        />
-        <TextField
-          key={`end-${plan.settings.endTime}`}
-          label="End"
-          type="time"
-          mono
-          defaultValue={plan.settings.endTime ?? ""}
-          hint="Warns when the day runs later"
-          onBlur={(event) => save("endTime", event.target.value)}
-        />
-      </div>
-    </details>
+    <fieldset className={styles.settings} aria-label="Start and end of this day">
+      <TextField
+        key={`start-${plan.settings.startTime}`}
+        label="Start"
+        type="time"
+        defaultValue={plan.settings.startTime ?? ""}
+        hint={plan.settings.startTime ? "This day only" : `Starts ${plan.start}`}
+        onBlur={(event) => save("startTime", event.target.value)}
+      />
+      <TextField
+        key={`end-${plan.settings.endTime}`}
+        label="End"
+        type="time"
+        defaultValue={plan.settings.endTime ?? ""}
+        hint="Warns when the day runs later"
+        onBlur={(event) => save("endTime", event.target.value)}
+      />
+    </fieldset>
   );
 }
 
 /**
- * The full Day Plan of `ctx.date`: its rows with their Hops, warnings, totals and the day's own
- * settings. An Idea dragged onto it is scheduled at its end; a Visit dragged out of it goes to the
- * day it is dropped on.
+ * The full Day Plan of `ctx.date`: the day as the heading, then its rows with their Hops, warnings and
+ * totals. An Idea dragged onto it is scheduled at its end; a Visit dragged out of it goes to the day it
+ * is dropped on.
  */
 export function DayPane({
   ctx,
   query,
   actions,
   phone,
+  search,
   nextUpKey,
   selectedId,
   onSelect,
@@ -68,6 +65,8 @@ export function DayPane({
   query: ReturnType<typeof useDayPlan>;
   actions: DayActions;
   phone?: boolean;
+  /** The field to find places for the day, between its heading and its rows. */
+  search?: ReactNode;
   nextUpKey?: string | null;
   selectedId: string | null;
   /** A Visit was picked, or its Hop, to change it. */
@@ -76,9 +75,9 @@ export function DayPane({
   onDropIdea?: (ideaId: string) => void;
 }) {
   const [dropping, setDropping] = useState(false);
+  const [times, setTimes] = useState(false);
   const plan = query.data;
   const { date } = ctx;
-  if (!plan) return <DayMissing ctx={ctx} query={query} />;
 
   const onDragOver = (event: DragEvent) => {
     if (!onDropIdea || !event.dataTransfer.types.includes(IDEA_TYPE)) return;
@@ -94,7 +93,7 @@ export function DayPane({
     onDropIdea(id);
   };
 
-  const pastEnd = plan.warnings.find((w) => w.kind === "pastDayEnd");
+  const pastEnd = plan?.warnings.find((w) => w.kind === "pastDayEnd");
   return (
     // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- a drop target; the rows' buttons do the same
     <section
@@ -105,39 +104,68 @@ export function DayPane({
       onDragLeave={() => setDropping(false)}
       onDrop={onDrop}
     >
-      <div className={styles.planHead}>
-        <LabelTab>{date === ctx.today ? "Today" : "Day plan"}</LabelTab>
-        <h2 className={styles.paneTitle}>
-          {ctx.dayName(date).split(" · ")[0]} · {longDate(date)}
-        </h2>
-        <DayTotals plan={plan} />
+      <header className={styles.head}>
+        <div className={styles.titleLine}>
+          <DayTitle date={date} />
+          {plan && (
+            <Menu
+              label="Actions for this day"
+              items={[
+                {
+                  id: "times",
+                  label: times ? "Close start and end" : "Start and end of the day",
+                  icon: "schedule",
+                  onSelect: () => setTimes((open) => !open),
+                },
+              ]}
+            />
+          )}
+        </div>
+        <p className={styles.headMeta}>
+          {separated([
+            // The phone says it in the bar above.
+            !phone && (ctx.destination?.name ?? ctx.overview.trip.homeName),
+            ctx.day && `Day\u00a0${ctx.day.dayNumber}`,
+            ctx.day?.isTravelDay && "Travel\u00a0Day",
+            plan && dayInShort(plan),
+          ])}
+        </p>
         <OutingsLine tripId={ctx.tripId} overview={ctx.overview} date={date} />
-      </div>
-      <UntimedLegNotes overview={ctx.overview} date={date} />
-      {pastEnd && (
-        <Banner tone="conflict">
-          The day runs {formatDuration(pastEnd.minutes)} past its end time {plan.settings.endTime}.
-        </Banner>
+        {plan && pastEnd && (
+          <p role="alert" className={styles.warning}>
+            <MarkShape status="conflict" size={11} />
+            Runs {formatDuration(pastEnd.minutes)} past its end at {plan.settings.endTime}
+          </p>
+        )}
+        {plan && times && <DaySettings plan={plan} ctx={ctx} />}
+        {search && <div className={styles.search}>{search}</div>}
+      </header>
+      {plan ? (
+        <>
+          <UntimedLegNotes overview={ctx.overview} date={date} />
+          <DayPlanList
+            plan={plan}
+            ctx={ctx}
+            actions={actions}
+            phone={phone}
+            nextUpKey={nextUpKey}
+            selectedId={selectedId}
+            onSelect={onSelect}
+            onChangeHop={(key) => onSelect(key, true)}
+            onDragChange={onDragChange}
+            onDropOnDay={(item, point) => {
+              const to = dropDateAt(point);
+              if (!to || to === date) return false;
+              actions.moveTo(item, to);
+              return true;
+            }}
+            label={`Day Plan, ${ctx.dayName(date)}`}
+          />
+          <DayTotals plan={plan} />
+        </>
+      ) : (
+        <DayMissing ctx={ctx} query={query} />
       )}
-      <DayPlanList
-        plan={plan}
-        ctx={ctx}
-        actions={actions}
-        phone={phone}
-        nextUpKey={nextUpKey}
-        selectedId={selectedId}
-        onSelect={onSelect}
-        onChangeHop={(key) => onSelect(key, true)}
-        onDragChange={onDragChange}
-        onDropOnDay={(item, point) => {
-          const to = dropDateAt(point);
-          if (!to || to === date) return false;
-          actions.moveTo(item, to);
-          return true;
-        }}
-        label={`Day Plan, ${ctx.dayName(date)}`}
-      />
-      <DaySettings plan={plan} ctx={ctx} />
     </section>
   );
 }

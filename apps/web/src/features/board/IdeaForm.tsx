@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import {
   Button,
   Icon,
+  MarkShape,
   Select,
   TextArea,
   TextField,
@@ -124,7 +125,7 @@ function PlaceSearch({
           <p className={`${styles.small} ${styles.muted}`}>No places found for “{typed}”.</p>
         )}
       {search.canAskGoogle && (
-        <Button variant="quiet" icon="search" onClick={search.askGoogle}>
+        <Button variant="text" icon="search" onClick={search.askGoogle}>
           Search Google instead
         </Button>
       )}
@@ -259,7 +260,6 @@ export function IdeaForm({
       min={0}
       max={1440}
       step={15}
-      mono
       suffix="min"
       value={duration}
       onChange={(e) => setDuration(e.target.value)}
@@ -368,12 +368,12 @@ export function IdeaForm({
         </span>
         <div className={styles.pinLine}>
           {onPickOnMap && (
-            <Button variant="quiet" icon="add_location_alt" aria-pressed={picking} onClick={onPickOnMap}>
+            <Button variant="text" icon="add_location_alt" aria-pressed={picking} onClick={onPickOnMap}>
               {picking ? "Click the map…" : pin ? "Move the pin" : "Drop a pin on the map"}
             </Button>
           )}
           {pin && (
-            <Button variant="quiet" icon="location_off" onClick={onClearPin}>
+            <Button variant="text" icon="location_off" onClick={onClearPin}>
               Remove the place
             </Button>
           )}
@@ -390,21 +390,21 @@ export function IdeaForm({
         notesFields
       )}
       {error && (
-        <p className={styles.hint} role="alert">
-          <Icon name="warning" filled size={20} />
+        <p className={styles.formError} role="alert">
+          <MarkShape status="conflict" size={11} />
           {error}
         </p>
       )}
       <div className={styles.formActions}>
-        <Button onClick={onCancel}>Cancel</Button>
+        <Button variant="primary" type="submit" busy={busy}>
+          {idea ? "Save" : day ? `Add to ${day}` : "Add Idea"}
+        </Button>
         {day && (
           <Button onClick={() => save(true)} busy={busy}>
             Idea only
           </Button>
         )}
-        <Button variant="primary" type="submit" busy={busy}>
-          {idea ? "Save" : day ? `Add to ${day}` : "Add Idea"}
-        </Button>
+        <Button onClick={onCancel}>Cancel</Button>
       </div>
     </form>
   );

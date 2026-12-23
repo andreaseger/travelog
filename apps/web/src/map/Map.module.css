@@ -5,6 +5,7 @@
   min-height: 240px;
   overflow: hidden;
   isolation: isolate;
+  background: var(--land);
 }
 .canvas {
   position: absolute;
@@ -19,31 +20,42 @@
 .canvas[data-pick] {
   cursor: crosshair;
 }
+.grid {
+  fill: none;
+  stroke: var(--road);
+  stroke-width: 1.5;
+}
 .markers {
   position: absolute;
   inset: 0;
+  /* The tiles' own order stays below the controls. */
+  isolation: isolate;
+  /* MapLibre sets its own font on what lies in it. */
+  font-family: var(--font-ui);
   pointer-events: none;
 }
 .markers > * {
   pointer-events: auto;
 }
-/* Zoom, fit and layers: white with a 2 px ink outline, top right. */
+/* Zoom and fit: one block with a hairline around it, top right. */
 .controls {
   position: absolute;
-  top: var(--space-4);
+  top: var(--map-controls-top, var(--space-4));
   right: var(--space-4);
   z-index: var(--z-map-controls);
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  border: var(--hairline) solid var(--line);
+  border-radius: var(--radius);
+  background: var(--ground);
 }
 .attribution {
   position: absolute;
   left: var(--space-3);
-  bottom: var(--space-2);
-  font-size: 11px;
-  line-height: 14px;
-  font-weight: 700;
+  bottom: calc(var(--map-credit-bottom, 0px) + var(--space-2));
+  color: var(--muted);
+  font-size: var(--text-tiny);
+  line-height: var(--leading-tiny);
   pointer-events: none;
 }
 .google {
@@ -73,19 +85,22 @@
   width: 0;
   height: 0;
 }
-/* The map data's credit: required, so it stays clear of the phone's sheet at the bottom. */
+/* The map data's credit: required, so where a sheet lies over the map it stands above it. */
 .credit {
   position: absolute;
-  top: 0;
+  bottom: var(--map-credit-bottom, 0);
   left: 0;
   z-index: var(--z-map-controls);
   margin: 0;
-  padding: 0 var(--space-1);
+  padding: 1px var(--space-1);
   background: color-mix(in srgb, var(--ground) 75%, transparent);
-  font-size: 10px;
-  line-height: 16px;
+  font-size: var(--text-tiny);
+  line-height: var(--leading-tiny);
 }
 .credit a {
   color: var(--muted);
   text-decoration: none;
+}
+.credit a:hover {
+  text-decoration: underline;
 }

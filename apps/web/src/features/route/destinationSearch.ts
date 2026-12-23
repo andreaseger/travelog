@@ -2,7 +2,6 @@ import { fold } from "@travelog/domain/rules";
 import type { Overview } from "../../data/trip.ts";
 import type { Known } from "../cityRows.ts";
 
-const stopLabel = (n: number) => String(n).padStart(2, "0");
 const listFormat = new Intl.ListFormat("en", { type: "conjunction" });
 
 /**
@@ -34,7 +33,7 @@ export function findDestinations(overview: Pick<Overview, "destinations" | "stop
       lang: d.lang,
       countryCode: d.countryCode,
       detail: numbers.length
-        ? `${numbers.length === 1 ? "Stop" : "Stops"} ${listFormat.format(numbers.map(stopLabel))}`
+        ? `${numbers.length === 1 ? "Stop" : "Stops"} ${listFormat.format(numbers.map(String))}`
         : "In this Trip",
     };
     return [{ known, rank, latest: Math.max(0, ...numbers) }];

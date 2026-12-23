@@ -31,11 +31,19 @@ export function DayPager({ days, today, selected, onSelect, onAllDays, count = 3
           }
           onClick={() => onSelect(day.date)}
         >
-          <span className={styles.label}>{day.label}</span>
-          <span className={styles.date}>{day.dayOfMonth}</span>
+          <span className={styles.label}>{day.label}</span> {day.dayOfMonth}
         </button>
       ))}
-      {onAllDays && <IconButton icon="calendar_month" label="All days" tooltip={false} onClick={onAllDays} />}
+      {onAllDays && (
+        <IconButton
+          icon="calendar_month"
+          label="All days"
+          size={24}
+          tooltip={false}
+          className={styles.allDays}
+          onClick={onAllDays}
+        />
+      )}
     </nav>
   );
 }

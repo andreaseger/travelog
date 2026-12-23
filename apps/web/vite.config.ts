@@ -3,8 +3,8 @@ import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
 import { defineConfig, type Plugin } from "vite-plus";
 
-/** The ink of the design tokens: the logo's tile, the splash screen and the status bar. */
-const ink = "#0f1216";
+/** `ground` of the design tokens in light: the splash screen and the status bar. */
+const ground = "#ffffff";
 
 /** Where `vp dev` sends server requests. */
 const apiUrl = process.env.API_URL ?? "http://localhost:3000";
@@ -52,8 +52,8 @@ export default defineConfig({
         start_url: "/",
         scope: "/",
         display: "standalone",
-        theme_color: ink,
-        background_color: ink,
+        theme_color: ground,
+        background_color: ground,
         icons: [
           { src: "/pwa-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
           { src: "/pwa-512.png", sizes: "512x512", type: "image/png", purpose: "any" },

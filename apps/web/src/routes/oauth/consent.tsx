@@ -1,8 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
+import { Button } from "../../components/index.ts";
+import { SinglePage } from "../../layouts/PageShell.tsx";
 import { useSession } from "../../lib/auth.ts";
-import l from "../-login.module.css";
 import s from "./-consent.module.css";
 
 // Where the server's OAuth provider sends an MCP client's user (Claude, for example), both to sign in
@@ -55,24 +56,21 @@ function Consent() {
   }, [session.isSuccess, session.data, query]);
 
   return (
-    <main className={l.page}>
-      <section className={l.card} aria-labelledby="consent-title">
-        <div className={l.brand}>
-          <img src="/favicon.svg" alt="" width={30} height={30} />
-          <span>Travelog</span>
-        </div>
-        {!query ? (
-          <>
-            <h1 id="consent-title">Request expired</h1>
-            <p>This connection request is no longer valid. Start connecting again from your AI app.</p>
-          </>
-        ) : session.data ? (
-          <ConsentForm query={query} />
-        ) : (
+    <SinglePage labelledBy="consent-title">
+      {!query ? (
+        <>
+          <h1 id="consent-title">Request expired</h1>
+          <p>This connection request is no longer valid. Start connecting again from your AI app.</p>
+        </>
+      ) : session.data ? (
+        <ConsentForm query={query} />
+      ) : (
+        <>
+          <h1 id="consent-title">Travelog</h1>
           <p className="muted">Checking…</p>
-        )}
-      </section>
-    </main>
+        </>
+      )}
+    </SinglePage>
   );
 }
 
@@ -140,7 +138,7 @@ function ConsentForm({ query }: { query: string }) {
   }
 
   return (
-    <form className={l.form} onSubmit={(e) => void answer(true, e)}>
+    <form className={s.form} onSubmit={(e) => void answer(true, e)}>
       <h1 id="consent-title">Connect {name}</h1>
       <p>
         <strong>{name}</strong> at <strong>{host}</strong> wants to use your Trips as an agent. Everything it
@@ -150,7 +148,7 @@ function ConsentForm({ query }: { query: string }) {
         You'll be sent back to {host}. Only allow this if that is where you started connecting.
       </p>
       {error && (
-        <p className={l.error} role="alert">
+        <p className={s.error} role="alert">
           {error}
         </p>
       )}
@@ -190,12 +188,12 @@ function ConsentForm({ query }: { query: string }) {
         </label>
       </fieldset>
       <div className={s.actions}>
-        <button type="button" className={l.secondary} disabled={busy} onClick={() => void answer(false)}>
+        <Button size="large" disabled={busy} onClick={() => void answer(false)}>
           Deny
-        </button>
-        <button type="submit" className={l.primary} disabled={busy}>
-          {busy ? "Connecting…" : "Allow"}
-        </button>
+        </Button>
+        <Button type="submit" variant="primary" size="large" busy={busy}>
+          Allow
+        </Button>
       </div>
     </form>
   );

@@ -41,7 +41,7 @@ export function ReachControl({
   return (
     <div className={styles.reach}>
       <Button
-        variant="quiet"
+        variant="text"
         icon={open ? "expand_less" : "radar"}
         aria-expanded={open}
         aria-label={`${reachText(reachKm)} of ${name}: change the distance`}
@@ -75,7 +75,6 @@ export function ReachControl({
             inputMode="numeric"
             min={0}
             max={MAX_REACH_KM}
-            mono
             suffix="km"
             value={typed ?? String(reachKm)}
             hint="In a straight line. An hour by fast train can be 200 km."

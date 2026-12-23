@@ -42,11 +42,12 @@ export const devicesQuery = queryOptions({
 export function useAccountMutations() {
   const client = useQueryClient();
   const toast = useToast();
-  const useAction = <V>(run: (vars: V) => Promise<unknown>, after: () => Promise<unknown>) =>
+  const useAction = <V>(run: (vars: V) => Promise<unknown>, after: () => Promise<unknown>, done?: string) =>
     useMutation({
       mutationFn: run,
+      onSuccess: () => done && toast.show({ message: done }),
       onError: (error: Error) => {
-        if (!(error instanceof SignInAgain)) toast.show({ message: error.message, icon: "error" });
+        if (!(error instanceof SignInAgain)) toast.show({ message: error.message });
       },
       onSettled: after,
     });
@@ -56,6 +57,7 @@ export function useAccountMutations() {
     rename: useAction(
       (name: string) => answered(authClient.updateUser({ name })),
       () => refreshSession(client),
+      "Name saved",
     ),
     addPasskey: useAction(
       () => answered(authClient.passkey.addPasskey({ name: deviceName() }) as Promise<Answer<unknown>>),

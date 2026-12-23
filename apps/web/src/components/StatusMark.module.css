@@ -1,0 +1,46 @@
+.mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: var(--ink);
+}
+/* Alone in a list: one column of the same width, and enough room to point at. */
+.alone {
+  position: relative;
+  width: 14px;
+  height: 14px;
+}
+.alone::after {
+  content: "";
+  position: absolute;
+  inset: -8px;
+}
+.withWord {
+  gap: 6px;
+  min-width: 0;
+  flex-shrink: 1;
+  justify-content: flex-start;
+  color: inherit;
+}
+.withWord svg {
+  color: var(--ink);
+}
+.past,
+.past svg {
+  color: var(--past);
+}
+.withWord.past {
+  color: inherit;
+}
+.problem,
+.problem svg {
+  color: var(--problem);
+}
+.withWord.problem {
+  font-weight: 600;
+}
+.shape {
+  display: block;
+  flex-shrink: 0;
+}

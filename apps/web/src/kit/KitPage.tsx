@@ -2,308 +2,524 @@ import { useState, type ReactNode } from "react";
 import {
   Banner,
   Button,
+  CategoryIcon,
   Dialog,
   EmptyState,
   FilterChip,
   HopRow,
   IconButton,
-  LabelTab,
+  Icon,
+  Kicker,
   ListRow,
+  Loading,
+  MarkShape,
   Menu,
-  Pictogram,
   PlaceName,
-  PriorityChip,
+  PriorityText,
+  SectionTitle,
   Segmented,
   Select,
+  Separated,
   Sheet,
   SortableList,
-  StatusChip,
-  StopCode,
-  SyncPill,
+  StatusMark,
+  StopNumber,
+  SyncMark,
+  Tabs,
   TextArea,
   TextField,
   VisitRow,
+  statusText,
   useToast,
   type BookingStatus,
   type IdeaCategory,
 } from "../components/index.ts";
 import { useScriptFonts } from "../design/fonts.ts";
-import { ideaCategoryIcons, lineColours, mapStyle } from "../design/tokens.ts";
-import { useColourMode } from "../lib/useMediaQuery.ts";
+import { colour, ideaCategoryIcons } from "../design/tokens.ts";
+import { categoryLabels } from "../features/board/logic.ts";
 import { MapView } from "../map/MapView.tsx";
 import { MarkerView } from "../map/MarkerView.tsx";
 import { dayLines, dayMarkers, routeLines, routeMarkers, markerStates, visits } from "./fixtures.ts";
 import { KitShells } from "./KitShells.tsx";
 import styles from "./kit.module.css";
 
-const statuses: BookingStatus[] = ["idea", "planned", "booked", "noBooking", "cancelled", "conflict"];
+const statuses: BookingStatus[] = ["booked", "planned", "idea", "noBooking", "cancelled"];
 
-/** Every component of the Transit kit with its states, both shells and the schematic map. */
+/** Every component of the Quiet kit with its states, both shells and the maps, on fake data. */
 export function KitPage() {
-  useScriptFonts(["ja", "ko"]);
+  useScriptFonts(["ja", "ko", "zh-Hans"]);
   return (
     <main className={styles.page}>
       <header className={styles.intro}>
-        <LabelTab>Travelog · kit</LabelTab>
-        <h1 className={styles.display}>Transit UI kit</h1>
+        <h1>Quiet UI kit</h1>
         <p className={styles.lead}>
-          Every component and its states, the shells and the map, on fake data from a Korea → Japan trip.
+          More ink means more certain. Colour appears for two things only: now, and a problem. Everything here
+          is on fake data from a Korea → Japan trip.
         </p>
-        <ThemeSwitch />
+        <LookSwitches />
       </header>
-      <ActionsSection />
-      <InputsSection />
-      <ChipsSection />
-      <RowsSection />
-      <ReorderSection />
-      <OverlaysSection />
-      <FeedbackSection />
-      <MapSection />
-      <Section id="shells" label="Shells" title="Desktop, tablet and phone">
+      <FoundationSections />
+      <ControlSections />
+      <OverlaySections />
+      <StateSections />
+      <MapSections />
+      <Section id="shells" title="Shells" note="Desktop, tablet and phone" wide>
         <KitShells />
       </Section>
     </main>
   );
 }
 
+/** A name and a sentence in the first column, the specimens in the second. */
 function Section({
   id,
-  label,
   title,
+  note,
+  wide,
   children,
 }: {
   id: string;
-  label: string;
   title: string;
+  note?: ReactNode;
+  /** The specimens go below and take the full width. */
+  wide?: boolean;
   children: ReactNode;
 }) {
   return (
-    <section id={id} aria-labelledby={`${id}-title`} className={styles.section}>
-      <LabelTab>{label}</LabelTab>
-      <h2 id={`${id}-title`} className={styles.title}>
-        {title}
-      </h2>
-      {children}
+    <section
+      id={id}
+      aria-labelledby={`${id}-title`}
+      className={`${styles.section} ${wide ? styles.wide : ""}`}
+    >
+      <div className={styles.head}>
+        <h2 id={`${id}-title`} className={styles.title}>
+          {title}
+        </h2>
+        {note && <p className={styles.small}>{note}</p>}
+      </div>
+      <div className={styles.body}>{children}</div>
     </section>
   );
 }
 
-function Specimen({ name, children, wide }: { name: string; children: ReactNode; wide?: boolean }) {
+function Specimen({ name, children }: { name: string; children: ReactNode }) {
   return (
-    <div className={`${styles.specimen} ${wide ? styles.wide : ""}`}>
+    <div className={styles.specimen}>
       <h3 className={styles.caption}>{name}</h3>
       <div className={styles.row}>{children}</div>
     </div>
   );
 }
 
-function ThemeSwitch() {
-  const [theme, setTheme] = useState<"system" | "light" | "dark">(
-    () => (document.documentElement.dataset.theme as "light" | "dark" | undefined) ?? "system",
-  );
+/** Only on this page and only until it is reloaded; the setting itself is in Settings › Appearance. */
+function LookSwitches() {
+  const [theme, setTheme] = useState(() => document.documentElement.dataset.theme ?? "system");
+  const [stops, setStops] = useState(() => document.documentElement.dataset.stops ?? "monochrome");
+  const set = (name: "theme" | "stops", value: string, unset: string) => {
+    if (value === unset) delete document.documentElement.dataset[name];
+    else document.documentElement.dataset[name] = value;
+  };
   return (
-    <Segmented
-      label="Colour mode"
-      options={[
-        { value: "system", label: "System" },
-        { value: "light", label: "Light" },
-        { value: "dark", label: "Dark" },
-      ]}
-      value={theme}
-      onChange={(value) => {
-        setTheme(value);
-        if (value === "system") delete document.documentElement.dataset.theme;
-        else document.documentElement.dataset.theme = value;
-      }}
-    />
+    <div className={styles.row}>
+      <Segmented
+        label="Theme"
+        options={[
+          { value: "system", label: "System" },
+          { value: "light", label: "Light" },
+          { value: "dark", label: "Dark" },
+        ]}
+        value={theme}
+        onChange={(value) => {
+          setTheme(value);
+          set("theme", value, "system");
+        }}
+      />
+      <Segmented
+        label="Stops"
+        options={[
+          { value: "monochrome", label: "Monochrome" },
+          { value: "coloured", label: "Coloured" },
+        ]}
+        value={stops}
+        onChange={(value) => {
+          setStops(value);
+          set("stops", value, "monochrome");
+        }}
+      />
+    </div>
   );
 }
 
-function ActionsSection() {
+const roles = {
+  ground: "The page",
+  panel: "Fields, secondary buttons, what is selected",
+  ink: "Text, the primary button, anything arranged",
+  muted: "Second-line text, things that are done",
+  line: "Hairlines between rows and panes",
+  rule: "The line under a field, what floats",
+  past: "Nights, markers and lines behind you",
+  now: "Today, Next up. Nothing else",
+  problem: "Conflicts, errors, deleting",
+} satisfies Partial<Record<keyof typeof colour.light, string>>;
+
+function FoundationSections() {
+  return (
+    <>
+      <Section id="colour" title="Colour">
+        <ul className={styles.swatches}>
+          {Object.entries(roles).map(([name, job]) => (
+            <li key={name}>
+              <span className={styles.swatch} style={{ background: `var(--${name})` }} />
+              <b>{name}</b>
+              <span className={styles.small}>{job}</span>
+            </li>
+          ))}
+          {[1, 2, 3, 4].map((n) => (
+            <li key={n}>
+              <span className={styles.swatch} style={{ background: `var(--stop-${n})` }} />
+              <b>stop {n}</b>
+              <span className={styles.small}>
+                Coloured Stops {n}, {n + 4}, {n + 8} …
+              </span>
+            </li>
+          ))}
+        </ul>
+      </Section>
+      <Section id="type" title="Type" note="Inter, with Noto Sans for local script">
+        <p className={styles.time}>10:57</p>
+        <h1>
+          <PlaceName name="Fushimi Inari" local={{ text: "伏見稲荷大社", lang: "ja" }} />
+        </h1>
+        <SectionTitle small={false} as="h3">
+          <PlaceName name="Haeundae Beach" local={{ text: "해운대해수욕장", lang: "ko" }} />
+        </SectionTitle>
+        <p className={styles.plain}>
+          The Bund <span lang="zh-Hans">外滩</span> is lit until 22:00
+        </p>
+        <p className={styles.small}>2 h 35 · Car 12, seat 8E · ₩59,800 · ≈ €41</p>
+      </Section>
+      <Section
+        id="status"
+        title="Booking Status"
+        note="In a list the mark stands alone, with a tooltip. Pages about one thing say the word."
+      >
+        <Specimen name="Alone, in a list">
+          <StatusMark status="booked" tip="Booked · DEMO-OSA-3307" />
+          <StatusMark status="planned" tip="Planned, not booked yet" />
+          <StatusMark status="idea" />
+          <StatusMark status="noBooking" />
+          <StatusMark status="cancelled" />
+          <StatusMark status="conflict" tip="Booked from 25 Apr, one night too early" />
+          <StatusMark status="booked" past tip="Booked, behind you" />
+        </Specimen>
+        <Specimen name="With its word">
+          {statuses.map((s) => (
+            <StatusMark key={s} status={s} word />
+          ))}
+          <StatusMark status="conflict" word />
+        </Specimen>
+      </Section>
+      <Section id="icons" title="Icons" note="Material Symbols Sharp, weight 300, never on a tile">
+        <div className={styles.row}>
+          {(Object.keys(ideaCategoryIcons) as IdeaCategory[]).map((category) => (
+            <CategoryIcon key={category} category={category} />
+          ))}
+        </div>
+        <div className={styles.row}>
+          <span>
+            <PriorityText priority="must" /> · <PriorityText priority="want" /> ·{" "}
+            <PriorityText priority="maybe" />
+          </span>
+          <span>
+            <StopNumber stop={3} label="Osaka" /> <b>Osaka</b>
+          </span>
+          <Kicker now>Next up</Kicker>
+          <Kicker>Leg · Sun 19 Apr</Kicker>
+        </div>
+      </Section>
+    </>
+  );
+}
+
+function ControlSections() {
   const [saving, setSaving] = useState(false);
   return (
-    <Section id="actions" label="Actions" title="Buttons">
-      <Specimen name="Primary, secondary, quiet, danger">
-        <Button variant="primary" icon="add">
-          Add to day
-        </Button>
-        <Button icon="fullscreen">Show driver</Button>
-        <Button variant="quiet">Skip for now</Button>
-        <Button variant="danger" icon="delete">
-          Remove
-        </Button>
-      </Specimen>
-      <Specimen name="Busy (press it)">
-        <Button
-          variant="primary"
-          busy={saving}
-          icon="save"
-          onClick={() => {
-            setSaving(true);
-            setTimeout(() => setSaving(false), 1500);
-          }}
-        >
-          {saving ? "Saving…" : "Save"}
-        </Button>
-        <Button busy>Saving…</Button>
-      </Specimen>
-      <Specimen name="Disabled says why" wide>
-        <Button icon="sync" disabledReason="Available when online">
-          Refresh travel times
-        </Button>
-        <Button variant="primary" disabled icon="add">
-          Add to day
-        </Button>
-      </Specimen>
-      <Specimen name="Sizes: phone primary 48, default 44, icon 44">
-        <Button variant="primary" size="large" icon="near_me">
-          Navigate
-        </Button>
-        <Button variant="primary" icon="near_me">
-          Navigate
-        </Button>
-        <IconButton icon="search" label="Search" />
-        <IconButton icon="ios_share" label="Share read-only link" />
-        <IconButton icon="layers" label="Layers" pressed />
-        <IconButton icon="refresh" label="Refresh" disabledReason="offline" />
-      </Specimen>
-      <Specimen name="Full width: phone sheets and dialogs" wide>
-        <Button variant="primary" fullWidth>
-          Apply change
-        </Button>
-      </Specimen>
-      <Specimen name="Segmented">
-        <ShowSwitch />
-      </Specimen>
-    </Section>
+    <>
+      <Section id="actions" title="Buttons" note="One black button per screen at most">
+        <Specimen name="Primary, secondary, text">
+          <Button variant="primary">Save Stay</Button>
+          <Button>Invite</Button>
+          <Button variant="text">Try again</Button>
+        </Specimen>
+        <Specimen name="Busy (press it)">
+          <Button
+            variant="primary"
+            busy={saving}
+            onClick={() => {
+              setSaving(true);
+              setTimeout(() => setSaving(false), 1500);
+            }}
+          >
+            {saving ? "Saving…" : "Save"}
+          </Button>
+          <Button busy>Inviting…</Button>
+        </Specimen>
+        <Specimen name="Disabled says why">
+          <Button disabledReason="Available when online">Refresh travel times</Button>
+          <Button variant="primary" disabled>
+            Save Stay
+          </Button>
+          <Button variant="text" disabled>
+            Try again
+          </Button>
+        </Specimen>
+        <Specimen name="Icons, always with a tooltip">
+          <IconButton icon="add" label="Add an Idea" size={22} />
+          <IconButton icon="edit" label="Edit" />
+          <IconButton icon="delete" label="Delete" />
+          <IconButton icon="tune" label="More filters" pressed />
+          <IconButton icon="refresh" label="Refresh" disabledReason="offline" />
+          <IconButton icon="refresh" label="Refresh" busy />
+        </Specimen>
+        <Specimen name="Phone: 48 px, icons 44">
+          <Button variant="primary" size="large">
+            Navigate
+          </Button>
+          <Button size="large">Show driver</Button>
+        </Specimen>
+        <Specimen name="Only in the step that confirms deleting">
+          <Button>Cancel</Button>
+          <Button variant="danger">Revoke</Button>
+        </Specimen>
+      </Section>
+      <FieldSection />
+      <ChoiceSection />
+    </>
   );
 }
 
-function ShowSwitch() {
-  const [view, setView] = useState<"route" | "todos" | "notes">("route");
+function FieldSection() {
   return (
-    <Segmented
-      label="Show"
-      options={[
-        { value: "route", label: "Route" },
-        { value: "todos", label: "To-dos" },
-        { value: "notes", label: "Notes" },
-      ]}
-      value={view}
-      onChange={setView}
-    />
-  );
-}
-
-function InputsSection() {
-  return (
-    <Section id="inputs" label="Inputs" title="Fields, 44 px, label above">
+    <Section id="inputs" title="Fields" note="Panel and a rule. The ring only shows where you type.">
       <div className={styles.grid3}>
-        <TextField
-          label="Name"
-          defaultValue="Sensō-ji"
-          hint="Your own name for the place; Google's stays separate."
-        />
-        <TextField label="Search places" icon="search" placeholder="ramen near Ueno" suffix={<kbd>/</kbd>} />
+        <TextField label="Booking reference" placeholder="Add it once it’s booked" />
+        <TextField label="Name" defaultValue="Namba Lantern Inn" hint="Your own name for the place" />
+        <TextField label="Search places" icon="search" placeholder="ramen near Namba" />
         <Select label="Category" icon="temple_buddhist" defaultValue="temple">
           {Object.keys(ideaCategoryIcons).map((key) => (
             <option key={key} value={key}>
-              {key}
+              {categoryLabels[key as IdeaCategory]}
             </option>
           ))}
         </Select>
-        <TextField label="Arrive" mono defaultValue="10:10" hint="Set a time to make this an Anchor." />
-        <TextField label="Price" mono defaultValue="59,800" suffix="KRW" hint="≈ €41" />
-        <TextField
-          label="Check-out"
-          mono
-          defaultValue="Day 18 · 10:00"
-          error="Check-out is before check-in (Day 19)."
-        />
-        <TextField
-          label="Search needs a connection"
-          icon="search"
-          disabled
-          placeholder="Search needs a connection"
-        />
+        <TextField label="Price" defaultValue="12,000" suffix="JPY" hint="≈ €74" />
+        <TextField label="Arrive" defaultValue="27:00" error="Use a time up to 23:59" />
+        <TextField label="Check-in" disabled placeholder="Set by the Leg" />
       </div>
       <TextArea
         label="Notes"
-        defaultValue="Go before 9 to see the **Kaminarimon** gate without crowds."
+        defaultValue="Garden closes before the temple. Go in the morning."
         hint="Markdown. Saved offline as part of the Trip."
       />
     </Section>
   );
 }
 
-function ChipsSection() {
+function ChoiceSection() {
   const [filters, setFilters] = useState<Record<string, boolean>>({ must: true });
   const toggle = (key: string) => setFilters((f) => ({ ...f, [key]: !f[key] }));
+  const [mode, setMode] = useState<"walk" | "transit" | "taxi">("transit");
+  const [view, setView] = useState<"route" | "ideas" | "todos" | "notes">("route");
+  const [status, setStatus] = useState<BookingStatus>("planned");
   return (
-    <Section id="chips" label="Chips and badges" title="Chips, codes and pictograms">
-      <Specimen name="Booking Status · 28 px beside headings">
-        {statuses.map((s) => (
-          <StatusChip key={s} status={s} />
-        ))}
+    <Section id="choices" title="Choices">
+      <Specimen name="Pick one of a few">
+        <Segmented
+          label="Way of travel"
+          options={[
+            { value: "walk", label: "Walk", icon: <Icon name="directions_walk" size={18} /> },
+            { value: "transit", label: "Transit", icon: <Icon name="subway" size={18} /> },
+            { value: "taxi", label: "Taxi", icon: <Icon name="local_taxi" size={18} /> },
+          ]}
+          value={mode}
+          onChange={setMode}
+        />
+        <Segmented
+          label="Booking Status"
+          options={statuses
+            .filter((s) => s !== "noBooking")
+            .map((s) => ({ value: s, label: statusText[s], icon: <MarkShape status={s} /> }))}
+          value={status}
+          onChange={setStatus}
+        />
       </Specimen>
-      <Specimen name="Booking Status · 22 px in rows and tables">
-        {statuses.map((s) => (
-          <StatusChip key={s} status={s} size="s" />
-        ))}
+      <Specimen name="Tabs">
+        <Tabs
+          label="Show"
+          options={[
+            { value: "route", label: "Route" },
+            { value: "ideas", label: "Ideas" },
+            { value: "todos", label: "To-dos", count: 5 },
+            { value: "notes", label: "Notes" },
+          ]}
+          value={view}
+          onChange={setView}
+        />
       </Specimen>
-      <Specimen name="Priority">
-        <PriorityChip priority="must" />
-        <PriorityChip priority="want" />
-        <PriorityChip priority="maybe" />
-        <PriorityChip priority="must" size="s" />
-      </Specimen>
-      <Specimen name="Filters · toggle with count" wide>
+      <Specimen name="Filters, with counts">
         <FilterChip label="All" count={42} pressed={!!filters.all} onClick={() => toggle("all")} />
-        <FilterChip label="Must do" count={8} pressed={!!filters.must} onClick={() => toggle("must")} />
-        <FilterChip
-          label="Food"
-          icon="restaurant"
-          count={12}
-          pressed={!!filters.food}
-          onClick={() => toggle("food")}
-        />
-        <FilterChip
-          label="Temple"
-          icon="temple_buddhist"
-          count={5}
-          pressed={!!filters.temple}
-          onClick={() => toggle("temple")}
-        />
-        <FilterChip label="Open now" pressed={!!filters.open} onClick={() => toggle("open")} />
+        <FilterChip label="Must" count={8} pressed={!!filters.must} onClick={() => toggle("must")} />
+        <FilterChip label="Food" count={12} pressed={!!filters.food} onClick={() => toggle("food")} />
       </Specimen>
-      <Specimen name="Label tabs · yellow only for Now and Next up">
-        <LabelTab>Day plan</LabelTab>
-        <LabelTab>Later today</LabelTab>
-        <LabelTab variant="now">Now</LabelTab>
-        <LabelTab variant="now">Next up</LabelTab>
-      </Specimen>
-      <Specimen name="Stop codes · twelve line colours" wide>
-        {lineColours.map((c, i) => (
-          <StopCode key={c.name} stop={i + 1} label={c.name} />
-        ))}
-        <StopCode stop={13} label="Stop 13 repeats Green" />
-        <StopCode stop={4} size="m" label="Tokyo" />
-      </Specimen>
-      <Specimen name="Pictograms · filled, in the Stop colour" wide>
-        {(Object.keys(ideaCategoryIcons) as IdeaCategory[]).map((category, i) => (
-          <Pictogram key={category} category={category} stop={(i % 5) + 1} />
-        ))}
-        <Pictogram category="temple" stop={4} size={56} />
-        <Pictogram category="temple" size={56} />
-        <Pictogram category="food" muted />
-      </Specimen>
-      <Specimen name="Sync pill">
-        <SyncPill state={{ kind: "synced", at: "08:12" }} />
-        <SyncPill state={{ kind: "syncing", count: 3 }} />
-        <SyncPill state={{ kind: "offline", waiting: 3 }} />
-        <SyncPill state={{ kind: "failed", onRetry: () => {} }} />
+      <Specimen name="Tick, choose, on or off">
+        <label className={styles.row}>
+          <input type="checkbox" defaultChecked /> Move everything with it
+        </label>
+        <label className={styles.row}>
+          <input type="checkbox" /> Also allow deleting
+        </label>
+        <label className={styles.row}>
+          <input type="radio" name="kit" defaultChecked /> Shift later Stops
+        </label>
+        <label className={styles.row}>
+          <input type="radio" name="kit" /> Shorten Kyoto
+        </label>
+        <label className={styles.row}>
+          <input type="checkbox" role="switch" aria-checked="true" defaultChecked /> Keep offline
+        </label>
+        <label className={styles.row}>
+          <input type="checkbox" role="switch" aria-checked="false" /> Keep offline
+        </label>
       </Specimen>
     </Section>
+  );
+}
+
+function OverlaySections() {
+  const toast = useToast();
+  const [dialog, setDialog] = useState(false);
+  const [sheet, setSheet] = useState(false);
+  return (
+    <Section
+      id="overlays"
+      title="Menus, dialogs, messages"
+      note="Whatever opens on top gets a thin outline and no shadow. A dialog dims the page; a menu doesn’t."
+    >
+      <Specimen name="Open one">
+        <Menu
+          label="Actions for Kappabashi"
+          align="start"
+          items={[
+            { id: "skip", label: "Skip", icon: "skip_next", onSelect: () => {} },
+            {
+              id: "move",
+              label: "Move to another day",
+              icon: "event_repeat",
+              onSelect: () => toast.show({ message: "Move to another day" }),
+            },
+            { id: "fix", label: "Fix the time", icon: "lock", onSelect: () => {} },
+            { id: "edit", label: "Edit", icon: "edit", separated: true, onSelect: () => {} },
+            {
+              id: "remove",
+              label: "Take off this day",
+              icon: "delete",
+              onSelect: () => toast.undoable("Kappabashi is off Tue 21 Apr", () => {}),
+            },
+          ]}
+        />
+        <Button onClick={() => setDialog(true)}>Open a dialog</Button>
+        <Button onClick={() => setSheet(true)}>Open details sheet</Button>
+        <Button
+          onClick={() =>
+            toast.undoable("Kappabashi moved to Thu 23 Apr", () => toast.show({ message: "Move undone" }))
+          }
+        >
+          Show a toast
+        </Button>
+      </Specimen>
+      <Dialog
+        open={dialog}
+        onClose={() => setDialog(false)}
+        title="Revoke the Share link?"
+        actions={
+          <>
+            <Button onClick={() => setDialog(false)}>Cancel</Button>
+            <Button variant="danger" onClick={() => setDialog(false)}>
+              Revoke
+            </Button>
+          </>
+        }
+      >
+        <p className={`${styles.plain} ${styles.muted}`}>
+          It stops working at once. A new Share link gets a new address.
+        </p>
+      </Dialog>
+      <Sheet open={sheet} onClose={() => setSheet(false)} title="Sensō-ji">
+        <div className={styles.detail}>
+          <Kicker>Idea · Temple</Kicker>
+          <p lang="ja" className={`${styles.plain} ${styles.muted}`}>
+            浅草寺
+          </p>
+          <p className={styles.plain}>Go before 9 to see the Kaminarimon gate without crowds.</p>
+        </div>
+      </Sheet>
+    </Section>
+  );
+}
+
+function StateSections() {
+  return (
+    <>
+      <Section id="sync" title="Sync, top right" note="Always in the same place. The normal case is silent.">
+        <ul className={styles.list} data-under-line="">
+          {(
+            [
+              [{ kind: "synced", at: "08:12" }, "All saved. The time is in the tooltip."],
+              [{ kind: "syncing", count: 2 }, "Saving; after a while it says how many wait"],
+              [{ kind: "offline", waiting: 0, at: "08:12" }, "The whole Trip still opens"],
+              [{ kind: "offline", waiting: 2 }, "They go out by themselves"],
+              [{ kind: "signedOut", count: 2, onSignIn: () => {} }, "A button"],
+              [{ kind: "failed", count: 1, onReview: () => {} }, "A button: opens the list"],
+            ] as const
+          ).map(([state, note]) => (
+            <li key={note} className={styles.syncRow}>
+              <span>
+                <SyncMark state={state} />
+              </span>
+              <span className={styles.muted}>{note}</span>
+            </li>
+          ))}
+        </ul>
+      </Section>
+      <RowsSection />
+      <ReorderSection />
+      <Section id="feedback" title="Banners" note="One at a time, a Conflict first">
+        <div className={styles.stack}>
+          <Banner tone="problem" action={<Button variant="text">Review</Button>}>
+            <b>1 Conflict.</b> A booked Stay no longer matches the route.
+          </Banner>
+          <Banner action={<Button variant="text">Reload</Button>}>A new version of Travelog is ready.</Banner>
+        </div>
+      </Section>
+      <Section id="loading" title="Loading" note="Shown after 0.3 s. No shimmer.">
+        <div className={styles.list} data-under-line="">
+          <Loading />
+        </div>
+      </Section>
+      <Section id="empty" title="Nothing here yet" note="What it’s for and the next step. No drawings.">
+        <div className={styles.grid3}>
+          <EmptyState title="Plan your first Trip" actions={<Button variant="primary">New Trip</Button>}>
+            Start with the route: where you go and for how long.
+          </EmptyState>
+          <EmptyState title="Your Inbox is empty">
+            Share a link to Travelog from your phone and it waits here.
+          </EmptyState>
+          <EmptyState title="Couldn’t load the Trip" actions={<Button>Try again</Button>}>
+            The server didn’t answer.
+          </EmptyState>
+        </div>
+      </Section>
+    </>
   );
 }
 
@@ -311,88 +527,80 @@ function RowsSection() {
   const [done, setDone] = useState(true);
   const [selected, setSelected] = useState("senso");
   return (
-    <Section id="rows" label="Rows" title="Visit rows and Hops">
+    <Section id="rows" title="Rows" note="A hairline between them. Selected is on panel.">
       <div className={styles.columns}>
-        <div className={styles.list}>
-          <h3 className={styles.caption}>Default, done, Next up, Anchor, skipped, warning, waiting</h3>
+        <div className={styles.list} data-under-line="">
+          <h3 className={styles.caption}>A day</h3>
+          <VisitRow time="09:00" category="stay" name="Leave Namba Lantern Inn" meta="Namba, Chuo-ku" />
+          <HopRow mode="metro" how="By transit" text="26 min" onChange={() => {}} estimate />
           <VisitRow
-            time="09:00"
-            stop={4}
-            category="stay"
-            name="Ryokan"
-            meta="Start of day"
+            time="09:26"
+            category="viewpoint"
+            name="Umeda Sky Building"
+            local={{ text: "梅田スカイビル", lang: "ja" }}
+            meta="1 h"
             state={done ? "done" : "default"}
             onToggleDone={() => setDone((d) => !d)}
           />
-          <HopRow mode="walk" text="12 min walk" />
+          <HopRow mode="walk" how="Walk" text="6 min · 380 m" />
           <VisitRow
-            time="10:10"
-            stop={4}
-            category="temple"
-            name="Sensō-ji"
-            local={{ text: "浅草寺", lang: "ja" }}
-            meta="Next up · 1 h 15"
+            time="10:57"
+            category="food"
+            name="Shinsekai kushikatsu"
+            local={{ text: "新世界", lang: "ja" }}
+            meta="1 h"
             state="nextUp"
             selected={selected === "senso"}
             onSelect={() => setSelected("senso")}
           />
-          <HopRow
-            mode="metro"
-            text="18 min by metro · Ginza line"
-            action={<Button variant="quiet">Change</Button>}
-          />
+          <HopRow mode="taxi" how="By taxi" text="9 min · ¥1,400" estimate />
           <VisitRow
-            time="12:30"
-            stop={4}
+            time="19:00"
             category="food"
-            name="Lunch reservation"
-            meta="Anchor · fixed time"
+            name="Teamwork okonomiyaki dinner"
+            meta="1 h 30"
             anchor
             selected={selected === "lunch"}
             onSelect={() => setSelected("lunch")}
           />
-          <HopRow mode="taxi" text="9 min by taxi · ¥1,400" estimate />
-          <VisitRow time="13:40" stop={4} category="shopping" name="Kappabashi" state="skipped" />
+          <VisitRow time="13:40" category="shopping" name="Kappabashi" state="skipped" />
           <VisitRow
             time="16:50"
-            stop={4}
             category="museum"
             name="National Museum"
             warning="Arrives 10 min before it closes"
           />
-          <VisitRow time="11:35" stop={4} category="shopping" name="Kappabashi" meta="Moved up" waiting />
+          <VisitRow time="11:35" category="shopping" name="Kappabashi" meta="45 min" waiting />
         </div>
-        <div className={styles.list}>
-          <h3 className={styles.caption}>Leg, To-do and Inbox rows · chips line up on the right</h3>
+        <div className={styles.list} data-under-line="">
+          <h3 className={styles.caption}>Ideas, Stays and Legs</h3>
           <ListRow
-            leading={<StopCode stop={3} />}
-            title={<PlaceName name="Osaka → Tokyo" />}
-            meta={<span className={styles.mono}>Shinkansen · 09:10 → 11:40 · ¥14,720</span>}
-            trailing={<StatusChip status="booked" size="s" />}
+            media={<CategoryIcon category="temple" />}
+            title={<PlaceName name="Shitenno-ji" local={{ text: "四天王寺", lang: "ja" }} />}
+            meta={<Separated parts={[<PriorityText key="p" priority="must" />, "1 h"]} />}
+            trailing={
+              <Button variant="text" icon="add">
+                Tue 21
+              </Button>
+            }
           />
           <ListRow
-            leading={<StopCode stop={4} />}
-            title={<PlaceName name="Tokyo" local={{ text: "東京", lang: "ja" }} />}
-            meta="Days 19–25 · 6 nights"
-            trailing={<StatusChip status="conflict" size="s" />}
+            media={<CategoryIcon category="stay" />}
+            title="Namba Lantern Inn"
+            meta="19 Apr 15:00 → 26 Apr 11:00"
+            trailing={<StatusMark status="booked" tip="Booked · DEMO-OSA-3307" />}
           />
           <ListRow
-            leading={<StopCode stop={5} />}
-            title={<PlaceName name="Kyoto" local={{ text: "京都", lang: "ja" }} />}
-            meta="Days 25–29 · 4 nights"
-            trailing={<StatusChip status="planned" size="s" />}
+            media={<CategoryIcon category="stay" />}
+            title="Gion Machiya Stay"
+            meta={<span className={styles.problem}>Booked from 25 Apr, one night too early</span>}
+            trailing={<StatusMark status="conflict" tip="Booked from 25 Apr, one night too early" />}
           />
           <ListRow
-            leading={<StopCode stop={2} />}
-            title="Book the Busan → Osaka ferry"
-            meta="Leg · due in 12 days · added automatically"
-            trailing={<StatusChip status="idea" size="s" />}
-          />
-          <ListRow
-            leading={<StopCode stop={1} />}
-            title="maps.app.goo.gl/… · Onomichi ramen"
-            meta="Shared from the phone · hint: Onomichi"
-            trailing={<Button>Make Idea</Button>}
+            media={<Icon name="train" />}
+            title="11:45 → 12:14"
+            meta="29 min"
+            trailing={<StatusMark status="planned" tip="Planned, not booked yet" />}
           />
         </div>
       </div>
@@ -405,12 +613,12 @@ function ReorderSection() {
   const [order, setOrder] = useState(visits.map((v) => v.id));
   const byId = new Map(visits.map((v) => [v.id, v]));
   return (
-    <Section id="reorder" label="Drag to reorder" title="Reorder a day">
-      <p className={styles.note}>
-        Drag a row by its handle (long-press on touch). The old slot stays as a dashed gap and a blue line
-        shows where it lands. Keyboard: focus a handle, Space lifts, arrows move, Space drops, Esc cancels.
-      </p>
-      <div className={styles.list} data-testid="reorder-list">
+    <Section
+      id="reorder"
+      title="Dragging"
+      note="By the handle, by long-press on touch, or with the keyboard: Space lifts, arrows move, Space drops, Esc cancels."
+    >
+      <div className={styles.list} data-under-line="" data-testid="reorder-list">
         <SortableList
           label="Day Plan, Tue 21 Apr"
           items={order.map((id) => byId.get(id)!)}
@@ -426,7 +634,6 @@ function ReorderSection() {
           renderItem={(v, { handle }) => (
             <VisitRow
               time={v.time}
-              stop={4}
               category={v.category}
               name={v.name}
               local={v.local}
@@ -441,171 +648,38 @@ function ReorderSection() {
   );
 }
 
-function OverlaysSection() {
-  const toast = useToast();
-  const [dialog, setDialog] = useState(false);
-  const [sheet, setSheet] = useState(false);
-  const [choice, setChoice] = useState("shift");
-  return (
-    <Section id="overlays" label="Overlays" title="Dialog, menu, sheet, toast">
-      <Specimen name="Open one" wide>
-        <Button onClick={() => setDialog(true)}>Change nights…</Button>
-        <Menu
-          label="Actions for Kappabashi"
-          items={[
-            {
-              id: "move",
-              label: "Move to another day…",
-              icon: "event_repeat",
-              shortcut: "M",
-              onSelect: () => toast.show({ message: "Move to another day" }),
-            },
-            { id: "up", label: "Move up", icon: "arrow_upward", onSelect: () => {} },
-            { id: "down", label: "Move down", icon: "arrow_downward", onSelect: () => {} },
-            { id: "skip", label: "Skip today", icon: "block", shortcut: "S", onSelect: () => {} },
-            {
-              id: "maps",
-              label: "Open in Google Maps",
-              icon: "open_in_new",
-              shortcut: "G",
-              onSelect: () => {},
-            },
-            {
-              id: "remove",
-              label: "Remove from day",
-              icon: "delete",
-              danger: true,
-              separated: true,
-              onSelect: () => toast.undoable("Kappabashi removed from Day 21", () => {}),
-            },
-          ]}
-        />
-        <Button onClick={() => setSheet(true)}>Open details sheet</Button>
-        <Button
-          onClick={() =>
-            toast.undoable("Kappabashi moved to Thu 23", () =>
-              toast.show({ message: "Move undone", icon: "undo" }),
-            )
-          }
-        >
-          Show a toast
-        </Button>
-        <Button
-          onClick={() =>
-            toast.show({
-              message: "Couldn't refresh travel times",
-              icon: "error",
-              action: { label: "Retry", onAction: () => {} },
-            })
-          }
-        >
-          Toast with Retry
-        </Button>
-      </Specimen>
-      <Dialog
-        open={dialog}
-        onClose={() => setDialog(false)}
-        label="Change nights"
-        title="Osaka 4 → 3 nights. What happens to the rest?"
-        actions={
-          <>
-            <Button onClick={() => setDialog(false)}>Cancel</Button>
-            <Button variant="primary" onClick={() => setDialog(false)}>
-              Apply change
-            </Button>
-          </>
-        }
-      >
-        <fieldset className={styles.choices}>
-          <legend className={styles.srOnly}>What happens to the later Stops</legend>
-          <label className={styles.choice}>
-            <input
-              type="radio"
-              name="nights"
-              checked={choice === "shift"}
-              onChange={() => setChoice("shift")}
-            />
-            <b>Shift later Stops one day earlier</b>
-            <span className={styles.muted}>Moves 8 Stops. 3 booked items need changing.</span>
-          </label>
-          <label className={styles.choice}>
-            <input type="radio" name="nights" checked={choice === "add"} onChange={() => setChoice("add")} />
-            <b>Add the night to Tokyo</b>
-            <span className={styles.muted}>Tokyo becomes 7 nights. The Stay is booked for 6.</span>
-          </label>
-        </fieldset>
-      </Dialog>
-      <Sheet open={sheet} onClose={() => setSheet(false)} title="Sensō-ji">
-        <div className={styles.detail}>
-          <Pictogram category="temple" stop={4} size={56} />
-          <p>
-            <PlaceName name="Sensō-ji" local={{ text: "浅草寺", lang: "ja" }} /> · Asakusa
-          </p>
-          <div className={styles.row}>
-            <PriorityChip priority="must" />
-            <StatusChip status="planned" />
-          </div>
-          <p className={styles.muted}>Go before 9 to see the Kaminarimon gate without crowds.</p>
-          <Button variant="primary" icon="open_in_new" fullWidth>
-            Open in Google Maps
-          </Button>
-        </div>
-      </Sheet>
-    </Section>
-  );
-}
-
-function FeedbackSection() {
-  return (
-    <Section id="feedback" label="Feedback" title="Banners and empty states">
-      <div className={styles.stack}>
-        <Banner tone="neutral">Offline · 3 changes waiting · last synced 08:12</Banner>
-        <Banner tone="info">Syncing 3 changes…</Banner>
-        <Banner tone="conflict" action={<Button variant="danger">Review</Button>}>
-          2 Conflicts on this route
-        </Banner>
-      </div>
-      <div className={styles.columns}>
-        <EmptyState
-          icon="lightbulb"
-          title="No Ideas in Kyoto yet"
-          actions={
-            <>
-              <Button variant="primary" icon="search">
-                Search places
-              </Button>
-              <Button icon="link">Paste a link</Button>
-            </>
-          }
-        >
-          Search Google places, paste a link, or drop a pin on the map. Ideas from the Inbox show up here too.
-        </EmptyState>
-        <EmptyState
-          icon="inbox"
-          title="Inbox is empty"
-          actions={<Button variant="quiet">How sharing works</Button>}
-        >
-          Share a link or text to Travelog from any app on your phone and it lands here.
-        </EmptyState>
-      </div>
-    </Section>
-  );
-}
-
-function MapSection() {
-  const mode = useColourMode();
+function MapSections() {
   const [selected, setSelected] = useState<string | null>("kappabashi");
   const [hovered, setHovered] = useState<string | null>(null);
   const [leg, setLeg] = useState<string | null>("leg-3");
   return (
-    <Section id="map" label="Map" title="Schematic map, with its list">
+    <Section
+      id="map"
+      title="Map"
+      note="Grey, so the trip is the darkest thing on it. Shape and fill say what a marker is."
+      wide
+    >
+      <div className={styles.markerStates}>
+        {markerStates.map((m) => (
+          <div key={m.id} className={styles.markerCell}>
+            <span className={styles.markerSwatch}>
+              <MarkerView
+                marker={{ ...m, label: m.id.endsWith("selected") ? "" : m.label }}
+                selected={m.id.endsWith("selected")}
+                label={undefined}
+                style={{ left: "50%", top: "50%" }}
+              />
+            </span>
+            {m.label}
+          </div>
+        ))}
+      </div>
       <div className={styles.mapPair}>
-        <ul className={styles.mapList} aria-label="Day 21 Visits">
+        <ul className={styles.mapList} data-under-line="" aria-label="Day 21 Visits">
           {visits.map((v, i) => (
             <li key={v.id}>
               <VisitRow
                 time={v.time}
-                stop={4}
                 category={v.category}
                 name={`${i + 1}. ${v.name}`}
                 meta={v.meta}
@@ -630,15 +704,21 @@ function MapSection() {
         </div>
       </div>
       <div className={styles.mapPair}>
-        <ul className={styles.mapList} aria-label="Legs">
+        <ul className={styles.mapList} data-under-line="" aria-label="Legs">
           {routeLines.map((l) => (
             <li key={l.id}>
               <ListRow
                 title={l.kind === "leg" ? (l.label ?? l.id) : l.id}
-                meta={l.kind === "leg" ? `${l.status}${l.flight ? " · flight" : ""}` : undefined}
+                meta={l.kind === "leg" && l.flight ? "Flight" : undefined}
                 selected={leg === l.id}
                 onSelect={() => setLeg(l.id)}
-                trailing={l.kind === "leg" && <StatusChip status={l.status} size="s" />}
+                trailing={
+                  l.kind === "leg" && (
+                    <span>
+                      <StatusMark status={l.status} past={l.when === "past"} />
+                    </span>
+                  )
+                }
               />
             </li>
           ))}
@@ -652,17 +732,6 @@ function MapSection() {
             selectedId={leg}
           />
         </div>
-      </div>
-      <h3 className={styles.caption}>Marker states</h3>
-      <div className={styles.markerStates}>
-        {markerStates.map((m) => (
-          <div key={m.id} className={styles.markerCell}>
-            <div className={styles.markerSwatch} style={{ background: mapStyle[mode].ground }}>
-              <MarkerView marker={m} selected={m.id === "m-selected"} style={{ left: "35%", top: "50%" }} />
-            </div>
-            <span className={styles.caption}>{m.label}</span>
-          </div>
-        ))}
       </div>
     </Section>
   );

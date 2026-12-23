@@ -52,10 +52,12 @@ test("Conflicts are fixed from the To-dos: take off and undo, a day trip, a Leg 
   await book.getByRole("button", { name: "No booking needed" }).click();
   await expect(book).toBeHidden();
   await page.goto(`/trips/${tripId}/route`);
-  await expect(page.getByRole("list", { name: "Route" }).getByText("No booking needed")).toBeVisible();
+  await expect(
+    page.getByRole("list", { name: "Route" }).getByRole("img", { name: "No booking needed" }),
+  ).toBeVisible();
 
   await page.goto(`/trips/${tripId}/stops/${osaka}?day=${date}`);
-  await expect(page.getByText("Day trip · Nagano")).toBeVisible();
+  await expect(page.getByText("Day Trip to Nagano")).toBeVisible();
 });
 
 test("a Leg's notes are written in its details and read on the Travel Day", async ({ page }) => {

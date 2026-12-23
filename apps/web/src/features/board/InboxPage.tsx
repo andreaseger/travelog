@@ -4,10 +4,12 @@ import {
   Button,
   EmptyState,
   IconButton,
-  LabelTab,
+  LinkButton,
+  ListRow,
+  SectionTitle,
   Select,
   Sheet,
-  StopCode,
+  separated,
   TextField,
   useToast,
   type IdeaCategory,
@@ -21,6 +23,8 @@ import {
   type InboxItem,
 } from "../../data/board.ts";
 import { useOverview, type Overview } from "../../data/trip.ts";
+import { useIsPhone } from "../../lib/useMediaQuery.ts";
+import { formatDate } from "../route/format.ts";
 import { ideaLink } from "../stop/links.ts";
 import { TripFrame, stopOn, todayIso } from "../TripFrame.tsx";
 import { categoryLabels, priorityLabels } from "./logic.ts";
@@ -44,28 +48,38 @@ export function suggestedName(item: Pick<InboxItem, "title" | "text" | "url">) {
   return text.slice(0, 200);
 }
 
-function HintLine({ overview, destinationId }: { overview: Overview; destinationId: string | null }) {
-  const destination = overview.destinations.find((d) => d.id === destinationId);
-  if (!destination) return <span className={`${styles.hint} ${styles.muted}`}>No Destination hint</span>;
-  const stop = overview.stops.find((s) => s.destinationId === destination.id);
-  return (
-    <span className={styles.hint}>
-      {stop && <StopCode stop={stop.number} />}
-      {destination.name}
-    </span>
-  );
+/** "example.com · shared Sun 19 Apr", or "Note · Sun 19 Apr". */
+function sourceLine(item: InboxItem) {
+  const day = item.createdAt && formatDate(localDate(item.createdAt));
+  let host: string | undefined;
+  try {
+    host = item.url ? new URL(item.url).host.replace(/^www\./, "") : undefined;
+  } catch {
+    host = "Link";
+  }
+  return separated([host ?? "Note", day]);
 }
 
-function ConvertSheet({
+/** The day it was here at an ISO time. */
+function localDate(iso: string) {
+  const d = new Date(iso);
+  const two = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
+}
+
+/** What an Inbox item says and what becomes of it: an Idea, or nothing. */
+function ItemDetail({
   tripId,
   overview,
   item,
-  onClose,
+  onDelete,
+  onDone,
 }: {
   tripId: string;
   overview: Overview;
   item: InboxItem;
-  onClose: () => void;
+  onDelete: () => void;
+  onDone: () => void;
 }) {
   const convert = useConvertInboxItem(tripId);
   const toast = useToast();
@@ -76,22 +90,19 @@ function ConvertSheet({
   const [category, setCategory] = useState<IdeaCategory>("activity");
   const [priority, setPriority] = useState<Priority>("want");
   const [tried, setTried] = useState(false);
-  const errors = {
-    name: name.trim() ? undefined : "Give the Idea a name",
-  };
+  const error = name.trim() ? undefined : "Give the Idea a name";
   const submit = (event: FormEvent) => {
     event.preventDefault();
     setTried(true);
-    if (errors.name) return;
+    if (error) return;
     convert.mutate(
       { id: item.id, input: { destinationId: destinationId || null, name: name.trim(), category, priority } },
       {
         onSuccess: ({ idea }) => {
-          onClose();
+          onDone();
           const destination = overview.destinations.find((d) => d.id === idea.destinationId);
           toast.show({
             message: `${idea.name} is now an Idea${destination ? ` kept with ${destination.name}` : ""}`,
-            icon: "lightbulb",
             action: {
               label: "Show",
               onAction: () => void navigate(ideaLink(tripId, overview, idea)),
@@ -102,62 +113,72 @@ function ConvertSheet({
     );
   };
   return (
-    <Sheet title="Make Idea" onClose={onClose}>
-      <form className={styles.form} onSubmit={submit} noValidate>
-        <Select label="Keep with" value={destinationId} onChange={(e) => setDestinationId(e.target.value)}>
-          <option value="">No Destination yet</option>
-          {choices.map((d) => (
-            <option key={d.id} value={d.id}>
-              {d.stop ? `${String(d.stop).padStart(2, "0")} · ${d.name}` : d.name}
+    <form className={styles.form} onSubmit={submit} noValidate>
+      {item.title && item.text && <p className={styles.notes}>{item.text}</p>}
+      <TextField
+        label="Name of the Idea"
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        error={tried ? error : undefined}
+      />
+      <Select label="Keep with" value={destinationId} onChange={(e) => setDestinationId(e.target.value)}>
+        <option value="">No Destination yet</option>
+        {choices.map((d) => (
+          <option key={d.id} value={d.id}>
+            {d.stop ? `${d.stop} · ${d.name}` : d.name}
+          </option>
+        ))}
+      </Select>
+      <div className={styles.fieldRow}>
+        <Select
+          label="Category"
+          value={category}
+          onChange={(e) => setCategory(e.target.value as IdeaCategory)}
+        >
+          {Object.entries(categoryLabels).map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
             </option>
           ))}
         </Select>
-        <TextField
-          label="Name"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          error={tried ? errors.name : undefined}
-        />
-        <div className={styles.fieldRow}>
-          <Select
-            label="Category"
-            value={category}
-            onChange={(e) => setCategory(e.target.value as IdeaCategory)}
-          >
-            {Object.entries(categoryLabels).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </Select>
-          <Select label="Priority" value={priority} onChange={(e) => setPriority(e.target.value as Priority)}>
-            {Object.entries(priorityLabels).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </Select>
-        </div>
-        <p className={`${styles.muted} ${styles.small}`}>
-          The link and the note go with it; you can add the place later.
+        <Select label="Priority" value={priority} onChange={(e) => setPriority(e.target.value as Priority)}>
+          {Object.entries(priorityLabels).map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </Select>
+      </div>
+      <p className={styles.quiet}>The link and the note go with it; you can add the place later.</p>
+      {convert.isError && (
+        <p className={styles.problem} role="alert">
+          It wasn't turned into an Idea. Try again.
         </p>
-        {convert.isError && (
-          <p className={styles.hint} role="alert">
-            It wasn't turned into an Idea. Try again.
-          </p>
+      )}
+      <div className={styles.itemActions}>
+        <Button variant="primary" type="submit" busy={convert.isPending}>
+          Make it an Idea
+        </Button>
+        {item.url && (
+          <LinkButton href={item.url} target="_blank" rel="noreferrer" icon="open_in_new" data-tip={item.url}>
+            Open the link
+          </LinkButton>
         )}
-        <div className={styles.formActions}>
-          <Button onClick={onClose}>Cancel</Button>
-          <Button variant="primary" type="submit" busy={convert.isPending}>
-            Make Idea
-          </Button>
-        </div>
-      </form>
-    </Sheet>
+        <IconButton icon="delete" label={`Delete ${suggestedName(item)}`} onClick={onDelete} />
+      </div>
+    </form>
   );
 }
 
-function AddToInbox({ tripId, hintId }: { tripId: string; hintId: string | null }) {
+function AddToInbox({
+  tripId,
+  hintId,
+  onAdded,
+}: {
+  tripId: string;
+  hintId: string | null;
+  onAdded: (id: string) => void;
+}) {
   const [value, setValue] = useState("");
   const create = useCreateInboxItem(tripId);
   const toast = useToast();
@@ -165,46 +186,55 @@ function AddToInbox({ tripId, hintId }: { tripId: string; hintId: string | null 
     event.preventDefault();
     const text = value.trim();
     if (!text) return;
+    const id = crypto.randomUUID();
     // Shown in the list at once; offline it waits and is sent later.
     create.mutate(
-      { id: crypto.randomUUID(), destinationHintId: hintId, ...(isLink(text) ? { url: text } : { text }) },
-      { onError: () => toast.show({ message: "That wasn't saved to the Inbox. Try again.", icon: "error" }) },
+      { id, destinationHintId: hintId, ...(isLink(text) ? { url: text } : { text }) },
+      { onError: () => toast.show({ message: "That wasn't saved to the Inbox. Try again." }) },
     );
     setValue("");
+    onAdded(id);
   };
   return (
     <form className={styles.addLine} onSubmit={submit}>
-      <TextField
-        label="Paste a link or type a note"
-        icon="add_link"
+      <input
+        aria-label="Paste a link or write a note"
+        placeholder="Paste a link or write a note"
         value={value}
+        autoComplete="off"
         onChange={(e) => setValue(e.target.value)}
-        placeholder="A link, or a note to yourself"
       />
-      <Button type="submit" icon="add">
-        Save
-      </Button>
+      <IconButton
+        type="submit"
+        icon="add"
+        label="Save to the Inbox"
+        disabledReason={value.trim() ? undefined : "nothing written yet"}
+      />
     </form>
   );
 }
 
-/** Links and notes saved quickly, waiting to become Ideas. */
+/** Links and notes saved quickly, waiting to become Ideas: the list, and beside it the one picked. */
 export function InboxPage({ tripId }: { tripId: string }) {
   const overview = useOverview(tripId).data;
   const inbox = useInbox(tripId);
   const remove = useDeleteInboxItem(tripId);
   const create = useCreateInboxItem(tripId);
   const toast = useToast();
-  const [converting, setConverting] = useState<InboxItem | null>(null);
+  const isPhone = useIsPhone();
+  const [pickedId, setPickedId] = useState<string | null>(null);
   if (!overview) return null;
 
   const current = stopOn(overview, todayIso(overview));
   const items = inbox.data ?? [];
   const open = items.filter((i) => !i.convertedIdeaId);
   const done = items.filter((i) => i.convertedIdeaId);
+  // There is always one open beside the list; on the phone only what was tapped.
+  const picked = open.find((i) => i.id === pickedId) ?? (isPhone ? undefined : open[0]);
 
   const del = (item: InboxItem) => {
     remove.mutate(item.id);
+    setPickedId(null);
     toast.undoable(`Deleted from the Inbox`, () =>
       create.mutate({
         id: item.id,
@@ -217,77 +247,92 @@ export function InboxPage({ tripId }: { tripId: string }) {
   };
 
   const list = (
-    <div className={`${styles.pane} ${styles.narrow}`}>
-      <header className={styles.header}>
-        <h1 className={styles.title}>Inbox</h1>
-        <p className={styles.meta}>Saved links and notes. Make each one an Idea, or delete it.</p>
-      </header>
-      <AddToInbox tripId={tripId} hintId={current?.destinationId ?? null} />
+    <div className={styles.pane}>
+      {!isPhone && <h1>Inbox {open.length > 0 && <span className={styles.count}>{open.length}</span>}</h1>}
+      <AddToInbox
+        tripId={tripId}
+        hintId={current?.destinationId ?? null}
+        onAdded={(id) => !isPhone && setPickedId(id)}
+      />
       {inbox.isPending && <p className={styles.muted}>Loading the Inbox…</p>}
       {inbox.isSuccess && !open.length && (
-        <EmptyState icon="inbox" title="The Inbox is empty">
-          Share a link to Travelog from your phone, or paste one above.
+        <EmptyState title="The Inbox is empty">
+          Share a link to Travelog from your phone, or paste one above. Later you make each one an Idea, or
+          delete it.
         </EmptyState>
       )}
       {open.length > 0 && (
         <ul className={styles.rows} aria-label="Inbox items">
           {open.map((item) => (
-            <li key={item.id} className={styles.inboxItem}>
-              <div className={styles.inboxTop}>
-                <div className={styles.inboxText}>
-                  <HintLine overview={overview} destinationId={item.destinationHintId} />
-                  <p className={styles.inboxTitle}>{item.title ?? item.text ?? item.url}</p>
-                  {item.title && item.text && (
-                    <p className={`${styles.notes} ${styles.small}`}>{item.text}</p>
-                  )}
-                  {item.url && (
-                    <a className={styles.inboxUrl} href={item.url} target="_blank" rel="noreferrer">
-                      {item.url}
-                    </a>
-                  )}
-                </div>
-                <IconButton icon="delete" label={`Delete ${suggestedName(item)}`} onClick={() => del(item)} />
-              </div>
-              <div className={styles.inboxActions}>
-                <Button icon="lightbulb" onClick={() => setConverting(item)}>
-                  Make Idea
-                </Button>
-              </div>
+            <li key={item.id}>
+              <ListRow
+                title={item.title ?? item.text ?? item.url}
+                meta={sourceLine(item)}
+                trailing={
+                  <span className={styles.quiet}>
+                    {overview.destinations.find((d) => d.id === item.destinationHintId)?.name}
+                  </span>
+                }
+                selected={!isPhone && item.id === picked?.id}
+                onSelect={() => setPickedId(item.id)}
+              />
             </li>
           ))}
         </ul>
       )}
       {done.length > 0 && (
-        <section className={styles.section} aria-label="Made into Ideas">
-          <LabelTab as="h2">Made into Ideas</LabelTab>
+        <section aria-label="Made into Ideas">
+          <SectionTitle as="h2" className={styles.doneTitle}>
+            Made into Ideas
+          </SectionTitle>
           <ul className={styles.rows}>
             {done.map((item) => (
-              <li key={item.id} className={`${styles.inboxItem} ${styles.converted}`}>
-                <span className={styles.small}>{suggestedName(item)}</span>
+              <li key={item.id}>
+                <ListRow tone="muted" title={suggestedName(item)} />
               </li>
             ))}
           </ul>
         </section>
       )}
-      {converting && (
-        <ConvertSheet
-          key={converting.id}
-          tripId={tripId}
-          overview={overview}
-          item={converting}
-          onClose={() => setConverting(null)}
-        />
-      )}
     </div>
+  );
+  const title = picked && (picked.title ?? picked.text ?? picked.url)!;
+  const detail = picked && (
+    <ItemDetail
+      key={picked.id}
+      tripId={tripId}
+      overview={overview}
+      item={picked}
+      onDelete={() => del(picked)}
+      onDone={() => setPickedId(null)}
+    />
   );
 
   return (
     <TripFrame
       tripId={tripId}
-      crumbs={[{ label: "Inbox" }]}
       listLabel="Inbox"
-      list={list}
-      phone={{ tab: "inbox", title: open.length ? `Inbox · ${open.length}` : "Inbox" }}
+      list={
+        <>
+          {list}
+          {isPhone && picked && (
+            <Sheet title={title} subtitle={sourceLine(picked)} onClose={() => setPickedId(null)}>
+              {detail}
+            </Sheet>
+          )}
+        </>
+      }
+      wideDetail
+      detail={
+        picked && (
+          <article className={styles.itemDetail} aria-label={title}>
+            <p className={styles.quiet}>{sourceLine(picked)}</p>
+            <h2>{title}</h2>
+            {detail}
+          </article>
+        )
+      }
+      phone={{ tab: "inbox", title: <h1>Inbox</h1> }}
     />
   );
 }

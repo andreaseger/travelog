@@ -1,10 +1,9 @@
 import { useState } from "react";
-import { Button, Select, TextField } from "../../components/index.ts";
+import { Button, DetailSection, Select, TextField } from "../../components/index.ts";
 import { useSetLocalName, useSetStopSettings } from "../../data/settings.ts";
 import type { Overview } from "../../data/trip.ts";
 import { HideLocalName } from "../HideLocalName.tsx";
 import { languageOptions } from "../route/forms.tsx";
-import { Section } from "./Section.tsx";
 import { CurrencySetting } from "./SettingFields.tsx";
 import { tripCurrencies } from "./TripSettings.tsx";
 import styles from "./Settings.module.css";
@@ -27,7 +26,7 @@ export function StopSettings({
 }) {
   const set = useSetStopSettings(tripId);
   return (
-    <Section title={`Settings in ${destination.name}`}>
+    <DetailSection title={`Settings in ${destination.name}`}>
       <CurrencySetting
         setting="currency"
         suggested={tripCurrencies(overview)}
@@ -39,7 +38,7 @@ export function StopSettings({
         tripId={tripId}
         destination={destination}
       />
-    </Section>
+    </DetailSection>
   );
 }
 

@@ -1,13 +1,28 @@
-import { schema } from "@travelog/domain/db";
+import { schema, type Db } from "@travelog/domain/db";
+import { zValidator } from "@hono/zod-validator";
+import { STOPS_LOOK, THEME } from "@travelog/domain/schema";
 import { and, asc, desc, eq, gt } from "drizzle-orm";
 import { Hono } from "hono";
+import { z } from "zod";
 import type { AppEnv } from "../app.ts";
 import type { Auth } from "./auth.ts";
 import { seedDemoTrip } from "../demo.ts";
 import { requireAuth } from "./principal.ts";
 
+const LookPatch = z.strictObject({
+  theme: z.enum(THEME).optional(),
+  stopsLook: z.enum(STOPS_LOOK).optional(),
+});
+
+function lookOf(db: Db, userId: string) {
+  const { theme, stopsLook } = schema.user;
+  const row = db.select({ theme, stopsLook }).from(schema.user).where(eq(schema.user.id, userId)).get();
+  return row ?? { theme: "system" as const, stopsLook: "monochrome" as const };
+}
+
 /**
  * `GET /me`: who is signed in, or 401. `GET /me/passkeys`: their passkeys, without the keys.
+ * `/me/look`: how the app looks to them.
  * `/me/devices`: where they are signed in, without the session tokens, and signing one out.
  */
 export const meRoutes = new Hono<AppEnv>()
@@ -57,6 +72,15 @@ export const meRoutes = new Hono<AppEnv>()
       .all();
     if (gone.length === 0) return c.json({ error: "That device isn't signed in any more" }, 404);
     return c.body(null, 204);
+  })
+  .get("/me/look", requireAuth, (c) => c.json(lookOf(c.var.db, c.var.principal.userId)))
+  .patch("/me/look", requireAuth, zValidator("json", LookPatch), (c) => {
+    const { principal, db } = c.var;
+    if (principal.kind !== "user") return c.json({ error: "Only a signed-in person can do this" }, 403);
+    const patch = c.req.valid("json");
+    if (Object.keys(patch).length > 0)
+      db.update(schema.user).set(patch).where(eq(schema.user.id, principal.userId)).run();
+    return c.json(lookOf(db, principal.userId));
   })
   .get("/me", requireAuth, async (c) => {
     const { principal, db } = c.var;

@@ -1,18 +1,23 @@
 /* Ideas, a Destination's sections and the Inbox. Tokens only: see docs/design/design-language.md. */
 
 .pane {
+  --row-bleed: var(--pane-pad);
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-  padding: var(--space-4);
-}
-.narrow {
-  max-width: 720px;
+  padding: var(--space-4) var(--pane-pad);
 }
 @media (max-width: 599.98px) {
   .pane {
-    padding: var(--space-4) var(--space-4) var(--space-8);
+    margin: 0 calc(-1 * var(--pane-pad));
+    padding: 0 var(--pane-pad) var(--space-8);
   }
+}
+.quiet {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
 }
 .section {
   display: flex;
@@ -24,7 +29,11 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
-  min-height: var(--target-min);
+  min-height: 44px;
+}
+/* The icon lines up with the edge, not its larger target. */
+.sectionHead > button:last-child {
+  margin-right: -8px;
 }
 .muted {
   color: var(--muted);
@@ -34,45 +43,7 @@
   line-height: var(--leading-small);
 }
 .mono {
-  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
-}
-
-/* Destination header */
-.header {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-.titleLine {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-.title {
-  margin: 0;
-  font-size: var(--text-h1);
-  line-height: var(--leading-h1);
-  font-weight: 800;
-}
-.local {
-  font-weight: 400;
-}
-.meta {
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--text-small);
-  line-height: var(--leading-small);
-}
-.outings {
-  margin: 0;
-  font-size: var(--text-small);
-  line-height: var(--leading-small);
-  font-weight: 700;
-}
-.link {
-  color: var(--sign-blue);
-  text-underline-offset: 3px;
 }
 
 /* Search and filters */
@@ -88,7 +59,22 @@
   border: 0;
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2);
+  gap: 0 var(--space-1);
+  /* The words of the first one line up with the heading. */
+  margin-left: -10px;
+}
+.filters {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding-bottom: var(--space-3);
+}
+.filters > button {
+  margin-left: -8px;
+}
+.count {
+  color: var(--muted);
+  font-weight: 400;
 }
 
 /* Idea rows. The hovered row (from the map) gets the same tint as a hovered row. */
@@ -99,46 +85,11 @@
   padding: 0;
   list-style: none;
 }
-.hovered::before {
-  content: "";
-  position: absolute;
-  inset: 0 calc(-1 * var(--space-3));
-  z-index: -1;
-  background: var(--panel);
+.hovered {
+  background: var(--row-hover);
 }
-.trailing {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-}
-.badges {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: var(--space-1);
-}
-/* A Visit badge: "D21". Mono, like every day number, on a small ink outline. */
-.badge {
-  display: inline-flex;
-  align-items: center;
-  height: var(--chip-s);
-  padding: 0 5px;
-  border: var(--outline) solid var(--ink);
-  border-radius: var(--radius-s);
-  font-family: var(--font-mono);
-  font-size: 12px;
-  line-height: 16px;
-  font-weight: 700;
-  white-space: nowrap;
-}
-.badgeDone {
-  background: var(--ink);
-  color: var(--ground);
-}
-.badgeSkipped {
-  border-color: var(--muted);
-  color: var(--muted);
-  text-decoration: line-through;
+.showAll {
+  margin-left: -8px;
 }
 
 /* Notes */
@@ -158,31 +109,51 @@
 }
 .markdown h3,
 .markdown h4 {
-  font-size: var(--text-h3);
-  line-height: var(--leading-h3);
-  font-weight: 700;
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+  font-weight: 600;
 }
 .markdown ul {
   padding-left: var(--space-6);
 }
 .markdown a {
-  color: var(--sign-blue);
+  color: var(--ink);
   overflow-wrap: anywhere;
-}
-.editActions {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--space-2);
 }
 
 /* To-dos */
+/* A line to write in, with what saves it. */
 .addLine {
   display: flex;
-  align-items: flex-end;
-  gap: var(--space-2);
+  align-items: center;
+  min-height: var(--field);
+  padding-right: var(--space-1);
+  border-bottom: var(--hairline) solid var(--rule);
+  border-radius: var(--radius) var(--radius) 0 0;
+  background: var(--panel);
 }
-.addLine > :first-child {
+.addLine:has(input:focus-visible) {
+  border-bottom-color: transparent;
+  border-radius: var(--radius);
+  background: var(--ground);
+  outline: var(--ring) solid var(--ink);
+  outline-offset: calc(-1 * var(--ring));
+}
+.addLine > input {
   flex: 1;
+  min-width: 0;
+  align-self: stretch;
+  padding: 0 0 0 var(--space-3);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: var(--text-field);
+  outline: none;
+}
+.addLine > input::placeholder {
+  color: var(--muted);
+  opacity: 1;
 }
 
 /* Map pane */
@@ -199,166 +170,32 @@
   align-items: center;
   gap: var(--space-2);
 }
-.mapHint {
-  padding: var(--space-1) var(--space-2);
-  border: var(--outline) solid var(--ink);
-  border-radius: var(--radius-m);
+/* Like the zoom control: what floats on the map stands on ground. */
+.mapTools > button {
+  border: var(--hairline) solid var(--line);
   background: var(--ground);
-  font-size: var(--text-small);
-  line-height: var(--leading-small);
-  font-weight: 700;
 }
-
-/* Idea detail */
-.detailHead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-.detailTitle {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-}
-.detailName {
-  margin: 0;
-  font-size: var(--text-h2);
-  line-height: var(--leading-h2);
-  font-weight: 800;
-}
-.chipLine {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-}
-.facts {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: var(--space-2) var(--space-3);
-  margin: 0;
-  font-size: var(--text-small);
-  line-height: var(--leading-small);
-}
-.facts dt {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  color: var(--muted);
-  font-weight: 700;
-}
-.facts dd {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-.notes {
-  margin: 0;
-  white-space: pre-wrap;
-}
-.linkList {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-/* A link that looks like a secondary button: Open in Google Maps. */
-.linkButton {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
-  min-height: var(--target-min);
-  padding: 0 var(--space-4);
-  border: var(--outline-quiet) solid var(--line-strong);
-  border-radius: var(--radius-m);
-  background: var(--ground);
-  color: var(--ink);
-  font-size: 15px;
-  line-height: 20px;
-  font-weight: 800;
-  text-decoration: none;
-  white-space: nowrap;
-}
-.linkButton:hover {
+.mapTools > button:hover {
   background: var(--panel);
+}
+.mapTools > button[aria-pressed="true"] {
   border-color: var(--ink);
-}
-
-/* "Add to a day": the Stop's days as a grid of square buttons. */
-.days {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.day {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-  width: 100%;
-  min-height: 52px;
-  padding: var(--space-1) var(--space-2);
-  border: var(--outline-quiet) solid var(--line-strong);
-  border-radius: var(--radius-m);
-  background: var(--ground);
-  color: var(--ink);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.day:hover {
-  background: var(--panel);
-  border-color: var(--ink);
-}
-.day[aria-pressed="true"] {
   background: var(--ink);
-  border-color: var(--ink);
   color: var(--ground);
 }
-.dayNumber {
-  font-family: var(--font-mono);
-  font-size: var(--text-mono);
-  line-height: var(--leading-mono);
-  font-weight: 700;
+.mapHint {
+  padding: var(--space-2) var(--space-3);
+  border: var(--hairline) solid var(--line);
+  border-radius: var(--radius);
+  background: var(--ground);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
 }
-.dayDate {
-  font-size: 12px;
-  line-height: 16px;
-  font-weight: 600;
+.notes {
+  white-space: pre-wrap;
 }
-.dayMark {
-  position: absolute;
-  top: 3px;
-  right: 3px;
-}
-/* A Travel Day: dashed, like anything not fully the Stop's own. */
-.travel {
-  border-style: dashed;
-}
-.legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-3);
-  margin: 0;
-  color: var(--muted);
-  font-size: 12px;
-  line-height: 16px;
-}
-.legend span {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
+.detailForm {
+  padding: 0 var(--pane-pad) var(--space-5);
 }
 
 /* Idea form */
@@ -375,7 +212,7 @@
 .more summary {
   min-height: var(--target-min);
   align-content: center;
-  font-weight: 700;
+  font-weight: 600;
   cursor: pointer;
 }
 .fieldRow {
@@ -387,9 +224,6 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  padding: var(--space-3);
-  border: var(--outline-quiet) dashed var(--line-strong);
-  border-radius: var(--radius-l);
 }
 .suggestions {
   margin: 0;
@@ -416,8 +250,8 @@
   background: var(--panel);
 }
 .suggestion:focus-visible {
-  outline: var(--focus-ring) solid var(--focus);
-  outline-offset: var(--focus-offset);
+  outline: var(--ring) solid var(--ink);
+  outline-offset: var(--ring-offset);
 }
 .suggestion[aria-busy] svg,
 .suggestion[aria-busy] > :first-child {
@@ -437,58 +271,48 @@
 }
 .formActions {
   display: flex;
-  justify-content: flex-end;
   gap: var(--space-2);
+}
+.formActions > :first-child {
+  flex: 1;
+}
+.formError {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 0;
+  color: var(--problem);
 }
 
-/* Inbox */
-.inboxItem {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  padding: var(--space-3) 0;
-  border-bottom: var(--hairline) solid var(--line);
+/* Inbox: the details of an item, beside the list. */
+.itemDetail {
+  max-width: 656px;
+  padding: var(--space-8) 48px var(--space-12);
 }
-.inboxTop {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-3);
-}
-.inboxText {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-.inboxTitle {
-  margin: 0;
-  font-size: var(--text-h3);
-  line-height: var(--leading-h3);
-  font-weight: 700;
+.itemDetail > h2 {
+  margin: 2px 0 var(--space-4);
+  font-size: var(--text-h1);
+  line-height: var(--leading-h1);
+  font-weight: 600;
+  letter-spacing: var(--tight-h1);
   overflow-wrap: anywhere;
 }
-.inboxUrl {
-  color: var(--sign-blue);
-  font-size: var(--text-small);
-  line-height: var(--leading-small);
-  overflow-wrap: anywhere;
-}
-.hint {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  font-size: var(--text-small);
-  line-height: var(--leading-small);
-  font-weight: 700;
-}
-.inboxActions {
+.itemActions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: var(--space-2);
+  padding-top: var(--space-2);
 }
-.converted {
-  color: var(--muted);
+.itemActions > :last-child {
+  margin-left: auto;
+}
+.problem {
+  margin: 0;
+  color: var(--problem);
+}
+.doneTitle {
+  padding: var(--space-4) 0 var(--space-2);
 }
 
 /* Opening hours from Google, today's line in bold. */
@@ -498,7 +322,7 @@
   list-style: none;
 }
 .hours li[aria-current] {
-  font-weight: 700;
+  font-weight: 600;
 }
 .draggable {
   cursor: grab;

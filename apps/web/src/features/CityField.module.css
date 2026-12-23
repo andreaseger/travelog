@@ -11,8 +11,8 @@
   width: max(100%, min(20rem, calc(100vw - 2 * var(--space-4))));
   margin-top: var(--space-1);
   background: var(--ground);
-  border: var(--outline) solid var(--ink);
-  border-radius: var(--radius-m);
+  border: var(--hairline) solid var(--rule);
+  border-radius: var(--radius);
   /* The Trip's Destinations and the cities together can be taller than the screen. */
   max-height: min(26rem, 60dvh);
   overflow-y: auto;
@@ -25,7 +25,7 @@
   display: flex;
   flex-direction: column;
   justify-content: center;
-  min-height: var(--row-phone);
+  min-height: var(--target-min);
   padding: var(--space-1) var(--space-3);
   border-top: var(--hairline) solid var(--line);
   cursor: pointer;
@@ -38,11 +38,9 @@
 .heading {
   padding: var(--space-2) var(--space-3) var(--space-1);
   border-top: var(--hairline) solid var(--line);
-  font-size: var(--text-label);
-  line-height: var(--leading-label);
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  font-weight: 600;
   color: var(--muted);
 }
 .option:hover {
@@ -50,14 +48,14 @@
 }
 /* The keyboard's current option: the selection colour, like other picked rows. */
 .option[aria-selected="true"] {
-  background: var(--sign-blue);
-  color: var(--on-sign-blue);
+  background: var(--ink);
+  color: var(--ground);
 }
 .option[aria-selected="true"] .meta {
   color: inherit;
 }
 .name {
-  font-weight: 700;
+  font-weight: 600;
   font-size: var(--text-body);
   line-height: var(--leading-body);
 }
@@ -75,8 +73,8 @@
 /* Google's suggestions name their source, as Google's attribution rules ask. */
 .source {
   flex-shrink: 0;
-  font-size: var(--text-label);
-  line-height: var(--leading-label);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
   white-space: nowrap;
 }
 /* Why Google's suggestions are missing (its quota, the network): quiet, under the options. */
@@ -89,7 +87,6 @@
   color: var(--muted);
 }
 .population {
-  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
 .status {

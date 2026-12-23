@@ -1,0 +1,72 @@
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  margin: 0 calc(-1 * var(--pane-pad));
+  padding: 10px var(--pane-pad);
+  border-top: var(--hairline) solid var(--line);
+}
+/* The heading above a list is enough: no line between them. */
+.row:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+/* 20 px to look at, 44 px to hit. */
+.tick {
+  position: relative;
+  flex-shrink: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.tick::after {
+  content: "";
+  position: absolute;
+  inset: -12px;
+}
+.tick > span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border: 1.5px solid var(--rule);
+  border-radius: var(--radius);
+  color: var(--ground);
+}
+.tick:hover > span {
+  border-color: var(--ink);
+}
+.tick[aria-pressed="true"] > span {
+  border-color: var(--ink);
+  background: var(--ink);
+}
+.text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.row > :last-child:not(.text) {
+  margin: -8px -8px -8px 0;
+}
+.done {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+.meta,
+.overdue {
+  color: var(--muted);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+}
+.overdue {
+  color: var(--problem);
+}

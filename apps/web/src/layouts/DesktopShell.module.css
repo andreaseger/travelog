@@ -13,98 +13,71 @@
 
 .topBar {
   position: relative;
-  z-index: var(--z-sticky);
+  z-index: var(--z-map-controls);
   display: flex;
-  align-items: center;
-  gap: var(--space-4);
   flex-shrink: 0;
-  min-height: 60px;
-  padding: var(--space-2) var(--space-4);
-  border-bottom: var(--outline-quiet) solid var(--line-strong);
+  align-items: center;
+  gap: var(--space-5);
+  height: var(--top-bar);
+  padding: 0 var(--pane-pad);
+  border-bottom: var(--hairline) solid var(--line);
   background: var(--ground);
 }
-.mark {
-  display: flex;
+.title {
   flex-shrink: 0;
-}
-/* The mark is a square ink tile, never rounded. */
-.mark img {
-  display: block;
-  width: 30px;
-  height: 30px;
-}
-.crumbs {
-  min-width: 0;
-}
-.crumbs ol {
-  display: flex;
-  align-items: center;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: 15px;
-  font-weight: 700;
+  max-width: 205px;
+  overflow: hidden;
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
-.crumbs li {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.crumbs li + li::before {
-  content: "›";
-  margin: 0 6px;
-  color: var(--muted);
-}
-.crumbs a {
-  color: var(--ink);
-  text-decoration: none;
-}
-.crumbs a:hover {
+.title:hover {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-/* Zooms out to the Route; filled while you are there, like a pressed switch. */
-.route {
-  display: inline-flex;
+.tabs {
+  display: flex;
+  flex-shrink: 0;
+  align-self: stretch;
+  gap: var(--space-6);
+  margin: 0 var(--space-3) 0 var(--space-1);
+}
+.tab {
+  display: block;
+  max-width: 160px;
+  overflow: hidden;
+  color: var(--muted);
+  /* A block, not flex, so that a long name can end in dots. */
+  line-height: calc(var(--top-bar) - var(--hairline));
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tab:hover {
+  color: var(--ink);
+}
+.tab[aria-current="page"] {
+  color: var(--ink);
+  font-weight: 600;
+  box-shadow: inset 0 calc(-1 * var(--ring)) 0 var(--ink);
+}
+.tab:focus-visible {
+  outline-offset: calc(-1 * var(--ring));
+}
+.bar {
+  display: flex;
+  flex: 1;
+  align-self: stretch;
+  min-width: 0;
+}
+.end {
+  display: flex;
   flex-shrink: 0;
   align-items: center;
   gap: var(--space-2);
-  min-height: 40px;
-  padding: 0 14px;
-  border: var(--outline-quiet) solid var(--line-strong);
-  border-radius: var(--radius-m);
-  background: var(--ground);
-  color: var(--ink);
-  font: inherit;
-  font-size: 14px;
-  font-weight: 800;
-  cursor: pointer;
-}
-.route:hover {
-  background: var(--panel);
-  border-color: var(--ink);
-}
-.route[aria-current="page"] {
-  background: var(--ink);
-  border-color: var(--ink);
-  color: var(--ground);
-}
-.strip {
-  display: flex;
-  flex: 1;
-  justify-content: center;
-  min-width: 0;
-}
-.actions {
-  display: flex;
-  gap: var(--space-2);
-}
-.subBar {
-  position: relative;
-  z-index: var(--z-sticky);
-  flex-shrink: 0;
-  border-bottom: var(--hairline) solid var(--line);
-  background: var(--ground);
+  margin: 0 calc(-1 * var(--space-2)) 0 var(--space-1);
 }
 
 /* Tablet: list 360 | map; details slide over the map from the right. */
@@ -128,7 +101,7 @@
   position: relative;
   min-width: 0;
   min-height: 0;
-  border-left: var(--outline-quiet) solid var(--line-strong);
+  border-left: var(--hairline) solid var(--line);
 }
 .detail {
   position: absolute;
@@ -137,15 +110,33 @@
   bottom: 0;
   z-index: var(--z-sheet);
   width: var(--pane-detail);
-  border-left: var(--outline-quiet) solid var(--line-strong);
+  border-left: var(--hairline) solid var(--line);
   animation: slide var(--dur-panel) var(--ease-enter);
 }
 
-/* Below desktop width the route strip gives its room to the breadcrumb. */
+/* Tablet: closer together, so that the night bar keeps some room. */
 @container shell (max-width: 1023.98px) {
-  .topBar .strip > * {
-    display: none;
+  .topBar {
+    gap: var(--space-4);
   }
+  .title,
+  .tab {
+    max-width: 110px;
+  }
+  .tabs {
+    gap: var(--space-4);
+    margin: 0;
+  }
+}
+
+/* A list and what is picked in it, side by side at any width. */
+.panes[data-wide-detail] {
+  grid-template-columns: var(--pane-list) minmax(0, 1fr);
+}
+.panes[data-wide-detail] > .detail {
+  position: static;
+  width: auto;
+  animation: none;
 }
 
 /* Desktop: three panes; without a selection the detail pane closes and the map grows. */
@@ -153,7 +144,7 @@
   .panes[data-map][data-detail] {
     grid-template-columns: var(--pane-list) minmax(var(--pane-map-min), 1fr) var(--pane-detail);
   }
-  .panes[data-detail]:not([data-map]) {
+  .panes[data-detail]:not([data-map], [data-wide-detail]) {
     grid-template-columns: minmax(0, 1fr) var(--pane-detail);
   }
   .detail {
@@ -163,12 +154,11 @@
   }
 }
 
-/* Just above 1024 there is no room for 360 | 400 | 360: the side panes give way to the map. */
+/* Just above 1024 there is no room for 360 | 400 | 360: the map and the details give way to the list. */
 @container shell (min-width: 1024px) and (max-width: 1119.98px) {
   .panes {
-    --pane-list: 320px;
     --pane-detail: 320px;
-    --pane-map-min: 360px;
+    --pane-map-min: 344px;
   }
 }
 

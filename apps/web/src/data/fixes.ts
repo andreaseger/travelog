@@ -25,7 +25,7 @@ export function useTripFixes(tripId: string) {
   const { mutate, isPending, variables } = useMutation({
     mutationFn: ({ request, init }: Action) => request(init),
     onSuccess: (result, { done }) => done?.(result as never),
-    onError: (error: Error) => toast.show({ message: error.message, icon: "error" }),
+    onError: (error: Error) => toast.show({ message: error.message }),
     onSettled: () => client.invalidateQueries({ queryKey: ["trip", tripId] }),
   });
   const param = { tripId };
@@ -103,7 +103,7 @@ export function useTripFixes(tripId: string) {
           ),
         (stopover) => {
           done?.();
-          if (!isNew) toast.show({ message: `${route} goes via ${stopover.name} already.`, icon: "check" });
+          if (!isNew) toast.show({ message: `${route} goes via ${stopover.name} already.` });
           else
             toast.undoable(`${route} goes via ${stopover.name}.`, () =>
               run("undo", (init) =>

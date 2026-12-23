@@ -8,7 +8,7 @@ Working list while the MVP is cleaned up in PR #1 (`dev` → `main`). Andreas dr
 
 ## In progress
 
-- [ ] **Quiet restyle**: on its own branch, merged as a whole. Plan and rules are on `t3/quiet-design-system` (`docs/design/quiet-rollout.md`); its decisions 83–85 become 85–87.
+Nothing.
 
 ## Next
 
@@ -20,6 +20,7 @@ Working list while the MVP is cleaned up in PR #1 (`dev` → `main`). Andreas dr
 
 ## Open questions (Andreas)
 
+- [ ] **Quiet, still undecided:** the width of nights in the night bar when a name needs more room, very long Trips there, the "mark done" icon, where "Make it a Stop" belongs, and whether the logo keeps its magenta band in the app.
 - [ ] **New Stop quick picks** open with the panel and cover the top of the calendar until you type or press Escape. Keep, or open only on click/typing?
 
 - [ ] **Routes quota**: (on hold: the Google project is closed since 23 Dec, everything runs on open data) raise "ComputeRouteMatrix per-element per day" from 300 to ~1,000? The first load of a long Trip needs ~250–300 elements (see Known issues).
@@ -49,7 +50,6 @@ From the logs, reviews and our own notes. "Idea" lines are a first thought, not 
 
 - [ ] **Not yet tried against real Google**: the Stay hotel search and the Google map's opening view (tests run without a key). Check on the dev server.
 - [ ] Leg pane: an option with several Segments lists each Segment's line; the phone booking form is tall.
-- [ ] Desktop pages scroll sideways a little: a top-bar tooltip overflows (Settings too).
 
 - [ ] New Stop preview pin can't be dragged to adjust the spot; Google suggestions show no pin until picked.
 
@@ -68,9 +68,6 @@ From the logs, reviews and our own notes. "Idea" lines are a first thought, not 
 - [ ] A Leg Option's mode tag wins over its Segments' modes (tagged flight + ferry Segments shows a plane). Should Segments win once they exist?
 
 - [ ] Long Visit names wrap to three lines on desktop.
-- [ ] Inbox and settings highlight an arbitrary item in the Route/Board/Days switch.
-- [ ] The logo tile nearly disappears in dark mode.
-- [ ] Stop colour bars under the picked start/end days in the range calendar are faint.
 - [ ] Some local names keep a suffix (경주시, 重庆市); Bangkok gets its full official Thai name.
 
 ### Agents (MCP)
@@ -95,6 +92,7 @@ From the logs, reviews and our own notes. "Idea" lines are a first thought, not 
 
 ## Done
 
+- **Quiet restyle** (decisions 85–87, ADR 0007): the whole app in ink, hairlines and Inter; night bar in the top bar, forms in the details pane, Settings with theme and coloured Stops, Trips with their nights, Inbox with details (`feat/quiet-restyle`). After the merge: remove `docs/design/quiet-rollout.md` and its mention in `design-language.md`.
 - Settings that inherit, and your own (decision 84): defaults for all Trips → Trip → Stop with where each value comes from; local names per language; totals in any currency and "≈ €" next to other prices; passkeys and signed-in devices under Settings (`feat/inherited-and-user-settings`)
 - Stopovers on the Route (decision 83): stations and Rides in the list, the map line bends through them, "Go via …" / "Go direct instead", a way to travel and To-dos per Ride; a Travel Day in the order it is travelled; a lone Idea names its own area (`feat/route-stopovers`)
 - Ideas live on the map (decision 82, ADR 0006): one list per Trip; a Stop shows the city, what is near it (adjustable reach) and what is on the way; Day Trips and Stopovers follow from the Visits; the Ideas view next to the Route is where a Trip without Stops starts.

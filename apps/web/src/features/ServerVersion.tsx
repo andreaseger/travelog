@@ -39,7 +39,7 @@ export function DataCredits({ className }: { className?: string }) {
       >
         OpenStreetMap
       </a>{" "}
-      contributors.
+      contributors. Exchange rates: Frankfurter, from the European Central Bank and others.
     </p>
   );
 }

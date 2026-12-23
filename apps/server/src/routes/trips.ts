@@ -4,13 +4,13 @@ import { z } from "zod";
 import type { AppEnv } from "../app.ts";
 import { SuggestionAnswer, TripCreate, TripPatch } from "../services/inputs.ts";
 import { updateTrip } from "../services/route.ts";
-import { createTrip, deleteTrip, listChanges, listTrips, tripOverview } from "../services/trips.ts";
+import { createTrip, deleteTrip, listChanges, listTripsWithStops, tripOverview } from "../services/trips.ts";
 import { tripTotals } from "../services/money.ts";
 import { answerSuggestion } from "../services/settings.ts";
 import { ctxOf } from "./middleware.ts";
 
 export const tripRoutes = new Hono<AppEnv>()
-  .get("/", (c) => c.json(listTrips(ctxOf(c))))
+  .get("/", (c) => c.json(listTripsWithStops(ctxOf(c))))
   .post("/", zValidator("json", TripCreate), (c) => c.json(createTrip(ctxOf(c), c.req.valid("json")), 201))
   .get("/:tripId", async (c) => {
     const overview = tripOverview(ctxOf(c), c.var.tripId, c.var.role);

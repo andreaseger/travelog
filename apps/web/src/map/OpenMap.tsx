@@ -4,13 +4,15 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { IconButton } from "../components/Button.tsx";
-import { mapStyle } from "../design/tokens.ts";
-import { useColourMode } from "../lib/useMediaQuery.ts";
+import { useLook } from "../lib/useMediaQuery.ts";
+import { controlsBox } from "./controlsBox.ts";
 import { groupMarkers, zoomStep } from "./groupMarkers.ts";
+import { labelSides } from "./labels.ts";
+import { stackStops } from "./stackStops.ts";
 import { MarkerView } from "./MarkerView.tsx";
 import { openStyle } from "./openStyle.ts";
 import { fitPadding, fitProjection, type Bounds } from "./projection.ts";
-import type { MapViewProps } from "./types.ts";
+import type { LatLng, MapViewProps } from "./types.ts";
 import { useMapFit } from "./useMapFit.ts";
 import { useMarkerClicks } from "./useMarkerClicks.ts";
 import styles from "./Map.module.css";
@@ -35,7 +37,7 @@ function cameraOn(bounds: Bounds, element: HTMLElement, extra: MapViewProps["fit
 export default function OpenMap({ onFail, ...props }: MapViewProps & { onFail: () => void }) {
   const { lines = [], selectedId, hoveredId, onMarkerClick, onMarkerHover, onMapClick } = props;
   const interactive = props.interactive ?? true;
-  const mode = useColourMode();
+  const look = useLook();
   const clickMarker = useMarkerClicks(onMarkerClick);
   const fit = useMapFit(props);
   const frame = useRef<HTMLElement>(null);
@@ -44,12 +46,25 @@ export default function OpenMap({ onFail, ...props }: MapViewProps & { onFail: (
   const [map, setMap] = useState<MapLibre | null>(null);
   const [sized, setSized] = useState(false);
   const [step, setStep] = useState<number | null>(null);
+  /** What the names are placed for: the exact zoom, and where the buttons are. */
+  const [view, setView] = useState<{ step: number; taken: [LatLng, LatLng][] } | null>(null);
+  const controls = useRef<HTMLDivElement>(null);
   const grouped =
     props.groupIdeas && step !== null ? groupMarkers(props.markers, step, [selectedId, hoveredId]) : null;
   const markers = grouped?.markers ?? props.markers;
+  const kept = [selectedId, hoveredId];
+  const labels = view && labelSides(markers, view.step, kept, lines, view.taken);
+  const stacked = view && stackStops(markers, view.step, kept);
 
   // Screens pass new arrays on every render: compared as text, only a real change touches the map.
-  const style = JSON.stringify(openStyle(mode, lines, selectedId));
+  const style = JSON.stringify(
+    openStyle(
+      look,
+      lines,
+      selectedId,
+      props.markers.filter((m) => m.kind === "stop" || m.kind === "stopover").map((m) => m.label),
+    ),
+  );
 
   useLayoutEffect(() => {
     const element = frame.current;
@@ -104,9 +119,26 @@ export default function OpenMap({ onFail, ...props }: MapViewProps & { onFail: (
     if (!created) return;
     created.touchZoomRotate.disableRotation();
     created.keyboard.disableRotation();
-    const zoomed = () => setStep(zoomStep(WORLD_PX * 2 ** created.getZoom()));
+    const look = () => {
+      const box = frame.current && controlsBox(frame.current, controls.current);
+      const at = ({ x, y }: { x: number; y: number }) => {
+        const { lat, lng } = created.unproject([x, y]);
+        return { lat, lng };
+      };
+      setView({ step: created.getZoom(), taken: box ? [[at(box[0]), at(box[1])]] : [] });
+    };
+    let last: number | null = null;
+    const zoomed = () => {
+      const next = zoomStep(WORLD_PX * 2 ** created.getZoom());
+      if (next === last) return;
+      last = next;
+      setStep(next);
+      look();
+    };
     zoomed();
     created.on("zoom", zoomed);
+    created.on("moveend", look);
+    created.on("resize", look);
     created.on("move", () => place(created));
     created.on("moveend", () => follow(created));
     created.on("resize", () => place(created));
@@ -152,7 +184,6 @@ export default function OpenMap({ onFail, ...props }: MapViewProps & { onFail: (
       role={interactive ? undefined : "img"}
       aria-label={props.label}
       className={props.className ? `${styles.map} ${props.className}` : styles.map}
-      style={{ background: mapStyle[mode].ground }}
       data-renderer="open"
       data-pick={onMapClick ? "" : undefined}
       {...fit.frameProps}
@@ -175,6 +206,8 @@ export default function OpenMap({ onFail, ...props }: MapViewProps & { onFail: (
                   marker={marker}
                   selected={marker.id === selectedId}
                   hovered={marker.id === hoveredId}
+                  label={labels?.get(marker.id)}
+                  stacked={stacked?.get(marker.id)}
                   onClick={(event) => {
                     const members = grouped?.members.get(marker.id);
                     if (members) zoomTo(members);
@@ -199,7 +232,7 @@ export default function OpenMap({ onFail, ...props }: MapViewProps & { onFail: (
         </a>
       </p>
       {interactive && (
-        <div className={styles.controls}>
+        <div ref={controls} className={styles.controls}>
           <IconButton icon="add" label="Zoom in" onClick={() => map?.zoomIn()} />
           <IconButton icon="remove" label="Zoom out" onClick={() => map?.zoomOut()} />
           <IconButton icon="fit_screen" label="Fit to the map" onClick={fit.fitAgain} />

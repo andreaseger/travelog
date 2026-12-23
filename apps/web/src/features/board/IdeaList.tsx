@@ -1,20 +1,21 @@
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import {
   Button,
+  CategoryIcon,
   FilterChip,
+  IconButton,
   ListRow,
-  Pictogram,
   PlaceName,
-  PriorityChip,
-  separated,
+  PriorityText,
+  SectionTitle,
+  Separated,
   type IdeaCategory,
   type LocalName,
   type Priority,
 } from "../../components/index.ts";
 import type { Idea } from "../../data/board.ts";
-import { ideaCategoryIcons } from "../../design/tokens.ts";
 import { IDEA_TYPE } from "../day/DayPane.tsx";
-import { AddToDayButton, dayName } from "./AddToDay.tsx";
+import { AddToDayButton } from "./AddToDay.tsx";
 import {
   activeFilters,
   categoryLabels,
@@ -60,7 +61,6 @@ export function IdeaFilters({
         ))}
         <FilterChip
           label="No place"
-          icon="location_off"
           count={counts.noPlace}
           pressed={filter.noPlace}
           onClick={() => onChange({ ...filter, noPlace: !filter.noPlace })}
@@ -72,7 +72,6 @@ export function IdeaFilters({
             <FilterChip
               key={c}
               label={categoryLabels[c]}
-              icon={ideaCategoryIcons[c]}
               count={counts.categories[c] ?? 0}
               pressed={filter.categories.includes(c)}
               onClick={() => onChange({ ...filter, categories: toggle(filter.categories, c) })}
@@ -84,67 +83,56 @@ export function IdeaFilters({
   );
 }
 
-/** A list's heading, with the filters for `ideas` behind one button. */
+/** A list's heading and how many are in it, with the filters for `ideas` behind an icon. */
 export function FilterHead({
+  title,
+  count,
   ideas,
   filter,
   onFilter,
-  children,
 }: {
+  title: string;
+  /** "3", or "1 of 3" while a filter is on. */
+  count: string;
   ideas: readonly Idea[];
   filter: IdeaFilter;
   onFilter: (filter: IdeaFilter) => void;
-  children: ReactNode;
 }) {
   const [filtering, setFiltering] = useState(false);
   const active = activeFilters(filter);
   return (
     <>
       <div className={styles.sectionHead}>
-        {children}
+        <SectionTitle as="h2">
+          {title} <span className={styles.count}>{count}</span>
+        </SectionTitle>
         {(ideas.length > 1 || active > 0) && (
-          <Button
-            variant="quiet"
-            icon="filter_list"
+          <IconButton
+            icon="tune"
+            label={active ? `Filter: ${active} on` : "Filter"}
+            pressed={active > 0}
             aria-expanded={filtering}
             onClick={() => setFiltering((f) => !f)}
-          >
-            {active ? `Filter: ${active}` : "Filter"}
-          </Button>
+          />
         )}
       </div>
       {filtering && (
-        <>
+        <div className={styles.filters}>
           <IdeaFilters ideas={ideas} filter={filter} onChange={onFilter} />
           {active > 0 && (
-            <div>
-              <Button variant="quiet" onClick={() => onFilter(noFilter)}>
-                Clear filters
-              </Button>
-            </div>
+            <Button variant="text" onClick={() => onFilter(noFilter)}>
+              Clear filters
+            </Button>
           )}
-        </>
+        </div>
       )}
     </>
   );
 }
 
-function VisitBadges({ idea }: { idea: Idea }) {
-  return (
-    <span className={styles.badges}>
-      {idea.visits.map((v) => (
-        <span
-          key={v.entryId}
-          className={`${styles.badge} ${v.status === "done" ? styles.badgeDone : ""} ${v.status === "skipped" ? styles.badgeSkipped : ""}`}
-          title={`${dayName(v)}${v.status === "planned" ? "" : ` · ${v.status}`}`}
-          aria-label={`${dayName(v)}${v.status === "planned" ? "" : `, ${v.status}`}`}
-        >
-          {v.dayNumber === null ? shortDate(v.date) : `D${v.dayNumber}`}
-        </span>
-      ))}
-    </span>
-  );
-}
+/** "Tue 14 Apr", "Tue 14 Apr, done": where it is planned. */
+const plannedText = (idea: Idea) =>
+  idea.visits.map((v) => (v.status === "planned" ? shortDate(v.date) : `${shortDate(v.date)}, ${v.status}`));
 
 /** Rows shown before "Show all", so one full city doesn't bury what comes after it. */
 const FIRST_ROWS = 20;
@@ -164,7 +152,7 @@ export type IdeaRowsProps = {
   onAdd: (idea: Idea, date: string) => void;
 };
 
-/** Ideas to plan: pictogram, name, duration and category, where they are planned already, priority. */
+/** Ideas to plan: category, name, then priority, duration and the days they are planned on already. */
 export function IdeaRows({
   label,
   ideas,
@@ -198,21 +186,21 @@ export function IdeaRows({
         >
           <ListRow
             className={hoveredId === idea.id ? styles.hovered : undefined}
-            media={<Pictogram category={idea.category} />}
+            media={<CategoryIcon category={idea.category} label={categoryLabels[idea.category]} />}
             title={<PlaceName name={idea.name} local={localOf(idea)} />}
-            meta={separated([
-              formatDuration(idea.durationMin),
-              categoryLabels[idea.category],
-              !hasPlace(idea) && "No place",
-            ])}
+            meta={
+              <Separated
+                parts={[
+                  <PriorityText key="priority" priority={idea.priority} />,
+                  hasPlace(idea) ? formatDuration(idea.durationMin) : "No place yet",
+                  ...plannedText(idea),
+                ]}
+              />
+            }
             selected={selectedId === idea.id}
             onSelect={() => onSelect(idea.id)}
             trailing={
-              <span className={styles.trailing}>
-                {idea.visits.length > 0 && <VisitBadges idea={idea} />}
-                <PriorityChip priority={idea.priority} size="s" />
-                <AddToDayButton idea={idea} day={day} days={days} onAdd={(date) => onAdd(idea, date)} />
-              </span>
+              <AddToDayButton idea={idea} day={day} days={days} onAdd={(date) => onAdd(idea, date)} />
             }
           />
         </li>
@@ -223,8 +211,8 @@ export function IdeaRows({
   return (
     <>
       {rows}
-      <div>
-        <Button variant="quiet" icon="expand_more" onClick={() => setAll(true)}>
+      <div className={styles.showAll}>
+        <Button variant="text" onClick={() => setAll(true)}>
           Show all {ideas.length}
         </Button>
       </div>

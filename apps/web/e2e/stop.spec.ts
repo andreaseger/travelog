@@ -10,13 +10,15 @@ async function openStop(page: Page, tripId: string, name: string, day?: string) 
   const destination = overview.destinations.find((d: { name: string }) => d.name === name);
   const stop = overview.stops.find((s: { destinationId: string }) => s.destinationId === destination.id);
   await page.goto(`/trips/${tripId}/stops/${stop.id}${day ? `?day=${day}` : ""}`);
-  await expect(page.getByRole("heading", { level: 1, name: new RegExp(name) })).toBeVisible();
+  // On a day its date is the heading; the Stop is named by its scope row or the phone's bar.
+  const heading = day ? new RegExp(` ${Number(day.slice(8))} `) : new RegExp(name);
+  await expect(page.getByRole("heading", { level: 1, name: heading })).toBeVisible();
   return stop.id as string;
 }
 
 /** The Ideas without a day in the city itself. */
 const openIdeas = (page: Page, city: string) => page.getByRole("list", { name: `Ideas in ${city}` });
-const searchField = (page: Page) => page.getByRole("combobox", { name: /^Search or add a place/ });
+const searchField = (page: Page) => page.getByRole("combobox", { name: /^Find (or add )?a place/ });
 const nextDay = (date: string, days = 1) =>
   new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 
@@ -49,7 +51,8 @@ test("desktop: the map shows the whole Stop and stays put from day to day", asyn
   await expect(osaka.getByRole("button", { name: /^Teamwork okonomiyaki dinner/ })).toBeVisible();
   expect(await castle.boundingBox()).toEqual(before);
 
-  await page.getByRole("button", { name: "Tokyo", exact: true }).click();
+  await page.getByRole("link", { name: "Route", exact: true }).click();
+  await page.getByRole("link", { name: /^5 Tokyo/ }).click();
   await expectMarkersInView(
     page.getByRole("region", { name: "Map of Tokyo" }),
     /^(teamLab Planets|Senso-ji|Shibuya Sky|Tsukiji|Meiji Jingu)/,
@@ -70,7 +73,7 @@ test("desktop: a Stop opens from the Route: select it, click it again", async ({
   await expect(page.getByRole("heading", { level: 1, name: /Kyoto/ })).toBeVisible();
 
   // Back out: the Route still has it selected.
-  await page.getByRole("button", { name: "Route", exact: true }).click();
+  await page.getByRole("link", { name: "Route", exact: true }).click();
   await expect(page.getByRole("button", { name: "Open Kyoto" })).toBeVisible();
 
   // The same with a double-click on the map, which doesn't zoom it.
@@ -81,8 +84,8 @@ test("desktop: a Stop opens from the Route: select it, click it again", async ({
   await page.goBack();
   await expect(page.getByRole("button", { name: "Open Tokyo" })).toBeVisible();
 
-  // The route strip opens a Stop at once; the one under way on today.
-  await page.getByRole("button", { name: /^Osaka/ }).click();
+  // The night bar opens a Stop at once; the one under way on today.
+  await page.getByRole("link", { name: /^3 Osaka/ }).click();
   await expect(page).toHaveURL(/\/stops\/[^/?]+\?day=/);
 });
 
@@ -220,7 +223,7 @@ test("desktop: filter must-do Ideas, open one and add it to a day", async ({ pag
   const ideas = openIdeas(page, "Tokyo");
   await expect(ideas.getByRole("listitem")).toHaveCount(3);
   await page.getByRole("button", { name: "Filter" }).click();
-  await page.getByRole("button", { name: /^Must do/ }).click();
+  await page.getByRole("button", { name: /^Must/ }).click();
   await expect(ideas.getByRole("listitem")).toHaveCount(1);
 
   await ideas.getByRole("button", { name: /^Senso-ji/ }).click();
@@ -250,7 +253,7 @@ test("desktop: add an Idea by hand with a pin, and see it in the list and on the
   const form = page.getByRole("form", { name: "New Idea" });
   await form.getByLabel("Name", { exact: true }).fill("Tokyo Ramen Street");
   await form.getByLabel("Category").selectOption({ label: "Food" });
-  await form.getByLabel("Priority").selectOption({ label: "Must do" });
+  await form.getByLabel("Priority").selectOption({ label: "Must" });
   await form.getByRole("button", { name: "Drop a pin on the map" }).click();
   await page.getByRole("region", { name: "Map of Tokyo" }).click({ position: { x: 300, y: 300 } });
   await expect(form.getByText("No place yet")).toBeHidden();
@@ -275,7 +278,7 @@ test("desktop: a pasted Google Maps link goes where the place is, not into the c
   await form
     .getByLabel("Search places or paste a Google Maps link")
     .fill("https://www.google.com/maps/place/Kiyomizu-dera/@34.9948561,135.7850463,17z");
-  await form.getByLabel("Priority").selectOption({ label: "Must do" });
+  await form.getByLabel("Priority").selectOption({ label: "Must" });
   await form.getByRole("button", { name: "Add from this link" }).click();
 
   await expect(
@@ -284,7 +287,7 @@ test("desktop: a pasted Google Maps link goes where the place is, not into the c
   const detail = page.getByRole("region", { name: "Details" });
   await expect(detail.getByRole("heading", { name: "Kiyomizu-dera" })).toBeVisible();
   await expect(detail).toContainText("34.9949, 135.7850");
-  await expect(detail).toContainText("Must do");
+  await expect(detail).toContainText("Must");
 });
 
 test("phone: an Inbox item becomes an Idea kept with its Destination", async ({ page }, info) => {
@@ -297,12 +300,13 @@ test("phone: an Inbox item becomes an Idea kept with its Destination", async ({ 
   const jazz = items.getByRole("listitem").filter({ hasText: "Jazz kissa in Shimokitazawa" });
   // Its Destination hint: Tokyo (the link only says "tokyo").
   await expect(jazz).toContainText("Tokyo");
-  await jazz.getByRole("button", { name: "Make Idea" }).click();
+  await jazz.getByRole("button", { name: "Jazz kissa in Shimokitazawa" }).click();
 
-  const sheet = page.getByRole("dialog", { name: "Make Idea" });
-  await expect(sheet.getByLabel("Name")).toHaveValue("Jazz kissa in Shimokitazawa");
+  const sheet = page.getByRole("dialog", { name: "Jazz kissa in Shimokitazawa" });
+  await expect(sheet.getByRole("link", { name: "Open the link" })).toHaveAttribute("href", /example\.com/);
+  await expect(sheet.getByLabel("Name of the Idea")).toHaveValue("Jazz kissa in Shimokitazawa");
   await sheet.getByLabel("Category").selectOption({ label: "Bar" });
-  await sheet.getByRole("button", { name: "Make Idea" }).click();
+  await sheet.getByRole("button", { name: "Make it an Idea" }).click();
 
   await expect(items.getByRole("listitem")).toHaveCount(2);
   await page.getByRole("status").getByRole("button", { name: "Show" }).click();
@@ -322,10 +326,10 @@ test("phone: a Visit opens in a sheet and moves to another day", async ({ page }
 
   await page
     .getByRole("list", { name: /^Visits on Day 19 / })
-    .getByRole("button", { name: /^Dotonbori/ })
+    .getByRole("button", { name: /^Done Dotonbori/ })
     .click();
   const sheet = page.getByRole("dialog", { name: "Dotonbori" });
-  await expect(sheet.getByRole("heading", { name: "Add to a day" })).toBeVisible();
+  await expect(sheet.getByRole("heading", { name: "Put it on a day" })).toBeVisible();
   await sheet.getByRole("button", { name: /^Day 24 / }).click();
   await expect(sheet.getByRole("button", { name: /^Day 24 / })).toHaveAttribute("aria-pressed", "true");
 });
@@ -350,7 +354,7 @@ test("add a Stay in the Stop view: the Stop's dates on one line, check-in 14:00,
 
   const added = stays.getByRole("article", { name: "Hotel Ukiyo" });
   await expect(added).toContainText(/14:00 → .*10:00/);
-  await expect(added).toContainText("Planned");
+  await expect(added.getByRole("img", { name: "Planned" })).toBeVisible();
 
   // Editing keeps its own dates and times; Change opens the calendar.
   await added.getByRole("button", { name: "Edit Hotel Ukiyo" }).click();

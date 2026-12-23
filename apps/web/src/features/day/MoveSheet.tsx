@@ -1,10 +1,11 @@
-import { Button, Icon, Select, Sheet, StopCode } from "../../components/index.ts";
+import { Button, SectionTitle, Select, Sheet, StopNumber } from "../../components/index.ts";
 import { stopOn } from "../TripFrame.tsx";
 import type { DayContext, TripDay } from "./context.ts";
-import { weekdayOf } from "./plan.ts";
+import { DayChoice } from "./DayChoice.tsx";
+import { useDayWords } from "./dayWords.ts";
 import styles from "./day.module.css";
 
-/** Buttons for a run of days: weekday, day of the month and Day number; Travel Days and today marked. */
+/** A run of days of the Trip to choose from. */
 export function DayGrid({
   days,
   ctx,
@@ -18,27 +19,47 @@ export function DayGrid({
   onPick: (date: string) => void;
 }) {
   return (
-    <div className={styles.dayGrid}>
-      {days.map((d) => (
-        <button
-          key={d.date}
-          type="button"
-          className={styles.dayCell}
-          aria-current={d.date === current ? "date" : undefined}
-          disabled={d.date === current}
-          aria-label={`${ctx.dayName(d.date)}${d.isTravelDay ? ", Travel Day" : ""}${d.date === ctx.today ? ", today" : ""}`}
-          onClick={() => onPick(d.date)}
-        >
-          <span className={styles.dayCellWeek}>
-            {d.date === ctx.today ? "Today" : weekdayOf(d.date)} {+d.date.slice(8, 10)}
-          </span>
-          <span className={styles.dayCellNumber}>
-            Day {d.dayNumber}
-            {d.isTravelDay && <Icon name="train" size={16} label="Travel Day" />}
-          </span>
-        </button>
-      ))}
-    </div>
+    <DayChoice
+      days={days}
+      today={ctx.today}
+      nameOf={(day) => ctx.dayName(day.date)}
+      current={current}
+      onPick={onPick}
+    />
+  );
+}
+
+/** Every other day of the Trip in one row to swipe through, from the one after `current` (or `from`) on. */
+export function DayStrip({
+  ctx,
+  current,
+  marked,
+  from,
+  days = ctx.overview.days,
+  onPick,
+}: {
+  ctx: DayContext;
+  /** The day it is on, left out. */
+  current?: string;
+  /** The day it is on, shown as such. */
+  marked?: string;
+  from?: string;
+  days?: readonly TripDay[];
+  onPick: (date: string) => void;
+}) {
+  const wordOf = useDayWords(ctx);
+  const others = days.filter((d) => d.date !== current);
+  const start = from ?? others.find((d) => !current || d.date > current)?.date ?? others.at(-1)?.date;
+  return (
+    <DayChoice
+      days={others}
+      today={ctx.today}
+      nameOf={(day) => ctx.dayName(day.date)}
+      wordOf={wordOf}
+      current={marked}
+      strip={start ? { from: start } : undefined}
+      onPick={onPick}
+    />
   );
 }
 
@@ -65,7 +86,7 @@ export function MoveSheet({
   return (
     <Sheet title={`Move ${name} to…`} open={open} onClose={onClose}>
       <div className={styles.sheetBody}>
-        <h3 className={styles.sectionTitle}>Days in {place}</h3>
+        <SectionTitle as="h3">Days in {place}</SectionTitle>
         <DayGrid days={ctx.stopDays} ctx={ctx} current={ctx.date} onPick={onMove} />
         <Select
           label="Another day"
@@ -81,7 +102,7 @@ export function MoveSheet({
               </option>
             ))}
         </Select>
-        <Button icon="lightbulb" fullWidth onClick={onUnschedule}>
+        <Button fullWidth onClick={onUnschedule}>
           Back to the Ideas without a day
         </Button>
       </div>
@@ -122,9 +143,9 @@ export function AllDaysSheet({
       <div className={styles.sheetBody}>
         {groups.map((group) => (
           <section key={group.key} className={styles.daySection}>
-            <h3 className={styles.sectionTitle}>
-              {group.stop !== undefined && <StopCode stop={group.stop} label={group.name} />} {group.name}
-            </h3>
+            <SectionTitle as="h3">
+              {group.stop !== undefined && <StopNumber stop={group.stop} label={group.name} />} {group.name}
+            </SectionTitle>
             <DayGrid days={group.days} ctx={ctx} onPick={onPick} />
           </section>
         ))}

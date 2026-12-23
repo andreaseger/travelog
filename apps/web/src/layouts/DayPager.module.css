@@ -1,44 +1,40 @@
+/* Text over a line each: ink under the day shown, a hairline under the others. */
 .pager {
   display: flex;
-  gap: var(--space-2);
-  padding: var(--space-3) var(--space-4);
-  border-bottom: var(--hairline) solid var(--line);
+  flex-shrink: 0;
+  gap: var(--space-3);
+  padding: 0 var(--pane-pad);
   background: var(--ground);
 }
 .day {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  min-width: 0;
-  height: var(--target-min);
-  padding: 0 var(--space-1);
-  border: var(--outline-quiet) solid var(--line-strong);
-  border-radius: var(--radius-m);
-  background: var(--ground);
-  color: var(--ink);
+  flex: 1 0 auto;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: inset 0 calc(-1 * var(--hairline)) 0 var(--line);
+  color: var(--muted);
   font: inherit;
+  font-size: 15px;
+  text-align: left;
+  white-space: nowrap;
   cursor: pointer;
 }
 .day:hover {
-  background: var(--panel);
-  border-color: var(--ink);
+  color: var(--ink);
 }
 .day[aria-pressed="true"] {
-  background: var(--ink);
-  border-color: var(--ink);
-  color: var(--ground);
+  box-shadow: inset 0 calc(-1 * var(--ring)) 0 var(--ink);
+  color: var(--ink);
 }
-.label {
-  font-size: 12px;
-  line-height: 14px;
-  font-weight: 800;
-  white-space: nowrap;
-}
-.date {
-  font-family: var(--font-mono);
-  font-size: 12px;
-  line-height: 14px;
+.day[aria-pressed="true"] .label {
   font-weight: 600;
+}
+.day:focus-visible {
+  outline-offset: calc(-1 * var(--ring));
+}
+.allDays {
+  height: 48px;
+  border-radius: 0;
+  box-shadow: inset 0 calc(-1 * var(--hairline)) 0 var(--line);
 }

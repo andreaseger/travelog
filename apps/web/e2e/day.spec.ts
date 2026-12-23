@@ -57,7 +57,7 @@ test("phone: the day pager switches to Tomorrow", async ({ page }, info) => {
     .getByRole("button", { name: /^Tomorrow/ })
     .click();
   await expect(page).toHaveURL(/\/stops\/[^/?]+\?day=\d{4}-\d{2}-\d{2}$/);
-  await expect(page.getByText("Osaka · Day 22")).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Day 22 · / })).toHaveAttribute("aria-current", "date");
   await expect(page.getByRole("list", { name: /^Day Plan/ })).toContainText("Todai-ji");
   await expect(page.getByRole("article", { name: "Next up" })).toHaveCount(0);
 });
@@ -93,7 +93,9 @@ test("desktop: reordering with the keyboard updates the times", async ({ page },
   ).toContainText("Shinsekai kushikatsu");
 });
 
-test("desktop: Move to… takes a Visit to another day, and Undo brings it back", async ({ page }, info) => {
+test("desktop: Move to another day takes a Visit to another day, and Undo brings it back", async ({
+  page,
+}, info) => {
   desktopOnly(info.project.name);
   const { tripId, today } = await signInWithDemoTrip(page);
   await page.goto(`/trips/${tripId}/days/${today}`);
@@ -102,7 +104,7 @@ test("desktop: Move to… takes a Visit to another day, and Undo brings it back"
   await expect(plan.getByRole("listitem").nth(1)).toContainText("Shinsekai kushikatsu");
 
   await page.getByRole("button", { name: "Actions for Shinsekai kushikatsu" }).click();
-  await page.getByRole("menuitem", { name: "Move to…" }).click();
+  await page.getByRole("menuitem", { name: "Move to another day" }).click();
   const sheet = page.getByRole("dialog", { name: "Move Shinsekai kushikatsu to…" });
   await sheet.getByRole("button", { name: /^Day 22 ·/ }).click();
 
@@ -119,6 +121,38 @@ test("desktop: Move to… takes a Visit to another day, and Undo brings it back"
       .getByRole("listitem")
       .nth(1),
   ).toContainText("Shinsekai kushikatsu");
+});
+
+test("phone: a row's sheet skips a Visit, moves another to tomorrow, and edits the next", async ({
+  page,
+}, info) => {
+  phoneOnly(info.project.name);
+  const { tripId } = await signInWithDemoTrip(page);
+  await page.goto(`/trips/${tripId}/today`);
+  const nextUp = page.getByRole("article", { name: "Next up" });
+  const dinner = "Teamwork okonomiyaki dinner";
+
+  await nextUp.getByRole("button", { name: "Actions for Shinsekai kushikatsu" }).click();
+  await page
+    .getByRole("dialog", { name: "Shinsekai kushikatsu" })
+    .getByRole("button", { name: /^Skip/ })
+    .click();
+  await expect(nextUp).toContainText(dinner);
+
+  await nextUp.getByRole("button", { name: `Actions for ${dinner}` }).click();
+  const sheet = page.getByRole("dialog", { name: dinner });
+  await expect(sheet).toContainText("Today 19:00, fixed time · 1 h 30");
+  await sheet.getByRole("button", { name: /^Edit/ }).click();
+  await expect(sheet.getByLabel("Anchor time")).toHaveValue("19:00");
+  await sheet.getByRole("button", { name: "Close details" }).click();
+  await expect(sheet).toBeHidden();
+
+  await nextUp.getByRole("button", { name: `Actions for ${dinner}` }).click();
+  await sheet.getByRole("button", { name: /^Day 22 · .+, Nara$/ }).click();
+  await expect(page.getByRole("region", { name: "Notifications" })).toContainText(
+    `${dinner} moved to Day 22`,
+  );
+  await expect(page.getByText("Everything planned for today is done.")).toBeVisible();
 });
 
 test("phone: Show driver shows the place in local script", async ({ page }, info) => {

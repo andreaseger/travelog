@@ -1,4 +1,3 @@
 /* A currency code, however it was typed. */
 .currency input {
-  text-transform: uppercase;
 }

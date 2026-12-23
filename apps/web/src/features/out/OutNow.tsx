@@ -5,10 +5,13 @@ import {
   FilterChip,
   IconButton,
   ListRow,
-  Pictogram,
+  CategoryIcon,
   PlaceName,
-  Segmented,
   Sheet,
+  Tabs,
+  Icon,
+  Button,
+  priorityText,
   VisitRow,
   separated,
   useToast,
@@ -54,7 +57,7 @@ export function OutNow({ ctx }: { ctx: DayContext }) {
   const waiting = useWaitingIds();
   const setStatus = useSetStatus(tripId);
   const replan = useReplan(ctx, plan);
-  const me = useMyLocation((message) => toast.show({ message, icon: "location_off" }));
+  const me = useMyLocation((message) => toast.show({ message }));
   const pager = usePhonePager(
     ctx,
     (to) =>
@@ -98,7 +101,9 @@ export function OutNow({ ctx }: { ctx: DayContext }) {
 
   const spots = nearby(ideas, date, origin?.at ?? null);
   const counts = new Map<IdeaCategory, number>();
-  for (const { idea } of spots) counts.set(idea.category, (counts.get(idea.category) ?? 0) + 1);
+  // What is done is there to look up, not to go to.
+  const open = spots.filter((s) => !s.done);
+  for (const { idea } of open) counts.set(idea.category, (counts.get(idea.category) ?? 0) + 1);
   const shown = category && counts.has(category) ? spots.filter((s) => s.idea.category === category) : spots;
 
   const selected = all.find((i) => i.id === selectedId);
@@ -108,13 +113,14 @@ export function OutNow({ ctx }: { ctx: DayContext }) {
   const markerOf = (ideaId: string) =>
     visits.find((v) => v.entry.ideaId === ideaId)?.key ?? ideaMarker(ideaId);
 
-  const { markers, lines } = planMapData(plan?.items ?? [], () => ctx.stopNumber, next?.key);
+  const { markers, lines } = planMapData(plan?.items ?? [], () => ctx.stopNumber, { nextUpKey: next?.key });
   const dayMarkers = markers.map((m) => m.id);
-  const others = shown.flatMap(({ idea }): MapMarker[] => {
+  const others = shown.flatMap(({ idea, done }): MapMarker[] => {
     const position = positionOf(idea);
     if (!position) return [];
     const icon = ideaCategoryIcons[idea.category];
-    return [{ id: ideaMarker(idea.id), kind: "idea", position, label: idea.name, icon }];
+    const marker = { id: ideaMarker(idea.id), position, label: idea.name, icon };
+    return [done ? { ...marker, kind: "done", when: "past", unnamed: true } : { ...marker, kind: "idea" }];
   });
   if (me.position) markers.push({ id: YOU, kind: "you", position: me.position, label: "You" });
 
@@ -133,32 +139,40 @@ export function OutNow({ ctx }: { ctx: DayContext }) {
     const close = shown.filter((s) => s.meters !== null && s.meters < WALK_M).slice(0, 5);
     lookAt([YOU, ...close.map((s) => ideaMarker(s.idea.id))]);
   };
-  const spotRow = ({ idea, visit, meters }: Spot) => (
+  const spotRow = ({ idea, visit, done, meters }: Spot) => (
     <ListRow
       key={idea.id}
-      media={<Pictogram category={idea.category} size={28} />}
+      media={<CategoryIcon category={idea.category} />}
       title={<PlaceName name={idea.name} local={ctx.localOf(idea)} />}
       meta={separated([
         meters !== null && formatDistance(meters),
-        idea.priority === "must" && "Must do",
+        !done && !visit && priorityText[idea.priority],
+        done && `done ${weekdayOf(done)} ${+done.slice(8, 10)}`,
         visit && `on ${weekdayOf(visit.date)} ${+visit.date.slice(8, 10)}`,
         visit && waiting.has(visit.entryId) && "waiting",
       ])}
       trailing={
-        <IconButton
-          icon={visit ? "event_repeat" : "add"}
-          label={`${visit ? "Move" : "Add"} ${idea.name} to ${dayLabel}`}
-          tooltip={false}
-          onClick={() => replan.planFor(idea, visit, date)}
-        />
+        done ? (
+          <Icon name="check" size={22} label="Done" className={styles.done} />
+        ) : (
+          <Button
+            variant="text"
+            icon={visit ? "event_repeat" : "add"}
+            aria-label={`${visit ? "Move" : "Add"} ${idea.name} to ${dayLabel}`}
+            onClick={() => replan.planFor(idea, visit, date)}
+          >
+            {dayLabel}
+          </Button>
+        )
       }
       onSelect={() => select(idea.id, true)}
+      tone={done ? "muted" : "default"}
     />
   );
 
   const overview = (
     <div>
-      <section aria-label={`Visits, ${dayLabel}`} hidden={list !== "day"}>
+      <section aria-label={`Visits, ${dayLabel}`} data-under-line="" hidden={list !== "day"}>
         {visits.map((item, i) => {
           const idea = item.entry.idea!;
           const { status } = item.entry;
@@ -166,14 +180,10 @@ export function OutNow({ ctx }: { ctx: DayContext }) {
             <VisitRow
               key={item.key}
               time={item.arrive}
-              stop={ctx.stopNumber}
               category={idea.category}
               name={`${i + 1}. ${idea.name}`}
               local={ctx.localOf(idea)}
-              meta={separated([
-                categoryLabel(idea.category),
-                formatDuration(item.entry.durationMin ?? idea.durationMin),
-              ])}
+              meta={formatDuration(item.entry.durationMin ?? idea.durationMin)}
               anchor={!!item.anchor}
               waiting={waiting.has(item.key)}
               state={status === "planned" ? (item.key === next?.key ? "nextUp" : "default") : status}
@@ -190,7 +200,6 @@ export function OutNow({ ctx }: { ctx: DayContext }) {
       </section>
       {list === "nearby" && (
         <section className={styles.nearby} aria-label="Nearby">
-          {origin && spots.length > 0 && <p className={styles.muted}>Nearest to {origin.name} first</p>}
           {counts.size > 1 && (
             <fieldset className={styles.filters} aria-label="Show only">
               {[...counts]
@@ -199,7 +208,6 @@ export function OutNow({ ctx }: { ctx: DayContext }) {
                   <FilterChip
                     key={id}
                     label={categoryLabel(id)}
-                    icon={ideaCategoryIcons[id]}
                     count={count}
                     pressed={category === id}
                     onClick={() => setCategory(category === id ? null : id)}
@@ -207,7 +215,8 @@ export function OutNow({ ctx }: { ctx: DayContext }) {
                 ))}
             </fieldset>
           )}
-          {shown.map(spotRow)}
+          <div>{shown.map(spotRow)}</div>
+          {origin && spots.length > 0 && <p className={styles.muted}>Nearest to {origin.name} first</p>}
           {spots.length === 0 && (
             <p className={styles.muted}>
               {destination
@@ -252,11 +261,10 @@ export function OutNow({ ctx }: { ctx: DayContext }) {
         // Its own scroll position for each: the list stays where it was.
         modal={false}
         placement="bottom"
-        title={
-          selected ? (
-            selected.name
-          ) : (
-            <Segmented
+        title={selected?.name ?? "Around you"}
+        tabs={
+          !selected && (
+            <Tabs
               label="Show"
               value={list}
               onChange={(id) => {
@@ -264,8 +272,11 @@ export function OutNow({ ctx }: { ctx: DayContext }) {
                 if (detent === "peek") setDetent("half");
               }}
               options={[
-                { value: "day", label: `${dayLabel} · ${visits.length}` },
-                { value: "nearby", label: `Nearby · ${spots.length}` },
+                {
+                  value: "day",
+                  label: `Day Plan · ${visits.filter((v) => v.entry.status === "planned").length}`,
+                },
+                { value: "nearby", label: `Nearby · ${open.length}` },
               ]}
             />
           )

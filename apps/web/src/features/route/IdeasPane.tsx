@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button, EmptyState, LabelTab } from "../../components/index.ts";
+import { Button, EmptyState, Loading, SectionTitle } from "../../components/index.ts";
 import { useDestination, type Idea } from "../../data/board.ts";
 import type { Overview } from "../../data/trip.ts";
 import type { LatLng } from "../../map/index.ts";
@@ -107,7 +107,7 @@ export function IdeasPane({
               )}
               {from && (
                 <Button
-                  variant="quiet"
+                  variant="text"
                   icon="arrow_forward"
                   aria-label={`Plan ${area.name} from ${fromName}`}
                   onClick={() => onPlanFrom(from.id)}
@@ -127,9 +127,9 @@ export function IdeasPane({
     });
   const section = (title: string, content: React.ReactNode[], note?: string) =>
     content.length > 0 && (
-      <section className={stopStyles.near} aria-label={title}>
-        <div className={stopStyles.nearHead}>
-          <LabelTab as="h2">{title}</LabelTab>
+      <section className={stopStyles.section} aria-label={title}>
+        <div className={stopStyles.sectionHead}>
+          <SectionTitle as="h2">{title}</SectionTitle>
         </div>
         {note && <p className={stopStyles.empty}>{note}</p>}
         {content}
@@ -143,28 +143,31 @@ export function IdeasPane({
   const nothing = !ideas.length && !sections.open.length;
   return (
     <div className={stopStyles.pane}>
-      <AddPlaceField
-        localOf={(idea) => ideaLocalName(overview, idea)}
-        label="Search or add a place"
-        ideas={ideas}
-        where={(idea) => whereIs(idea, areas)}
-        days={[]}
-        day={undefined}
-        near={near}
-        onAddIdea={() => {}}
-        onAddNew={panel.addNew}
-        onShow={(idea) => panel.open(idea.id)}
-        onForm={(start) => panel.openNew(start)}
-      />
+      <div className={stopStyles.field}>
+        <AddPlaceField
+          localOf={(idea) => ideaLocalName(overview, idea)}
+          label="Find or add a place"
+          ideas={ideas}
+          where={(idea) => whereIs(idea, areas)}
+          days={[]}
+          day={undefined}
+          near={near}
+          onAddIdea={() => {}}
+          onAddNew={panel.addNew}
+          onShow={(idea) => panel.open(idea.id)}
+          onForm={(start) => panel.openNew(start)}
+        />
+      </div>
       {status !== "ready" ? (
-        <p className={stopStyles.empty}>
-          {status === "missing"
-            ? "The Ideas weren't saved for offline use. They load when you're back online."
-            : "Loading the Ideas…"}
-        </p>
+        status === "loading" ? (
+          <Loading label="Loading the Ideas…" />
+        ) : (
+          <p className={stopStyles.empty}>
+            The Ideas weren't saved for offline use. They load when you're back online.
+          </p>
+        )
       ) : nothing ? (
         <EmptyState
-          icon="lightbulb"
           title={hasStops ? "No Ideas yet" : "Where would you like to go?"}
           actions={
             !hasStops && (
@@ -180,19 +183,20 @@ export function IdeasPane({
         </EmptyState>
       ) : (
         <>
-          <FilterHead ideas={ideas} filter={filter} onFilter={setFilter}>
-            <span className={stopStyles.sectionTitle}>
-              <LabelTab as="h2">Ideas</LabelTab>
-              <span className={stopStyles.count}>
-                {filtering ? `${filterIdeas(ideas, filter).length} of ${ideas.length}` : ideas.length}
-              </span>
-            </span>
-          </FilterHead>
+          <FilterHead
+            title="Ideas"
+            count={
+              filtering ? `${filterIdeas(ideas, filter).length} of ${ideas.length}` : String(ideas.length)
+            }
+            ideas={ideas}
+            filter={filter}
+            onFilter={setFilter}
+          />
           {filtering && !filterIdeas(ideas, filter).length && (
             <p className={stopStyles.empty}>No Idea matches the filter.</p>
           )}
           {!hasStops && (
-            <div>
+            <div className={stopStyles.field}>
               <Button variant="primary" icon="add" onClick={() => onMakeStop(0)}>
                 Add the first Stop
               </Button>

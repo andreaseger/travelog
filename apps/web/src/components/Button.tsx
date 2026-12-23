@@ -9,7 +9,7 @@ import {
 import { Icon } from "./Icon.tsx";
 import styles from "./Button.module.css";
 
-export type ButtonVariant = "primary" | "secondary" | "quiet" | "danger";
+export type ButtonVariant = "primary" | "secondary" | "text" | "danger";
 
 type CommonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "disabled"> & {
   ref?: Ref<HTMLButtonElement>;
@@ -21,14 +21,17 @@ type CommonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "disabled"> & {
 
 export type ButtonProps = CommonProps & {
   variant?: ButtonVariant;
-  /** `large` is the 48 px phone primary; the default is 44 px. */
+  /** `large` is the 48 px main button of a phone; the default is 36 px, and 44 px for fingers. */
   size?: "default" | "large";
   icon?: string;
   fullWidth?: boolean;
   children: ReactNode;
 };
 
-/** Primary (sign blue, one per view), secondary (ink outline), quiet (blue text) or danger (red outline). */
+/**
+ * Primary (ink fill, at most one per screen), secondary (panel fill), text, or danger (red fill, only in
+ * the step that confirms deleting).
+ */
 export function Button({
   variant = "secondary",
   size = "default",
@@ -55,6 +58,7 @@ export function Button({
       className={className ? `${classes} ${className}` : classes}
       aria-disabled={inactive || undefined}
       aria-busy={busy || undefined}
+      data-filled={variant === "text" ? undefined : true}
       aria-describedby={disabledReason ? reasonId : rest["aria-describedby"]}
       onClick={(event: MouseEvent<HTMLButtonElement>) => {
         if (inactive) return event.preventDefault();
@@ -62,9 +66,9 @@ export function Button({
       }}
     >
       {busy ? (
-        <Icon name="progress_activity" size={20} className={styles.spinner} />
+        <Icon name="progress_activity" size={18} className={styles.spinner} />
       ) : (
-        icon && <Icon name={icon} size={20} />
+        icon && <Icon name={icon} size={18} />
       )}
       <span>{children}</span>
     </button>
@@ -104,7 +108,7 @@ export function LinkButton({
     .join(" ");
   return (
     <a {...rest} className={className ? `${classes} ${className}` : classes}>
-      {icon && <Icon name={icon} size={20} />}
+      {icon && <Icon name={icon} size={18} />}
       <span>{children}</span>
     </a>
   );
@@ -114,22 +118,20 @@ export type IconButtonProps = CommonProps & {
   icon: string;
   /** Required: an icon button has no visible text. Also shown as a tooltip on hover and focus. */
   label: string;
-  filled?: boolean;
-  /** Pressed state for toggles such as the map layers switch. */
+  /** Pressed state for toggles such as the filter of a list. */
   pressed?: boolean;
   tooltip?: boolean;
-  /** A count in the corner, such as open Inbox items; hidden at 0. */
-  badge?: number;
+  /** 20 px; 22 for the main ones, such as the + beside a heading. */
+  size?: number;
 };
 
-/** A 44 px square ink-outlined button with one icon. */
+/** An icon that does something: nothing but the icon until you point at it. */
 export function IconButton({
   icon,
   label,
-  filled,
   pressed,
   tooltip = true,
-  badge,
+  size = 20,
   busy,
   disabled,
   disabledReason,
@@ -138,15 +140,15 @@ export function IconButton({
   type = "button",
   ...rest
 }: IconButtonProps) {
-  const counted = badge ? `${label}, ${badge} new` : label;
+  const name = disabledReason ? `${label} (${disabledReason})` : label;
   const inactive = disabled || !!disabledReason || busy;
-  const classes = [styles.iconButton, tooltip && styles.hasTip].filter(Boolean).join(" ");
   return (
     <button
       {...rest}
       type={type}
-      className={className ? `${classes} ${className}` : classes}
-      aria-label={disabledReason ? `${counted} (${disabledReason})` : counted}
+      className={className ? `${styles.iconButton} ${className}` : styles.iconButton}
+      aria-label={name}
+      data-tip={tooltip ? name : undefined}
       aria-pressed={pressed}
       aria-disabled={inactive || undefined}
       onClick={(event) => {
@@ -156,20 +158,9 @@ export function IconButton({
     >
       <Icon
         name={busy ? "progress_activity" : icon}
-        filled={filled || pressed}
-        size={20}
+        size={size}
         className={busy ? styles.spinner : undefined}
       />
-      {!!badge && (
-        <span className={styles.badge} aria-hidden="true">
-          {badge}
-        </span>
-      )}
-      {tooltip && (
-        <span className={styles.tip} aria-hidden="true">
-          {disabledReason ? `${label}: ${disabledReason}` : label}
-        </span>
-      )}
     </button>
   );
 }

@@ -1,0 +1,138 @@
+.details {
+  --row-bleed: var(--pane-pad);
+  display: flex;
+  flex-direction: column;
+}
+/* A form in place of everything but the heading (DetailForm). */
+.formPlace:empty {
+  display: none;
+}
+.details:has(> .formPlace:not(:empty)) > :not(.head, .formPlace) {
+  display: none;
+}
+.takeOver {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--pane-pad) 0;
+  border-top: var(--hairline) solid var(--line);
+}
+.formTitle {
+  margin: 0;
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 600;
+  outline: none;
+}
+.head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 14px var(--space-3) var(--space-4) var(--pane-pad);
+}
+.kindLine {
+  display: flex;
+  align-items: center;
+  min-height: var(--control);
+}
+.kind {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+}
+.title {
+  margin: 0;
+  padding-right: var(--space-2);
+  font-size: var(--text-h1);
+  line-height: var(--leading-h1);
+  font-weight: 600;
+  letter-spacing: var(--tight-h1);
+  overflow-wrap: anywhere;
+}
+.local {
+  margin: 0;
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 26px;
+}
+.meta {
+  margin: 0;
+  color: var(--muted);
+}
+
+.paneHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 64px;
+  padding: 14px var(--space-3) 14px var(--pane-pad);
+}
+.paneTitle {
+  margin: 0;
+  font-size: var(--text-h2);
+  line-height: var(--leading-h2);
+  font-weight: 600;
+  letter-spacing: var(--tight-h2);
+}
+
+/* The labels take 124 px, a sum may stand below them. */
+.facts {
+  margin: 0;
+  padding: 0 var(--pane-pad) var(--space-5);
+}
+.fact {
+  display: grid;
+  grid-template-columns: 124px minmax(0, 1fr);
+  padding: 9px 0;
+  border-top: var(--hairline) solid var(--line);
+}
+.fact dt {
+  padding-right: var(--space-2);
+  color: var(--muted);
+}
+.fact dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.fact ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fact p {
+  margin: 0;
+}
+.fact a {
+  color: var(--ink);
+  text-underline-offset: 3px;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--pane-pad);
+  border-top: var(--hairline) solid var(--line);
+}
+.sectionHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+/* The button is larger than the line it stands in. */
+.sectionHead > button,
+.sectionHead > :is(div, span) {
+  margin: -8px -8px -8px 0;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  padding: var(--space-2) var(--space-3);
+  border-top: var(--hairline) solid var(--line);
+}

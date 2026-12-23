@@ -1,28 +1,31 @@
 .banner {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
-  min-height: 52px;
-  padding: var(--space-1) var(--space-4);
-  border-bottom: var(--outline) solid var(--ink);
+  gap: 10px;
+  min-height: 40px;
+  padding: var(--space-1) var(--pane-pad);
+  background: var(--panel);
   font-size: var(--text-small);
   line-height: var(--leading-small);
-  font-weight: 700;
 }
 .text {
   flex: 1;
+  min-width: 0;
 }
-.neutral {
-  background: var(--panel);
-  color: var(--ink);
+.problem {
+  background: var(--problem-tint);
 }
-.info {
-  background: var(--info-tint);
-  border-color: var(--sign-blue);
-  color: var(--sign-blue);
+.problem > :first-child,
+.problem b {
+  color: var(--problem);
 }
-.conflict {
-  background: var(--conflict-tint);
-  border-color: var(--conflict);
-  color: var(--conflict);
+/* What to do about it: a word, underlined. */
+.banner button {
+  margin: -4px -8px -4px 0;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.banner button[aria-label] {
+  margin: 0;
+  text-decoration: none;
 }

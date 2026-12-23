@@ -1,5 +1,7 @@
 import { useRef, type PointerEvent, type ReactNode } from "react";
+import { IconButton } from "../components/Button.tsx";
 import { Icon } from "../components/Icon.tsx";
+import { separated } from "../components/Separated.tsx";
 import styles from "./PhoneShell.module.css";
 
 export type PhoneTab = "today" | "route" | "map" | "inbox" | "more";
@@ -12,10 +14,14 @@ const tabs: { id: PhoneTab; label: string; icon: string }[] = [
 ];
 
 export type PhoneShellProps = {
-  /** The label tab at the top left: "Day 21 · Tokyo". */
+  /** At the top left: "Day 21 · Tokyo". */
   title: ReactNode;
-  /** The sync pill, top right. Top bars only hold status; actions sit in the lower half. */
+  /** The way back to the page above, before the title. */
+  back?: { label: string; onClick: () => void };
+  /** The sync mark, top right. */
   status?: ReactNode;
+  /** One icon button after it, such as the switch between list and map. */
+  action?: ReactNode;
   /** The day pager, under the top bar. */
   pager?: ReactNode;
   banner?: ReactNode;
@@ -35,7 +41,9 @@ export type PhoneShellProps = {
 /** The phone layout (< 600 px): one pane, a day pager under the top bar and a bottom tab bar. */
 export function PhoneShell({
   title,
+  back,
   status,
+  action,
   pager,
   banner,
   activeTab,
@@ -65,8 +73,14 @@ export function PhoneShell({
   return (
     <div className={`${styles.shell} ${embedded ? styles.embedded : ""}`}>
       <header className={styles.topBar}>
+        {back && (
+          <IconButton icon="arrow_back" label={back.label} size={24} tooltip={false} onClick={back.onClick} />
+        )}
         <span className={styles.title}>{title}</span>
-        {status}
+        <span className={styles.end}>
+          {status}
+          {action}
+        </span>
       </header>
       {banner}
       {pager}
@@ -81,21 +95,18 @@ export function PhoneShell({
       <nav aria-label="Main" className={styles.tabBar} data-phone-tabbar="">
         {tabs.map((tab) => {
           const active = tab.id === activeTab;
+          const count = tab.id === "inbox" && inboxCount ? inboxCount : null;
           return (
             <button
               key={tab.id}
               type="button"
               className={styles.tab}
               aria-current={active ? "page" : undefined}
+              aria-label={count ? `${tab.label}, ${count} new` : undefined}
               onClick={() => onTabChange(tab.id)}
             >
               <Icon name={tab.icon} filled={active} size={24} />
-              <span>{tab.label}</span>
-              {tab.id === "inbox" && !!inboxCount && (
-                <span className={styles.badge} aria-label={`${inboxCount} new`}>
-                  {inboxCount}
-                </span>
-              )}
+              <span>{count ? separated([tab.label, String(count)]) : tab.label}</span>
             </button>
           );
         })}

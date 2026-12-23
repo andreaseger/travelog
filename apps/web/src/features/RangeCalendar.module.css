@@ -9,21 +9,17 @@
 }
 .label {
   padding: 0;
+  color: var(--muted);
   font-size: var(--text-small);
   line-height: var(--leading-small);
-  font-weight: 800;
 }
 .box {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  padding: var(--space-2) var(--space-3) var(--space-3);
-  background: var(--ground);
-  border: var(--outline-quiet) solid var(--line-strong);
-  border-radius: var(--radius-m);
 }
 .box[data-invalid] {
-  border-color: var(--conflict);
+  border-bottom: 2px solid var(--problem);
 }
 .months {
   display: grid;
@@ -46,9 +42,9 @@
   flex: 1;
   margin: 0;
   text-align: center;
-  font-size: var(--text-h3);
-  line-height: var(--leading-h3);
-  font-weight: 800;
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+  font-weight: 600;
 }
 .week {
   display: grid;
@@ -59,11 +55,8 @@
   align-items: center;
   justify-content: center;
   height: var(--space-6);
-  font-size: var(--text-label);
-  line-height: var(--leading-label);
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
   color: var(--muted);
 }
 .day {
@@ -73,7 +66,6 @@
   justify-content: center;
   height: var(--target-min);
   font-size: var(--text-body);
-  font-weight: 600;
   font-variant-numeric: tabular-nums;
   cursor: pointer;
   user-select: none;
@@ -84,8 +76,8 @@
 }
 .day:focus-visible {
   z-index: 1;
-  outline: var(--focus-ring) solid var(--focus);
-  outline-offset: var(--focus-offset);
+  outline: var(--ring) solid var(--ink);
+  outline-offset: var(--ring-offset);
 }
 
 /* Outside the Trip: hatched, so picking it visibly reaches past the Trip's dates. */
@@ -96,31 +88,37 @@
 
 .day[data-range] {
   color: var(--ink);
-  background: var(--info-tint);
+  background: var(--panel);
 }
 .day[data-range][data-outside] {
-  background: repeating-linear-gradient(135deg, transparent 0 5px, var(--line) 5px 7px), var(--info-tint);
+  background: repeating-linear-gradient(135deg, transparent 0 5px, var(--line) 5px 7px), var(--panel);
 }
-/* The picked days: solid sign blue, over the range tint and the hatching alike. */
+/* The picked days: ink, over the range tint and the hatching alike. */
 .day[data-start][data-start],
 .day[data-end][data-end]:not([data-preview]) {
-  color: var(--on-sign-blue);
-  background: var(--sign-blue);
-  font-weight: 800;
+  color: var(--ground);
+  background: var(--ink);
+  font-weight: 600;
 }
 /* While picking: the day under the pointer or focus would end the range. */
 .day[data-end][data-preview]::after {
   content: "";
   position: absolute;
   inset: 0;
-  border: var(--outline) dashed var(--sign-blue);
+  border: var(--ring) dashed var(--ink);
+}
+/* Today is blue, as everywhere, until it is picked. */
+.day[data-today]:not([data-start], [data-end]) {
+  color: var(--now);
 }
 .day[data-today]::before {
   content: "";
   position: absolute;
-  inset: var(--space-1);
-  border: var(--outline) solid currentColor;
-  border-radius: var(--radius-s);
+  bottom: 8px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
 }
 .day[aria-disabled] {
   color: var(--line);
@@ -135,7 +133,7 @@
 .number {
   position: relative;
 }
-/* Other Stops' nights: a bar in each Stop's line colour, side by side where they overlap. */
+/* Other Stops' nights: a bar, in the Stop's colour if Stops have one, side by side where they overlap. */
 .bands {
   position: absolute;
   left: 0;
@@ -145,8 +143,10 @@
   gap: 1px;
   height: var(--space-1);
 }
-.bands > span {
+.bands > span,
+.bandKey > span {
   flex: 1;
+  background: var(--stop, var(--past));
 }
 
 .legend {
@@ -172,9 +172,6 @@
   width: var(--space-6);
   height: var(--space-1);
 }
-.bandKey > span {
-  flex: 1;
-}
 .outsideKey {
   width: var(--space-4);
   height: var(--space-4);
@@ -186,7 +183,7 @@
   margin: var(--space-1) 0 0;
   font-size: var(--text-body);
   line-height: var(--leading-body);
-  font-weight: 700;
+  font-weight: 600;
 }
 .note {
   margin: 0;
@@ -198,6 +195,6 @@
   margin: 0;
   font-size: var(--text-small);
   line-height: var(--leading-small);
-  font-weight: 700;
-  color: var(--conflict);
+  font-weight: 600;
+  color: var(--problem);
 }

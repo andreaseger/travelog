@@ -18,7 +18,6 @@ export function useSignOut(): { signOut: () => void; busy: boolean; dialog: Reac
     <Dialog
       open={unsent > 0}
       onClose={() => setUnsent(0)}
-      label="Sign out"
       title={unsent === 1 ? "A change hasn't been sent yet" : `${unsent} changes haven't been sent yet`}
       actions={
         <>

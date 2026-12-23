@@ -32,7 +32,7 @@ export function QuickAdd({
   const fromPlace = useIdeaFromPlace(tripId);
   const inbox = useCreateInboxItem(tripId);
   const added = (id: string, name: string) => {
-    toast.show({ message: `${name} added to the Ideas`, icon: "check" });
+    toast.show({ message: `${name} added to the Ideas` });
     onAdded(id);
   };
 
@@ -47,7 +47,7 @@ export function QuickAdd({
         url: at ? mapLinks("google").place(at).href : null,
         destinationHintId: destination.id,
       });
-      toast.show({ message: `${input.name} saved to the Inbox while offline`, icon: "inbox" });
+      toast.show({ message: `${input.name} saved to the Inbox while offline` });
       onClose();
       return;
     }

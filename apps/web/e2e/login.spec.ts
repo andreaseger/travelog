@@ -2,10 +2,10 @@ import { expect, test } from "@playwright/test";
 
 test("a signed-out visitor can ask for a sign-in link", async ({ page }) => {
   await page.goto("/login");
-  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Travelog" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Sign in with a passkey" })).toBeVisible();
   await page.getByLabel("Email").fill("visitor@example.com");
-  await page.getByRole("button", { name: "Send sign-in link" }).click();
+  await page.getByRole("button", { name: "Send me a link" }).click();
   await expect(page.getByRole("heading", { name: "Check your inbox" })).toBeVisible();
   await expect(page.getByText("visitor@example.com")).toBeVisible();
 });
@@ -52,7 +52,7 @@ test("add a passkey after signing in, then sign in with it", async ({ page, cont
   await expect(page.getByText("Passkey added")).toBeVisible();
 
   await page.getByRole("button", { name: "Sign out" }).click();
-  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Travelog" })).toBeVisible();
   await page.getByRole("button", { name: "Sign in with a passkey" }).click();
   await expect(page.getByText("Signed in as Pia")).toBeVisible();
 });

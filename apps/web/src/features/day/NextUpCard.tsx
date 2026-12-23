@@ -1,12 +1,12 @@
-import { Button, IconButton, LabelTab, LinkButton, PlaceName } from "../../components/index.ts";
+import { Button, Icon, IconButton, LinkButton } from "../../components/index.ts";
 import type { PlanItem } from "../../data/day.ts";
-import { categoryLabel, type DayContext } from "./context.ts";
+import { modeWords } from "../route/timeline.ts";
+import type { DayContext } from "./context.ts";
 import { HopLine, visitName } from "./DayPlanList.tsx";
-import { formatDuration, type SegmentItem, type VisitItem } from "./plan.ts";
+import type { SegmentItem, VisitItem } from "./plan.ts";
 import type { DayActions } from "./useDayActions.tsx";
 import { useMapLinks } from "../../lib/mapApp.ts";
 import styles from "./day.module.css";
-import { Separated } from "../../components/Separated.tsx";
 
 /** Where the Hop to this item starts, in words: "from Umeda Sky Building". */
 function fromName(items: readonly PlanItem[], key: string): string | undefined {
@@ -23,8 +23,8 @@ function fromName(items: readonly PlanItem[], key: string): string | undefined {
 }
 
 /**
- * Next up on Today: the next Visit with its estimated time in mono large, the Hop to get there,
- * Navigate (directions in the phone's map app) and Show driver. Yellow top edge: this is "now".
+ * Next up on Today: the time as the largest thing on the screen and in blue, the place, how to get
+ * there, then Navigate (directions in the phone's map app), Show driver, everything else, done.
  */
 export function NextUpVisit({
   item,
@@ -40,61 +40,67 @@ export function NextUpVisit({
   const maps = useMapLinks();
   const idea = item.entry.idea!;
   const local = ctx.localOf(idea);
-  const from = fromName(items, item.key);
-  const duration = item.entry.durationMin ?? idea.durationMin;
   return (
     <article className={styles.nextUp} aria-label="Next up">
-      <div className={styles.nextHead}>
-        <LabelTab variant="now">Next up</LabelTab>
-        <span className={styles.monoLarge} aria-label={`${item.anchor ? "At" : "About"} ${item.arrive}`}>
-          {item.arrive}
-        </span>
-      </div>
-      <h2 className={styles.nextName}>
-        <PlaceName name={idea.name} />
-      </h2>
-      <p className={styles.nextMeta}>
-        <Separated
-          parts={[
-            local && <span lang={local.lang}>{local.text}</span>,
-            categoryLabel(idea.category),
-            formatDuration(duration),
-            item.anchor && `Anchor\u00a0${item.anchor}`,
-          ]}
-        />
-      </p>
+      <NextTime
+        time={item.arrive}
+        label={`${item.anchor ? "At" : "About"} ${item.arrive}`}
+        fixed={!!item.anchor}
+      />
+      <h2 className={styles.nextName}>{idea.name}</h2>
+      {local && (
+        <p className={styles.nextLocal} lang={local.lang}>
+          {local.text}
+        </p>
+      )}
       {item.hop && (
-        <HopLine
-          hop={{ ...item.hop }}
-          plain
-          action={from ? <span className={styles.hopFrom}>from {from}</span> : undefined}
-        />
+        <div className={styles.nextHop}>
+          <HopLine hop={item.hop} from={fromName(items, item.key)} plain />
+        </div>
       )}
       <div className={styles.nextActions}>
-        <LinkButton variant="primary" size="large" icon="near_me" {...maps.directions(idea, item.hop?.mode)}>
+        <LinkButton variant="primary" size="large" {...maps.directions(idea, item.hop?.mode)}>
           Navigate
         </LinkButton>
-        <Button size="large" icon="fullscreen" onClick={() => actions.showDriver(item)}>
+        <Button size="large" onClick={() => actions.showDriver(item)}>
           Show driver
         </Button>
-      </div>
-      <div className={styles.nextStatus}>
-        <Button icon="check" fullWidth onClick={() => actions.status(item, "done")}>
-          Mark done
-        </Button>
         <IconButton
-          icon="redo"
-          label={`Skip ${visitName(item)}`}
-          onClick={() => actions.status(item, "skipped")}
+          icon="more_horiz"
+          label={`Actions for ${visitName(item)}`}
+          tooltip={false}
+          aria-haspopup="dialog"
+          onClick={() => actions.openSheet(item, true)}
+        />
+        <IconButton
+          icon="check"
+          size={24}
+          label="Mark done"
+          tooltip={false}
+          onClick={() => actions.status(item, "done")}
         />
       </div>
     </article>
   );
 }
 
+function NextTime({ time, label, fixed }: { time: string; label?: string; fixed?: boolean }) {
+  return (
+    <div className={styles.nextWhen}>
+      <span className={styles.nextUpWord}>
+        Next up
+        {fixed && <Icon name="lock" size={16} label="Fixed time" />}
+      </span>
+      <span className={styles.nextTime} role={label ? "img" : undefined} aria-label={label}>
+        {time}
+      </span>
+    </div>
+  );
+}
+
 /**
- * A Segment as a ticket card: departure in mono large, car, seat and platform in mono, the
- * booking reference, Show ticket and directions to the station. As Next up it gets the yellow edge.
+ * The next Segment with what its ticket says: car, seat, platform and booking reference, Show ticket and
+ * directions to the station. As Next up it looks like any Next up, else it is a part of the day.
  */
 export function TicketCard({ item, nextUp }: { item: SegmentItem; nextUp: boolean }) {
   const maps = useMapLinks();
@@ -111,43 +117,36 @@ export function TicketCard({ item, nextUp }: { item: SegmentItem; nextUp: boolea
       className={nextUp ? styles.nextUp : styles.ticket}
       aria-label={nextUp ? "Next up" : "Next ticket"}
     >
-      <div className={styles.nextHead}>
-        <LabelTab variant={nextUp ? "now" : "ink"}>{nextUp ? "Next up" : "Next ticket"}</LabelTab>
-        <span className={styles.monoLarge}>{s.departTime}</span>
-      </div>
-      <h2 className={styles.nextName}>{[s.carrier, s.number].filter(Boolean).join(" ") || s.mode}</h2>
-      <p className={`${styles.mono} ${styles.ticketRoute}`}>
-        <span>{[s.fromCode, s.departTime].filter(Boolean).join(" ")}</span>
-        <span aria-hidden="true">→</span>
-        <span>
-          {[s.toCode, s.arriveTime].filter(Boolean).join(" ")}
-          {s.arriveDate !== s.departDate && " +1"}
-        </span>
-      </p>
-      <p className={styles.nextMeta}>
+      {nextUp ? <NextTime time={s.departTime} /> : <p className={styles.ticketWord}>Next ticket</p>}
+      <h2 className={nextUp ? styles.nextName : styles.ticketName}>
         {s.fromName} → {s.toName}
+      </h2>
+      <p className={styles.ticketRoute}>
+        {[s.carrier, s.number].filter(Boolean).join(" ") || modeWords([s.mode])} ·{" "}
+        {[s.fromCode, s.departTime].filter(Boolean).join(" ")} →{" "}
+        {[s.toCode, s.arriveTime].filter(Boolean).join(" ")}
+        {s.arriveDate !== s.departDate && " +1"}
       </p>
       {details.length > 0 && (
         <dl className={styles.ticketDetails}>
           {details.map(([term, value]) => (
             <div key={term}>
               <dt>{term}</dt>
-              <dd className={styles.mono}>{value}</dd>
+              <dd>{value}</dd>
             </div>
           ))}
         </dl>
       )}
       {s.notes && <p className={styles.nextMeta}>{s.notes}</p>}
-      <div className={styles.nextActions}>
+      <div className={styles.ticketActions}>
         <LinkButton
           variant={nextUp ? "primary" : "secondary"}
           size="large"
-          icon="near_me"
           {...maps.directions(station, "transit")}
         >
           To the station
         </LinkButton>
-        <Button size="large" icon="confirmation_number" disabledReason="No ticket attached yet">
+        <Button size="large" disabledReason="No ticket attached yet">
           Show ticket
         </Button>
       </div>

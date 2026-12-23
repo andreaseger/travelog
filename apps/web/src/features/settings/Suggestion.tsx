@@ -19,7 +19,7 @@ export function Suggestion({ tripId, overview }: { tripId: string; overview: Ove
       action={
         <span className={styles.answers}>
           <Button onClick={() => reply(true)}>Yes</Button>
-          <Button variant="quiet" onClick={() => reply(false)}>
+          <Button variant="text" onClick={() => reply(false)}>
             No thanks
           </Button>
         </span>

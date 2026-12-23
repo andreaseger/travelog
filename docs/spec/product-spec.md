@@ -51,7 +51,7 @@ Trip ── starts/ends at Home
 Rules worth spelling out:
 
 - **Days are derived** from the Trip's dates, so they never drift. A Day knows its Stop or Stops from the arrival and departure dates. A **Travel Day** is a Day on which a selected Leg Option has a Segment.
-- **An Idea can be scheduled more than once.** It stays an Idea, with "Day 5" badges. Removing a Visit never deletes it, nor does deleting a Stop or Destination.
+- **An Idea can be scheduled more than once.** It stays an Idea and says on which days it is. Removing a Visit never deletes it, nor does deleting a Stop or Destination.
 - **An Idea belongs to the Trip and its spot on the map** ([ADR 0006](../adr/0006-ideas-belong-to-the-trip-and-the-map.md)). In the city means within 20 km of the Destination; near means within its reach, 130 km unless changed (for all Trips, the Trip or the Destination). "Keep with Kyoto" counts an Idea as in Kyoto wherever it is.
 - **Day Trips and Stopovers** follow from the Visits. A day with Visits outside the city says "Day trip · Mutianyu"; on a Travel Day, Visits away from both cities say "Stopover · Himeji", also in the opposite direction. A Stopover can also be set on the Leg before anything is planned there; it and Visits within 20 km of it are one Stopover. An area is named after a known city only if an Idea lies within 10 km of it, otherwise after its most important Idea (Shirakawa-go, not Nanto). The airport or station of the day's Leg is neither. A Visit beyond the reach is a Conflict until you say it is a day trip.
 - **Times:** every time is stored as local time plus an IANA time zone, taken from the place's coordinates. Segments show both ends ("dep 19:25 VIE · arr 14:15+1 ICN").
@@ -75,10 +75,14 @@ Rules worth spelling out:
 
 **Purpose:** decide where to go, how long to stay, and how to get between places, and see at a glance what is still missing.
 
-**Layout:** a timeline of Stops on the left, a route map on the right (Stops as numbered pins, Legs as lines, Ideas as small dots).
+**Layout:** a timeline of Stops on the left, a route map on the right (Stops as numbered tiles, Legs as lines, Ideas as small dots), and the details of the selected Stop or Leg beside it. Forms (New Stop, a Stay, a booking) take the place of the details.
+
+**Top bar** (desktop, on every page of a Trip): the Trip name (opens the list of Trips), Route, the current Stop, the **night bar**, the sync state and a menu (Inbox, Share this Trip, Trip settings, All Trips, Settings, Sign out). The night bar shows the whole Trip with one block per night: a Stop's name opens the Stop, a block opens that day, tonight is blue. Inside a Stop it zooms in and is that Stop's scope row (section 4). The phone has tabs instead (section 6).
+
+**The list of Trips** shows each Trip with its dates and the same night blocks; Trips that are over stand below, under "Past".
 
 **Timeline:**
-- Each Stop is a row whose height is proportional to its nights, showing the Destination name, dates, night count and the Stay chip with its Booking Status (dashed until booked).
+- Each Stop is a row with its number, name and dates, one block per night with the number of nights, and its Stay with the Booking Status as a mark (its word in the tooltip). A block is filled when the night is booked, outlined when planned, dotted when open.
 - Each Leg sits between rows: the selected Leg Option's modes as icons plus its Segments' times, and "+2 options" when alternatives exist. A Leg Option can be tagged with a mode (flight, train, bus, ferry, car) before anything is booked; the tag wins over its Segments' modes. With no Leg Option selected, the row shows its Leg Options' modes muted ("train or bus").
 - Every pair of neighbours has a Leg as soon as the Stop is added (Home → first Stop, each Stop → the next, last Stop → Home). It starts empty, with "Add a Leg Option" in its row. When Stops are inserted, reordered or deleted, the new pairs get an empty Leg and an empty Leg whose Stops are no longer neighbours goes (recorded in the history); a Leg that holds a Leg Option or notes stays.
 - Home is at both ends.
@@ -98,7 +102,7 @@ Rules worth spelling out:
 
 **Side panel:** To-dos due soon, the trip total, and the Trip notes.
 
-**Opening a Stop:** click a Stop in the timeline or on the map to select it; click the selected one again (or double-click) to open its Stop view. The details panel has an "Open Osaka" button, and the route strip opens a Stop with one click from everywhere. Going back to the Route keeps that Stop selected.
+**Opening a Stop:** click a Stop in the timeline or on the map to select it; click the selected one again (or double-click) to open its Stop view. The details panel has an "Open Osaka" button, and the night bar opens a Stop or a day with one click. Going back to the Route keeps that Stop selected.
 
 ### Ideas view
 
@@ -116,7 +120,7 @@ The second tab of the Route level (Route, Ideas, To-dos, Notes; on the phone Rou
 
 **Address:** `/trips/:trip/stops/:stop`, with `?day=YYYY-MM-DD` for one day. A Stop opens on all of it, or on today while you are there. A Travel Day belongs to both its Stops; the address says which one you are in.
 
-**Layout:** a scope row across the top, the list on the left, the map of the whole Stop on the right, details in a third pane. On the phone: the scope row, the list with a button to the map, and details in a sheet.
+**Layout:** the scope (All and the days) in the top bar, where the Route has its night bar, the list on the left, the map of the whole Stop on the right, details in a third pane. On the phone: the scope as a row under the top bar, the list with a button to the map, and details in a sheet.
 
 - **Scope row:** **All** ("2 open": Ideas without a day), then each day of the Stop with its number of Visits, Travel Days marked. Arrows at its ends lead to the previous and next Stop. Dropping a Visit on a day moves it there.
 - **One search and add field**, always there. It finds your own Ideas first, in the city, then near it, then in the rest of the Trip, each saying where it is; then new places, which are saved where they are. On a day the main action is "+ Fri 10", which creates the Idea if it is new and schedules it in one go; "Idea only" is the second. On All it is "+ Day", then the day. An Idea that is on a day already says which. Arrows and Enter work; Enter takes the main action. A name with no fitting place becomes an Idea without one, kept with this Destination, and the full form (pin on the map, category, notes, pasted map link) is one step away.
@@ -130,7 +134,7 @@ The second tab of the Route level (Route, Ideas, To-dos, Notes; on the phone Rou
 - **Several Stops at one Destination** share its Ideas, and each shows only its own days. The header says which one this is ("second of 2 Stops here"). Ideas planned only on another one are folded under "Planned on your first Stop here" and can be added again.
 - **Destination notes:** a Markdown page per Destination (transit card, tipping, local tips).
 - **To-dos** linked to this Destination or the Ideas in the city ("book teamLab: opens 60 days before").
-- **Inbox** items become Ideas from the Inbox page.
+- **Inbox** items become Ideas from the Inbox page: the list on the left, the selected item with its note and link beside it (a sheet on the phone), and "Make it an Idea".
 
 ## 5. Day Plans
 
@@ -149,11 +153,13 @@ The second tab of the Route level (Route, Ideas, To-dos, Notes; on the phone Rou
 
 **Today** (the home screen while a Trip is under way):
 - A header with the date, Stop, Day number and tonight's Stay.
-- **Next up:** a large card for the next entry, with its estimated time, the Hop to get there, and **Navigate**, which opens Google Maps.
+- **Next up:** the next entry, large, with its estimated time, the Hop to get there, and **Navigate**, which opens the map app chosen for this device. "Skip" and "Move to another day" are in its ··· menu, "Mark done" stays visible. What is over folds away under "Earlier today".
 - The rest of the day as a list. Tap to mark a Visit **done or skipped**; drag to reorder.
-- On a Travel Day: a ticket card for the next Segment (attachment, seat, booking reference, platform note).
-- **Show driver:** a full-screen card with the destination's name and address in large local script.
-- A day pager under the top bar (Today, Tomorrow, the next weekday, all days), plus swiping, to look ahead quickly. The planning views are still reachable from a menu.
+- On a Travel Day: the next Segment takes that place (attachment, seat, booking reference, platform note).
+- **Show driver:** a full screen with the name in local script as large as it fits, and the address.
+- A day pager under the top bar (Today, Tomorrow, the next weekday, all days), plus swiping, to look ahead quickly.
+- **Tabs:** Today, Route, Out now, Inbox and More. More leads to the rest: To-dos, Trip notes, Ideas, sharing, Trip settings, Settings, all Trips, Sign out.
+- **Out now** is the map of where you are, with a sheet that switches between the Day Plan and what is nearby; done places come last.
 
 **Inbox:** the installed app appears in the phone's share menu. Sharing a link or text saves it to the Inbox with the current Destination as a hint. On the desktop or by the agent, it is later turned into an Idea; a Destination is optional.
 
@@ -162,7 +168,7 @@ The second tab of the Route level (Route, Ideas, To-dos, Notes; on the phone Rou
 - **Attachments have an offline budget.** By default the phone keeps the attachments for the next 7 days (tickets, booking confirmations, GPX files of planned hikes), up to 50 MB per Trip. If that's over the limit, the nearest dates win. Every other attachment shows a **Download** button, and any attachment, or all attachments of a Stop, can be pinned to **Keep offline**. The number of days and the size limit can be changed in settings.
 - The offline copy is refreshed on every sync. The phone is not expected to be offline for more than a few days in a row.
 - Three actions are queued while offline: marking done or skipped, saving to the Inbox, and reordering today's Visits. They sync when the phone reconnects.
-- An "offline · last synced 08:12" pill shows the state.
+- The sync state is always in the same place at the top right: a muted cloud when all is synced (the time in its tooltip), words when something waits or failed ("Offline · synced 08:12", "2 waiting").
 - Maps are **not** available offline in the app; navigation is Google Maps' job.
 
 ## 7. To-dos
@@ -176,7 +182,7 @@ The second tab of the Route level (Route, Ideas, To-dos, Notes; on the phone Rou
 ## 8. Sharing and access
 
 - **Login:** built-in passkeys, with an email magic link as a fallback, sent through plain SMTP (settings via environment variables, any existing mail provider). The app can be exposed publicly (for example through Tailscale Funnel or an ingress).
-- **Settings** (`/settings`): yours (name, map app on this device, passkeys, devices signed in) and the defaults for all Trips. Passkeys can be added, renamed and removed; the sign-in link by email always works, so nobody locks themselves out. The defaults belong to the instance: anyone `ALLOWED_EMAILS` lets in may change them, a Co-editor who was only invited to a Trip may not. **Trip settings** are open to Co-editors, except who has access, which is the Owner's.
+- **Settings** (`/settings`): yours (theme, Stops monochrome or coloured, map app on this device, name, passkeys, devices signed in), the defaults for all Trips, how to connect an agent, and the app's version and credits. **Trip settings:** the Trip's name and dates, its own defaults, people, Share link, calendar and export. Changes save by themselves and a toast says for whom ("Saved for all Trips"); only the Trip's dates have a Save button, because a new start can move everything. Passkeys can be added, renamed and removed; the sign-in link by email always works, so nobody locks themselves out. The defaults belong to the instance: anyone `ALLOWED_EMAILS` lets in may change them, a Co-editor who was only invited to a Trip may not. Trip settings are open to Co-editors, except who has access, which is the Owner's.
 - **Roles:** Owner and Co-editor. Edits merge field by field, and only a clash on the very same field is resolved by "last write wins". A plain history of changes ("changed by Agent", "changed by Andreas · phone") makes merges easy to trace.
 - **Share link:** read-only and revocable. It shows the route, dates, Day Plans and the map; it hides booking references, tickets, costs, seats and room details.
 - **ICS feed:** a secret calendar URL per Trip containing the Segments and Stay check-ins and check-outs, so the phone and watch calendars pick them up.
@@ -200,7 +206,7 @@ The second tab of the Route level (Route, Ideas, To-dos, Notes; on the phone Rou
 | Map in the app | Behind our own map interface: Google Maps JavaScript API with a key, else OpenStreetMap (OpenFreeMap tiles, MapLibre) | [ADR 0005](../adr/0005-open-data-first-details-kept-on-the-server.md). A China map can be added. |
 | Place search and details | Our own place-provider interface: OpenStreetMap (Photon, Nominatim) first, Google Places API (New) for the gaps | [ADR 0005](../adr/0005-open-data-first-details-kept-on-the-server.md). Ideas store `provider:id` plus WGS-84 coordinates. The server keeps fetched details and renews them in the background after 90 days. |
 | Travel times (Hops) | Valhalla on OpenStreetMap for walking and driving, Google Routes API for transit | Fallback: distance estimate. Kept for a year. |
-| Navigating | The phone's own map app: Google Maps links (`maps/dir/?api=1`), Apple Maps, Amap or Android's `geo:` | Picked per device under More (decision 79). |
+| Navigating | The phone's own map app: Google Maps links (`maps/dir/?api=1`), Apple Maps, Amap or Android's `geo:` | Picked per device in Settings (decision 79). |
 | Export | KML → Google My Maps | One layer per Day or per Destination. Another app can't create Google Maps saved lists. |
 | Time zones | Offline lookup from coordinates | IANA zone per place. |
 | Exchange rates | ECB rates (Frankfurter) | For totals, and about how much a price in another currency is. |

@@ -4,14 +4,15 @@ import { Fragment, useEffect, type ReactNode } from "react";
 import {
   EmptyState,
   Icon,
-  LabelTab,
+  SectionTitle,
+  Kicker,
   ListRow,
-  Pictogram,
+  CategoryIcon,
   PlaceName,
   SEPARATOR,
   Separated,
   separated,
-  StopCode,
+  StopNumber,
   VisitRow,
 } from "../../components/index.ts";
 import {
@@ -23,7 +24,7 @@ import {
 } from "../../data/share.ts";
 import { useScriptFonts } from "../../design/fonts.ts";
 import { font, transportIcons } from "../../design/tokens.ts";
-import { HopLine, RideRow, SegmentTile } from "../day/DayPlanList.tsx";
+import { HopLine, RideRow, SegmentIcon } from "../day/DayPlanList.tsx";
 import { formatDate, formatDuration, plural } from "../route/format.ts";
 import { legSummary, modeWords, rideEnds, segmentsOfRide, stopoverText } from "../route/timeline.ts";
 import { SharedDayMap, SharedRouteMap } from "./ShareMap.tsx";
@@ -54,7 +55,7 @@ function ShareShell({ title, map, children }: { title: string; map?: ReactNode; 
       <header className={styles.shareBar}>
         <img src="/favicon.svg" width={30} height={30} alt="Travelog" />
         <span className={styles.shareTitle}>{title}</span>
-        <LabelTab>Shared · read-only</LabelTab>
+        <Kicker>Shared · read-only</Kicker>
       </header>
       <main className={styles.shareBody}>
         <div className={styles.content}>{children}</div>
@@ -68,12 +69,12 @@ function Unavailable({ error }: { error: Error }) {
   return (
     <ShareShell title="">
       {isGone(error) ? (
-        <EmptyState icon="link_off" title="This Trip is no longer shared">
+        <EmptyState title="This Trip is no longer shared">
           The Share link was revoked, or the address isn't complete. Ask the person who sent it for a new
           link.
         </EmptyState>
       ) : (
-        <EmptyState icon="cloud_off" title="The Trip didn't load">
+        <EmptyState title="The Trip didn't load">
           Check the connection and reload the page. ({error.message})
         </EmptyState>
       )}
@@ -229,7 +230,7 @@ function RouteList({ trip }: { trip: SharedTrip }) {
   rows.push(
     <li key="home-start">
       <ListRow
-        leading={<Icon name="home" filled size={20} />}
+        leading={<Icon name="home" size={20} />}
         title={`Home · ${trip.trip.homeName}`}
         meta={<span className={styles.mono}>{formatDate(trip.trip.startDate)}</span>}
       />
@@ -249,7 +250,7 @@ function RouteList({ trip }: { trip: SharedTrip }) {
     rows.push(
       <li key={stop.id}>
         <ListRow
-          leading={<StopCode stop={stop.number} />}
+          leading={<StopNumber stop={stop.number} />}
           title={<DestinationName trip={trip} destinationId={stop.destinationId} />}
           meta={
             <Separated
@@ -274,7 +275,7 @@ function RouteList({ trip }: { trip: SharedTrip }) {
   rows.push(
     <li key="home-end">
       <ListRow
-        leading={<Icon name="home" filled size={20} />}
+        leading={<Icon name="home" size={20} />}
         title={`Home · ${trip.trip.homeName}`}
         meta={<span className={styles.mono}>{formatDate(trip.trip.endDate)}</span>}
       />
@@ -309,8 +310,8 @@ export function SharedTripPage({ token }: { token: string }) {
   return (
     <ShareShell title={trip.trip.name} map={<SharedRouteMap trip={trip} />}>
       <section className={styles.section} aria-labelledby="share-route">
-        <div className={styles.head}>
-          <h1 className={styles.h1}>{trip.trip.name}</h1>
+        <div>
+          <h1>{trip.trip.name}</h1>
           <p className={styles.muted}>
             <Separated
               parts={[
@@ -323,15 +324,15 @@ export function SharedTripPage({ token }: { token: string }) {
             />
           </p>
         </div>
-        <LabelTab as="h2">
+        <SectionTitle as="h2">
           <span id="share-route">Route</span>
-        </LabelTab>
+        </SectionTitle>
         <RouteList trip={trip} />
       </section>
       <section className={styles.section} aria-labelledby="share-days">
-        <LabelTab as="h2">
+        <SectionTitle as="h2">
           <span id="share-days">Day Plans</span>
-        </LabelTab>
+        </SectionTitle>
         <ol className={styles.list} aria-label="Days">
           {trip.days.map((day) => (
             <li key={day.date}>
@@ -365,7 +366,7 @@ type SharedDayData = NonNullable<ReturnType<typeof useSharedDay>["data"]>;
 const useSharedDay = (token: string, date: string) => useQuery(sharedDayQuery(token, date));
 
 /** One entry of a shared Day Plan as a row; nothing in it can be changed. */
-function ItemRow({ item, stop, lang }: { item: SharedItem; stop: number | undefined; lang: string }) {
+function ItemRow({ item, lang }: { item: SharedItem; lang: string }) {
   if ("stay" in item) {
     const title =
       item.key === "stay:start"
@@ -379,7 +380,7 @@ function ItemRow({ item, stop, lang }: { item: SharedItem; stop: number | undefi
     return (
       <ListRow
         leading={<span className={styles.mono}>{time}</span>}
-        media={<Pictogram category="stay" stop={stop} />}
+        media={<CategoryIcon category="stay" />}
         title={title}
       />
     );
@@ -390,7 +391,7 @@ function ItemRow({ item, stop, lang }: { item: SharedItem; stop: number | undefi
     return (
       <ListRow
         leading={<span className={styles.mono}>{item.kind === "arrival" ? s.arriveTime : s.departTime}</span>}
-        media={<SegmentTile mode={s.mode} />}
+        media={<SegmentIcon mode={s.mode} />}
         title={item.kind === "arrival" ? `Arrive · ${s.toName}` : service || `${s.fromName} → ${s.toName}`}
         meta={
           <span className={styles.mono}>
@@ -414,7 +415,6 @@ function ItemRow({ item, stop, lang }: { item: SharedItem; stop: number | undefi
   return (
     <VisitRow
       time={item.arrive}
-      stop={stop ?? 0}
       category={entry.idea.category}
       name={entry.idea.name}
       local={entry.idea.localName ? { text: entry.idea.localName, lang } : undefined}
@@ -446,7 +446,7 @@ function DayPlanRows({ trip, plan }: { trip: SharedTrip; plan: SharedDayData }) 
         return (
           <li key={item.key}>
             {item.hop && <HopLine hop={item.hop} />}
-            <ItemRow item={item} stop={current?.number} lang={lang} />
+            <ItemRow item={item} lang={lang} />
           </li>
         );
       })}
@@ -485,13 +485,13 @@ export function SharedDayPage({ token, date }: { token: string; date: string }) 
         />
       }
     >
-      <section className={`${styles.section} ${styles.dayPage}`} aria-labelledby="share-day">
+      <section className={styles.section} aria-labelledby="share-day">
         <Link to="/share/$token" params={{ token }} className={styles.backLink}>
           <Icon name="arrow_back" size={20} />
           Route and all days
         </Link>
-        <div className={styles.head}>
-          <h1 id="share-day" className={styles.h1}>
+        <div>
+          <h1 id="share-day">
             {plan.dayNumber ? `Day ${plan.dayNumber} · ` : ""}
             {formatDate(plan.date)}
           </h1>

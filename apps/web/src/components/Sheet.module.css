@@ -46,15 +46,16 @@
 }
 
 .panel {
+  --row-bleed: var(--pane-pad);
   display: flex;
   flex-direction: column;
   background: var(--ground);
-  border: var(--outline) solid var(--ink);
+  border: var(--hairline) solid var(--rule);
 }
 .bottom {
   width: 100%;
-  border-bottom: 0;
-  border-radius: var(--radius-l) var(--radius-l) 0 0;
+  border-width: var(--hairline) 0 0;
+  border-radius: var(--radius) var(--radius) 0 0;
   padding-bottom: env(safe-area-inset-bottom);
   transition: height var(--dur-panel) var(--ease-enter);
   animation: rise var(--dur-panel) var(--ease-enter);
@@ -68,6 +69,10 @@
 }
 .full {
   height: calc(100% - var(--space-12));
+}
+.fit {
+  height: auto;
+  max-height: calc(100% - var(--space-12));
 }
 .side {
   width: min(400px, 100%);
@@ -95,11 +100,11 @@
   position: absolute;
   left: 50%;
   top: 8px;
-  width: 40px;
+  width: 36px;
   height: 4px;
   translate: -50% 0;
-  border-radius: var(--radius-s);
-  background: var(--muted);
+  border-radius: 2px;
+  background: var(--rule);
 }
 /* 20 px to look at, 44 px to hit. */
 .grabber::after {
@@ -108,7 +113,7 @@
   inset: -12px 0;
 }
 .grabber:focus-visible {
-  outline-offset: -3px;
+  outline-offset: calc(-1 * var(--ring));
 }
 
 .header {
@@ -116,26 +121,59 @@
   align-items: center;
   gap: var(--space-2);
   min-height: 56px;
-  padding: var(--space-1) var(--space-4) var(--space-2);
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--pane-pad);
   border-bottom: var(--hairline) solid var(--line);
 }
 .side .header {
-  padding-top: var(--space-3);
+  padding-top: var(--space-2);
+}
+.heading {
+  flex: 1;
+  min-width: 0;
+}
+.plainHeader {
+  min-height: 0;
+  padding: 0 var(--pane-pad) var(--space-3);
+  border-bottom: 0;
+}
+/* The tabs' line lies on the header's. */
+.withTabs {
+  align-items: flex-end;
+  min-height: 48px;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+.withTabs > fieldset {
+  flex: 1;
+  margin-bottom: calc(-1 * var(--hairline));
+}
+.subtitle {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
 }
 .title {
-  flex: 1;
   margin: 0;
   font-size: var(--text-h2);
   line-height: var(--leading-h2);
-  font-weight: 800;
+  font-weight: 600;
+  letter-spacing: var(--tight-h2);
 }
 .content {
   flex: 1;
   min-height: 0;
-  /* Never sideways: a hidden tooltip near the edge would make the sheet wider than the phone. */
+  /* Never sideways. */
   overflow: hidden auto;
-  padding: var(--space-2) var(--space-4) var(--space-4);
+  padding: var(--space-3) var(--pane-pad) var(--space-5);
   overscroll-behavior: contain;
+}
+.plainHeader + .content {
+  padding-top: 0;
+}
+/* Up to the edges: what is in it brings its own room. */
+.bare {
+  padding: 0 0 var(--space-5);
 }
 
 @keyframes rise {

@@ -58,6 +58,13 @@ export function nearnessOf(overview: Overview, ideas: readonly Idea[]): Nearness
   return nearness;
 }
 
+/** "Day Trip to Nara", "Stopover in Himeji". */
+export const outingWords = ({ kind, area }: Pick<Outing, "kind" | "area">) =>
+  `${outingKind(kind)} ${area.name}`;
+
+/** What stands before the place: "Day Trip to". */
+export const outingKind = (kind: Outing["kind"]) => (kind === "stopover" ? "Stopover in" : "Day Trip to");
+
 /** The Trip's Ideas and where they are. */
 export function useNearness(tripId: string, overview: Overview) {
   const query = useIdeas(tripId);

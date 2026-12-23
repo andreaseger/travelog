@@ -1,12 +1,12 @@
 import { daysBetween } from "@travelog/domain/rules";
 import { useState, type ReactNode } from "react";
 import {
-  Button,
   HopRow,
   Icon,
+  IconButton,
   ListRow,
   Menu,
-  Pictogram,
+  CategoryIcon,
   SortableList,
   VisitRow,
   type IdeaCategory,
@@ -29,6 +29,7 @@ import {
 import { LegNotes, legWithNotes } from "./LegNotes.tsx";
 import type { DayActions } from "./useDayActions.tsx";
 import { transportIcons } from "../../design/tokens.ts";
+import { plural } from "../route/format.ts";
 import { modeWords } from "../route/timeline.ts";
 import { PriceText } from "../PriceField.tsx";
 import { useMapLinks } from "../../lib/mapApp.ts";
@@ -37,26 +38,38 @@ import { Separated, separated } from "../../components/Separated.tsx";
 
 type Hop = NonNullable<PlanItem["hop"]>;
 const hopWords: Record<Hop["mode"], string> = {
-  walk: "walk",
-  transit: "by transit",
-  taxi: "by taxi",
-  car: "by car",
+  walk: "Walk",
+  transit: "By transit",
+  taxi: "By taxi",
+  car: "By car",
 };
 const hopIcons = { walk: "walk", transit: "metro", taxi: "taxi", car: "car" } as const;
 
-/** "26 min by transit", "6 min walk · 380 m". */
-export function hopText(hop: Hop): string {
-  const text = `${formatDuration(hop.minutes)} ${hopWords[hop.mode]}`;
-  return separated([text, hop.mode === "walk" && hop.meters ? formatDistance(hop.meters) : null]);
-}
-
-export function HopLine({ hop, action, plain }: { hop: Hop; action?: ReactNode; plain?: boolean }) {
+/** How to get to the next place: the icon says how, the text how long: "26 min", "6 min · 380 m". */
+export function HopLine({
+  hop,
+  from,
+  onChange,
+  plain,
+}: {
+  hop: Hop;
+  /** Where it starts, when the row above doesn't say so. */
+  from?: string;
+  onChange?: () => void;
+  plain?: boolean;
+}) {
+  const time = formatDuration(hop.minutes);
   return (
     <HopRow
       mode={hopIcons[hop.mode]}
-      text={separated([hopText(hop), hop.source === "manual" && "set by hand"])}
+      how={hopWords[hop.mode]}
+      text={separated([
+        from ? `${time} from ${from}` : time,
+        hop.mode === "walk" && !!hop.meters && formatDistance(hop.meters),
+        hop.source === "manual" && "set by hand",
+      ])}
       estimate={hop.source === "estimate"}
-      action={action}
+      onChange={onChange}
       plain={plain}
     />
   );
@@ -75,8 +88,8 @@ export function warningFor(plan: DayPlan, item: PlanItem): string | undefined {
 
 export const visitName = (item: VisitItem) => item.entry.idea?.name ?? item.entry.note ?? "Note";
 
-/** A Segment's mode on an ink tile, the same size as a pictogram. */
-export function SegmentTile({ mode }: { mode: string }) {
+/** The icon of a Segment's way of travel. */
+export function SegmentIcon({ mode }: { mode: string }) {
   const icons: Record<string, string> = {
     flight: "flight",
     train: "train",
@@ -84,15 +97,11 @@ export function SegmentTile({ mode }: { mode: string }) {
     ferry: "directions_boat",
     car: "directions_car",
   };
-  return (
-    <span className={styles.ticketTile} aria-hidden="true">
-      <Icon name={icons[mode] ?? "train"} filled size={18} />
-    </span>
-  );
+  return <Icon name={icons[mode] ?? "train"} />;
 }
 
 /**
- * A Segment as a ticket row: both ends with their times, the carrier and the booking reference.
+ * A Segment as a row: both ends with their times, the carrier and the booking reference.
  * Landing after an overnight Segment reads "Arrive · Incheon", with the flight in the meta.
  */
 export function SegmentRow({ item, time }: { item: SegmentItem | ArrivalItem; time: string }) {
@@ -104,26 +113,24 @@ export function SegmentRow({ item, time }: { item: SegmentItem | ArrivalItem; ti
   return (
     <ListRow
       leading={<span className={styles.mono}>{time}</span>}
-      media={<SegmentTile mode={s.mode} />}
+      media={<SegmentIcon mode={s.mode} />}
       title={arrival ? `Arrive · ${s.toName}` : service || `${s.fromName} → ${s.toName}`}
       meta={
-        <span className={styles.ticketMeta}>
-          <span className={styles.mono}>
-            {arrival && service && `${service} · `}
-            {from} {s.departTime} → {to} {s.arriveTime}
-            {arrival && ` +${daysBetween(s.departDate, s.arriveDate)}`}
-          </span>
-          {s.bookingRef && <span className={styles.mono}>Ref {s.bookingRef}</span>}
-        </span>
+        <Separated
+          parts={[
+            arrival && service,
+            `${from}\u00a0${s.departTime} → ${to}\u00a0${s.arriveTime}${arrival ? ` +${daysBetween(s.departDate, s.arriveDate)}` : ""}`,
+            s.bookingRef && `Ref\u00a0${s.bookingRef}`,
+          ]}
+        />
       }
-      className={styles.ticketRow}
     />
   );
 }
 
 /**
  * A ride to or from a Stopover that has no times yet: where it goes, how, and about how long it
- * takes. Its tile is an outline, because nothing about it is settled.
+ * takes. Muted, because nothing about it is settled.
  */
 export function RideRow({
   ride,
@@ -136,11 +143,7 @@ export function RideRow({
   return (
     <ListRow
       leading={<span className={styles.mono}>{time}</span>}
-      media={
-        <span className={styles.noteTile} aria-hidden="true">
-          <Icon name={mode ? transportIcons[mode] : "more_horiz"} size={18} />
-        </span>
-      }
+      media={<Icon name={mode ? transportIcons[mode] : "more_horiz"} className={styles.quietIcon} />}
       title={`${ride.fromName} → ${ride.toName}`}
       meta={separated([
         ride.minutes > 0 && `≈ ${formatDuration(ride.minutes)}`,
@@ -151,17 +154,7 @@ export function RideRow({
 }
 
 /** Leaving the Stay, check-out, check-in or coming back: derived from the Stays, never dragged. */
-function StayRow({
-  item,
-  time,
-  ctx,
-  warning,
-}: {
-  item: PlanItem;
-  time: string;
-  ctx: DayContext;
-  warning?: string;
-}) {
+function StayRow({ item, time, warning }: { item: PlanItem; time: string; warning?: string }) {
   if (!("stay" in item)) return null;
   const stay = item.stay;
   const title =
@@ -181,7 +174,7 @@ function StayRow({
   return (
     <ListRow
       leading={<span className={styles.mono}>{time}</span>}
-      media={<Pictogram category="stay" stop={ctx.stopNumberOf(stay.stopId)} />}
+      media={<CategoryIcon category="stay" />}
       title={title}
       meta={warning ? <span className={styles.warning}>{warning}</span> : meta}
     />
@@ -195,11 +188,11 @@ export type DayPlanListProps = {
   /** Only these keys, in plan order (the phone's "Later today"); all items by default. */
   keys?: readonly string[];
   phone?: boolean;
-  /** The key of Next up, marked in sign yellow (today only). */
+  /** The key of Next up, in blue (today only). */
   nextUpKey?: string | null;
   selectedId?: string | null;
   onSelect?: (key: string) => void;
-  /** Desktop: "Change" on a Hop opens the entry's detail at its Hop. */
+  /** Desktop: a Hop's small arrow opens the entry's detail at its Hop. */
   onChangeHop?: (key: string) => void;
   /** A row dropped away from the list: on a day in the strip or pager. */
   onDropOnDay?: (item: VisitItem, point: { x: number; y: number }) => boolean;
@@ -210,7 +203,7 @@ export type DayPlanListProps = {
 
 /**
  * A Day Plan as rows: Visits and notes in order with the Hop leading to each, the derived blocks
- * (check-out, Segments as ticket rows, check-in) in place but fixed, and the Stay framing the day.
+ * (check-out, Segments, check-in) in place but fixed, and the Stay framing the day.
  * Rows reorder by dragging or the keyboard; times preview live while dragging.
  */
 export function DayPlanList({
@@ -254,19 +247,12 @@ export function DayPlanList({
     const menu: MenuItem[] = [];
     if (idea) {
       menu.push(
-        phone
-          ? {
-              id: "navigate",
-              label: "Navigate",
-              icon: "near_me",
-              onSelect: () => maps.open(maps.directions(idea, item.hop?.mode).href),
-            }
-          : {
-              id: "maps",
-              label: `Open in ${maps.name}`,
-              icon: "open_in_new",
-              onSelect: () => maps.open(maps.place(idea).href),
-            },
+        {
+          id: "maps",
+          label: `Open in ${maps.name}`,
+          icon: "open_in_new",
+          onSelect: () => maps.open(maps.place(idea).href),
+        },
         { id: "driver", label: "Show driver", icon: "fullscreen", onSelect: () => actions.showDriver(item) },
       );
     }
@@ -308,12 +294,11 @@ export function DayPlanList({
         disabled: index === movable.length - 1,
         onSelect: () => actions.moveBy(item, 1),
       },
-      { id: "move", label: "Move to…", icon: "event", onSelect: () => actions.openMove(item) },
+      { id: "move", label: "Move to another day", icon: "event", onSelect: () => actions.openMove(item) },
       {
         id: "remove",
         label: "Remove from day",
         icon: "event_busy",
-        danger: true,
         separated: true,
         onSelect: () => actions.remove(item),
       },
@@ -324,13 +309,9 @@ export function DayPlanList({
   const hopAbove = (item: PlanItem) => {
     const hop = (shown.get(item.key) ?? item).hop;
     if (!hop || preview) return item.hop && <HopLine hop={item.hop} />;
-    const change =
-      onChangeHop && isEntry(item) ? (
-        <Button variant="quiet" onClick={() => onChangeHop(item.key)}>
-          Change
-        </Button>
-      ) : undefined;
-    return <HopLine hop={hop} action={change} />;
+    return (
+      <HopLine hop={hop} onChange={onChangeHop && isEntry(item) ? () => onChangeHop(item.key) : undefined} />
+    );
   };
 
   // On the phone a long-press drags the row; the handle would crowd out the name.
@@ -339,18 +320,25 @@ export function DayPlanList({
     const warning = warningFor(preview ?? plan, item);
     if (item.kind === "segment" || item.kind === "arrival") return <SegmentRow item={item} time={time} />;
     if (item.kind === "ride") return <RideRow ride={item.ride} time={time} />;
-    if (!isEntry(item)) return <StayRow item={item} time={time} ctx={ctx} warning={warning} />;
+    if (!isEntry(item)) return <StayRow item={item} time={time} warning={warning} />;
     const { entry } = item;
-    const menu = <Menu label={`Actions for ${visitName(item)}`} items={menuFor(item, index)} />;
+    const actionsFor = `Actions for ${visitName(item)}`;
+    const menu = phone ? (
+      <IconButton
+        icon="more_horiz"
+        label={actionsFor}
+        tooltip={false}
+        aria-haspopup="dialog"
+        onClick={() => actions.openSheet(item)}
+      />
+    ) : (
+      <Menu label={actionsFor} items={menuFor(item, index)} />
+    );
     if (item.kind === "note" || !entry.idea) {
       return (
         <ListRow
           leading={<span className={styles.mono}>{time}</span>}
-          media={
-            <span className={styles.noteTile} aria-hidden="true">
-              <Icon name="sticky_note_2" size={18} />
-            </span>
-          }
+          media={<Icon name="sticky_note_2" className={styles.quietIcon} label="Note" />}
           title={<span className={styles.noteText}>{entry.note}</span>}
           trailing={menu}
           handle={phone ? undefined : handle}
@@ -371,15 +359,11 @@ export function DayPlanList({
       <VisitRow
         time={time}
         timeChanged={actions.changed.has(item.key)}
-        stop={ctx.stopNumber}
         category={idea.category as IdeaCategory}
+        categoryLabel={categoryLabel(idea.category)}
         name={idea.name}
         local={ctx.localOf(idea)}
-        meta={separated([
-          categoryLabel(idea.category),
-          formatDuration(duration),
-          item.anchor && `Anchor\u00a0${item.anchor}`,
-        ])}
+        meta={formatDuration(duration)}
         anchor={!!item.anchor}
         warning={warning}
         waiting={waiting.has(item.key)}
@@ -434,7 +418,7 @@ export function DayPlanList({
         }}
         onDropInPlace={(id) => {
           const item = movable.find((m) => m.key === id);
-          if (item && isEntry(item)) actions.openMove(item);
+          if (item && isEntry(item)) (phone ? actions.openSheet : actions.openMove)(item);
         }}
         renderItem={(item, { handle, overlay }) => (
           <>
@@ -456,9 +440,19 @@ export function DayPlanList({
   );
 }
 
-/** "3 Visits · 1 h 15 by transit · 6 min walking · ends 20:36", plus prices when entries have them. */
-export function DayTotals({ plan }: { plan: DayPlan }) {
+/** "3 Visits · ends 20:36", or "Free". */
+export function dayInShort(plan: DayPlan): string {
   const visits = plan.items.filter((i) => i.kind === "visit").length;
+  const travels = plan.items.some((i) => i.kind === "segment" || i.kind === "ride");
+  if (!plan.items.some(isEntry) && !travels) return "Free";
+  return separated([
+    visits > 0 && plural(visits, "Visit"),
+    plan.items.length > 0 && `ends\u00a0${plan.items.at(-1)!.leave}`,
+  ]);
+}
+
+/** What the day adds up to, below its rows: "6 min walking, 380 m · 1 h 15 by transit · ¥4,200". */
+export function DayTotals({ plan }: { plan: DayPlan }) {
   const { walkMinutes, walkMeters, transitMinutes, roadMinutes } = plan.totals;
   const prices = new Map<string, number>();
   for (const item of plan.items) {
@@ -466,25 +460,18 @@ export function DayTotals({ plan }: { plan: DayPlan }) {
       prices.set(item.entry.currency, (prices.get(item.entry.currency) ?? 0) + item.entry.price);
   }
   const parts = [
-    `${visits} ${visits === 1 ? "Visit" : "Visits"}`,
     walkMinutes > 0 &&
-      `${formatDuration(walkMinutes)} walking${walkMeters ? ` (${formatDistance(walkMeters)})` : ""}`,
+      `${formatDuration(walkMinutes)} walking${walkMeters ? `, ${formatDistance(walkMeters)}` : ""}`,
     transitMinutes > 0 && `${formatDuration(transitMinutes)} by transit`,
     roadMinutes > 0 && `${formatDuration(roadMinutes)} by taxi or car`,
-    plan.items.length > 0 && `ends ${plan.items.at(-1)!.leave}`,
+    ...[...prices].map(([currency, amount]) => (
+      <PriceText key={currency} price={amount} currency={currency} />
+    )),
   ].filter(Boolean);
+  if (!parts.length) return null;
   return (
     <p className={styles.totals}>
-      <Separated
-        parts={[
-          ...parts,
-          ...[...prices].map(([currency, amount]) => (
-            <span key={currency} className={styles.mono}>
-              <PriceText price={amount} currency={currency} />
-            </span>
-          )),
-        ]}
-      />
+      <Separated parts={parts} />
     </p>
   );
 }

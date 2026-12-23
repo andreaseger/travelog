@@ -1,11 +1,12 @@
 import { distanceMeters, estimateHop, positionOf, type LatLng } from "@travelog/domain/rules";
-import { Button, LinkButton, Pictogram, PlaceName, PriorityChip, separated } from "../../components/index.ts";
+import { ActionRow, Button, Icon, LinkButton, priorityText, separated } from "../../components/index.ts";
 import type { Idea } from "../../data/board.ts";
 import { useMapLinks } from "../../lib/mapApp.ts";
-import { PlaceHours } from "../board/IdeaDetail.tsx";
+import { usePlaceHours } from "../board/IdeaDetail.tsx";
 import { categoryLabel, type DayContext } from "../day/context.ts";
-import { DayGrid } from "../day/MoveSheet.tsx";
+import { DayStrip } from "../day/MoveSheet.tsx";
 import { formatDistance, formatDuration, type VisitItem } from "../day/plan.ts";
+import sheet from "../day/VisitSheet.module.css";
 import styles from "./Out.module.css";
 
 /**
@@ -36,6 +37,7 @@ export function PlaceCard({
   onShowDriver: () => void;
 }) {
   const maps = useMapLinks();
+  const hours = usePlaceHours(idea);
   const at = positionOf(idea);
   // In a straight line, like the list; the way there is the map app's to find.
   const meters = from && at ? distanceMeters(from.at, at) : null;
@@ -43,72 +45,72 @@ export function PlaceCard({
   const local = ctx.localOf(idea);
   const status = item?.entry.status;
   return (
-    <article className={styles.card} aria-label={idea.name}>
-      <div className={styles.cardHead}>
-        <Pictogram category={idea.category} stop={plannedOn ? ctx.stopNumber : undefined} size={40} />
-        <div className={styles.cardText}>
-          {local && (
-            <p className={styles.local}>
-              <PlaceName name="" local={local} />
-            </p>
-          )}
-          <p className={styles.muted}>
-            {separated([
-              categoryLabel(idea.category),
-              formatDuration(item?.entry.durationMin ?? idea.durationMin),
-              item && `${item.anchor ? "Anchor" : "about"} ${item.arrive}`,
-            ])}
+    <article aria-label={idea.name}>
+      <div className={styles.about}>
+        {local && (
+          <p className={styles.local} lang={local.lang}>
+            {local.text}
           </p>
-          {meters !== null && (
-            <p className={styles.muted}>
-              {formatDistance(meters)} from {from!.name}
-            </p>
-          )}
-        </div>
-        <PriorityChip priority={idea.priority} />
+        )}
+        <p className={styles.muted}>
+          {separated([
+            categoryLabel(idea.category),
+            priorityText[idea.priority],
+            formatDuration(item?.entry.durationMin ?? idea.durationMin),
+            item && `${item.anchor ? "fixed at" : "about"} ${item.arrive}`,
+          ])}
+        </p>
+        {meters !== null && (
+          <p className={styles.muted}>
+            {formatDistance(meters)} from {from!.name}
+          </p>
+        )}
       </div>
-      <div className={styles.pair}>
-        <LinkButton variant="primary" size="large" icon="near_me" {...maps.directions(idea, mode)}>
+      <div className={sheet.buttons}>
+        <LinkButton variant="primary" size="large" {...maps.directions(idea, mode)}>
           Navigate
         </LinkButton>
-        <Button size="large" icon="fullscreen" onClick={onShowDriver}>
+        <Button size="large" onClick={onShowDriver}>
           Show driver
         </Button>
       </div>
-      {item && status === "planned" && (
-        <div className={styles.pair}>
-          <Button icon="check" onClick={() => onStatus("done")}>
-            Mark done
-          </Button>
-          <Button icon="redo" onClick={() => onStatus("skipped")}>
-            Skip
-          </Button>
-        </div>
-      )}
-      {item && status !== "planned" && (
-        <Button icon="undo" onClick={() => onStatus("planned")}>
-          {status === "done" ? "Not done after all" : "Not skipped after all"}
-        </Button>
-      )}
-      <section className={styles.days} aria-label={plannedOn ? "Move to a day" : "Add to a day"}>
-        <h3 className={styles.heading}>{plannedOn ? "Move to" : "Add to"}</h3>
-        <DayGrid days={ctx.stopDays} ctx={ctx} current={plannedOn ?? undefined} onPick={onPlan} />
-        {plannedOn && (
-          <Button variant="quiet" icon="event_busy" onClick={onUnplan}>
-            Take off {ctx.dayName(plannedOn)}
-          </Button>
-        )}
+      {item &&
+        (status === "planned" ? (
+          <>
+            <ActionRow icon="check" label="Mark done" onClick={() => onStatus("done")} />
+            <ActionRow icon="redo" label="Skip" onClick={() => onStatus("skipped")} />
+          </>
+        ) : (
+          <ActionRow
+            icon="undo"
+            label={status === "done" ? "Not done yet" : "Don't skip"}
+            onClick={() => onStatus("planned")}
+          />
+        ))}
+      <section className={sheet.move} aria-label={plannedOn ? "Move to another day" : "Add to a day"}>
+        <h3 className={sheet.line}>
+          <Icon name="event" size={22} />
+          {plannedOn ? "Move to another day" : "Add to a day"}
+        </h3>
+        <DayStrip
+          days={ctx.stopDays}
+          ctx={ctx}
+          marked={plannedOn ?? undefined}
+          from={ctx.stopDays.find((d) => d.date >= ctx.today)?.date}
+          onPick={onPlan}
+        />
       </section>
+      {plannedOn && (
+        <ActionRow icon="event_busy" label={`Take off ${ctx.dayName(plannedOn)}`} onClick={onUnplan} />
+      )}
       {idea.notes && <p className={styles.notes}>{idea.notes}</p>}
-      {idea.placeRef && (
+      {hours && (
         <dl className={styles.hours}>
           <dt>Opening hours</dt>
-          <PlaceHours idea={idea} />
+          <dd>{hours}</dd>
         </dl>
       )}
-      <LinkButton variant="quiet" icon="open_in_new" {...maps.place(idea)}>
-        Open in {maps.name}
-      </LinkButton>
+      <ActionRow icon="open_in_new" label={`Open in ${maps.name}`} opens={maps.place(idea)} />
     </article>
   );
 }

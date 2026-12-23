@@ -22,7 +22,6 @@ export function AppUpdate() {
     if (!needRefresh) return;
     const id = toast.show({
       message: "A new version is ready",
-      icon: "system_update",
       action: { label: "Reload", onAction: () => void updateServiceWorker(true) },
       duration: Infinity,
     });

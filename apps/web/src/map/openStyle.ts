@@ -1,11 +1,11 @@
 import type { ExpressionSpecification, LayerSpecification, StyleSpecification } from "maplibre-gl";
-import { mapStyle, type ColourMode } from "../design/tokens.ts";
+import { colour, type ColourMode, type Look } from "../design/tokens.ts";
 import { isLineSelected, lineStyle } from "./lineStyle.ts";
 import { arcLatLngs } from "./projection.ts";
 import type { MapLine } from "./types.ts";
 
-// The open map's style (ADR 0005): OpenFreeMap's OpenStreetMap tiles in the same greys as our other
-// maps, so only Travelog's lines and markers carry colour. Lines are part of the style: MapLibre
+// The open map's style (ADR 0005): OpenFreeMap's OpenStreetMap tiles in grey, with few names, so
+// the trip is the darkest thing on it. Lines are part of the style: MapLibre
 // applies just the difference when they change.
 
 const TILES = "https://tiles.openfreemap.org";
@@ -42,36 +42,27 @@ const width = (z8: number, z14: number, z18: number): ExpressionSpecification =>
   z18,
 ];
 
-function baseLayers(mode: ColourMode): LayerSpecification[] {
-  const c = mapStyle[mode];
+function baseLayers(mode: ColourMode, named: readonly string[]): LayerSpecification[] {
+  const c = colour[mode];
   const source = "osm";
-  const text = { "text-color": c.label, "text-halo-color": c.ground, "text-halo-width": 1.5 };
+  const text = { "text-color": c.muted, "text-halo-color": c.land, "text-halo-width": 1.5 };
   const round = { "line-cap": "round", "line-join": "round" } as const;
   return [
-    { id: "ground", type: "background", paint: { "background-color": c.ground } },
-    {
-      id: "green",
-      type: "fill",
-      source,
-      "source-layer": "landcover",
-      filter: isClass("wood", "grass"),
-      paint: { "fill-color": c.park, "fill-opacity": ["interpolate", ["linear"], ["zoom"], 6, 0, 10, 1] },
-    },
-    { id: "park", type: "fill", source, "source-layer": "park", paint: { "fill-color": c.park } },
+    { id: "ground", type: "background", paint: { "background-color": c.land } },
     {
       id: "water",
       type: "fill",
       source,
       "source-layer": "water",
       filter: ["!=", ["get", "brunnel"], "tunnel"],
-      paint: { "fill-color": c.water },
+      paint: { "fill-color": c.sea },
     },
     {
       id: "waterway",
       type: "line",
       source,
       "source-layer": "waterway",
-      paint: { "line-color": c.water, "line-width": width(0.5, 2, 6) },
+      paint: { "line-color": c.sea, "line-width": width(0.5, 2, 6) },
     },
     {
       id: "building",
@@ -80,8 +71,8 @@ function baseLayers(mode: ColourMode): LayerSpecification[] {
       "source-layer": "building",
       minzoom: 14,
       paint: {
-        "fill-color": c.minorRoad,
-        "fill-opacity": ["interpolate", ["linear"], ["zoom"], 14, 0, 16, 0.6],
+        "fill-color": c.road,
+        "fill-opacity": ["interpolate", ["linear"], ["zoom"], 14, 0, 16, 0.35],
       },
     },
     {
@@ -105,20 +96,22 @@ function baseLayers(mode: ColourMode): LayerSpecification[] {
       paint: { "line-color": c.road, "line-width": width(0.2, 2, 14) },
     },
     {
+      // Clearly lighter than the Hops behind you, which are grey as well.
       id: "rail",
       type: "line",
       source,
       "source-layer": "transportation",
       minzoom: 8,
       filter: isClass("rail", "transit"),
-      paint: { "line-color": c.label, "line-opacity": 0.45, "line-width": width(0.6, 1.2, 3) },
+      paint: { "line-color": c.past, "line-opacity": 0.25, "line-width": width(0.6, 1, 2) },
     },
     {
       id: "major-road",
       type: "line",
       source,
       "source-layer": "transportation",
-      minzoom: 5,
+      // From afar a web of roads would be louder than the route.
+      minzoom: 8,
       filter: isClass("motorway", "trunk", "primary", "secondary"),
       layout: round,
       paint: { "line-color": c.road, "line-width": width(1, 4, 22) },
@@ -128,15 +121,15 @@ function baseLayers(mode: ColourMode): LayerSpecification[] {
       type: "line",
       source,
       "source-layer": "boundary",
-      filter: ["all", ["<=", ["get", "admin_level"], 4], ["!=", ["get", "maritime"], 1]],
-      paint: { "line-color": c.label, "line-opacity": 0.4, "line-dasharray": [3, 2], "line-width": 1 },
+      filter: ["all", ["<=", ["get", "admin_level"], 2], ["!=", ["get", "maritime"], 1]],
+      paint: { "line-color": c.past, "line-opacity": 0.6, "line-dasharray": [3, 2], "line-width": 1 },
     },
     {
       id: "road-name",
       type: "symbol",
       source,
       "source-layer": "transportation_name",
-      minzoom: 14,
+      minzoom: 15,
       layout: {
         "symbol-placement": "line",
         "symbol-spacing": 400,
@@ -151,11 +144,11 @@ function baseLayers(mode: ColourMode): LayerSpecification[] {
       type: "symbol",
       source,
       "source-layer": "poi",
-      minzoom: 12,
+      minzoom: 13,
       filter: ["all", isClass("railway"), ["match", ["get", "subclass"], ["station", "halt"], true, false]],
       layout: {
         "text-field": names("\n"),
-        "text-font": ["Noto Sans Bold"],
+        "text-font": ["Noto Sans Regular"],
         "text-size": 11,
         "text-max-width": 8,
         "symbol-sort-key": ["get", "rank"],
@@ -167,17 +160,24 @@ function baseLayers(mode: ColourMode): LayerSpecification[] {
       type: "symbol",
       source,
       "source-layer": "place",
-      filter: isClass("country", "state", "city", "town", "village", "suburb", "quarter", "neighbourhood"),
+      // Countries and cities from afar; smaller places only where you are close enough to walk.
+      filter: [
+        "all",
+        // Our own markers name these.
+        ["!", ["in", ["coalesce", ["get", "name:en"], ["get", "name"]], ["literal", [...named]]]],
+        [
+          "any",
+          isClass("country"),
+          ["all", isClass("city"), ["<=", ["get", "rank"], ["step", ["zoom"], 3, 6, 6, 8, 14]]],
+          ["all", isClass("city", "town"), [">=", ["zoom"], 10]],
+          ["all", isClass("village", "suburb"), [">=", ["zoom"], 12]],
+          ["all", isClass("quarter", "neighbourhood"), [">=", ["zoom"], 14]],
+        ],
+      ],
       layout: {
         "text-field": names("\n"),
-        "text-font": [
-          "match",
-          ["get", "class"],
-          ["country", "city"],
-          ["literal", ["Noto Sans Bold"]],
-          ["literal", ["Noto Sans Regular"]],
-        ],
-        "text-size": ["match", ["get", "class"], ["country", "city"], 14, ["state", "town"], 12, 11],
+        "text-font": ["Noto Sans Regular"],
+        "text-size": ["match", ["get", "class"], ["country", "city"], 13, 11],
         "text-max-width": 8,
         "symbol-sort-key": ["get", "rank"],
       },
@@ -187,12 +187,12 @@ function baseLayers(mode: ColourMode): LayerSpecification[] {
 }
 
 /** Hops and Legs as one source and layer each, drawn by the shared `lineStyle`. */
-function lineLayers(lines: readonly MapLine[], mode: ColourMode, selectedId: string | null | undefined) {
+function lineLayers(lines: readonly MapLine[], look: Look, selectedId: string | null | undefined) {
   const sources: StyleSpecification["sources"] = {};
   const layers: LayerSpecification[] = [];
   for (const line of lines) {
     if (line.path.length < 2) continue;
-    const style = lineStyle(line, mode, isLineSelected(line, selectedId));
+    const style = lineStyle(line, look, isLineSelected(line, selectedId));
     const path =
       line.kind === "leg" && line.flight ? arcLatLngs(line.path[0]!, line.path.at(-1)!) : line.path;
     const id = `line:${line.id}`;
@@ -217,12 +217,14 @@ function lineLayers(lines: readonly MapLine[], mode: ColourMode, selectedId: str
 }
 
 export function openStyle(
-  mode: ColourMode,
+  look: Look,
   lines: readonly MapLine[],
   selectedId?: string | null,
+  /** Places our markers name already, so the map leaves their names out. */
+  named: readonly string[] = [],
 ): StyleSpecification {
-  const drawn = lineLayers(lines, mode, selectedId);
-  const base = baseLayers(mode);
+  const drawn = lineLayers(lines, look, selectedId);
+  const base = baseLayers(look.mode, named);
   const firstName = base.findIndex((l) => l.type === "symbol");
   return {
     version: 8,

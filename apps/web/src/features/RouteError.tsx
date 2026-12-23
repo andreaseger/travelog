@@ -24,28 +24,23 @@ export function RouteError({ error }: ErrorComponentProps) {
   }, [offline, error]);
 
   const status = statusOf(error);
-  const allTrips = (
-    <Button icon="luggage" onClick={() => void router.navigate({ to: "/" })}>
-      All Trips
-    </Button>
-  );
+  const allTrips = <Button onClick={() => void router.navigate({ to: "/" })}>All Trips</Button>;
   return (
     <main className={styles.page}>
-      <div className={styles.card}>
+      <div>
         {offline ? (
-          <EmptyState icon="cloud_off" title="This wasn't saved for offline use" actions={allTrips}>
+          <EmptyState title="This wasn't saved for offline use" actions={allTrips}>
             Open it once you're online, and it's kept on this device.
           </EmptyState>
         ) : status === 404 || status === 403 ? (
-          <EmptyState icon="travel_explore" title="This isn't here" actions={allTrips}>
+          <EmptyState title="This isn't here" actions={allTrips}>
             It may have been deleted, or it isn't shared with you.
           </EmptyState>
         ) : (
           <EmptyState
-            icon="error"
             title="Something went wrong"
             actions={
-              <Button variant="primary" icon="refresh" onClick={() => window.location.reload()}>
+              <Button variant="primary" onClick={() => window.location.reload()}>
                 Reload
               </Button>
             }
@@ -53,6 +48,23 @@ export function RouteError({ error }: ErrorComponentProps) {
             This page couldn't be shown. Reloading usually fixes it.
           </EmptyState>
         )}
+      </div>
+    </main>
+  );
+}
+
+/** An address the app doesn't have. */
+export function NotFound() {
+  const router = useRouter();
+  return (
+    <main className={styles.page}>
+      <div>
+        <EmptyState
+          title="This isn't here"
+          actions={<Button onClick={() => void router.navigate({ to: "/" })}>All Trips</Button>}
+        >
+          The address may be wrong or incomplete.
+        </EmptyState>
       </div>
     </main>
   );

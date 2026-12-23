@@ -1,23 +1,20 @@
+import { Link, type LinkProps } from "@tanstack/react-router";
 import type { ReactNode } from "react";
-import { Icon } from "../components/Icon.tsx";
 import styles from "./DesktopShell.module.css";
 
-export type Crumb = { label: string; href?: string; lang?: string };
+/** A page in the top bar: Route, or the current Stop by its name. */
+export type TopTab = { label: string; link: LinkProps; current: boolean };
 
 export type DesktopShellProps = {
-  /** Trip › Destination › Day; the last one is the current page. */
-  breadcrumb: readonly Crumb[];
-  /** Whether this page is the Route; from any other, the Route button zooms back out to it. */
-  onRoute?: boolean;
-  goRoute: () => void;
-  /** The route strip, centred in the top bar (hidden below desktop width). */
-  routeStrip?: ReactNode;
-  /** The sync pill. */
+  /** The Trip's name; it leads to All Trips. */
+  title: string;
+  tabs: readonly TopTab[];
+  /** The night bar, or inside a Stop its days; takes the free width of the top bar. */
+  bar?: ReactNode;
+  /** The sync mark. */
   status?: ReactNode;
-  /** Search, share and other icon buttons at the right end of the top bar. */
-  actions?: ReactNode;
-  /** A sticky bar under the top bar, such as the scope row of a Stop. */
-  subBar?: ReactNode;
+  /** The menu, at the right end. */
+  menu?: ReactNode;
   /** Banners that stay while something is true: offline, syncing, Conflicts. */
   banner?: ReactNode;
   /** The list pane: always there, because every map has a list next to it. */
@@ -28,6 +25,8 @@ export type DesktopShellProps = {
   /** The detail pane. Leave it out when nothing is selected: it closes and the map takes the space. */
   detail?: ReactNode;
   detailLabel?: string;
+  /** The details take all the room beside the list, on a page without a map. */
+  wideDetail?: boolean;
   /** Fill the parent instead of the viewport, e.g. inside a frame on the kit page. */
   embedded?: boolean;
 };
@@ -39,59 +38,51 @@ export type DesktopShellProps = {
  * On a foldable reporting two screen segments, the list | map split follows the fold.
  */
 export function DesktopShell({
-  breadcrumb,
-  onRoute,
-  goRoute,
-  routeStrip,
+  title,
+  tabs,
+  bar,
   status,
-  actions,
-  subBar,
+  menu,
   banner,
   list,
   listLabel = "List",
   map,
   detail,
   detailLabel = "Details",
+  wideDetail,
   embedded,
 }: DesktopShellProps) {
   return (
     <div className={`${styles.shell} ${embedded ? styles.embedded : ""}`}>
       <header className={styles.topBar}>
-        <a href="/" className={styles.mark}>
-          <img src="/favicon.svg" width={30} height={30} alt="Travelog" />
-        </a>
-        <nav aria-label="Breadcrumb" className={styles.crumbs}>
-          <ol>
-            {breadcrumb.map((crumb, index) => {
-              const last = index === breadcrumb.length - 1;
-              return (
-                <li key={`${index}-${crumb.label}`} lang={crumb.lang}>
-                  {crumb.href && !last ? (
-                    <a href={crumb.href}>{crumb.label}</a>
-                  ) : (
-                    <span aria-current={last ? "page" : undefined}>{crumb.label}</span>
-                  )}
-                </li>
-              );
-            })}
-          </ol>
+        <Link to="/" className={styles.title} data-tip="All Trips" aria-label={`${title}, All Trips`}>
+          {title}
+        </Link>
+        <nav aria-label="Pages" className={styles.tabs}>
+          {tabs.map((tab) => (
+            <Link
+              key={tab.label}
+              {...tab.link}
+              className={styles.tab}
+              aria-current={tab.current ? "page" : undefined}
+            >
+              {tab.label}
+            </Link>
+          ))}
         </nav>
-        <button
-          type="button"
-          className={styles.route}
-          aria-current={onRoute ? "page" : undefined}
-          onClick={goRoute}
-        >
-          <Icon name="route" size={20} />
-          Route
-        </button>
-        <div className={styles.strip}>{routeStrip}</div>
-        {status}
-        {actions && <div className={styles.actions}>{actions}</div>}
+        <div className={styles.bar}>{bar}</div>
+        <div className={styles.end}>
+          {status}
+          {menu}
+        </div>
       </header>
       {banner}
-      {subBar && <div className={styles.subBar}>{subBar}</div>}
-      <div className={styles.panes} data-map={map ? "" : undefined} data-detail={detail ? "" : undefined}>
+      <div
+        className={styles.panes}
+        data-map={map ? "" : undefined}
+        data-detail={detail ? "" : undefined}
+        data-wide-detail={wideDetail || undefined}
+      >
         <section aria-label={listLabel} className={styles.list}>
           {list}
         </section>

@@ -49,7 +49,7 @@ export function searchIdeas<T extends Pick<BoardIdea, "name" | "localName" | "no
 
 const priorityOrder: Record<Priority, number> = { must: 0, want: 1, maybe: 2 };
 
-/** Must do first, then Want, then Maybe; otherwise as they were. */
+/** Must first, then Want, then Maybe; otherwise as they were. */
 export const byPriority = <T extends Pick<BoardIdea, "priority">>(ideas: readonly T[]): T[] =>
   ideas.toSorted((a, b) => priorityOrder[a.priority] - priorityOrder[b.priority]);
 
@@ -104,7 +104,7 @@ export function toggle<T>(list: readonly T[], value: T): T[] {
 }
 
 /** A day an Idea can go on. */
-export type BoardDay = { date: string; dayNumber: number; isTravelDay: boolean };
+export type { ChoiceDay as BoardDay } from "../day/DayChoice.tsx";
 
 const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
 const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] as const;
@@ -134,4 +134,4 @@ export const categoryLabels: Record<IdeaCategory, string> = {
   stay: "Stay",
 };
 
-export const priorityLabels: Record<Priority, string> = { must: "Must do", want: "Want", maybe: "Maybe" };
+export const priorityLabels: Record<Priority, string> = { must: "Must", want: "Want", maybe: "Maybe" };

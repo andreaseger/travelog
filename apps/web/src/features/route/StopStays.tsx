@@ -1,34 +1,35 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Button } from "../../components/Button.tsx";
-import { StatusChip, type BookingStatus } from "../../components/Chip.tsx";
-import { Icon } from "../../components/Icon.tsx";
-import { Separated } from "../../components/Separated.tsx";
-import { Menu } from "../../components/Menu.tsx";
-import { useToast } from "../../components/Toast.tsx";
+import {
+  DetailForm,
+  DetailSection,
+  Icon,
+  IconButton,
+  Menu,
+  StatusMark,
+  useToast,
+  type BookingStatus,
+} from "../../components/index.ts";
 import { stopQuery, type RouteMutations, type Stay } from "../../data/route.ts";
 import type { Overview } from "../../data/trip.ts";
 import { PriceText } from "../PriceField.tsx";
 import { bookingStatuses, StayForm } from "./forms.tsx";
-import { formatDate, formatShortDate } from "./format.ts";
+import { formatShortDate } from "./format.ts";
 import { destinationName } from "./RouteTimeline.tsx";
-import { destinationOf } from "../TripFrame.tsx";
+import { destinationOf, todayIso } from "../TripFrame.tsx";
 import { todoOwner } from "./timeline.ts";
 import styles from "./Route.module.css";
 import stayStyles from "./Stay.module.css";
 
 /**
- * A Stop's Stays with their dates, times and Booking Status: Edit opens the Stay form in place,
- * and "Add a Stay" opens a new one. The Route's Stop detail shows them as cards with everything;
- * the Stop view as compact rows (`rows`), to keep its Ideas in view.
+ * A Stop's Stays with their dates, times and Booking Status: Edit opens the Stay form in place, and
+ * `+` beside the heading a new one.
  */
 export function StopStays({
   tripId,
   overview,
   stop,
   mutations,
-  editable,
-  rows = false,
   edit,
   onEdited,
 }: {
@@ -36,8 +37,6 @@ export function StopStays({
   overview: Overview;
   stop: Overview["stops"][number];
   mutations: RouteMutations;
-  editable: boolean;
-  rows?: boolean;
   /** Opens the form of this Stay to change its dates, or a new one ("new"). */
   edit?: string;
   /** That form was saved or closed. */
@@ -58,6 +57,7 @@ export function StopStays({
   const { currency } = destinationOf(overview, stop.destinationId) ?? overview.trip;
   const { name } = destinationName(overview, stop.destinationId);
   const stays = detail.data?.stays ?? [];
+  const today = todayIso(overview);
   const conflictStays = new Set(
     overview.todos
       .filter((t) => {
@@ -80,48 +80,48 @@ export function StopStays({
     });
 
   return (
-    <>
-      {detail.isPending && <p className={styles.muted}>Loading…</p>}
-      {stays.length === 0 && !detail.isPending && (
-        <p className={styles.muted}>No Stay yet: where will you sleep in {name}?</p>
+    <DetailSection
+      title="Stays"
+      action={
+        stayForm !== "new" && <IconButton icon="add" label="Add a Stay" onClick={() => setStayForm("new")} />
+      }
+    >
+      {detail.isPending && <p className={styles.quiet}>Loading…</p>}
+      {stays.length === 0 && !detail.isPending && stayForm !== "new" && (
+        <p className={styles.quiet}>No Stay yet: where will you sleep in {name}?</p>
       )}
       {stays.map((stay) =>
         stayForm === stay.id ? (
-          <InView key={stay.id} when={edit === stay.id}>
-            <StayForm
-              stop={{ ...stop, name }}
-              stay={stay}
-              pickDates={edit === stay.id}
-              currency={currency}
-              busy={mutations.updateStay.isPending}
-              search={search}
-              onSubmit={(values) =>
-                mutations.updateStay.mutateAsync({ id: stay.id, ...values }).then(() => setStayForm(null))
-              }
-              onCancel={() => setStayForm(null)}
-            />
-          </InView>
-        ) : rows ? (
+          <DetailForm key={stay.id} title="Edit Stay">
+            <InView when={edit === stay.id}>
+              <StayForm
+                stop={{ ...stop, name }}
+                stay={stay}
+                pickDates={edit === stay.id}
+                currency={currency}
+                busy={mutations.updateStay.isPending}
+                search={search}
+                onSubmit={(values) =>
+                  mutations.updateStay.mutateAsync({ id: stay.id, ...values }).then(() => setStayForm(null))
+                }
+                onCancel={() => setStayForm(null)}
+              />
+            </InView>
+          </DetailForm>
+        ) : (
           <StayRow
             key={stay.id}
             stay={stay}
             conflict={conflictStays.has(stay.id)}
-            onEdit={editable ? () => setStayForm(stay.id) : undefined}
-          />
-        ) : (
-          <StayCard
-            key={stay.id}
-            stay={stay}
-            conflict={conflictStays.has(stay.id)}
-            editable={editable}
+            past={stay.checkOutDate <= today}
             onEdit={() => setStayForm(stay.id)}
             onStatus={(bookingStatus) => mutations.updateStay.mutate({ id: stay.id, bookingStatus })}
             onDelete={() => deleteStay(stay)}
           />
         ),
       )}
-      {editable &&
-        (stayForm === "new" ? (
+      {stayForm === "new" && (
+        <DetailForm title="New Stay">
           <InView when={edit === "new"}>
             <StayForm
               stop={{ ...stop, name }}
@@ -136,14 +136,9 @@ export function StopStays({
               onCancel={() => setStayForm(null)}
             />
           </InView>
-        ) : (
-          <div className={styles.actions}>
-            <Button variant={rows ? "quiet" : "secondary"} icon="add" onClick={() => setStayForm("new")}>
-              Add a Stay
-            </Button>
-          </div>
-        ))}
-    </>
+        </DetailForm>
+      )}
+    </DetailSection>
   );
 }
 
@@ -163,101 +158,52 @@ const stayDates = (stay: Stay) => {
   return `${end(stay.checkInDate, stay.checkInTime)} → ${end(stay.checkOutDate, stay.checkOutTime)}`;
 };
 
-/** One Stay in two lines: name and Booking Status, then dates and times, and Edit. */
-function StayRow({ stay, conflict, onEdit }: { stay: Stay; conflict: boolean; onEdit?: () => void }) {
-  return (
-    <article className={stayStyles.row} aria-label={stay.name}>
-      <Icon name="bed" size={20} className={stayStyles.rowIcon} />
-      <h4 className={stayStyles.rowName}>{stay.name}</h4>
-      <StatusChip status={(conflict ? "conflict" : stay.bookingStatus) as BookingStatus} size="s" />
-      <span className={stayStyles.rowDates}>
-        <Separated
-          parts={[
-            stayDates(stay),
-            stay.price !== null && stay.currency && (
-              <PriceText key="price" price={stay.price} currency={stay.currency} />
-            ),
-          ]}
-        />
-      </span>
-      {onEdit && (
-        <Button variant="quiet" icon="edit" aria-label={`Edit ${stay.name}`} onClick={onEdit}>
-          Edit
-        </Button>
-      )}
-    </article>
-  );
-}
-
-function StayCard({
+/** One Stay: its name, dates and times, address and booking, and its mark. */
+function StayRow({
   stay,
   conflict,
-  editable,
+  past,
   onEdit,
   onStatus,
   onDelete,
 }: {
   stay: Stay;
   conflict: boolean;
-  editable: boolean;
+  past: boolean;
   onEdit: () => void;
   onStatus: (status: Stay["bookingStatus"]) => void;
   onDelete: () => void;
 }) {
   return (
-    <article className={styles.card} aria-label={stay.name}>
-      <div className={styles.cardHead}>
-        <h4 className={styles.cardTitle}>
-          <Icon name="bed" size={18} /> {stay.name}
-        </h4>
-        <StatusChip status={(conflict ? "conflict" : stay.bookingStatus) as BookingStatus} size="s" />
+    <article className={stayStyles.row} aria-label={stay.name}>
+      <Icon name="bed" size={20} className={stayStyles.icon} />
+      <div className={stayStyles.text}>
+        <h4 className={stayStyles.name}>{stay.name}</h4>
+        <p>{stayDates(stay)}</p>
+        {stay.address && <p>{stay.address}</p>}
+        {stay.price !== null && stay.currency && (
+          <p>
+            <PriceText price={stay.price} currency={stay.currency} />
+          </p>
+        )}
+        {stay.bookingRef && <p>Ref {stay.bookingRef}</p>}
       </div>
-      <span className={`${styles.small}`}>
-        <span className={styles.mono}>
-          {formatDate(stay.checkInDate)}
-          {stay.checkInTime && ` ${stay.checkInTime}`} → {formatDate(stay.checkOutDate)}
-          {stay.checkOutTime && ` ${stay.checkOutTime}`}
-        </span>
-      </span>
-      {(stay.address || stay.bookingRef || stay.price !== null) && (
-        <span className={`${styles.ticket} ${styles.small}`}>
-          {stay.address && <span>{stay.address}</span>}
-          {stay.price !== null && stay.currency && (
-            <span className={styles.mono}>
-              <PriceText price={stay.price} currency={stay.currency} />
-            </span>
-          )}
-          {stay.bookingRef && <span className={styles.mono}>Ref {stay.bookingRef}</span>}
-        </span>
-      )}
-      {editable && (
-        <div className={styles.actions}>
-          <Button variant="quiet" icon="edit" onClick={onEdit}>
-            Edit
-          </Button>
-          <Menu
-            label={`Booking Status of ${stay.name}`}
-            icon="sell"
-            align="start"
-            items={[
-              ...bookingStatuses.map((s) => ({
-                id: s.value,
-                label: `Mark as ${s.label.toLowerCase()}`,
-                disabled: s.value === stay.bookingStatus,
-                onSelect: () => onStatus(s.value),
-              })),
-              {
-                id: "delete",
-                label: "Delete Stay",
-                icon: "delete",
-                danger: true,
-                separated: true,
-                onSelect: onDelete,
-              },
-            ]}
-          />
-        </div>
-      )}
+      <div className={stayStyles.actions}>
+        <IconButton icon="edit" label={`Edit ${stay.name}`} onClick={onEdit} />
+        <Menu
+          label={`Booking Status of ${stay.name}`}
+          items={[
+            ...bookingStatuses.map((s) => ({
+              id: s.value,
+              label: `Mark as ${s.label.toLowerCase()}`,
+              disabled: s.value === stay.bookingStatus,
+              onSelect: () => onStatus(s.value),
+            })),
+            { id: "delete", label: "Delete Stay", icon: "delete", separated: true, onSelect: onDelete },
+          ]}
+        />
+        <StatusMark status={(conflict ? "conflict" : stay.bookingStatus) as BookingStatus} past={past} />
+      </div>
     </article>
   );
 }

@@ -19,6 +19,13 @@ export function formatShortDate(date: string): string {
   return `${d.getUTCDate()} ${months[d.getUTCMonth()]}`;
 }
 
+/** "19 – 26 Apr", "28 Apr – 3 May". */
+export function formatDateRange(from: string, to: string): string {
+  const end = formatShortDate(to);
+  const start = from.slice(0, 7) === to.slice(0, 7) ? String(utc(from).getUTCDate()) : formatShortDate(from);
+  return `${start} – ${end}`.replaceAll(" ", "\u00a0");
+}
+
 /** "21 Apr 2027" */
 export function formatLongDate(date: string): string {
   return `${formatShortDate(date)} ${date.slice(0, 4)}`;

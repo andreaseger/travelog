@@ -7,6 +7,7 @@ import {
   type TextareaHTMLAttributes,
 } from "react";
 import { Icon } from "./Icon.tsx";
+import { MarkShape } from "./StatusMark.tsx";
 import styles from "./Field.module.css";
 
 type FieldFrameProps = {
@@ -39,7 +40,7 @@ function Messages({
     <>
       {error && (
         <span id={errorId} className={styles.error}>
-          <Icon name="warning" filled size={16} />
+          <MarkShape status="conflict" size={11} />
           {error}
         </span>
       )}
@@ -59,12 +60,10 @@ export type TextFieldProps = FieldFrameProps &
     icon?: string;
     /** Trailing content inside the field, e.g. a currency or a shortcut. */
     suffix?: ReactNode;
-    /** Times, codes and money are set in mono. */
-    mono?: boolean;
   };
 
-/** A 44 px input with its label above, an optional hint and an error that names the problem. */
-export function TextField({ label, hint, error, icon, suffix, mono, className, ...input }: TextFieldProps) {
+/** A 44 px input on panel, with its label above, an optional hint and an error that names the problem. */
+export function TextField({ label, hint, error, icon, suffix, className, ...input }: TextFieldProps) {
   const { id, hintId, errorId, describedBy } = useFieldIds(error, hint);
   return (
     <div className={className ? `${styles.field} ${className}` : styles.field}>
@@ -76,11 +75,11 @@ export function TextField({ label, hint, error, icon, suffix, mono, className, .
         data-invalid={error ? "" : undefined}
         data-disabled={input.disabled ? "" : undefined}
       >
-        {icon && <Icon name={icon} size={20} className={styles.leading} />}
+        {icon && <Icon name={icon} size={18} className={styles.leading} />}
         <input
           id={id}
           {...input}
-          className={mono ? `${styles.control} ${styles.mono}` : styles.control}
+          className={styles.control}
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy}
         />
@@ -128,8 +127,12 @@ export function Select({ label, hint, error, icon, className, children, ...selec
       <label htmlFor={select.id ?? id} className={styles.label}>
         {label}
       </label>
-      <div className={styles.box} data-invalid={error ? "" : undefined}>
-        {icon && <Icon name={icon} filled size={20} className={styles.leading} />}
+      <div
+        className={styles.box}
+        data-invalid={error ? "" : undefined}
+        data-disabled={select.disabled ? "" : undefined}
+      >
+        {icon && <Icon name={icon} size={18} className={styles.leading} />}
         <select
           id={id}
           {...select}
@@ -142,6 +145,42 @@ export function Select({ label, hint, error, icon, className, children, ...selec
         <Icon name="expand_more" size={20} className={styles.chevron} />
       </div>
       <Messages hint={hint} error={error} hintId={hintId} errorId={errorId} />
+    </div>
+  );
+}
+
+/** Looks like a field and opens what it is changed with, such as a calendar. */
+export function PickField({
+  label,
+  value,
+  icon,
+  open,
+  onClick,
+}: {
+  label: string;
+  value: string;
+  icon: string;
+  open: boolean;
+  onClick: () => void;
+}) {
+  const id = useId();
+  return (
+    <div className={styles.field}>
+      <span id={id} className={styles.label}>
+        {label}
+      </span>
+      <button
+        type="button"
+        className={`${styles.box} ${styles.pick}`}
+        aria-labelledby={`${id} ${id}-value`}
+        aria-expanded={open}
+        onClick={onClick}
+      >
+        <span id={`${id}-value`} className={styles.picked}>
+          {value}
+        </span>
+        <Icon name={icon} size={20} />
+      </button>
     </div>
   );
 }

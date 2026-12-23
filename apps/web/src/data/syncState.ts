@@ -1,4 +1,4 @@
-import type { SyncState } from "../components/SyncPill.tsx";
+import type { SyncState } from "../components/SyncMark.tsx";
 
 export type SyncInputs = {
   online: boolean;
@@ -30,18 +30,18 @@ export function syncedAt(at: number | undefined, now: Date): string {
 }
 
 /**
- * What the sync pill shows. Failed writes come first (they need the user), then offline with
+ * What the top bar shows about syncing. Failed writes come first (they need the user), then offline with
  * how many writes wait, then writes waiting for the user to sign in again, then syncing while
  * queued writes go out, else synced with the time.
  */
-export function syncPillState(
+export function syncState(
   inputs: SyncInputs,
   onReview: () => void,
   onSignIn: () => void = () => {},
 ): SyncState {
   const at = syncedAt(inputs.lastSynced, inputs.now);
   const signedOut = inputs.signedOut ?? 0;
-  if (inputs.failed > 0) return { kind: "failed", onRetry: onReview };
+  if (inputs.failed > 0) return { kind: "failed", count: inputs.failed, onReview };
   if (!inputs.online) return { kind: "offline", waiting: inputs.waiting + signedOut, ...(at && { at }) };
   if (signedOut > 0) return { kind: "signedOut", count: signedOut, onSignIn };
   if (inputs.waiting > 0) return { kind: "syncing", count: inputs.waiting };

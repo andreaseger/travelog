@@ -11,6 +11,6 @@ test("a Trip opens in its shell: Route on desktop, Today on a phone", async ({ p
     ).toBeVisible();
   } else {
     await expect(page).toHaveURL(new RegExp(`/trips/${tripId}/route$`));
-    await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText("Korea → Japan");
+    await expect(page.getByRole("link", { name: "Korea → Japan, All Trips" })).toBeVisible();
   }
 });

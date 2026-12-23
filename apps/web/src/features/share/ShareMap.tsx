@@ -2,14 +2,15 @@ import { useMemo, useState } from "react";
 import type { SharedDay, SharedTrip } from "../../data/share.ts";
 import { MapView, type LatLng, type LegLine, type MapMarker } from "../../map/index.ts";
 import { planMapData } from "../day/planMap.ts";
-import { legOnMap } from "../route/legMap.ts";
+import { legOnMap, stopWhen } from "../route/legMap.ts";
+import { todayIso } from "../TripFrame.tsx";
 import styles from "./Share.module.css";
 
 const located = (p: { lat: number | null; lng: number | null } | undefined): LatLng | null =>
   p && p.lat !== null && p.lng !== null ? { lat: p.lat, lng: p.lng } : null;
 
-/** Stops as station markers and Legs in ink, as on the planner's Route map. Home has no position. */
-export function sharedRouteMapData(trip: SharedTrip) {
+/** Stops as numbered tiles and Legs in ink, as on the planner's Route map. Home has no position. */
+export function sharedRouteMapData(trip: SharedTrip, today: string) {
   const destination = (stopId: string | null) => {
     const stop = trip.stops.find((s) => s.id === stopId);
     return trip.destinations.find((d) => d.id === stop?.destinationId);
@@ -21,10 +22,13 @@ export function sharedRouteMapData(trip: SharedTrip) {
     return [
       {
         id: stop.id,
-        kind: "stay" as const,
+        kind: "stop" as const,
         position: at,
         stop: stop.number,
-        label: `${String(stop.number).padStart(2, "0")} ${d?.name ?? ""}`,
+        number: stop.number,
+        label: d?.name ?? "",
+        nights: stop.nights,
+        when: stopWhen(trip.stops, stop.id, today),
       },
     ];
   });
@@ -34,7 +38,10 @@ export function sharedRouteMapData(trip: SharedTrip) {
     const a = located(destination(leg.fromStopId));
     const b = located(destination(leg.toStopId));
     if (!a || !b) continue;
-    const drawn = legOnMap(leg, a, b);
+    const drawn = legOnMap(leg, a, b, {
+      today,
+      arrives: trip.stops.find((s) => s.id === leg.toStopId)!.arriveDate,
+    });
     lines.push(...drawn.lines);
     stopovers.push(...drawn.markers);
   }
@@ -65,7 +72,8 @@ function ShareMapFrame({
 }
 
 export function SharedRouteMap({ trip }: { trip: SharedTrip }) {
-  const { markers, lines } = useMemo(() => sharedRouteMapData(trip), [trip]);
+  const today = todayIso(undefined);
+  const { markers, lines } = useMemo(() => sharedRouteMapData(trip, today), [trip, today]);
   return (
     <ShareMapFrame
       label={`Map of the route of ${trip.trip.name}`}
@@ -86,6 +94,6 @@ export function SharedDayMap({
   label: string;
   stopAt: (index: number) => number | undefined;
 }) {
-  const { markers, lines } = planMapData(plan.items, stopAt);
+  const { markers, lines } = planMapData(plan.items, stopAt, { past: plan.date < todayIso(undefined) });
   return <ShareMapFrame label={label} markers={markers} lines={lines} fitKey={plan.date} />;
 }

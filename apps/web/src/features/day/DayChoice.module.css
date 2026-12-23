@@ -1,0 +1,93 @@
+/* Days to choose from. Tokens only: see docs/design/design-language.md. */
+.days {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+  gap: 2px;
+  /* The first weekday stands in line with the text above. */
+  margin: 0 -6px;
+  padding: 0;
+  list-style: none;
+}
+.day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  width: 100%;
+  height: 60px;
+  padding: var(--space-1) 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.day:hover {
+  background: var(--row-hover);
+}
+.day:disabled {
+  cursor: default;
+}
+.day[aria-pressed="true"],
+.day[aria-current] {
+  background: var(--panel);
+  box-shadow: inset 0 calc(-1 * var(--ring)) 0 var(--ink);
+}
+.weekday {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 16px;
+}
+.date {
+  font-size: 17px;
+  line-height: 22px;
+  font-weight: 600;
+}
+.holds {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 8px;
+}
+.holds i {
+  width: 4px;
+  height: 4px;
+  background: currentColor;
+}
+.day[data-when="past"] .date {
+  color: var(--muted);
+  font-weight: 400;
+}
+.day[data-when="past"] .holds {
+  color: var(--past);
+}
+.day[data-when="today"] :is(.weekday, .date) {
+  color: var(--now);
+}
+/* Up to the edges of the sheet, so it reads as scrolling sideways. */
+.strip {
+  position: relative;
+  display: flex;
+  gap: 2px;
+  margin: 0 calc(-1 * var(--pane-pad));
+  padding: 0 calc(var(--pane-pad) - 6px);
+  overflow-x: auto;
+  list-style: none;
+  scrollbar-width: none;
+}
+.strip > li {
+  flex: 0 0 66px;
+  min-width: 0;
+}
+.word {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
