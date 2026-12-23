@@ -109,7 +109,7 @@ Everything is in one SQLite database (Documents stay in Paperless). Stop the con
 
 CI is in `.github/workflows/ci.yml`. The checks with the unit and integration tests, the end-to-end tests (split over four machines) and, except on `main`, a trial build of the image run side by side. A push to `main` skips the tests when a pull request or `dev` already passed them with exactly the same files; otherwise it runs them before the release.
 
-Only a push to `main` that passes the tests publishes the image to `ghcr.io/andreaseger/travelog`, and every one is a release. When several come within minutes, GitHub may skip the ones in between; their changes are in the next. Running a release again keeps its version.
+Only a push to `main` that passes the tests publishes the image to `ghcr.io/andreaseger/travelog`, and only when something in the image changed since the last release: docs, tests, the Helm chart or `ci.yml` alone don't make a new version (the list is in `ci.yml`), while `release.yml`, which builds the published image, does. Every published image is a release. When several come within minutes, GitHub may skip the ones in between; their changes are in the next. Running a release again keeps its version.
 
 - **Version:** `YEAR.MONTH.PATCH`, for example `2026.12.0`. PATCH starts at 0 each month and counts up with each release. The commit gets the git tag `v2026.12.0`.
 - **Image tags:** `2026.12.0`, `2026.12` (the newest release of the month), `latest`, `main` and `sha-<short commit>`.
