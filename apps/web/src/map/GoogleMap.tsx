@@ -11,11 +11,13 @@ import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "re
 import { createPortal } from "react-dom";
 import { IconButton } from "../components/Button.tsx";
 import { colour, type ColourMode, type Look } from "../design/tokens.ts";
+import { useMapLayers } from "../lib/mapLayers.ts";
 import { useLook } from "../lib/useMediaQuery.ts";
 import { isLineSelected, lineStyle } from "./lineStyle.ts";
 import { groupMarkers } from "./groupMarkers.ts";
 import { labelSides } from "./labels.ts";
 import { stackStops } from "./stackStops.ts";
+import { MapLayers } from "./MapLayers.tsx";
 import { MarkerView } from "./MarkerView.tsx";
 import { arcLatLngs, cameraFor, fitPadding, type Bounds, type Point } from "./projection.ts";
 import type { MapLine, MapMarker, MapViewProps } from "./types.ts";
@@ -63,6 +65,7 @@ export default function GoogleMap({
   /** Google rejected the key, or its script didn't load. */ onFail: () => void;
 }) {
   const look = useLook();
+  const { transport } = useMapLayers();
   const fit = useMapFit(props);
   const frame = useRef<HTMLElement>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
@@ -110,6 +113,7 @@ export default function GoogleMap({
               if (at && props.onMapClick) props.onMapClick(at);
             }}
           >
+            {transport && <Transit />}
             <Lines lines={props.lines ?? []} selectedId={props.selectedId} look={look} />
             <HtmlMarkers {...props} />
             <Controls {...props} fit={fit} />
@@ -128,6 +132,18 @@ function WatchKey({ onFail }: { onFail: () => void }) {
   useEffect(() => {
     if (refused) fail();
   }, [refused]);
+  return null;
+}
+
+/** Google has its own lines, everywhere at once. */
+function Transit() {
+  const map = useMap();
+  useEffect(() => {
+    if (!map) return;
+    const layer = new google.maps.TransitLayer();
+    layer.setMap(map);
+    return () => layer.setMap(null);
+  }, [map]);
   return null;
 }
 
@@ -305,6 +321,7 @@ function Controls({ fit, fitPadding: extra, interactive = true }: MapViewProps &
   if (!interactive) return null;
   return (
     <div className={styles.controls}>
+      <MapLayers mapStyle={false} />
       <IconButton icon="add" label="Zoom in" onClick={() => zoomBy(1)} />
       <IconButton icon="remove" label="Zoom out" onClick={() => zoomBy(-1)} />
       <IconButton icon="fit_screen" label="Fit to the map" onClick={fit.fitAgain} />

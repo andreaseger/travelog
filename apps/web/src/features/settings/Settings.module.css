@@ -347,3 +347,8 @@
   margin: 0;
   overflow-wrap: anywhere;
 }
+/* This device: the choices of a map's layers button. */
+.layers {
+  display: flex;
+  flex-direction: column;
+}

@@ -102,6 +102,8 @@ export type MapViewProps = {
   label: string;
   markers: readonly MapMarker[];
   lines?: readonly MapLine[];
+  /** The Destination whose public transport lines it can show; without one only stations and railways do. */
+  city?: { tripId: string; destinationId: string };
   /** A selected marker gets a ring and its name; a selected Leg turns thick. */
   selectedId?: string | null;
   /** Highlighted from the list next to the map (hovering a card highlights its pin). */

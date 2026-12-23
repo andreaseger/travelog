@@ -265,3 +265,14 @@ ul.list {
   gap: var(--space-2);
   margin-top: var(--space-3);
 }
+/* Room for the popover, which opens to the left. */
+.layers {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: 210px;
+  padding-left: 248px;
+}
+.layers > :first-child {
+  align-self: flex-start;
+}

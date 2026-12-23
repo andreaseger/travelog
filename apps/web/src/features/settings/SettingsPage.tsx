@@ -6,6 +6,7 @@ import { useOverview } from "../../data/trip.ts";
 import { PageShell } from "../../layouts/PageShell.tsx";
 import { useAppConfig } from "../../lib/config.ts";
 import { MapAppField } from "../MapAppField.tsx";
+import { MapLayersField } from "../MapLayersField.tsx";
 import { DataCredits, ServerVersion } from "../ServerVersion.tsx";
 import { SyncStatus } from "../SyncStatus.tsx";
 import { AppMenu } from "../TripMenu.tsx";
@@ -56,7 +57,12 @@ export function SettingsPage() {
       id: "device",
       title: "This device",
       text: "Saved here only. Your phone has its own.",
-      content: <MapAppField />,
+      content: (
+        <>
+          <MapAppField />
+          <MapLayersField />
+        </>
+      ),
     },
     {
       id: "defaults",

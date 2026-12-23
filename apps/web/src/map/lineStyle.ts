@@ -1,4 +1,4 @@
-import { colour, stopColour, type Look } from "../design/tokens.ts";
+import { mapColour, stopColour, type MapLook } from "../design/tokens.ts";
 import type { MapLine } from "./types.ts";
 
 export type LineStyle = {
@@ -17,8 +17,8 @@ export const isLineSelected = (line: MapLine, selectedId: string | null | undefi
  * ride solid, in the Stop's colour if Stops are coloured, the next one blue. Legs are thin, solid,
  * dashed or dotted by status; the selected one is thick.
  */
-export function lineStyle(line: MapLine, look: Look, selected = false): LineStyle {
-  const c = colour[look.mode];
+export function lineStyle(line: MapLine, look: MapLook, selected = false): LineStyle {
+  const c = mapColour(look);
   if (line.kind === "ring") return { colour: c.rule, width: 1, dash: [5, 4] };
   if (line.kind === "hop") {
     const own = line.when === "past" ? c.past : line.when === "now" ? c.now : stopColour(line.stop, look);

@@ -234,6 +234,7 @@ export function OutNow({ ctx }: { ctx: DayContext }) {
       <div className={styles.mapArea} data-detent={detent}>
         <MapView
           label={`Map of ${destination?.name ?? ctx.dayName(date)}`}
+          city={destination && { tripId, destinationId: destination.id }}
           markers={[...others, ...markers]}
           lines={lines}
           selectedId={selected ? markerOf(selected.id) : null}

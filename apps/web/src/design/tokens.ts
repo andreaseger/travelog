@@ -46,6 +46,41 @@ export const colour = {
 export type ColourMode = keyof typeof colour;
 export type ColourRole = keyof (typeof colour)["light"];
 
+/**
+ * The map in natural colours, the layer you can pick instead of the greys above. Only the map's ground
+ * has them. What is behind you gets a stronger grey there, to show on green and blue.
+ */
+export const naturalMap = {
+  light: {
+    past: "#6F6F6F",
+    land: "#F3F1EA",
+    sea: "#A9D3EA",
+    road: "#FFFFFF",
+    casing: "#DCD6C6",
+    building: "#E4DFD3",
+    wood: "#B4D6A0",
+    grass: "#CFE6B8",
+    sand: "#F0E4BD",
+    farmland: "#EBECCF",
+    waterName: "#2F6F93",
+    parkName: "#3F7030",
+  },
+  dark: {
+    past: "#858585",
+    land: "#1D1E1B",
+    sea: "#132C3B",
+    road: "#363630",
+    casing: "#121310",
+    building: "#2A2A26",
+    wood: "#22351E",
+    grass: "#27361F",
+    sand: "#383322",
+    farmland: "#25271C",
+    waterName: "#7DB3D3",
+    parkName: "#92BF80",
+  },
+} as const;
+
 /** The four colours of coloured Stops, in turn: green, magenta, ochre, teal. */
 export const stopColours = {
   light: ["#1B7F3B", "#B0189B", "#8A6A00", "#00717A"],
@@ -57,6 +92,12 @@ export const stopTone = (stopNumber: number) => ((stopNumber - 1) % 4) + 1;
 
 /** How the page is drawn: light or dark, and whether Stops are coloured (a personal setting). */
 export type Look = { mode: ColourMode; colouredStops: boolean };
+/** The same for a map, which can have natural colours (a choice of this device). */
+export type MapLook = Look & { natural?: boolean };
+
+/** The colours a map draws with. */
+export const mapColour = ({ mode, natural }: MapLook) =>
+  natural ? { ...colour[mode], ...naturalMap[mode] } : colour[mode];
 
 /** The raw colour of what belongs to a Stop, for maps that draw on canvas: ink unless Stops are coloured. */
 export function stopColour(stopNumber: number, { mode, colouredStops }: Look): string {

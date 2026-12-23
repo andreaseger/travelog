@@ -5,6 +5,8 @@ import { dayQuery } from "./day.ts";
 import { keepPlaces } from "./places.ts";
 import { stopQuery, todosQuery } from "./route.ts";
 import { ratesQuery } from "./settings.ts";
+import { mapLayers } from "../lib/mapLayers.ts";
+import { transitLinesQuery } from "./transit.ts";
 import { overviewQuery, type Overview } from "./trip.ts";
 
 const LAST_TRIP = "travelog:lastTrip";
@@ -90,6 +92,7 @@ export function prefetchForOffline(client: QueryClient, tripId: string, overview
     queries.push(
       client.prefetchQuery(stopQuery(tripId, stop.id)),
       client.prefetchQuery(destinationQuery(tripId, stop.destinationId)),
+      ...(mapLayers().transport ? [client.prefetchQuery(transitLinesQuery(tripId, stop.destinationId))] : []),
       keepPlaces(client, tripId, stop.destinationId).catch(() => {}),
     );
   }
