@@ -1,4 +1,4 @@
-import { Button, Icon, IconButton, LinkButton } from "../../components/index.ts";
+import { Button, DoneBox, Icon, IconButton, LinkButton } from "../../components/index.ts";
 import type { PlanItem } from "../../data/day.ts";
 import { modeWords } from "../route/timeline.ts";
 import type { DayContext } from "./context.ts";
@@ -72,12 +72,11 @@ export function NextUpVisit({
           aria-haspopup="dialog"
           onClick={() => actions.openSheet(item, true)}
         />
-        <IconButton
-          icon="check"
-          size={24}
-          label="Mark done"
-          tooltip={false}
-          onClick={() => actions.status(item, "done")}
+        <DoneBox
+          key={item.key}
+          name={visitName(item)}
+          done={false}
+          onToggle={() => actions.status(item, "done")}
         />
       </div>
     </article>

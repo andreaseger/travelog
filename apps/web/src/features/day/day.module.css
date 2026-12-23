@@ -220,13 +220,13 @@
   margin: 0;
   color: var(--muted);
 }
-/* The icons line up with the edge, not their larger targets. */
+/* The box lines up with the edge, not its larger target. */
 .nextActions {
   display: grid;
   grid-template-columns: 1fr 1fr auto auto;
   align-items: center;
   gap: var(--space-1);
-  margin-right: -10px;
+  margin-right: -12px;
   padding-top: var(--space-4);
 }
 .nextActions > :first-child {

@@ -74,19 +74,21 @@ export function PlaceCard({
           Show driver
         </Button>
       </div>
-      {item &&
-        (status === "planned" ? (
-          <>
-            <ActionRow icon="check" label="Mark done" onClick={() => onStatus("done")} />
-            <ActionRow icon="redo" label="Skip" onClick={() => onStatus("skipped")} />
-          </>
-        ) : (
-          <ActionRow
-            icon="undo"
-            label={status === "done" ? "Not done yet" : "Don't skip"}
-            onClick={() => onStatus("planned")}
+      {(status === "planned" || status === "done") && (
+        <label className={styles.doneRow}>
+          <input
+            type="checkbox"
+            aria-label={`${idea.name} done`}
+            checked={status === "done"}
+            onChange={() => onStatus(status === "done" ? "planned" : "done")}
           />
-        ))}
+          Done
+        </label>
+      )}
+      {status === "planned" && <ActionRow icon="redo" label="Skip" onClick={() => onStatus("skipped")} />}
+      {status === "skipped" && (
+        <ActionRow icon="undo" label="Don't skip" onClick={() => onStatus("planned")} />
+      )}
       <section className={sheet.move} aria-label={plannedOn ? "Move to another day" : "Add to a day"}>
         <h3 className={sheet.line}>
           <Icon name="event" size={22} />

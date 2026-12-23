@@ -7,14 +7,22 @@ test("the night bar: a name opens the Stop, a block that day, a Visit dropped on
   test.skip(info.project.name !== "desktop", "the phone has no night bar");
   const { tripId } = await signInWithDemoTrip(page);
   await page.goto(`/trips/${tripId}/route`);
+  const route = page.getByRole("link", { name: "Route", exact: true });
+  await expect(route).toHaveAttribute("aria-current", "page");
   const bar = page.getByRole("navigation", { name: "Stops, one block per night" });
 
   await bar.getByRole("link", { name: /^4 Kyoto/ }).click();
   await expect(page.getByRole("heading", { level: 1, name: /Kyoto/ })).toBeVisible();
   const kyoto = page.getByRole("navigation", { name: "Scope of Kyoto" });
   await expect(kyoto.getByRole("button", { name: /^All of Kyoto/ })).toHaveAttribute("aria-current", "true");
+  await expect(route).not.toHaveAttribute("aria-current");
 
-  await page.getByRole("link", { name: "Route", exact: true }).click();
+  // Inside a Stop its ends lead to the Stops beside it.
+  await kyoto.getByRole("button", { name: "Previous Stop: Osaka" }).click();
+  await page.getByRole("button", { name: "Next Stop: Kyoto" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: /Kyoto/ })).toBeVisible();
+
+  await route.click();
   const tonight = bar.getByRole("link", { name: /· Osaka, tonight/ });
   await expect(tonight).toHaveCount(1);
   // The night after tonight is tomorrow's day, by keyboard here and by mouse below.
@@ -24,7 +32,7 @@ test("the night bar: a name opens the Stop, a block that day, a Visit dropped on
   const scopes = page.getByRole("navigation", { name: "Scope of Osaka" });
   await expect(scopes.getByRole("button", { name: /^Day 22 · / })).toHaveAttribute("aria-current", "date");
 
-  await page.getByRole("link", { name: "Route", exact: true }).click();
+  await route.click();
   await tonight.click();
   await expect(scopes.getByRole("button", { name: /^Day 21 · .*, 3 Visits/ })).toHaveAttribute(
     "aria-current",

@@ -20,6 +20,7 @@ export {
   type Fact,
 } from "./Details.tsx";
 export { Dialog, type DialogProps } from "./Dialog.tsx";
+export { DoneBox } from "./DoneBox.tsx";
 export { EmptyState } from "./EmptyState.tsx";
 export { TimeField, type TimeFieldProps } from "./TimeField.tsx";
 export { PickField, Select, TextArea, TextField } from "./Field.tsx";
@@ -36,6 +37,7 @@ export {
   type Priority,
 } from "./Labels.tsx";
 export { Loading } from "./Loading.tsx";
+export { Logo } from "./Logo.tsx";
 export { Menu, type MenuItem, type MenuProps } from "./Menu.tsx";
 export {
   HopRow,

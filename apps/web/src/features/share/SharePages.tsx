@@ -11,6 +11,7 @@ import {
   SEPARATOR,
   Separated,
   separated,
+  Logo,
   VisitRow,
 } from "../../components/index.ts";
 import {
@@ -49,7 +50,7 @@ function ShareShell({ title, map, children }: { title: string; map?: ReactNode; 
   return (
     <div className={styles.shareShell}>
       <header className={styles.shareBar}>
-        <img src="/favicon.svg" width={30} height={30} alt="Travelog" />
+        <Logo size={30} label="Travelog" />
         <span className={styles.shareTitle}>{title}</span>
         <Kicker>Shared · read-only</Kicker>
       </header>

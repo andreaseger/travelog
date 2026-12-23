@@ -17,6 +17,7 @@ export function IdeaFold({
   ideas,
   defaultOpen = false,
   actions,
+  menu,
   children,
 }: {
   title: string;
@@ -27,6 +28,8 @@ export function IdeaFold({
   defaultOpen?: boolean;
   /** What to do with all of it, below the name whether open or not. */
   actions?: ReactNode;
+  /** The ··· menu at the right end of the name, for what is done rarely. */
+  menu?: ReactNode;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(defaultOpen);
@@ -34,7 +37,7 @@ export function IdeaFold({
   const rest = ideas.length - names.length;
   const preview = names.join(", ") + (rest > 0 ? ` and ${rest} more` : "");
   return (
-    <section className={styles.fold} aria-label={title}>
+    <section className={styles.fold} aria-label={title} data-menu={menu ? "" : undefined}>
       <button type="button" className={styles.head} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         <Icon name={open ? "expand_more" : "chevron_right"} size={20} className={styles.arrow} />
         <span className={styles.text}>
@@ -47,6 +50,7 @@ export function IdeaFold({
           {!open && preview !== title && preview && <span className={styles.preview}>{preview}</span>}
         </span>
       </button>
+      {menu && <div className={styles.menu}>{menu}</div>}
       {actions && <div className={styles.actions}>{actions}</div>}
       {open && <div>{children}</div>}
     </section>

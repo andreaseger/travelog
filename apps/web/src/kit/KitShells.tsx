@@ -99,10 +99,7 @@ function DesktopDemo({ width, height, name }: { width: number; height: number; n
           <DesktopShell
             embedded
             title={trip.name}
-            tabs={[
-              { label: "Route", link: here, current: true },
-              { label: "Tokyo", link: here, current: false },
-            ]}
+            route={{ link: here, current: true }}
             bar={<NightBar stops={barStops} currentId={String(currentStop)} />}
             status={<SyncMark state={{ kind: "synced", at: "08:12" }} />}
             menu={

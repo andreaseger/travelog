@@ -257,21 +257,19 @@ export function DayPlanList({
       );
     }
     if (item.kind === "visit") {
+      // Done and not done yet is the box beside the menu.
       if (status === "planned") {
-        menu.push(
-          {
-            id: "done",
-            label: "Mark done",
-            icon: "check",
-            separated: true,
-            onSelect: () => actions.status(item, "done"),
-          },
-          { id: "skip", label: "Skip", icon: "redo", onSelect: () => actions.status(item, "skipped") },
-        );
-      } else {
+        menu.push({
+          id: "skip",
+          label: "Skip",
+          icon: "redo",
+          separated: true,
+          onSelect: () => actions.status(item, "skipped"),
+        });
+      } else if (status === "skipped") {
         menu.push({
           id: "planned",
-          label: status === "done" ? "Not done yet" : "Don't skip",
+          label: "Don't skip",
           icon: "undo",
           separated: true,
           onSelect: () => actions.status(item, "planned"),
@@ -371,7 +369,9 @@ export function DayPlanList({
         selected={selectedId === item.key}
         onSelect={onSelect && (() => onSelect(item.key))}
         onToggleDone={
-          phone ? () => actions.status(item, entry.status === "done" ? "planned" : "done") : undefined
+          entry.status === "skipped"
+            ? undefined
+            : () => actions.status(item, entry.status === "done" ? "planned" : "done")
         }
         trailing={menu}
         handle={phone ? undefined : handle}

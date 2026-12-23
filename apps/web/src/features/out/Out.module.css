@@ -56,6 +56,17 @@
 .about {
   padding-bottom: var(--space-4);
 }
+/* An ActionRow with the box in place of its icon: 20 px in the icon's 22. */
+.doneRow {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--space-4) + 1px);
+  min-height: 56px;
+  margin: 0 calc(-1 * var(--pane-pad));
+  padding: 0 var(--pane-pad) 0 calc(var(--pane-pad) + 1px);
+  border-top: var(--hairline) solid var(--line);
+  cursor: pointer;
+}
 .local {
   margin: 0;
   font-size: 20px;

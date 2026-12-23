@@ -97,14 +97,15 @@ Material Symbols Sharp, weight 300 (400 when filled), 20 px (18 beside small tex
 An icon stands alone when it repeats down a list or everyone knows it, and then always has a tooltip (hover after 0.4 s, at once on keyboard focus) and an accessible name:
 
 - `add`, beside the heading of the list it adds to · `edit` · `delete` · `more_horiz` · `close` · `tune` for filters
-- `cloud_done` synced · `lock` a fixed time · `bedtime` nights (after the number) · `check` done, mark done
+- `cloud_done` synced · `lock` a fixed time · `bedtime` nights (after the number)
+- a checkbox at the end of a Visit's row: empty is not done, ink with a tick is done; pressed again it takes that back
 - the way of travel between two Visits, with a small arrow that opens the choices
 
 Words stay for:
 
 - what changes the Trip: Save, Cancel, Select, Remove
 - what you press outdoors: Navigate, Show driver
-- where you are: Route, Osaka, the phone's tabs
+- where you are: Route, the names in the night bar, the phone's tabs
 - Must, Want, Maybe: plain text in the second line, Must in 600
 - Next up, Today, tonight, and what a Conflict is
 
@@ -123,11 +124,11 @@ Idea categories and their symbols are `ideaCategoryIcons` in `tokens.ts`; ways o
 
 ### The top bar (desktop)
 
-From left to right: **Trip name** (opens All Trips) · **Route** · **the current Stop** ("Osaka", opens it) · **night bar** · **sync** · **menu**.
+From left to right: **Trip name** (opens All Trips) · **Route** · **night bar** · **sync** · **menu**.
 
 - No logo here. It is on the Trips page, on sign-in and on the app's icon.
-- The current Stop is the one on screen, else the one under way, else the next one. A Trip without Stops has only Route.
-- The current page has a 2 px ink underline.
+- The night bar is the way to a Stop and from one to the next. Which Stop you are in stands at the top of the list pane: as its heading on All, below the date on a day.
+- Route has a 2 px ink underline on the Route itself only. From inside a Stop it is the way back.
 - The Route page's own tabs (Route, Ideas, To-dos, Notes) sit at the top of its list pane, in the same tab style.
 - **Sync is always there, in the same place.** Synced is only a muted cloud with the time in its tooltip. Saving is an icon. Anything that needs you gets words: "2 waiting", "Offline · synced 08:12", "Sign in again to send 2 changes", and in red "1 change not saved".
 - **Menu** (`menu`): Inbox with its count, Share this Trip, Trip settings / All Trips, Settings / Sign out. Outside a Trip only the last three.
@@ -142,6 +143,7 @@ One block per night, so a long Stop looks long. It takes the free width of the t
 - A Stop too narrow for its name shows only its number; the name is in the tooltip.
 - **Stopovers have no night and so no block.**
 - **Inside a Stop the bar zooms in and becomes the scope row:** ‹ 2 Busan · **All** (3 open) · one entry per day (weekday and date, a bar, and one line: "Travel Day", "2 Visits", "Nara", "Free") · 4 Kyoto ›. The chosen scope is underlined. Visits can be dropped on a day. There is no second row below the top bar.
+- **Names come first:** a Stop with few nights gets as much room as its name needs and wider blocks with it, the longest Stops first while there is room.
 - **Not decided:** very long Trips. Until then, blocks shrink to 6 px, and then the bar scrolls sideways by itself, with the current Stop in view.
 
 ### The phone
@@ -153,13 +155,13 @@ No night bar. Tabs: Today, Route, Out now, Inbox, More, each an icon with its wo
 - **Buttons:** *primary*, ink fill, at most one per screen and none if nothing stands out; *secondary*, panel fill; *text*, weight 600; *icon*. Deleting is a text button or icon in ink; red (text, or a red fill in the dialog) only in the step that confirms. Busy keeps the width and says "Saving…". A disabled button says why.
 - **Fields:** panel fill with a 1 px `--rule` under it, 13 px label above. Focus: ground fill and one 2 px ink ring, no second ring. Wrong: 2 px red line, triangle and a sentence that says what to enter. Disabled: dashed line.
 - **Choices:** segments (2–4 options; the chosen one in ink fill), filters (text; pressed ones on panel, with counts), checkbox, radio, switch.
-- **Rows:** a hairline between them, icon or time on the left, title and one second line, one action on the right. Selected is panel fill, across the full width. Done is muted with a tick. Waiting to sync says "waiting" with `cloud_upload`.
+- **Rows:** a hairline between them, icon or time on the left, title and one second line, one action on the right. Selected is panel fill, across the full width. A Visit has its done box before the ··· menu (not when skipped; a Stay has none), and done its words are muted. Where nothing can be ticked (All, a Share link) a tick stands in for the category. Waiting to sync says "waiting" with `cloud_upload`.
 - **Label and value** in details: two columns with hairlines, muted label, 600 for what matters. Empty values are left out, not shown as "–".
 - **Menus** for actions on one thing, **sheets** for the same on the phone, **dialogs** only for what Undo can't bring back. A dialog dims the page, a menu doesn't.
 - **Toasts:** ink fill, bottom centre, 6 s, with Undo. **Banners** stay while something is true, one at a time, a Conflict first.
 - **Empty:** what the place is for and the next step, in two lines of text. **Loading:** panel-coloured bars after 0.3 s, no shimmer.
 - **Dragging:** the row gets a 2 px ink outline, a 2 px ink line with a dot shows where it lands, times update meanwhile. The ··· menu does the same without dragging, and so does the keyboard (decision 67).
-- **Next up (phone):** "Next up" and the time in blue, the name in Heading 1, the local script below, how to get there, then Navigate (primary), Show driver, ···, mark done.
+- **Next up (phone):** "Next up" and the time in blue, the name in Heading 1, the local script below, how to get there, then Navigate (primary), Show driver, ···, the done box.
 - **Show driver:** ink on ground, no colour, the local name as large as it fits.
 
 ### The Route list
@@ -219,4 +221,4 @@ Both have the section names at the left on desktop, sections separated by hairli
 
 ## Logo
 
-The luggage tag (decision 74), without letters. In the app it is one colour, an ink tile with a tag in ground, so it works in dark mode. The files in `assets/logo/` and the app icons in `apps/web/public/` are unchanged.
+The luggage tag (decision 74), without letters. In the app it is one colour, an ink tile with a tag in ground, so it follows light and dark (`Logo` in `apps/web/src/components/`). The files in `assets/logo/`, the browser tab and the home screen icons keep the magenta band.

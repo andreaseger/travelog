@@ -2,13 +2,11 @@ import { Link, type LinkProps } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import styles from "./DesktopShell.module.css";
 
-/** A page in the top bar: Route, or the current Stop by its name. */
-export type TopTab = { label: string; link: LinkProps; current: boolean };
-
 export type DesktopShellProps = {
   /** The Trip's name; it leads to All Trips. */
   title: string;
-  tabs: readonly TopTab[];
+  /** The way to the Route, underlined on the Route itself. The night bar leads everywhere else. */
+  route: { link: LinkProps; current: boolean };
   /** The night bar, or inside a Stop its days; takes the free width of the top bar. */
   bar?: ReactNode;
   /** The sync mark. */
@@ -39,7 +37,7 @@ export type DesktopShellProps = {
  */
 export function DesktopShell({
   title,
-  tabs,
+  route,
   bar,
   status,
   menu,
@@ -58,18 +56,9 @@ export function DesktopShell({
         <Link to="/" className={styles.title} data-tip="All Trips" aria-label={`${title}, All Trips`}>
           {title}
         </Link>
-        <nav aria-label="Pages" className={styles.tabs}>
-          {tabs.map((tab) => (
-            <Link
-              key={tab.label}
-              {...tab.link}
-              className={styles.tab}
-              aria-current={tab.current ? "page" : undefined}
-            >
-              {tab.label}
-            </Link>
-          ))}
-        </nav>
+        <Link {...route.link} className={styles.route} aria-current={route.current ? "page" : undefined}>
+          Route
+        </Link>
         <div className={styles.bar}>{bar}</div>
         <div className={styles.end}>
           {status}

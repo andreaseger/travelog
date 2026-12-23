@@ -77,7 +77,7 @@ Rules worth spelling out:
 
 **Layout:** a timeline of Stops on the left, a route map on the right (Stops as numbered tiles, Legs as lines, Ideas as small dots), and the details of the selected Stop or Leg beside it. Forms (New Stop, a Stay, a booking) take the place of the details.
 
-**Top bar** (desktop, on every page of a Trip): the Trip name (opens the list of Trips), Route, the current Stop, the **night bar**, the sync state and a menu (Inbox, Share this Trip, Trip settings, All Trips, Settings, Sign out). The night bar shows the whole Trip with one block per night: a Stop's name opens the Stop, a block opens that day, tonight is blue. Inside a Stop it zooms in and is that Stop's scope row (section 4). The phone has tabs instead (section 6).
+**Top bar** (desktop, on every page of a Trip): the Trip name (opens the list of Trips), Route, the **night bar**, the sync state and a menu (Inbox, Share this Trip, Trip settings, All Trips, Settings, Sign out). The night bar shows the whole Trip with one block per night: a Stop's name opens the Stop, a block opens that day, tonight is blue. Inside a Stop it zooms in and is that Stop's scope row (section 4). The phone has tabs instead (section 6).
 
 **The list of Trips** shows each Trip with its dates and the same night blocks; Trips that are over stand below, under "Past".
 
@@ -109,7 +109,7 @@ Rules worth spelling out:
 The second tab of the Route level (Route, Ideas, To-dos, Notes; on the phone Route and Ideas), and where a Trip without Stops opens. It holds every Idea of the Trip, so planning can start with places.
 
 - **By area, open decisions first:** "Not near a Stop" (on the way "Datong → Pingyao", or on its own with the distance to the nearest Stop), "Near a Stop" ("59 km from Beijing"), "In your Stops" (folded with counts), and Ideas without a place.
-- **Make it a Stop** opens the New Stop form filled in with the area's city and time zone, at its place in the route. **Plan from Beijing** opens that Stop.
+- **Make it a Stop** opens the New Stop form filled in with the area's city and time zone, at its place in the route. It is a button while the Trip has no Stops, and in the area's ··· menu after that. **Plan from Beijing** opens that Stop.
 - **Search and add** as in the Stop view, tied to no city: it prefers what the map shows and looks everywhere while the map shows more than a country or so. Filters as in the Stop view.
 - **Map:** all Ideas with their pictograms, grouped when dense. On the other tabs they are small dots below the Stops. A click opens the Idea's details.
 - A Destination without a Stop keeps its notes, To-dos and Delete here.
@@ -153,8 +153,8 @@ The second tab of the Route level (Route, Ideas, To-dos, Notes; on the phone Rou
 
 **Today** (the home screen while a Trip is under way):
 - A header with the date, Stop, Day number and tonight's Stay.
-- **Next up:** the next entry, large, with its estimated time, the Hop to get there, and **Navigate**, which opens the map app chosen for this device. "Skip" and "Move to another day" are in its ··· menu, "Mark done" stays visible. What is over folds away under "Earlier today".
-- The rest of the day as a list. Tap to mark a Visit **done or skipped**; drag to reorder.
+- **Next up:** the next entry, large, with its estimated time, the Hop to get there, and **Navigate**, which opens the map app chosen for this device. "Skip" and "Move to another day" are in its ··· menu, the box that marks it done stays visible. What is over folds away under "Earlier today".
+- The rest of the day as a list. The box in a row marks a Visit **done**, and not done again; **Skip** is in its ··· menu; drag to reorder.
 - On a Travel Day: the next Segment takes that place (attachment, seat, booking reference, platform note).
 - **Show driver:** a full screen with the name in local script as large as it fits, and the address.
 - A day pager under the top bar (Today, Tomorrow, the next weekday, all days), plus swiping, to look ahead quickly.

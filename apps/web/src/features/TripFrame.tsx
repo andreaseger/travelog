@@ -9,7 +9,6 @@ import { NightBar } from "../layouts/NightBar.tsx";
 import { PhoneShell, type PhoneTab } from "../layouts/PhoneShell.tsx";
 import { Suggestion } from "./settings/Suggestion.tsx";
 import { nightBarStops } from "./nightBar.ts";
-import { stopLink } from "./stop/links.ts";
 import { SyncStatus } from "./SyncStatus.tsx";
 import { TripMenu } from "./TripMenu.tsx";
 import { tripClock } from "./tripClock.ts";
@@ -38,9 +37,9 @@ export function destinationOf(overview: Overview, destinationId: string) {
 
 export type TripFrameProps = {
   tripId: string;
-  /** Desktop: which of the top bar's tabs this page is; left out for pages beside the plan (Inbox, settings). */
+  /** The Route itself or one Stop; left out for pages about one Leg and beside the plan (Inbox, settings). */
   view?: "route" | "stop";
-  /** The Stop this page is about: the top bar's second tab, and selected when going back to the Route. */
+  /** The Stop this page is about: selected when going back to the Route. */
   stopId?: string;
   /** Desktop: what stands in the top bar instead of the night bar, such as the days of a Stop. */
   bar?: ReactNode;
@@ -72,7 +71,6 @@ export function TripFrame(props: TripFrameProps) {
   const overview = useOverview(tripId).data;
   const inboxCount = useInbox(tripId).data?.filter((i) => !i.convertedIdeaId).length ?? 0;
   const navigate = useNavigate();
-  const pathname = useLocation({ select: (l) => l.pathname });
   const selectedStop = useLocation({
     select: (l) => {
       const stop = (l.search as { stop?: unknown }).stop;
@@ -81,10 +79,7 @@ export function TripFrame(props: TripFrameProps) {
   });
   const isPhone = useIsPhone();
   // Offered where the route is planned, not on a page about one Leg, on settings or out and about.
-  const planning =
-    props.view &&
-    !/\/(settings|legs\/[^/]+)$/.test(pathname) &&
-    (!props.phone || props.phone.tab === "route");
+  const planning = props.view && (!props.phone || props.phone.tab === "route");
   // Inside a Stop only when it is about that Stop.
   const pageStop = overview?.stops.find((s) => s.id === props.stopId);
   const suggested =
@@ -136,35 +131,20 @@ export function TripFrame(props: TripFrameProps) {
     );
   }
 
-  const here = overview && currentStop(overview);
-  // The Stop on screen, else where the Trip is.
-  const stop = pageStop ?? here;
   return (
     <DesktopShell
       title={overview?.trip.name ?? "Trip"}
-      tabs={[
-        {
-          label: "Route",
-          link: { to: "/trips/$tripId/route", params: { tripId }, search: { stop: props.stopId } },
-          current: props.view === "route",
-        },
-        ...(overview && stop
-          ? [
-              {
-                label: destinationOf(overview, stop.destinationId)?.name ?? "",
-                link: stopLink(tripId, overview, stop.id),
-                current: !!props.stopId && props.view === "stop",
-              },
-            ]
-          : []),
-      ]}
+      route={{
+        link: { to: "/trips/$tripId/route", params: { tripId }, search: { stop: props.stopId } },
+        current: props.view === "route",
+      }}
       bar={
         props.bar ??
         (overview && (
           <NightBar
             stops={nightBarStops(tripId, overview, today)}
             selectedId={props.view === "route" ? selectedStop : undefined}
-            currentId={here?.id}
+            currentId={currentStop(overview)?.id}
           />
         ))
       }

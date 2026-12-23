@@ -29,6 +29,8 @@ import {
   TextArea,
   TextField,
   TimeField,
+  DoneBox,
+  Logo,
   VisitRow,
   statusText,
   useToast,
@@ -237,6 +239,10 @@ function FoundationSections() {
           <Kicker now>Next up</Kicker>
           <Kicker>Leg · Sun 19 Apr</Kicker>
         </div>
+        <Specimen name="Logo, one colour in the app">
+          <Logo size={30} label="Travelog" />
+          <Logo size={56} label="Travelog, large" />
+        </Specimen>
       </Section>
     </>
   );
@@ -331,6 +337,7 @@ function ChoiceSection() {
   const [filters, setFilters] = useState<Record<string, boolean>>({ must: true });
   const toggle = (key: string) => setFilters((f) => ({ ...f, [key]: !f[key] }));
   const [mode, setMode] = useState<"walk" | "transit" | "taxi">("transit");
+  const [done, setDone] = useState(true);
   const [view, setView] = useState<"route" | "ideas" | "todos" | "notes">("route");
   const [status, setStatus] = useState<BookingStatus>("planned");
   return (
@@ -372,6 +379,10 @@ function ChoiceSection() {
         <FilterChip label="All" count={42} pressed={!!filters.all} onClick={() => toggle("all")} />
         <FilterChip label="Must" count={8} pressed={!!filters.must} onClick={() => toggle("must")} />
         <FilterChip label="Food" count={12} pressed={!!filters.food} onClick={() => toggle("food")} />
+      </Specimen>
+      <Specimen name="Mark a Visit done">
+        <DoneBox name="Umeda Sky Building" done={done} onToggle={() => setDone((d) => !d)} />
+        <DoneBox name="Shinsekai kushikatsu" done={!done} onToggle={() => setDone((d) => !d)} />
       </Specimen>
       <Specimen name="Tick, choose, on or off">
         <label className={styles.row}>
