@@ -9,6 +9,7 @@ Working list while the MVP is cleaned up in PR #1 (`dev` → `main`). Andreas dr
 ## In progress
 
 - [ ] **Settings that inherit** (being built, `feat/inherited-and-user-settings`): defaults for all Trips → Trip → Stop, each value says where it comes from and can go back to the inherited one. First ones: day trip distance and currency for new prices (three levels), local names, currency of totals (now always EUR; `trip.currency` exists, but Leg prices start at EUR), day start, Home (two levels). Where the entry points go is up to the design thread.
+
 ## Next
 
 - [ ] **Quiet restyle**: after Settings, on its own branch, merged as a whole. Plan and rules are on `t3/quiet-design-system` (`docs/design/quiet-rollout.md`); its decisions 83–85 become 85–87.
@@ -17,7 +18,6 @@ Working list while the MVP is cleaned up in PR #1 (`dev` → `main`). Andreas dr
 - [ ] Ideas from OpenStreetMap open in Google Maps as a bare pin (Google's links take a spot or a name, not both); Apple Maps, Amap and `geo:` links carry the name.
 - [ ] Follow-up: **host the search data ourselves** in the cluster (Overture, only countries of interest; Japan and South Korea: 4.35M places, 260 MB before an index). One more source behind the same place search.
 - [ ] **UX pass with lessons from the TREK trial**: collect what annoyed and what to take over, then plan it.
-- [ ] New design system around "Quiet": own thread, branch `t3/quiet-design-system`.
 
 ## Open questions (Andreas)
 
