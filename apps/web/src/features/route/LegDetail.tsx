@@ -304,7 +304,7 @@ function LegOptions({
       <div className={styles.rideShared}>
         <span className={styles.muted}>{sharedText}</span>
         <Button variant="quiet" onClick={() => setAdding(true)} aria-label={`Choose for ${route} alone`}>
-          Choose for this ride alone
+          Choose for this Ride alone
         </Button>
       </div>
     );
