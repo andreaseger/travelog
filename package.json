@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "bun run --filter '@travelog/server' dev & bun run --filter '@travelog/web' dev; wait",
     "check": "vp check",
+    "check:chart": "helm lint --strict charts/travelog -f charts/travelog/ci/full-values.yaml && helm template travelog charts/travelog -f charts/travelog/ci/full-values.yaml | kubeconform -strict -summary",
     "fix": "vp check --fix",
     "test": "bun run test:server && bun run test:web",
     "test:server": "bun test --cwd packages/domain && bun test --cwd apps/server",

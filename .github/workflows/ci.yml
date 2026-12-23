@@ -25,9 +25,7 @@ jobs:
       - name: Format, lint and type check
         run: bun run check
       - name: Helm chart
-        run: |
-          helm lint --strict charts/travelog --set ingress.host=travelog.example.com
-          helm template travelog charts/travelog --set ingress.host=travelog.example.com > /dev/null
+        run: bun run check:chart
       - name: Unit and integration tests
         run: bun run test
       - name: Install Playwright browser
