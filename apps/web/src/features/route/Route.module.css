@@ -137,6 +137,27 @@
   border: 3px solid var(--ink);
   background: var(--ground);
 }
+/* A Stopover: smaller than a Stop and square, with the line of the ride before and after it. */
+.stopoverStation {
+  position: relative;
+  z-index: 1;
+  margin-top: 15px;
+  width: 14px;
+  height: 14px;
+  border: 3px solid var(--ink);
+  background: var(--ground);
+}
+.stopoverIn,
+.stopoverOut {
+  position: absolute;
+  inset: 0;
+}
+.stopoverIn {
+  bottom: calc(100% - 22px);
+}
+.stopoverOut {
+  top: 22px;
+}
 .homeStation {
   position: relative;
   z-index: 1;
@@ -311,6 +332,18 @@
   min-height: 44px;
   font-weight: 700;
   border-bottom: var(--hairline) solid var(--line);
+}
+.stopoverRow {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  min-height: 56px;
+  padding: var(--space-2) 0;
+  border-bottom: var(--hairline) solid var(--line);
+}
+.stopoverName {
+  font-weight: 700;
 }
 .gapNote {
   display: inline-flex;
@@ -864,4 +897,44 @@
   justify-content: space-between;
   gap: var(--space-2);
   min-height: var(--target-min);
+}
+
+/* A Leg via Stopovers, in its details. */
+.moreOptions {
+  margin: 0 calc(-1 * var(--space-3));
+}
+.rideShared {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.rideShared > button {
+  margin: 0 calc(-1 * var(--space-3));
+}
+.stopoverCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  border: var(--outline-quiet) solid var(--line-strong);
+}
+.stopoverCard p {
+  margin: 0;
+}
+.stopoverHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.stopoverHead::before {
+  content: "";
+  width: 14px;
+  height: 14px;
+  border: 3px solid var(--ink);
+  background: var(--ground);
+}
+.offers {
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }

@@ -12,7 +12,7 @@ import { createPortal } from "react-dom";
 import { IconButton } from "../components/Button.tsx";
 import { mapStyle, type ColourMode } from "../design/tokens.ts";
 import { useColourMode } from "../lib/useMediaQuery.ts";
-import { lineStyle } from "./lineStyle.ts";
+import { isLineSelected, lineStyle } from "./lineStyle.ts";
 import { groupMarkers } from "./groupMarkers.ts";
 import { MarkerView } from "./MarkerView.tsx";
 import { arcLatLngs, cameraFor, fitPadding, type Bounds, type Point } from "./projection.ts";
@@ -140,7 +140,7 @@ function Lines({
   mode: ColourMode;
 }) {
   return lines.map((line) => {
-    const style = lineStyle(line, mode, line.id === selectedId);
+    const style = lineStyle(line, mode, isLineSelected(line, selectedId));
     const path =
       line.kind === "leg" && line.flight && line.path.length >= 2
         ? arcLatLngs(line.path[0]!, line.path.at(-1)!)

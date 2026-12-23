@@ -158,6 +158,13 @@ function build({ visits = [], stored: rows = [], options: specs = [], selected, 
         stored,
         options.map((o) => ({ ...o, segments: [] })),
       ).map((r) => `${r.from ?? "start"} → ${r.to ?? "end"}: ${r.optionId ?? "-"}`),
+    segments: () =>
+      legRides(
+        leg,
+        stopovers,
+        stored,
+        options.map((o) => ({ ...o, segments: segments.filter((s) => s.legOptionId === o.id) })),
+      ).map((r) => r.segmentIds),
     todos: () =>
       generateTodos({
         trip: { startDate: "2027-04-17", endDate: "2027-04-25", homeName: "Home" },
@@ -354,4 +361,32 @@ test("a ride takes about as long as the train, not as the local bus", () => {
   const minutes = estimateRide(spots.hiroshima, spots.kyoto);
   expect(minutes).toBeGreaterThan(110);
   expect(minutes).toBeLessThan(180);
+});
+
+describe("the Segments of one booking for several rides", () => {
+  const via = { stored: [{ id: "h", at: "hiroshima" as const }], selected: "t" };
+  test("go with the ride they are travelled on", () => {
+    const changing = build({
+      ...via,
+      options: [
+        {
+          id: "t",
+          segments: [
+            ["onomichi", "hiroshima", "09:00", "10:00"],
+            ["hiroshima", "himeji", "17:00", "18:00"],
+            ["himeji", "kyoto", "18:10", "19:00"],
+          ],
+        },
+      ],
+    });
+    expect(changing.segments()).toEqual([["t0"], ["t1", "t2"]]);
+  });
+
+  test("stay together when it runs straight through", () => {
+    const direct = build({
+      ...via,
+      options: [{ id: "t", segments: [["onomichi", "kyoto", "17:00", "19:00"]] }],
+    });
+    expect(direct.segments()).toEqual([["t0"], []]);
+  });
 });

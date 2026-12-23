@@ -17,6 +17,7 @@ export type MapPlanItem = {
   kind: string;
   hop: { mode: keyof typeof lineModes } | null;
   segment?: { fromLat: number | null; fromLng: number | null; toLat: number | null; toLng: number | null };
+  ride?: { toLat: number | null; toLng: number | null };
   entry?: { status: string; idea: (Located & { name: string; category: string }) | null };
   stay?: Located & { id: string; name: string };
 };
@@ -43,6 +44,8 @@ export function planMapData(
       const s = item.segment;
       arrival = located({ lat: s.fromLat, lng: s.fromLng });
       departure = located({ lat: s.toLat, lng: s.toLng });
+    } else if (item.ride) {
+      departure = located({ lat: item.ride.toLat, lng: item.ride.toLng });
     } else if (item.entry) {
       const idea = item.entry.status === "skipped" ? null : item.entry.idea;
       arrival = departure = located(idea);

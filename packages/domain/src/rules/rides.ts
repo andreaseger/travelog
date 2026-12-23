@@ -133,38 +133,69 @@ export type Ride = {
   optionId: string | null;
   /** Its Leg Option covers other rides too. */
   shared: boolean;
+  /** The title of its Leg Option. */
+  title: string | null;
   bookingStatus: string | null;
   modes: SegmentMode[];
+  /**
+   * The Segments of its Leg Option that are travelled on it. One that runs straight through a
+   * Stopover, or can't be told apart, is with the first ride of its Leg Option.
+   */
+  segmentIds: string[];
 };
 
-type RideOption = RouteLegOption & { segments: readonly { mode?: SegmentMode }[] };
+type RideSegment = {
+  id: string;
+  mode?: SegmentMode;
+  toName: string;
+  toLat?: number | null;
+  toLng?: number | null;
+};
+type RideOption = RouteLegOption & { title?: string | null; segments: readonly RideSegment[] };
+
+/** The Segments of a Leg Option by the rides it covers; `between` are the Stopovers it goes through. */
+function segmentsByRide<S extends RideSegment>(
+  segments: readonly S[],
+  between: readonly (Located & { name: string })[],
+): S[][] {
+  const cuts = between.map(
+    (at) => segments.findLastIndex((s) => isAt(s.toLat ?? null, s.toLng ?? null, s.toName, at)) + 1,
+  );
+  const known = cuts.every((cut, i) => cut > (cuts[i - 1] ?? 0) && cut < segments.length);
+  if (known) return [0, ...cuts].map((cut, i) => segments.slice(cut, cuts[i]));
+  if (segments.length === between.length + 1) return segments.map((s) => [s]);
+  return [[...segments], ...between.map(() => [])];
+}
 
 /** The rides of a Leg, one more than it has Stopovers. */
 export function legRides<O extends RideOption>(
   leg: Pick<RouteLeg, "id" | "selectedOptionId">,
-  stopovers: readonly { id: string | null; key: string }[],
+  stopovers: readonly (Located & { id: string | null; key: string; name: string })[],
   stored: readonly StoredStopover[],
   options: readonly O[],
 ): Ride[] {
-  return legRuns(leg, stopovers, stored, options).flatMap(({ from, to, option }) =>
-    Array.from({ length: to - from }, (_, i) => {
-      const modes = option
-        ? legOptionModes({
-            mode: option.mode ?? null,
-            segments: option.segments.flatMap(({ mode }) => (mode ? [{ mode }] : [])),
-          })
-        : [];
+  return legRuns(leg, stopovers, stored, options).flatMap(({ from, to, option }) => {
+    const split = segmentsByRide(option?.segments ?? [], stopovers.slice(from, to - 1));
+    return split.map((segments, i) => {
+      // A Segment on each ride says which one is the ferry; otherwise the Leg Option speaks for all.
+      const own = split.every((s) => s.length) && !option?.mode ? segments : (option?.segments ?? []);
       return {
         from: stopovers[from + i - 1]?.key ?? null,
         to: stopovers[from + i]?.key ?? null,
         optionId: option?.id ?? null,
         shared: to - from > 1,
+        title: option?.title ?? null,
         bookingStatus: option?.bookingStatus ?? null,
-        // A Segment for each ride says which one is the ferry.
-        modes: modes.length === to - from ? [modes[i]!] : modes,
+        modes: option
+          ? legOptionModes({
+              mode: option.mode ?? null,
+              segments: own.flatMap(({ mode }) => (mode ? [{ mode }] : [])),
+            })
+          : [],
+        segmentIds: segments.map((s) => s.id),
       };
-    }),
-  );
+    });
+  });
 }
 
 /** What is chosen for all of a Leg, put in one Booking Status: the weakest of its rides. */

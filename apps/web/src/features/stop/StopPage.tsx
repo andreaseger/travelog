@@ -42,7 +42,7 @@ import { isEntry, nowMinutes, pickNextUp } from "../day/plan.ts";
 import { useDayActions } from "../day/useDayActions.tsx";
 import { useReplan } from "../day/useReplan.ts";
 import { VisitDetail } from "../day/VisitDetail.tsx";
-import { destinationOfStop, kmText, stopIdeas, useNearness, whereIs } from "../nearness.ts";
+import { destinationOfStop, kmText, stopIdeas, stopoversOn, useNearness, whereIs } from "../nearness.ts";
 import { plural } from "../route/format.ts";
 import { mapFallback } from "../route/RouteMap.tsx";
 import { StopStays } from "../route/StopStays.tsx";
@@ -172,6 +172,9 @@ export function StopPage({
         )
       : undefined;
   const other = otherStop && destinationOfStop(overview, otherStop);
+  // Where you spend the day on the way comes first, however far it is.
+  const via = day ? stopoversOn(overview, day, ideas) : [];
+  const atStopover = new Set(via.flatMap((v) => v.ideas.map((i) => i.id)));
   const shownHere = new Set([...around.city, ...near, ...passing].map((i) => i.id));
   const otherAround = otherStop && stopIdeas(overview, otherStop, ideas, areas);
   const otherGroups: Group[] =
@@ -193,7 +196,14 @@ export function StopPage({
       : [];
   const onDays = ideas.filter((i) => i.visits.some((v) => dates.has(v.date)));
   const visible = [
-    ...new Set([...around.city, ...near, ...passing, ...otherGroups.flatMap((g) => g.ideas), ...onDays]),
+    ...new Set([
+      ...via.flatMap((v) => v.ideas),
+      ...around.city,
+      ...near,
+      ...passing,
+      ...otherGroups.flatMap((g) => g.ideas),
+      ...onDays,
+    ]),
   ];
   const seen = new Set(visible);
   // Search goes from the city outwards, and then through the rest of the Trip.
@@ -204,7 +214,7 @@ export function StopPage({
   const { elsewhere } = groupIdeas([...around.city, ...near, ...passing], dates, destination.id, named);
   const unplanned = (groups: readonly Group[]) =>
     groups
-      .map((g) => ({ ...g, ideas: g.ideas.filter((i) => !i.visits.length) }))
+      .map((g) => ({ ...g, ideas: g.ideas.filter((i) => !i.visits.length && !atStopover.has(i.id)) }))
       .filter((g) => g.ideas.length > 0);
   const nearGroups = unplanned(around.near);
   const wayGroups = unplanned(around.onTheWay);
@@ -285,6 +295,29 @@ export function StopPage({
           }}
         />
       )}
+      {via.map(({ stopover, ideas }) => {
+        const open = ideas.filter((i) => !i.visits.length);
+        return (
+          <section
+            key={stopover.key}
+            className={styles.near}
+            aria-label={`Ideas at the Stopover ${stopover.name}`}
+          >
+            <div className={styles.nearHead}>
+              <LabelTab as="h2">Stopover · {stopover.name}</LabelTab>
+            </div>
+            {open.length ? (
+              <IdeaRows label={`Ideas in ${stopover.name}`} ideas={shown(open)} {...rowProps} />
+            ) : (
+              <p className={styles.empty}>
+                {ideas.length
+                  ? `Every Idea in ${stopover.name} has a day.`
+                  : `No Ideas in ${stopover.name} yet. Search for a place above.`}
+              </p>
+            )}
+          </section>
+        );
+      })}
       <IdeasInCity
         name={destination.name}
         ideas={openOwn}

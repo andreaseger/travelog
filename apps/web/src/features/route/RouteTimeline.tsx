@@ -10,9 +10,15 @@ import {
   legSummary,
   modeWords,
   moreOptionsText,
+  rideEnds,
+  ridesOfTodo,
+  segmentsOfRide,
+  stopoverText,
   stopRowHeight,
   timelineRows,
   type LegSlot,
+  type LegSummary,
+  type OverviewLeg,
   type OverviewTodo,
   type StopSlot,
 } from "./timeline.ts";
@@ -64,7 +70,8 @@ export type RouteTimelineProps = {
 
 /**
  * The route as a metro line: Home, then each Stop as a station on its own coloured stretch (taller
- * with more nights), the Leg between each pair, and Home again. Gaps and Conflicts show in place.
+ * with more nights), the Leg between each pair, with its Stopovers as small square stations between
+ * its rides, and Home again. Gaps and Conflicts show in place.
  */
 export function RouteTimeline({
   overview,
@@ -97,6 +104,17 @@ export function RouteTimeline({
                 <span className={`${styles.meta} ${styles.mono}`}>{formatDate(row.date)}</span>
               </div>
             </li>
+          );
+        if (row.kind === "leg" && row.leg?.stopovers.length)
+          return (
+            <RideRows
+              key={`leg-${row.fromStopId}-${row.toStopId}`}
+              overview={overview}
+              slot={row}
+              leg={row.leg}
+              selected={selected?.type === "leg" && selected.id === row.leg.id}
+              onSelect={onSelect}
+            />
           );
         if (row.kind === "leg")
           return (
@@ -248,16 +266,6 @@ function LegRow({
       ? `, ideally ${modeWords(modes)}`
       : `, by ${modeWords(modes, "and")}`
     : "";
-  const modeIcons = modes.length > 0 && (
-    <span className={styles.modes} data-tentative={leg?.modesTentative || undefined}>
-      {modes.map((mode, i) => (
-        <Fragment key={mode}>
-          {leg?.modesTentative && i > 0 && <span className={styles.modeOr}>or</span>}
-          <Icon name={transportIcons[mode] ?? "commute"} size={18} />
-        </Fragment>
-      ))}
-    </span>
-  );
 
   let content: ReactNode;
   let trailing: ReactNode = null;
@@ -277,12 +285,9 @@ function LegRow({
         aria-label={`Leg ${from} to ${to}${option ? `: ${option.title}` : empty ? ", no Leg Option yet" : ", no Leg Option chosen"}${modesText}`}
         onClick={() => onSelect({ type: "leg", id: leg.id })}
       >
-        {modeIcons}
+        {leg && <ModeIcons modes={leg.modes} tentative={leg.modesTentative} />}
         {summary ? (
-          <>
-            <span className={styles.mono}>{summary.times}</span>
-            <span className={styles.meta}>{formatDuration(summary.minutes)}</span>
-          </>
+          <Times summary={summary} />
         ) : (
           <span className={styles.meta}>
             {option ? option.title : empty ? "No Leg Option yet" : "No Leg Option chosen"}
@@ -322,22 +327,163 @@ function LegRow({
       >
         <div className={styles.legMain}>
           {content}
-          {gapNights > 0 && (
-            <span className={styles.gapNote}>
-              <Icon name="bedtime_off" size={16} />
-              {plural(gapNights, "night")} without a Stop
-            </span>
-          )}
-          {gapNights < 0 && (
-            <span className={styles.gapNote}>
-              <Icon name="warning" filled size={16} />
-              The Stops overlap by {plural(-gapNights, "night")}
-            </span>
-          )}
+          <GapNote nights={gapNights} />
           <TodoNotes todos={todos} />
         </div>
         {trailing && <div className={`${styles.trailing} ${styles.above}`}>{trailing}</div>}
       </div>
     </li>
   );
+}
+
+function ModeIcons({ modes, tentative }: { modes: OverviewLeg["modes"]; tentative: boolean }) {
+  if (modes.length === 0) return null;
+  return (
+    <span className={styles.modes} data-tentative={tentative || undefined}>
+      {modes.map((mode, i) => (
+        <Fragment key={mode}>
+          {tentative && i > 0 && <span className={styles.modeOr}>or</span>}
+          <Icon name={transportIcons[mode] ?? "commute"} size={18} />
+        </Fragment>
+      ))}
+    </span>
+  );
+}
+
+function Times({ summary }: { summary: LegSummary }) {
+  return (
+    <>
+      <span className={styles.mono}>{summary.times}</span>
+      <span className={styles.meta}>{formatDuration(summary.minutes)}</span>
+    </>
+  );
+}
+
+/** Nights between two Stops that no Stop has, or that both have. */
+function GapNote({ nights }: { nights: number }) {
+  if (nights === 0) return null;
+  return (
+    <span className={styles.gapNote}>
+      <Icon name={nights > 0 ? "bedtime_off" : "warning"} filled={nights < 0} size={16} />
+      {nights > 0
+        ? `${plural(nights, "night")} without a Stop`
+        : `The Stops overlap by ${plural(-nights, "night")}`}
+    </span>
+  );
+}
+
+/**
+ * A Leg with Stopovers: a row for each ride, and between them each Stopover as a small square
+ * station. All of them select the Leg.
+ */
+function RideRows({
+  overview,
+  slot,
+  leg,
+  selected,
+  onSelect,
+}: {
+  overview: Overview;
+  slot: LegSlot;
+  leg: OverviewLeg;
+  selected: boolean;
+  onSelect: RouteTimelineProps["onSelect"];
+}) {
+  const ends = [stopName(overview, slot.fromStopId), stopName(overview, slot.toStopId)] as const;
+  const select = () => onSelect({ type: "leg", id: leg.id });
+  const line = (status: string, conflict = false) => (
+    <span
+      className={styles.legLine}
+      data-status={status}
+      data-conflict={conflict || undefined}
+      aria-hidden="true"
+    />
+  );
+  return leg.rides.map((ride, i) => {
+    const stopover = leg.stopovers[i];
+    const [from, to] = rideEnds(leg, ride, ends);
+    const summary = legSummary(segmentsOfRide(leg, ride));
+    const todos = slot.todos.filter((t) => ridesOfTodo(leg, t).includes(ride));
+    const conflict = todos.some((t) => t.kind === "conflict");
+    const status = ride.bookingStatus ?? "none";
+    // One ticket for both rides that doesn't say when it passes the Stopover: its times stand once.
+    const isMore = !summary && ride.shared && i > 0 && leg.rides[i - 1]!.optionId === ride.optionId;
+    const text = ride.title ? (isMore ? `Same Leg Option: ${ride.title}` : ride.title) : "How to travel?";
+    const modes = ride.modes.length
+      ? ride.modesTentative
+        ? `, ideally ${modeWords(ride.modes)}`
+        : `, by ${modeWords(ride.modes, "and")}`
+      : "";
+    return (
+      <Fragment key={ride.from ?? "start"}>
+        <li className={styles.tl}>
+          <span className={styles.rail}>{line(status, conflict)}</span>
+          <div
+            className={`${styles.body} ${styles.legRow} ${styles.selectable}`}
+            data-selected={selected || undefined}
+          >
+            <div className={styles.legMain}>
+              <button
+                type="button"
+                className={`${styles.rowButton} ${styles.legMain}`}
+                aria-current={selected || undefined}
+                aria-label={`Ride ${from} to ${to}: ${ride.title ?? "not chosen yet"}${modes}`}
+                onClick={select}
+              >
+                <ModeIcons modes={ride.modes} tentative={ride.modesTentative} />
+                {summary ? <Times summary={summary} /> : <span className={styles.meta}>{text}</span>}
+              </button>
+              {i === 0 && <GapNote nights={slot.gapNights} />}
+              {/* One about several rides stands with the first of them. */}
+              <TodoNotes todos={todos.filter((t) => ridesOfTodo(leg, t)[0] === ride)} />
+            </div>
+            <div className={`${styles.trailing} ${styles.above}`}>
+              {conflict ? (
+                <StatusChip status="conflict" size="s" />
+              ) : ride.bookingStatus ? (
+                <StatusChip status={ride.bookingStatus as BookingStatus} size="s" />
+              ) : (
+                <StatusChip status="idea" size="s">
+                  Choose
+                </StatusChip>
+              )}
+            </div>
+          </div>
+        </li>
+        {stopover && (
+          <li className={styles.tl}>
+            <span className={styles.rail}>
+              <span className={styles.stopoverIn}>{line(status)}</span>
+              <span className={styles.stopoverOut}>{line(leg.rides[i + 1]?.bookingStatus ?? "none")}</span>
+              <span className={styles.stopoverStation} aria-hidden="true" />
+            </span>
+            <div
+              className={`${styles.body} ${styles.stopoverRow} ${styles.selectable}`}
+              data-selected={selected || undefined}
+            >
+              <button
+                type="button"
+                className={`${styles.rowButton} ${styles.stopoverName}`}
+                aria-label={`Stopover ${stopover.name}, ${stopoverText(stopover.visits.length).join(", ")}`}
+                onClick={select}
+              >
+                {stopover.name}
+              </button>
+              <span className={styles.meta}>
+                <Separated
+                  parts={[
+                    "Stopover",
+                    <span key="date" className={styles.mono}>
+                      {formatDate(stopover.date)}
+                    </span>,
+                    ...stopoverText(stopover.visits.length),
+                  ]}
+                />
+              </span>
+            </div>
+          </li>
+        )}
+      </Fragment>
+    );
+  });
 }

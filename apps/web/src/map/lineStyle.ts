@@ -8,6 +8,10 @@ export type LineStyle = {
   dash?: [number, number];
 };
 
+/** Whether a line is what is selected: itself, or the Leg it is a ride of. */
+export const isLineSelected = (line: MapLine, selectedId: string | null | undefined) =>
+  ((line.kind === "leg" && line.legId) || line.id) === selectedId;
+
 /**
  * How a Hop or Leg is drawn, shared by every renderer. Hops take the Stop's colour (walk dots,
  * transit 6 px, car 4 px); Legs are ink (booked solid, planned dashed, idea dotted) and a

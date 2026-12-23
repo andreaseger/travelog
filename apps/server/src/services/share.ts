@@ -129,9 +129,11 @@ export function sharedOverview(ctx: Pick<Ctx, "db">, tripId: string) {
           date,
           visits: visits.length,
         })),
-        rides: view.rides.map(({ from, to, modes, modesTentative, bookingStatus }) => ({
+        rides: view.rides.map(({ from, to, title, segmentIds, modes, modesTentative, bookingStatus }) => ({
           from,
           to,
+          title,
+          segmentIds,
           modes,
           modesTentative,
           bookingStatus,

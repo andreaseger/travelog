@@ -39,6 +39,24 @@
 .stay::after {
   inset: -11px;
 }
+/* Smaller and square: a place without a night, between two stations. */
+.stopover {
+  width: 14px;
+  height: 14px;
+  border: 3px solid var(--ink);
+  border-radius: 0;
+  background: var(--ground);
+}
+.stopover::after {
+  inset: -15px;
+}
+.stopover .label {
+  padding: 0 4px;
+  border: 0;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+}
 /* Not saved yet: a station ring, dashed like an Idea, over the other markers. */
 .preview {
   z-index: 2;
