@@ -17,8 +17,10 @@ export {
   DetailSection,
   Facts,
   PaneHead,
+  useReturnFocus,
   type Fact,
 } from "./Details.tsx";
+export { CopyButton } from "./CopyButton.tsx";
 export { Dialog, type DialogProps } from "./Dialog.tsx";
 export { DoneBox } from "./DoneBox.tsx";
 export { EmptyState } from "./EmptyState.tsx";
