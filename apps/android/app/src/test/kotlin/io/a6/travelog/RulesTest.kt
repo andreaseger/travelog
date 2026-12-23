@@ -16,6 +16,7 @@ import io.a6.travelog.rules.Clock
 import io.a6.travelog.rules.LatLng
 import io.a6.travelog.rules.Shared
 import io.a6.travelog.rules.around
+import io.a6.travelog.rules.isNewer
 import io.a6.travelog.rules.moved
 import io.a6.travelog.rules.nextUp
 import io.a6.travelog.rules.rangeText
@@ -182,5 +183,14 @@ class RulesTest {
         assertEquals(Fit.UPDATE_APP, fit(""","api":{"current":7,"oldest":2}"""))
         assertEquals(Fit.UPDATE_SERVER, fit(""))
         assertNull(Travelog.fitOf("<html>"))
+    }
+
+    @Test
+    fun `an update is only what comes after the installed release`() {
+        assertEquals(true, isNewer("2026.12.10", "2026.12.9"))
+        assertEquals(true, isNewer("2027.1.0", "2026.12.9"))
+        assertEquals(false, isNewer("2026.12.9", "2026.12.9"))
+        assertEquals(false, isNewer("2026.9.9", "2026.12.0"))
+        assertEquals(false, isNewer("2026.12.1", "dev"))
     }
 }

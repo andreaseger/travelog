@@ -3,6 +3,7 @@ package io.a6.travelog.data
 import android.os.Build
 import io.a6.travelog.BuildConfig
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -11,7 +12,9 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import java.io.File
 import java.io.IOException
+import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 
 /** The API this app was written for, see apps/server/src/api-version.ts. */
@@ -83,33 +86,73 @@ class Api {
         idempotencyKey: String? = null,
     ): Answer {
         val request =
-            Request
-                .Builder()
-                .url("$server/api/$path")
+            request(server, path, cookie)
                 .method(method, (body?.toString() ?: "{}".takeIf { method == "POST" })?.toRequestBody(JSON_TYPE))
                 .header("Accept", "application/json")
-                // Shown in Settings under "Signed in on".
-                .header("User-Agent", USER_AGENT)
-                // Sign-in checks where a request with a cookie comes from.
-                .header("Origin", server)
-        cookie?.let { request.header("Cookie", it) }
         idempotencyKey?.let { request.header("Idempotency-Key", it) }
         return withContext(Dispatchers.IO) {
             client.newCall(request.build()).execute().use { response ->
                 val text = response.body?.string().orEmpty()
                 val isJson = response.body?.contentType()?.subtype == "json"
-                if (!response.isSuccessful) {
-                    throw HttpError(
-                        response.code,
-                        messageOf(text.takeIf { isJson }) ?: throw NotTravelog(response.code),
-                    )
-                }
+                if (!response.isSuccessful) throw problemOf(response.code, text.takeIf { isJson })
                 if (!isJson && response.code != 204) throw NotTravelog(response.code)
                 val session = response.headers("Set-Cookie").firstOrNull { "session_token=" in it }
                 Answer(text, session?.substringBefore(';'))
             }
         }
     }
+
+    /** Writes a file of the server into [file], tells how many bytes there are so far, and returns its SHA-256. */
+    suspend fun download(
+        server: String,
+        path: String,
+        cookie: String,
+        file: File,
+        onBytes: (Long) -> Unit,
+    ): String =
+        withContext(Dispatchers.IO) {
+            client.newCall(request(server, path, cookie).build()).execute().use { response ->
+                val body = response.body ?: throw NotTravelog(response.code)
+                val type = body.contentType()?.subtype
+                if (!response.isSuccessful) throw problemOf(response.code, body.string().takeIf { type == "json" })
+                if (type != "vnd.android.package-archive") throw NotTravelog(response.code)
+                val digest = MessageDigest.getInstance("SHA-256")
+                file.outputStream().use { out ->
+                    val input = body.byteStream()
+                    val buffer = ByteArray(64 * 1024)
+                    var total = 0L
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read < 0) break
+                        // Signed out meanwhile.
+                        ensureActive()
+                        out.write(buffer, 0, read)
+                        digest.update(buffer, 0, read)
+                        total += read
+                        onBytes(total)
+                    }
+                }
+                digest.digest().joinToString("") { "%02x".format(it) }
+            }
+        }
+
+    private fun request(
+        server: String,
+        path: String,
+        cookie: String?,
+    ) = Request
+        .Builder()
+        .url("$server/api/$path")
+        // Shown in Settings under "Signed in on".
+        .header("User-Agent", USER_AGENT)
+        // Sign-in checks where a request with a cookie comes from.
+        .header("Origin", server)
+        .apply { cookie?.let { header("Cookie", it) } }
+
+    private fun problemOf(
+        status: Int,
+        body: String?,
+    ): Exception = messageOf(body)?.let { HttpError(status, it) } ?: NotTravelog(status)
 
     /** What went wrong in the server's words; null when they aren't Travelog's. */
     private fun messageOf(body: String?): String? {

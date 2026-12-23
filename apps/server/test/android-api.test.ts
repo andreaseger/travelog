@@ -51,7 +51,9 @@ function breaks(known: unknown, answers: unknown): string[] {
 }
 
 function demo() {
-  const t = makeApp();
+  const release = { version: "2026.12.1", assetId: 1, size: 3, sha256: "ab".repeat(32) };
+  const appReleases = { newest: async () => release, download: async () => new Blob(["apk"]).stream() };
+  const t = makeApp({}, {}, { appReleases });
   t.db.insert(schema.user).values({ id: "ana", name: "Ana", email: "ana@example.com" }).run();
   const seeded = seedDemoTrip(t.db, "ana");
   return { ...t, trip: seeded.tripId };
@@ -72,6 +74,7 @@ test("the answers still have all the Android app reads", async () => {
     ideas: await get(`/trips/${trip}/ideas`),
     inbox: await get(`/trips/${trip}/inbox`),
     todos: [await get(`/trips/${trip}/todos`)],
+    update: [await get("/android/latest")],
     stop: await all(overview.stops.map((s: { id: string }) => `/trips/${trip}/stops/${s.id}`)),
     day: await all(overview.days.map((d: { date: string }) => `/trips/${trip}/days/${d.date}`)),
   };

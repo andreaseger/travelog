@@ -230,6 +230,22 @@ export interface PaperlessClient {
   task(id: string): Promise<PaperlessTask>;
 }
 
+/** A released version of the Android app. */
+export type AppRelease = {
+  /** YYYY.M.PATCH */
+  version: string;
+  assetId: number;
+  size: number;
+  /** Of the APK, in hex; null when GitHub doesn't say. */
+  sha256: string | null;
+};
+
+export interface AppReleases {
+  newest(): Promise<AppRelease | null>;
+  /** The APK. */
+  download(release: AppRelease): Promise<ReadableStream<Uint8Array>>;
+}
+
 /** Outside services the app uses; null when not configured (the app keeps working without them). */
 export type Integrations = {
   places: PlaceProvider | null;
@@ -238,6 +254,7 @@ export type Integrations = {
   rates: RatesProvider | null;
   transit: TransitLinesProvider | null;
   paperless: PaperlessClient | null;
+  appReleases: AppReleases | null;
   /** Used to follow short links (maps.app.goo.gl) even without a place provider. */
   fetch: typeof fetch;
 };
