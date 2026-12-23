@@ -52,7 +52,7 @@
 .attribution {
   position: absolute;
   left: var(--space-3);
-  bottom: var(--space-2);
+  bottom: calc(var(--map-credit-bottom, 0px) + var(--space-2));
   color: var(--muted);
   font-size: var(--text-tiny);
   line-height: var(--leading-tiny);
@@ -85,10 +85,10 @@
   width: 0;
   height: 0;
 }
-/* The map data's credit: required, so it stays clear of the phone's sheet at the bottom. */
+/* The map data's credit: required, so where a sheet lies over the map it stands above it. */
 .credit {
   position: absolute;
-  top: 0;
+  bottom: var(--map-credit-bottom, 0);
   left: 0;
   z-index: var(--z-map-controls);
   margin: 0;

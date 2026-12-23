@@ -23,7 +23,7 @@ export type MarkerKind =
   | "idea"
   /** An Idea in the background, such as on the Route: a small dot. */
   | "ideaDot"
-  /** Several Ideas too close to tell apart: round, with the count. */
+  /** Several Ideas too close to tell apart: round, with the count; dashed when none has a day. */
   | "cluster"
   /** The phone's own position. */
   | "you"
@@ -52,6 +52,10 @@ export type MapMarker = {
   number?: number;
   /** On another day than the one shown, or on another Stop. */
   faded?: boolean;
+  /** A group of Ideas of which none has a day. */
+  open?: boolean;
+  /** Its name shows only when it is selected. */
+  unnamed?: boolean;
 };
 
 /** The travel between two Day Plan entries. */

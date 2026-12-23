@@ -34,14 +34,14 @@ test("lists what isn't on the day, nearest first, with the Visit that would move
   );
   expect(spots.map((s) => [s.idea.name, s.visit?.date ?? null, s.done])).toEqual([
     ["skipped before", null, null],
-    ["done before", null, "2026-12-22"],
     ["tomorrow", "2026-12-24", null],
     ["far", null, null],
     ["nowhere", null, null],
+    ["done before", null, "2026-12-22"],
   ]);
   expect(spots[1]!.meters).toBeGreaterThan(200);
   expect(spots[1]!.meters).toBeLessThan(300);
-  expect(spots[4]!.meters).toBeNull();
+  expect(spots[3]!.meters).toBeNull();
 });
 
 test("around you is what the day's cities reach and what is near you, whatever its city", () => {

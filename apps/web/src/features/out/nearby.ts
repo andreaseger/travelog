@@ -37,7 +37,7 @@ export function aroundYou(
 }
 
 /**
- * Everything else around, nearest first: Ideas without a Visit on `date`, whether
+ * Everything else around, nearest first, what is still open before what is done: Ideas without a Visit on `date`, whether
  * unplanned, skipped before, planned for another day or done on one.
  * Ideas without a location come last.
  */
@@ -61,6 +61,9 @@ export function nearby(ideas: readonly Idea[], date: string, from: LatLng | null
       };
     })
     .sort(
-      (a, b) => (a.meters ?? Infinity) - (b.meters ?? Infinity) || a.idea.name.localeCompare(b.idea.name),
+      (a, b) =>
+        Number(!!a.done) - Number(!!b.done) ||
+        (a.meters ?? Infinity) - (b.meters ?? Infinity) ||
+        a.idea.name.localeCompare(b.idea.name),
     );
 }

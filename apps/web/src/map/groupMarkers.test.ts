@@ -20,6 +20,8 @@ test("Ideas that lie over each other become one marker with their count; Stops n
     ["nara", undefined],
     ["stop", undefined],
   ]);
+  // Where its first place is, so that groups stay as far from each other as places.
+  expect(markers[0]).toMatchObject({ position: castle.position, open: true });
   expect(members.get("cluster:castle")).toMatchObject({ north: 34.687, south: 34.652 });
 });
 
@@ -29,6 +31,17 @@ test("zooming in takes them apart, and so does selecting one", () => {
     "cluster:tower",
     "castle",
   ]);
+});
+
+test("a group is as open as its Ideas until one of them has a day", () => {
+  const group = (...kinds: MapMarker["kind"][]) =>
+    groupMarkers(
+      kinds.map((kind, i) => ({ ...idea(`${i}`, 34.687, 135.526), kind })),
+      8,
+    ).markers[0];
+  expect(group("idea", "done")).toMatchObject({ open: true, when: undefined });
+  expect(group("idea", "visit")).toMatchObject({ open: false });
+  expect(group("done", "done")).toMatchObject({ open: false, when: "past" });
 });
 
 test("Ideas in the background stay dots, without a count", () => {

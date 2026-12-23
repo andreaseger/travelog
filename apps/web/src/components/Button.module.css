@@ -19,8 +19,10 @@
 a.button {
   text-decoration: none;
 }
-.button:hover {
-  background: var(--panel-hover);
+@media (hover: hover) {
+  .button:hover {
+    background: var(--panel-hover);
+  }
 }
 .button:active {
   background: var(--panel-press);
@@ -39,8 +41,10 @@ a.button {
   background: var(--ink);
   color: var(--ground);
 }
-.primary:hover {
-  background: var(--ink-hover);
+@media (hover: hover) {
+  .primary:hover {
+    background: var(--ink-hover);
+  }
 }
 .primary:active {
   background: var(--ink-press);
@@ -56,8 +60,10 @@ a.button {
   background: var(--problem);
   color: var(--on-problem);
 }
-.danger:hover {
-  background: var(--problem-hover);
+@media (hover: hover) {
+  .danger:hover {
+    background: var(--problem-hover);
+  }
 }
 .danger:active {
   background: var(--problem-press);
@@ -107,8 +113,10 @@ a.button {
   cursor: pointer;
   transition: background-color var(--dur-press) var(--ease-enter);
 }
-.iconButton:hover {
-  background: var(--panel-hover);
+@media (hover: hover) {
+  .iconButton:hover {
+    background: var(--panel-hover);
+  }
 }
 .iconButton:active {
   background: var(--panel-press);

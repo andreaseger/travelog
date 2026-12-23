@@ -119,15 +119,13 @@ export function TicketCard({ item, nextUp }: { item: SegmentItem; nextUp: boolea
     >
       {nextUp ? <NextTime time={s.departTime} /> : <p className={styles.ticketWord}>Next ticket</p>}
       <h2 className={nextUp ? styles.nextName : styles.ticketName}>
-        {[s.carrier, s.number].filter(Boolean).join(" ") || modeWords([s.mode])}
+        {s.fromName} → {s.toName}
       </h2>
       <p className={styles.ticketRoute}>
+        {[s.carrier, s.number].filter(Boolean).join(" ") || modeWords([s.mode])} ·{" "}
         {[s.fromCode, s.departTime].filter(Boolean).join(" ")} →{" "}
         {[s.toCode, s.arriveTime].filter(Boolean).join(" ")}
         {s.arriveDate !== s.departDate && " +1"}
-      </p>
-      <p className={styles.nextMeta}>
-        {s.fromName} → {s.toName}
       </p>
       {details.length > 0 && (
         <dl className={styles.ticketDetails}>

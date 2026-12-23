@@ -66,6 +66,7 @@ export function MarkerView({
         styles[kind],
         when && styles[when],
         marker.faded && styles.faded,
+        marker.open && styles.open,
         selected && styles.selected,
         hovered && !selected && styles.hovered,
       ]

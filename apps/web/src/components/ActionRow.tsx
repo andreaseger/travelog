@@ -18,7 +18,12 @@ export function ActionRow({
   /** It goes on to something else. */
   chevron?: boolean;
   disabled?: boolean;
-} & ({ onClick: () => void } | { link: LinkProps })) {
+} & (
+  | { onClick: () => void }
+  | { link: LinkProps }
+  /** Another app or page. */
+  | { opens: { href: string; target?: string; rel?: string } }
+)) {
   const content = (
     <>
       <Icon name={icon} size={22} />
@@ -29,6 +34,12 @@ export function ActionRow({
       {chevron && <Icon name="chevron_right" size={22} className={styles.chevron} />}
     </>
   );
+  if ("opens" in does)
+    return (
+      <a {...does.opens} className={styles.action}>
+        {content}
+      </a>
+    );
   return "link" in does ? (
     <Link {...does.link} className={styles.action}>
       {content}

@@ -1,6 +1,6 @@
 import { arcLatLngs, mercator, type Point } from "./projection.ts";
 import { byNights, stackStops } from "./stackStops.ts";
-import type { MapLine, MapMarker } from "./types.ts";
+import type { LatLng, MapLine, MapMarker } from "./types.ts";
 
 /** Which side of its marker a name stands on. */
 export type LabelSide = "right" | "left" | "below" | "above";
@@ -36,7 +36,7 @@ function rank(marker: MapMarker, kept: boolean): number | null {
   if (marker.kind === "stop") return 1;
   if (marker.kind === "nextUp") return 2;
   if (marker.kind === "stopover") return 3;
-  if (marker.faded) return null;
+  if (marker.faded || marker.unnamed) return null;
   if (marker.kind === "visit" || marker.kind === "idea") return 4;
   if (marker.kind === "done") return 5;
   return null;
@@ -72,16 +72,18 @@ function crosses(box: Box, a: Point, b: Point): boolean {
 
 /**
  * Which markers show their name, and on which side, for a world `512 × 2^step` px wide. The first
- * side that is free of markers, names and lines, else one that only a line crosses. Two names never
+ * side that is free of markers, names and lines, else one that only a Leg crosses. Two names never
  * lie over each other: the less important one is left out (what you picked, then where you are, then
  * Stops by their nights, then places). The first few may lie over a place's marker, never over a
- * Stop's. A name that is left out is in the tooltip and in the list beside the map.
+ * Stop's, and none over `taken`: what lies on the map itself, such as its zoom buttons, by two of its
+ * corners. A name that is left out is in the tooltip and in the list beside the map.
  */
 export function labelSides(
   markers: readonly MapMarker[],
   step: number,
   keep: readonly (string | null | undefined)[] = [],
   lines: readonly MapLine[] = [],
+  taken: readonly (readonly [LatLng, LatLng])[] = [],
 ): Map<string, LabelSide> {
   const world = WORLD_PX * 2 ** step;
   const px = (at: { lat: number; lng: number }): Point => {
@@ -109,17 +111,29 @@ export function labelSides(
       stop: marker.kind === "stop",
       box: { left: x - r, right: x + r, top: y - r, bottom: y + r },
     }));
-  const paths = lines
-    .filter((line) => line.kind !== "ring")
-    .map((line) =>
+  const pathsOf = (own: readonly MapLine[]) =>
+    own.map((line) =>
       (line.kind === "leg" && line.flight && line.path.length >= 2
         ? arcLatLngs(line.path[0]!, line.path.at(-1)!)
         : line.path
       ).map(px),
     );
-  const onLine = (box: Box) =>
-    paths.some((path) => path.some((p, i) => i > 0 && crosses(box, path[i - 1]!, p)));
-  const names: Box[] = [];
+  const paths = pathsOf(lines.filter((line) => line.kind !== "ring"));
+  const hops = pathsOf(lines.filter((line) => line.kind === "hop"));
+  const crossed = (own: readonly Point[][], box: Box) =>
+    own.some((path) => path.some((p, i) => i > 0 && crosses(box, path[i - 1]!, p)));
+  const onLine = (box: Box) => crossed(paths, box);
+  const onHop = (box: Box) => crossed(hops, box);
+  // From the start as if names stood there already.
+  const names = taken.map(([a, b]): Box => {
+    const [p, q] = [px(a), px(b)];
+    return {
+      left: Math.min(p.x, q.x),
+      right: Math.max(p.x, q.x),
+      top: Math.min(p.y, q.y),
+      bottom: Math.max(p.y, q.y),
+    };
+  });
   const sides = new Map<string, LabelSide>();
   for (const { marker, x, y, r, rank: order } of placed
     .filter((p) => p.rank !== null)
@@ -139,7 +153,8 @@ export function labelSides(
     const clear = noName.filter((s) => clearOf(s, true));
     const side =
       clear.find((s) => !onLine(box(s))) ??
-      clear[0] ??
+      // A Leg is thin enough to read a name on it, the way through a day isn't.
+      clear.find((s) => order! <= 2 || !onHop(box(s))) ??
       (order! <= 2 ? noName.find((s) => clearOf(s, false)) : undefined) ??
       (order === 0 ? noName[0] : undefined);
     if (!side) continue;

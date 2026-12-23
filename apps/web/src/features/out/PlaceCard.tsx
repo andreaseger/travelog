@@ -1,11 +1,12 @@
 import { distanceMeters, estimateHop, positionOf, type LatLng } from "@travelog/domain/rules";
-import { Button, LinkButton, priorityText, separated } from "../../components/index.ts";
+import { ActionRow, Button, Icon, LinkButton, priorityText, separated } from "../../components/index.ts";
 import type { Idea } from "../../data/board.ts";
 import { useMapLinks } from "../../lib/mapApp.ts";
 import { usePlaceHours } from "../board/IdeaDetail.tsx";
 import { categoryLabel, type DayContext } from "../day/context.ts";
 import { DayStrip } from "../day/MoveSheet.tsx";
 import { formatDistance, formatDuration, type VisitItem } from "../day/plan.ts";
+import sheet from "../day/VisitSheet.module.css";
 import styles from "./Out.module.css";
 
 /**
@@ -44,8 +45,8 @@ export function PlaceCard({
   const local = ctx.localOf(idea);
   const status = item?.entry.status;
   return (
-    <article className={styles.card} aria-label={idea.name}>
-      <div>
+    <article aria-label={idea.name}>
+      <div className={styles.about}>
         {local && (
           <p className={styles.local} lang={local.lang}>
             {local.text}
@@ -65,7 +66,7 @@ export function PlaceCard({
           </p>
         )}
       </div>
-      <div className={styles.pair}>
+      <div className={sheet.buttons}>
         <LinkButton variant="primary" size="large" {...maps.directions(idea, mode)}>
           Navigate
         </LinkButton>
@@ -73,23 +74,24 @@ export function PlaceCard({
           Show driver
         </Button>
       </div>
-      {item && status === "planned" && (
-        <div className={styles.pair}>
-          <Button icon="check" onClick={() => onStatus("done")}>
-            Mark done
-          </Button>
-          <Button icon="redo" onClick={() => onStatus("skipped")}>
-            Skip
-          </Button>
-        </div>
-      )}
-      {item && status !== "planned" && (
-        <Button icon="undo" onClick={() => onStatus("planned")}>
-          {status === "done" ? "Not done after all" : "Not skipped after all"}
-        </Button>
-      )}
-      <section className={styles.days} aria-label={plannedOn ? "Move to a day" : "Add to a day"}>
-        <h3 className={styles.heading}>{plannedOn ? "Move to" : "Add to"}</h3>
+      {item &&
+        (status === "planned" ? (
+          <>
+            <ActionRow icon="check" label="Mark done" onClick={() => onStatus("done")} />
+            <ActionRow icon="redo" label="Skip" onClick={() => onStatus("skipped")} />
+          </>
+        ) : (
+          <ActionRow
+            icon="undo"
+            label={status === "done" ? "Not done yet" : "Don't skip"}
+            onClick={() => onStatus("planned")}
+          />
+        ))}
+      <section className={sheet.move} aria-label={plannedOn ? "Move to another day" : "Add to a day"}>
+        <h3 className={sheet.line}>
+          <Icon name="event" size={22} />
+          {plannedOn ? "Move to another day" : "Add to a day"}
+        </h3>
         <DayStrip
           days={ctx.stopDays}
           ctx={ctx}
@@ -97,14 +99,10 @@ export function PlaceCard({
           from={ctx.stopDays.find((d) => d.date >= ctx.today)?.date}
           onPick={onPlan}
         />
-        {plannedOn && (
-          <div className={styles.textActions}>
-            <Button variant="text" icon="event_busy" onClick={onUnplan}>
-              Take off {ctx.dayName(plannedOn)}
-            </Button>
-          </div>
-        )}
       </section>
+      {plannedOn && (
+        <ActionRow icon="event_busy" label={`Take off ${ctx.dayName(plannedOn)}`} onClick={onUnplan} />
+      )}
       {idea.notes && <p className={styles.notes}>{idea.notes}</p>}
       {hours && (
         <dl className={styles.hours}>
@@ -112,11 +110,7 @@ export function PlaceCard({
           <dd>{hours}</dd>
         </dl>
       )}
-      <div className={styles.textActions}>
-        <LinkButton variant="text" icon="open_in_new" {...maps.place(idea)}>
-          Open in {maps.name}
-        </LinkButton>
-      </div>
+      <ActionRow icon="open_in_new" label={`Open in ${maps.name}`} opens={maps.place(idea)} />
     </article>
   );
 }

@@ -101,7 +101,9 @@ export function OutNow({ ctx }: { ctx: DayContext }) {
 
   const spots = nearby(ideas, date, origin?.at ?? null);
   const counts = new Map<IdeaCategory, number>();
-  for (const { idea } of spots) counts.set(idea.category, (counts.get(idea.category) ?? 0) + 1);
+  // What is done is there to look up, not to go to.
+  const open = spots.filter((s) => !s.done);
+  for (const { idea } of open) counts.set(idea.category, (counts.get(idea.category) ?? 0) + 1);
   const shown = category && counts.has(category) ? spots.filter((s) => s.idea.category === category) : spots;
 
   const selected = all.find((i) => i.id === selectedId);
@@ -118,7 +120,7 @@ export function OutNow({ ctx }: { ctx: DayContext }) {
     if (!position) return [];
     const icon = ideaCategoryIcons[idea.category];
     const marker = { id: ideaMarker(idea.id), position, label: idea.name, icon };
-    return [done ? { ...marker, kind: "done", when: "past" } : { ...marker, kind: "idea" }];
+    return [done ? { ...marker, kind: "done", when: "past", unnamed: true } : { ...marker, kind: "idea" }];
   });
   if (me.position) markers.push({ id: YOU, kind: "you", position: me.position, label: "You" });
 
@@ -181,10 +183,7 @@ export function OutNow({ ctx }: { ctx: DayContext }) {
               category={idea.category}
               name={`${i + 1}. ${idea.name}`}
               local={ctx.localOf(idea)}
-              meta={separated([
-                categoryLabel(idea.category),
-                formatDuration(item.entry.durationMin ?? idea.durationMin),
-              ])}
+              meta={formatDuration(item.entry.durationMin ?? idea.durationMin)}
               anchor={!!item.anchor}
               waiting={waiting.has(item.key)}
               state={status === "planned" ? (item.key === next?.key ? "nextUp" : "default") : status}
@@ -273,8 +272,11 @@ export function OutNow({ ctx }: { ctx: DayContext }) {
                 if (detent === "peek") setDetent("half");
               }}
               options={[
-                { value: "day", label: `${dayLabel} · ${visits.length}` },
-                { value: "nearby", label: `Nearby · ${spots.length}` },
+                {
+                  value: "day",
+                  label: `Day Plan · ${visits.filter((v) => v.entry.status === "planned").length}`,
+                },
+                { value: "nearby", label: `Nearby · ${open.length}` },
               ]}
             />
           )

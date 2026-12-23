@@ -64,3 +64,12 @@ test("no two names ever lie over each other", () => {
 test("what stands back shows no name", () => {
   expect(labelSides([at("a", 0, { faded: true })], 0).size).toBe(0);
 });
+
+test("a name stays clear of what lies on the map", () => {
+  const taken = [
+    { lat: 10, lng: 15 },
+    { lat: -10, lng: 170 },
+  ] as const;
+  expect(labelSides([at("a", 0)], 0).get("a")).toBe("right");
+  expect(labelSides([at("a", 0)], 0, [], [], [taken]).get("a")).toBe("left");
+});

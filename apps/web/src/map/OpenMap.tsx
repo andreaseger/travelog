@@ -5,13 +5,14 @@ import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "re
 import { createPortal } from "react-dom";
 import { IconButton } from "../components/Button.tsx";
 import { useLook } from "../lib/useMediaQuery.ts";
+import { controlsBox } from "./controlsBox.ts";
 import { groupMarkers, zoomStep } from "./groupMarkers.ts";
 import { labelSides } from "./labels.ts";
 import { stackStops } from "./stackStops.ts";
 import { MarkerView } from "./MarkerView.tsx";
 import { openStyle } from "./openStyle.ts";
 import { fitPadding, fitProjection, type Bounds } from "./projection.ts";
-import type { MapViewProps } from "./types.ts";
+import type { LatLng, MapViewProps } from "./types.ts";
 import { useMapFit } from "./useMapFit.ts";
 import { useMarkerClicks } from "./useMarkerClicks.ts";
 import styles from "./Map.module.css";
@@ -45,11 +46,15 @@ export default function OpenMap({ onFail, ...props }: MapViewProps & { onFail: (
   const [map, setMap] = useState<MapLibre | null>(null);
   const [sized, setSized] = useState(false);
   const [step, setStep] = useState<number | null>(null);
+  /** What the names are placed for: the exact zoom, and where the buttons are. */
+  const [view, setView] = useState<{ step: number; taken: [LatLng, LatLng][] } | null>(null);
+  const controls = useRef<HTMLDivElement>(null);
   const grouped =
     props.groupIdeas && step !== null ? groupMarkers(props.markers, step, [selectedId, hoveredId]) : null;
   const markers = grouped?.markers ?? props.markers;
-  const labels = step === null ? null : labelSides(markers, step, [selectedId, hoveredId], lines);
-  const stacked = step === null ? null : stackStops(markers, step, [selectedId, hoveredId]);
+  const kept = [selectedId, hoveredId];
+  const labels = view && labelSides(markers, view.step, kept, lines, view.taken);
+  const stacked = view && stackStops(markers, view.step, kept);
 
   // Screens pass new arrays on every render: compared as text, only a real change touches the map.
   const style = JSON.stringify(
@@ -114,9 +119,26 @@ export default function OpenMap({ onFail, ...props }: MapViewProps & { onFail: (
     if (!created) return;
     created.touchZoomRotate.disableRotation();
     created.keyboard.disableRotation();
-    const zoomed = () => setStep(zoomStep(WORLD_PX * 2 ** created.getZoom()));
+    const look = () => {
+      const box = frame.current && controlsBox(frame.current, controls.current);
+      const at = ({ x, y }: { x: number; y: number }) => {
+        const { lat, lng } = created.unproject([x, y]);
+        return { lat, lng };
+      };
+      setView({ step: created.getZoom(), taken: box ? [[at(box[0]), at(box[1])]] : [] });
+    };
+    let last: number | null = null;
+    const zoomed = () => {
+      const next = zoomStep(WORLD_PX * 2 ** created.getZoom());
+      if (next === last) return;
+      last = next;
+      setStep(next);
+      look();
+    };
     zoomed();
     created.on("zoom", zoomed);
+    created.on("moveend", look);
+    created.on("resize", look);
     created.on("move", () => place(created));
     created.on("moveend", () => follow(created));
     created.on("resize", () => place(created));
@@ -210,7 +232,7 @@ export default function OpenMap({ onFail, ...props }: MapViewProps & { onFail: (
         </a>
       </p>
       {interactive && (
-        <div className={styles.controls}>
+        <div ref={controls} className={styles.controls}>
           <IconButton icon="add" label="Zoom in" onClick={() => map?.zoomIn()} />
           <IconButton icon="remove" label="Zoom out" onClick={() => map?.zoomOut()} />
           <IconButton icon="fit_screen" label="Fit to the map" onClick={fit.fitAgain} />

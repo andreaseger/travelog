@@ -41,3 +41,27 @@ test("two Stops in the same city stand side by side", () => {
   expect(xs[1]! - xs[0]!).toBeGreaterThanOrEqual(20);
   expect(xs[2]! - xs[1]!).toBeGreaterThanOrEqual(20);
 });
+
+test("on a day the Stay stays where it is, above its Visits, which stand beside it", () => {
+  const visit = (id: string, number: number, extra: Partial<MapMarker> = {}): MapMarker => ({
+    ...stop(id, 0),
+    kind: "visit",
+    number,
+    ...extra,
+  });
+  const markers = [
+    visit("done", 1, { kind: "done" }),
+    visit("later", 3),
+    visit("next", 2, { kind: "nextUp" }),
+    { ...stop("stay", 0), kind: "stay" as const },
+    { ...stop("idea", 0), kind: "idea" as const },
+  ];
+  expect(order(markers)).toEqual(["stay", "next", "later", "done"]);
+  const stacked = stackStops(markers, 0);
+  expect(stacked.get("stay")).toMatchObject({ x: 0, y: 0 });
+  // Their radiuses, 14 and 18 px, and 2 px of air.
+  expect(stacked.get("next")!.x).toBeCloseTo(34);
+  // Picking one brings it to the top, where it stands.
+  expect(order(markers, ["done"])[0]).toBe("done");
+  expect(stackStops(markers, 0, ["done"]).get("done")!.x).toBe(stacked.get("done")!.x);
+});

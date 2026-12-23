@@ -23,7 +23,7 @@ test("phone: Out now lists what's near, puts it on today with one tap and moves 
   const name = (await add.getAttribute("aria-label"))!.replace(/^(Add|Move) (.+) to Today$/, "$2");
   await add.click();
   await expect(nearby.getByRole("button", { name: new RegExp(`${name} to Today`) })).toHaveCount(0);
-  await page.getByRole("button", { name: /^Today · \d/ }).click();
+  await page.getByRole("button", { name: /^Day Plan · \d/ }).click();
   await day
     .getByRole("button", { name: new RegExp(name) })
     .first()
@@ -80,7 +80,7 @@ test("phone: changing plans works offline and syncs later", async ({ page, conte
   await expect(day).not.toContainText(name);
   await page.getByRole("button", { name: /^Nearby/ }).click();
   await page.getByRole("button", { name: `Add ${name} to Today` }).click();
-  await page.getByRole("button", { name: /^Today · \d/ }).click();
+  await page.getByRole("button", { name: /^Day Plan · \d/ }).click();
   await expect(day).toContainText(name);
   await expect(day).toContainText("waiting");
   await context.setOffline(false);

@@ -1,12 +1,14 @@
 import { mercator, type Bounds, boundsOf, type Point } from "./projection.ts";
-import type { LatLng, MapMarker } from "./types.ts";
+import type { MapMarker } from "./types.ts";
 
+/** A tile's 28 px with some air, also between two zoom steps. */
+const APART = 36;
 /** Closer than this in px, two places can't be told apart; dots are smaller than tiles. */
 const apartOf = (marker: MapMarker) => {
   if (marker.kind === "ideaDot") return 18;
-  if (marker.kind === "idea") return 30;
+  if (marker.kind === "idea") return APART;
   // A numbered Visit is a part of the day's plan, which always shows whole.
-  return (marker.kind === "visit" || marker.kind === "done") && marker.number === undefined ? 30 : null;
+  return (marker.kind === "visit" || marker.kind === "done") && marker.number === undefined ? APART : null;
 };
 /** The world is this wide in px at street level, where nothing is grouped any more. */
 const STREETS_PX = 512 * 2 ** 16;
@@ -16,7 +18,8 @@ export const zoomStep = (worldPx: number) => Math.round(Math.log2(worldPx / 512)
 
 /**
  * Puts places that would lie over each other into one marker with their count, for a world `512 ×
- * 2^step` px wide. Everything else, and the markers in `keep`, stay as they are. `members` has the
+ * 2^step` px wide. A group stands where its first place is, as far from the others as single places
+ * are. Everything else, and the markers in `keep`, stay as they are. `members` has the
  * bounds of each group, to zoom in on.
  */
 export function groupMarkers(
@@ -60,25 +63,20 @@ export function groupMarkers(
     if (ideas.length === 1) return first;
     const id = `cluster:${first.id}`;
     members.set(id, boundsOf(ideas.map((i) => i.position))!);
-    const position = middle(ideas.map((i) => i.position));
     const label = `${first.label} and ${ideas.length - 1} more`;
     // In the background a count would be louder than the Stops.
-    if (first.kind === "ideaDot") return { ...first, id, position, label };
+    if (first.kind === "ideaDot") return { ...first, id, label };
     return {
       id,
       kind: "cluster",
-      position,
+      position: first.position,
       label,
       number: ideas.length,
       faded: ideas.every((i) => i.faded),
+      open: ideas.some((i) => i.kind === "idea") && !ideas.some((i) => i.kind === "visit"),
       when: ideas.every((i) => i.kind === "done" || i.when === "past") ? "past" : undefined,
     };
   });
   // The quiet ones first, so that Stops and Visits lie over them.
   return { markers: [...grouped, ...others], members };
 }
-
-const middle = (points: readonly LatLng[]): LatLng => ({
-  lat: points.reduce((sum, p) => sum + p.lat, 0) / points.length,
-  lng: points.reduce((sum, p) => sum + p.lng, 0) / points.length,
-});

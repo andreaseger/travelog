@@ -95,8 +95,9 @@
 .cluster.past {
   background: var(--past);
 }
-/* No day yet. */
-.idea {
+/* No day yet: one Idea, or a group of which none has one. */
+.idea,
+.cluster.open {
   border: 1.5px dashed var(--ink);
   background: var(--ground);
   color: var(--ink);

@@ -19,8 +19,10 @@ button.action,
 a.action {
   cursor: pointer;
 }
-.action:is(a, button):hover {
-  background: var(--row-hover);
+@media (hover: hover) {
+  .action:is(a, button):hover {
+    background: var(--row-hover);
+  }
 }
 .words {
   display: flex;

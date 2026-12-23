@@ -10,6 +10,7 @@ import {
 import { IconButton } from "../components/Button.tsx";
 import { useLook } from "../lib/useMediaQuery.ts";
 import { isLineSelected, lineStyle } from "./lineStyle.ts";
+import { controlsBox } from "./controlsBox.ts";
 import { groupMarkers, zoomStep } from "./groupMarkers.ts";
 import { labelSides } from "./labels.ts";
 import { stackStops } from "./stackStops.ts";
@@ -52,6 +53,8 @@ export function SchematicMap({
   const clickMarker = useMarkerClicks(onMarkerClick);
   const frame = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
+  const controls = useRef<HTMLDivElement>(null);
+  const [buttons, setButtons] = useState<[Point, Point] | null>(null);
   const [view, setView] = useState({ zoom: 1, pan: { x: 0, y: 0 } });
   const drag = useRef<{ x: number; y: number; pan: Point; moved: boolean } | null>(null);
 
@@ -59,7 +62,9 @@ export function SchematicMap({
     const element = frame.current;
     if (!element) return;
     const observer = new ResizeObserver(([entry]) => {
-      if (entry) setSize({ width: entry.contentRect.width, height: entry.contentRect.height });
+      if (!entry) return;
+      setSize({ width: entry.contentRect.width, height: entry.contentRect.height });
+      setButtons(controlsBox(element, controls.current));
     });
     observer.observe(element);
     return () => observer.disconnect();
@@ -82,6 +87,12 @@ export function SchematicMap({
     x: (p.x - centre.x) * view.zoom + centre.x + view.pan.x,
     y: (p.y - centre.y) * view.zoom + centre.y + view.pan.y,
   });
+  /** Undoes the zoom and pan, then the fit. */
+  const fromScreen = (p: Point) =>
+    projection!.unproject({
+      x: (p.x - centre.x - view.pan.x) / view.zoom + centre.x,
+      y: (p.y - centre.y - view.pan.y) / view.zoom + centre.y,
+    });
   const at = (position: { lat: number; lng: number }) => toScreen(projection!.project(position));
 
   const zoomAround = (factor: number, q: Point = centre) =>
@@ -119,13 +130,7 @@ export function SchematicMap({
     if (!start || start.moved || !onMapClick || !projection) return;
     const rect = event.currentTarget.getBoundingClientRect();
     const p = { x: event.clientX - rect.left, y: event.clientY - rect.top };
-    // Undo the zoom and pan, then the fit.
-    onMapClick(
-      projection.unproject({
-        x: (p.x - centre.x - view.pan.x) / view.zoom + centre.x,
-        y: (p.y - centre.y - view.pan.y) / view.zoom + centre.y,
-      }),
-    );
+    onMapClick(fromScreen(p));
   };
   const onWheel = (event: WheelEvent<SVGSVGElement>) => {
     const rect = event.currentTarget.getBoundingClientRect();
@@ -141,10 +146,19 @@ export function SchematicMap({
       : null;
   const shown = grouped?.markers ?? markers;
   const step = projection ? Math.log2((projection.scale * view.zoom) / 512) : null;
-  const labels = step === null ? null : labelSides(shown, step, [selectedId, hoveredId], lines);
+  const labels =
+    step === null
+      ? null
+      : labelSides(
+          shown,
+          step,
+          [selectedId, hoveredId],
+          lines,
+          buttons ? [[fromScreen(buttons[0]), fromScreen(buttons[1])]] : [],
+        );
   const stacked = step === null ? null : stackStops(shown, step, [selectedId, hoveredId]);
-  const zoomTo = (position: { lat: number; lng: number }) => {
-    const p = projection!.project(position);
+  const zoomTo = ({ north, south, east, west }: Bounds) => {
+    const p = projection!.project({ lat: (north + south) / 2, lng: (east + west) / 2 });
     const zoom = Math.min(MAX_ZOOM, view.zoom * 4);
     setView({ zoom, pan: { x: (centre.x - p.x) * zoom, y: (centre.y - p.y) * zoom } });
   };
@@ -227,9 +241,11 @@ export function SchematicMap({
                 label={labels?.get(marker.id)}
                 stacked={stacked?.get(marker.id)}
                 style={{ left: p.x, top: p.y }}
-                onClick={(event) =>
-                  grouped?.members.has(marker.id) ? zoomTo(marker.position) : clickMarker?.(marker.id, event)
-                }
+                onClick={(event) => {
+                  const members = grouped?.members.get(marker.id);
+                  if (members) zoomTo(members);
+                  else clickMarker?.(marker.id, event);
+                }}
                 onHover={onMarkerHover && ((on) => onMarkerHover(on ? marker.id : null))}
               />
             );
@@ -237,7 +253,7 @@ export function SchematicMap({
         </div>
       )}
       {interactive && (
-        <div className={styles.controls}>
+        <div ref={controls} className={styles.controls}>
           <IconButton icon="add" label="Zoom in" onClick={() => zoomAround(1.5)} />
           <IconButton icon="remove" label="Zoom out" onClick={() => zoomAround(1 / 1.5)} />
           <IconButton icon="fit_screen" label="Fit to the map" onClick={fit.fitAgain} />

@@ -1,6 +1,6 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { SectionTitle } from "../../components/index.ts";
+import { Icon, SectionTitle } from "../../components/index.ts";
 import { useDayPlan, type DayPlan } from "../../data/day.ts";
 import { DayPager } from "../../layouts/DayPager.tsx";
 import { dayLink } from "../stop/links.ts";
@@ -140,7 +140,10 @@ export function PhoneDay({ ctx }: { ctx: DayContext }) {
         )}
         {earlier && earlier.length > 0 && (
           <details className={styles.earlier}>
-            <summary>Earlier today ({earlier.length})</summary>
+            <summary>
+              Earlier today <span className={styles.count}>{earlier.length}</span>
+              <Icon name="chevron_right" size={20} />
+            </summary>
             {list(earlier, `Earlier today, ${dayLabel}`)}
           </details>
         )}

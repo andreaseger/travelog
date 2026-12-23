@@ -187,7 +187,7 @@ Both have the section names at the left on desktop, sections separated by hairli
 
 ## Map
 
-- **The ground is grey** and without labels that compete, so the trip is the darkest thing on it: land, sea and road tokens above, for the open map and any other source. The source's credit is always visible.
+- **The ground is grey** and without labels that compete, so the trip is the darkest thing on it: land, sea and road tokens above, for the open map and any other source. The source's credit is always visible, at the bottom left; on the phone right above the sheet. Railway lines are clearly lighter than Hops behind you.
 - **Stops:** 24 px tiles with the number, ink; where you are blue; behind you ground with a `--rule` outline. A Stopover is a 10 px square on the line.
 - **Legs:** 1.5 px ink, solid, dashed or dotted by status, flights as arcs, bent through Stopovers. Behind you grey. Selected 4 px, still ink.
 - **Ideas and Visits:** 28 px tiles.
@@ -200,14 +200,15 @@ Both have the section names at the left on desktop, sections separated by hairli
 | No day yet | ground, dashed ink outline |
 | On another day | ground, `--rule` outline, muted icon |
 | Stay | round, ground, 2 px ink outline, `bed` |
-| Several close together | round, ink, with the count |
+| Several close together | round, where the first one is, with the count: dashed like an Idea without a day; ink only when one of them has a day |
 | Selected | 36 px, 2 px ink ring with a gap |
 | You | blue dot with a pale halo |
 | As background on the Route | 6 px dot in `--past` |
 
 - **Hops:** ink; walking as dots, transit and car solid (3 px). The next one blue, those done grey.
 - **Reach:** a thin `--rule` ring, dashed, only while you change it.
-- Names beside markers are ink, 13 px, 600 for the selected one. Every map has its list beside it (on the phone, one tap away).
+- Names beside markers are ink, 13 px, 600 for the selected one. They stay clear of each other, of Hops and of the zoom buttons; one without room is left out. Places done on other days show theirs only when selected.
+- The Stay stays where it is: Visits it would cover stand beside it. Every map has its list beside it (on the phone, one tap away).
 
 ## Motion and accessibility
 

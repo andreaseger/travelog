@@ -109,8 +109,24 @@
   min-height: var(--target-min);
   display: flex;
   align-items: center;
+  gap: 6px;
   font-weight: 600;
+  list-style: none;
   cursor: pointer;
+}
+.earlier summary::-webkit-details-marker {
+  display: none;
+}
+.earlier summary > :last-child {
+  margin-left: auto;
+  color: var(--muted);
+}
+.earlier[open] summary > :last-child {
+  rotate: 90deg;
+}
+.count {
+  color: var(--muted);
+  font-weight: 400;
 }
 .fieldPair {
   display: grid;

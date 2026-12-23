@@ -96,13 +96,14 @@ function baseLayers(mode: ColourMode, named: readonly string[]): LayerSpecificat
       paint: { "line-color": c.road, "line-width": width(0.2, 2, 14) },
     },
     {
+      // Clearly lighter than the Hops behind you, which are grey as well.
       id: "rail",
       type: "line",
       source,
       "source-layer": "transportation",
       minzoom: 8,
       filter: isClass("rail", "transit"),
-      paint: { "line-color": c.past, "line-opacity": 0.55, "line-width": width(0.6, 1.2, 3) },
+      paint: { "line-color": c.past, "line-opacity": 0.25, "line-width": width(0.6, 1, 2) },
     },
     {
       id: "major-road",
