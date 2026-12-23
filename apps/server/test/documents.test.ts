@@ -3,6 +3,7 @@ import { expect, test } from "bun:test";
 import { eq } from "drizzle-orm";
 import { loadConfig } from "../src/config.ts";
 import { type FakeDocument, fakePaperless } from "../src/integrations/fakes.ts";
+import { IntegrationError } from "../src/integrations/types.ts";
 import { makeApp } from "./helpers.ts";
 
 // Documents live in Paperless (a fake here). Ana's Paperless it is; Ben is a Co-editor, Cho isn't
@@ -249,6 +250,11 @@ test("an upload that fails says why; a duplicate is linked only if it may be", a
   expect(await outcome(ANA, mine)).toBeNull();
   expect((await s.list()).documents).toHaveLength(2);
   expect(await outcome(ANA, { state: "duplicate", documentId: 99, inTrash: true })).toContain("trash");
+  // Without the right to see tasks it doesn't wait for ever.
+  s.paperless.task = async () => {
+    throw new IntegrationError("A right is missing", 502, 403);
+  };
+  expect(await outcome(ANA, null)).toContain("A right is missing");
 });
 
 test("too large a file is refused before Paperless sees it", async () => {

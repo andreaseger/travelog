@@ -399,7 +399,7 @@ export function createDocuments(deps: { db: Db; config: Config; paperless: Paper
       }
     }
     if (!doc) {
-      failed("Paperless has the file now, but its Travelog user may not see it. Settings says what to do.");
+      failed("Paperless has the file now, but its Travelog user may not see it.");
       return;
     }
     const size = await sizeOf(doc);
@@ -414,8 +414,13 @@ export function createDocuments(deps: { db: Db; config: Config; paperless: Paper
       await Promise.all(
         reading.map((row) =>
           settle(row).catch((err) => {
-            // Paperless is away for the moment; the next look tries again.
             if (!(err instanceof IntegrationError)) throw err;
+            // Paperless is away for the moment, and the next look tries again; a missing right stays.
+            if (err.upstreamStatus === 403)
+              db.update(documentUpload)
+                .set({ problem: `Paperless has the file, but Travelog can't follow it. ${err.message}.` })
+                .where(eq(documentUpload.id, row.id))
+                .run();
           }),
         ),
       );
