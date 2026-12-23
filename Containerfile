@@ -2,8 +2,12 @@
 # Build: podman build -t travelog -f Containerfile .
 # CI passes VERSION (YYYY.M.PATCH), REVISION (short commit) and BRANCH; a local build is "dev".
 
-FROM docker.io/library/node:26.15.0-bookworm-slim AS build
-COPY --from=docker.io/oven/bun:1.4.5 /usr/local/bin/bun /usr/local/bin/bun
+# What gets built runs on any processor, so it is built once, on the builder's own; only the last
+# stage is made for each platform (linux/amd64, linux/arm64).
+FROM --platform=$BUILDPLATFORM docker.io/oven/bun:1.4.5 AS bun
+
+FROM --platform=$BUILDPLATFORM docker.io/library/node:26.15.0-bookworm-slim AS build
+COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
 WORKDIR /src
 COPY package.json bun.lock ./
 COPY apps/web/package.json apps/web/
