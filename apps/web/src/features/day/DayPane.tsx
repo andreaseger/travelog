@@ -1,5 +1,5 @@
 import { useState, type DragEvent, type ReactNode } from "react";
-import { MarkShape, Menu, TextField, separated } from "../../components/index.ts";
+import { MarkShape, Menu, separated, TimeField } from "../../components/index.ts";
 import { useDayPlan, useDaySettings, type DayPlan } from "../../data/day.ts";
 import { dropDateAt } from "./dropDate.ts";
 import type { DayContext } from "./context.ts";
@@ -18,27 +18,21 @@ export const IDEA_TYPE = "application/x-travelog-idea";
 /** The day's own start and end time (empty goes back to the Trip default). */
 function DaySettings({ plan, ctx }: { plan: DayPlan; ctx: DayContext }) {
   const settings = useDaySettings(ctx.tripId);
-  const save = (field: "startTime" | "endTime", value: string) => {
-    const next = value || null;
-    if (next !== plan.settings[field]) settings.mutate({ date: ctx.date, [field]: next });
-  };
+  const save = (field: "startTime" | "endTime", time: string) =>
+    settings.mutate({ date: ctx.date, [field]: time || null });
   return (
     <fieldset className={styles.settings} aria-label="Start and end of this day">
-      <TextField
-        key={`start-${plan.settings.startTime}`}
+      <TimeField
         label="Start"
-        type="time"
-        defaultValue={plan.settings.startTime ?? ""}
+        value={plan.settings.startTime}
         hint={plan.settings.startTime ? "This day only" : `Starts ${plan.start}`}
-        onBlur={(event) => save("startTime", event.target.value)}
+        onCommit={(time) => save("startTime", time)}
       />
-      <TextField
-        key={`end-${plan.settings.endTime}`}
+      <TimeField
         label="End"
-        type="time"
-        defaultValue={plan.settings.endTime ?? ""}
+        value={plan.settings.endTime}
         hint="Warns when the day runs later"
-        onBlur={(event) => save("endTime", event.target.value)}
+        onCommit={(time) => save("endTime", time)}
       />
     </fieldset>
   );

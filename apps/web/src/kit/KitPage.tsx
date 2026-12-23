@@ -28,6 +28,7 @@ import {
   Tabs,
   TextArea,
   TextField,
+  TimeField,
   VisitRow,
   statusText,
   useToast,
@@ -313,7 +314,8 @@ function FieldSection() {
           ))}
         </Select>
         <TextField label="Price" defaultValue="12,000" suffix="JPY" hint="≈ €74" />
-        <TextField label="Arrive" defaultValue="27:00" error="Use a time up to 23:59" />
+        <TimeField label="Arrive" value="14:15" hint="9, 930 and 09:30 all work" />
+        <TextField label="Seat" defaultValue="?" error="Enter the seat on the ticket, such as 12A" />
         <TextField label="Check-in" disabled placeholder="Set by the Leg" />
       </div>
       <TextArea

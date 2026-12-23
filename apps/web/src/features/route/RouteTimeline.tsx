@@ -147,7 +147,13 @@ function TodoNotes({ overview, todos }: { overview: Overview; todos: OverviewTod
 }
 
 /** The nights of a Stop, 10 px each while they fit. */
-function Nights({ stop, today }: { stop: StopSlot["stop"]; today: string }) {
+export function Nights({
+  stop,
+  today,
+}: {
+  stop: Parameters<typeof stopNights>[0] & { nights: number };
+  today: string;
+}) {
   const nights = stopNights(stop, today);
   return (
     <span className={styles.nightLine}>
@@ -312,7 +318,7 @@ function isOver(overview: Overview, slot: LegSlot, today: string) {
   return (to?.arriveDate ?? overview.trip.endDate) < today;
 }
 
-function LegMark({
+export function LegMark({
   conflict,
   status,
   past,
@@ -340,7 +346,7 @@ const named = (modes: readonly string[]) => {
 };
 
 /** How it is travelled: the first way of several (its name has them all), or all that are still open, "train or bus". */
-function ModeIcons({ modes, tentative }: { modes: OverviewLeg["modes"]; tentative: boolean }) {
+export function ModeIcons({ modes, tentative }: { modes: OverviewLeg["modes"]; tentative: boolean }) {
   return (
     <span className={styles.modes}>
       {(tentative ? modes : modes.slice(0, 1)).map((mode, i) => (

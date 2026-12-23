@@ -263,7 +263,7 @@ test("passkeys: add two, rename one, remove both", async ({ page, context }) => 
   await cdp.send("WebAuthn.enable");
   const first = await addAuthenticator(cdp);
   await page.goto("/settings");
-  await expect(page.getByLabel("Email")).toHaveValue(email);
+  await expect(page.getByRole("region", { name: "Account" })).toContainText(email);
   await expect(page.getByText("You have no passkey yet.")).toBeVisible();
   const add = page.getByRole("button", { name: "Add a passkey" });
   const rows = page.getByRole("list", { name: "Your passkeys" }).getByRole("listitem");

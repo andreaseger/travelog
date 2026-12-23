@@ -8,16 +8,6 @@ Working list while the MVP is cleaned up in PR #1 (`dev` → `main`). Andreas dr
 
 ## In progress
 
-- [ ] **Quiet, last fixes** (from the design review):
-  - Ideas map: names avoid the route line and groups there too.
-  - A value equal to the default doesn't count as the Trip's own ("Back to Vienna" under Vienna).
-  - Phone, Trip settings: back arrow and its own title.
-  - Share link: the Route list uses the app's rows with night blocks, without what the link hides.
-  - Time fields always 24-hour, also in an English browser.
-  - Account: the email as plain text, not as a field.
-  - Out now: open Visits get their names on the map before done places.
-  - Leg page: shows a Stopover's Rides like the side pane does.
-
 ## Next
 
 - [ ] **Wikivoyage as a source of Ideas**: "Suggest Ideas" on a Destination, from its see/do/eat/drink/sleep listings (coordinates, local names, often hours; Xi'an has 103, Nara 54). CC BY-SA: keep with credit. Big cities are split into district pages; the API rate-limits quick requests.
@@ -100,6 +90,7 @@ From the logs, reviews and our own notes. "Idea" lines are a first thought, not 
 
 ## Done
 
+- **Quiet, last fixes**: names on the maps clear of groups and the route line, open Visits named first; an own value only where it differs; phone header of Trip settings; the Share link's Route in the planner's rows; 24-hour time fields; the account's email as text; a Leg's Rides on its own page (`fix/quiet-follow-ups`).
 - **Quiet restyle** (decisions 85–87, ADR 0007): the whole app in ink, hairlines and Inter; night bar in the top bar, forms in the details pane, Settings with theme and coloured Stops, Trips with their nights, Inbox with details (`feat/quiet-restyle`).
 - Settings that inherit, and your own (decision 84): defaults for all Trips → Trip → Stop with where each value comes from; local names per language; totals in any currency and "≈ €" next to other prices; passkeys and signed-in devices under Settings (`feat/inherited-and-user-settings`)
 - Stopovers on the Route (decision 83): stations and Rides in the list, the map line bends through them, "Go via …" / "Go direct instead", a way to travel and To-dos per Ride; a Travel Day in the order it is travelled; a lone Idea names its own area (`feat/route-stopovers`)

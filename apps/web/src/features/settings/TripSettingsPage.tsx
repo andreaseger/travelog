@@ -1,4 +1,4 @@
-import { Link, useLocation } from "@tanstack/react-router";
+import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import {
   Button,
@@ -437,6 +437,7 @@ export function TripSettingsPage({ tripId }: { tripId: string }) {
         },
       ]
     : [];
+  const navigate = useNavigate();
   const page = overview && (
     <SettingsLayout
       title="Trip settings"
@@ -450,7 +451,15 @@ export function TripSettingsPage({ tripId }: { tripId: string }) {
       tripId={tripId}
       listLabel="Trip settings"
       list={page}
-      phone={{ tab: "more", title: overview?.trip.name ?? "", content: page }}
+      phone={{
+        tab: "more",
+        title: <h1>Trip settings</h1>,
+        back: {
+          label: "Back to More",
+          onClick: () => void navigate({ to: "/trips/$tripId/more", params: { tripId } }),
+        },
+        content: page,
+      }}
     />
   );
 }

@@ -57,6 +57,19 @@ test("going via a place: decided on the Leg, a mode per ride, a Visit there, and
         .getByRole("button", { name: "Himeji, Stopover" }),
     ).toBeVisible();
 
+  // The Leg's own page has the same rides, each with its own Leg Options in full.
+  await stopover.click();
+  await details.getByRole("link", { name: "All details" }).click();
+  const byBus = page.getByRole("region", { name: "Himeji → Kyoto" });
+  await expect(byBus.getByRole("region", { name: "Leg Option Bus" })).toContainText("Selected");
+  await expect(page.getByRole("region", { name: "Stopover Himeji" })).toBeVisible();
+  await expect(
+    page
+      .getByRole("region", { name: "Osaka → Himeji" })
+      .getByRole("region", { name: "Leg Option JR Special Rapid" }),
+  ).toBeVisible();
+  await page.goto(`/trips/${tripId}/route`);
+
   await stopover.click();
   await details.getByRole("button", { name: "Go direct instead of via Himeji" }).click();
   await expect(stopover).toBeHidden();

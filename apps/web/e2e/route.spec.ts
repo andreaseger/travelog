@@ -71,8 +71,9 @@ test.describe("desktop", () => {
 
     await bus.getByRole("button", { name: "Add booking" }).click();
     const form = detail.getByRole("form", { name: "Booking for Bus" });
-    await form.getByLabel("Time").first().fill("08:10");
-    await form.getByLabel("Time").last().fill("12:35");
+    // Typed without the colon, on the 24-hour clock in every browser.
+    await form.getByLabel("Time").first().fill("810");
+    await form.getByLabel("Time").last().fill("1235");
     await form.getByLabel("Booking reference").fill("KOBUS-4711");
     // A booking reference ticks Booked.
     await expect(form.getByRole("checkbox", { name: /Booked/ })).toBeChecked();

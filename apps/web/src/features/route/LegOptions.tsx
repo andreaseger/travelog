@@ -1,5 +1,5 @@
 import { daysBetween, legOptionModes, SEGMENT_MODE_LABEL } from "@travelog/domain/rules";
-import { useState, type ReactNode } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import {
   Button,
   DetailForm,
@@ -32,6 +32,14 @@ export const isSameSpan = (a: Span, b: Span) => a.from === b.from && a.to === b.
 /** The id of the part about a ride, by where it starts, for what leads to it. */
 export const rideSection = (from: string | null | undefined) => `ride-${from ?? "start"}`;
 
+/** Making a Leg Option the one for other rides of its Leg. */
+export type RideMove = { label: string; onSelect: () => void };
+/** Shows a Leg Option, given where the rides it is for start and end. */
+export type RenderOption = (
+  option: LegOption,
+  place: { from: LegPlace; to: LegPlace; moves: RideMove[] },
+) => ReactNode;
+
 type OpenForm = { kind: "edit" | "booking"; optionId: string } | null;
 
 /**
@@ -53,6 +61,7 @@ export function LegOptions({
   sharedText,
   fixes,
   mutations,
+  renderOption,
 }: {
   legId: string;
   /** The heading over them, on a Leg with Stopovers. */
@@ -72,6 +81,8 @@ export function LegOptions({
   sharedText: string | null;
   fixes: TripFixes;
   mutations: RouteMutations;
+  /** Shows a Leg Option in another way than in short. */
+  renderOption?: RenderOption;
 }) {
   const toast = useToast();
   const [form, setForm] = useState<OpenForm>(null);
@@ -90,6 +101,22 @@ export function LegOptions({
   const close = () => setForm(null);
 
   const part = (option: LegOption, main: boolean) => {
+    const moves: RideMove[] = others
+      .filter((o) => span && !isSameSpan(o.span, span))
+      .map((o) => ({
+        label: isSameSpan(o.span, wholeLeg) ? "Use for the whole Leg" : `Use only for ${o.route}`,
+        onSelect: () =>
+          mutations.updateOption.mutate(
+            { id: option.id, ride: o.span },
+            {
+              onSuccess: () =>
+                toast.undoable(`${option.title} is for ${o.route} now`, () =>
+                  mutations.updateOption.mutate({ id: option.id, ride: span! }),
+                ),
+            },
+          ),
+      }));
+    if (renderOption) return <Fragment key={option.id}>{renderOption(option, { from, to, moves })}</Fragment>;
     const open = form?.optionId === option.id ? form.kind : null;
     return (
       <OptionPart
@@ -115,21 +142,7 @@ export function LegOptions({
               toast.undoable(`${option.title} deleted`, () => restoreOption(mutations, legId, option)),
           })
         }
-        moves={others
-          .filter((o) => span && !isSameSpan(o.span, span))
-          .map((o) => ({
-            label: isSameSpan(o.span, wholeLeg) ? "Use for the whole Leg" : `Use only for ${o.route}`,
-            onSelect: () =>
-              mutations.updateOption.mutate(
-                { id: option.id, ride: o.span },
-                {
-                  onSuccess: () =>
-                    toast.undoable(`${option.title} is for ${o.route} now`, () =>
-                      mutations.updateOption.mutate({ id: option.id, ride: span! }),
-                    ),
-                },
-              ),
-          }))}
+        moves={moves}
       >
         {open === "edit" ? (
           <DetailForm title={`Edit ${option.title}`}>
@@ -269,7 +282,7 @@ function OptionPart({
   onBook: () => void;
   onDelete: () => void;
   /** Making it the option for other rides of the Leg. */
-  moves: { label: string; onSelect: () => void }[];
+  moves: RideMove[];
   children?: ReactNode;
 }) {
   const { segments, title } = option;

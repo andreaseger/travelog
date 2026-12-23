@@ -1,6 +1,10 @@
 import { expect, test } from "vite-plus/test";
-import { labelSides } from "./labels.ts";
+import { labelSides as labels } from "./labels.ts";
 import type { LatLng, MapLine, MapMarker } from "./types.ts";
+
+/** The side of each name that is shown. */
+const labelSides = (...args: Parameters<typeof labels>) =>
+  new Map([...labels(...args)].map(([id, { side }]) => [id, side]));
 
 /** At step 0 the world is 512 px wide, so a degree of longitude is about 1.4 px. */
 const at = (id: string, lng: number, extra: Partial<MapMarker> = {}): MapMarker => ({
@@ -72,4 +76,52 @@ test("a name stays clear of what lies on the map", () => {
   ] as const;
   expect(labelSides([at("a", 0)], 0).get("a")).toBe("right");
   expect(labelSides([at("a", 0)], 0, [], [], [taken]).get("a")).toBe("left");
+});
+
+const leg = (id: string, from: LatLng, to: LatLng): MapLine => ({
+  id,
+  kind: "leg",
+  status: "booked",
+  path: [from, to],
+});
+
+test("a place's name is left out rather than crossing a Leg, a Stop's crosses one if it has to", () => {
+  const star = [
+    leg("across", { lat: 0, lng: -100 }, { lat: 0, lng: 100 }),
+    leg("down", { lat: 60, lng: 0 }, { lat: -60, lng: 0 }),
+  ];
+  expect(labelSides([at("a", 0)], 0, [], star).size).toBe(0);
+  expect(labelSides([stop("a", 0)], 0, [], star).size).toBe(1);
+});
+
+const group = (id: string, lng: number, lat = 0) =>
+  at(id, lng, { kind: "cluster", number: 5, position: { lat, lng } });
+
+test("no name covers a group, but one may pass the corner of its round marker", () => {
+  const [w, e, n, s] = [group("w", -22), group("e", 22), group("n", 0, 20), group("s", 0, -20)];
+  expect(labelSides([stop("a", 0), w, e, n, s], 0).has("a")).toBe(false);
+  // A square around the group would reach into the place above the Stop.
+  expect(labelSides([stop("a", 0), group("w", -24, 5), e, s], 0).get("a")).toBe("above");
+});
+
+test("a Visit still to come is named before one that is done, cut to the room there is", () => {
+  const visit = at("open", 0, {
+    kind: "visit",
+    number: 3,
+    label: "Teamwork okonomiyaki dinner",
+    time: "19:00",
+  });
+  const done = at("done", 0, { kind: "done", number: 1, label: "Umeda Sky", position: { lat: 14, lng: 0 } });
+  const buttons = [
+    { lat: 60, lng: 110 },
+    { lat: -60, lng: 170 },
+  ] as const;
+  const wall = [
+    { lat: 60, lng: -40 },
+    { lat: -60, lng: -20 },
+  ] as const;
+  expect(labels([done, visit], 0, [], [], [buttons, wall]).get("open")).toEqual({
+    side: "right",
+    width: 120,
+  });
 });

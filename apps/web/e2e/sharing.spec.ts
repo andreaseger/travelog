@@ -43,6 +43,8 @@ test("desktop: the Owner shares the Trip read-only, then revokes the Share link"
   const route = viewer.getByRole("list", { name: "Route" });
   await expect(route).toContainText("Seoul");
   await expect(route).toContainText("Myeongdong Garden Hotel");
+  await expect(route.getByRole("listitem").filter({ hasText: "Seoul" })).toContainText(/Stop 1.*12/);
+  await expect(route.getByRole("button")).toHaveCount(0);
   await expect(viewer.locator("body")).not.toContainText("DEMO-");
   // The map shows the Stops, as the settings page promises.
   const routeMap = viewer.getByRole("region", { name: "Map of the route of Korea → Japan" });

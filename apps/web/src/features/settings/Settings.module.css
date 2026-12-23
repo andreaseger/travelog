@@ -92,6 +92,10 @@
   .layout[data-in-trip] {
     padding: 0 0 var(--space-8);
   }
+  /* Its bar has the title. */
+  .layout[data-in-trip] .head h1 {
+    display: none;
+  }
   .section {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-4);
@@ -325,4 +329,21 @@
   flex: 1 1 0;
   align-items: center;
   gap: 1px;
+}
+/* What can't be changed here: words where a field would stand. */
+.fact {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+}
+.fact dt {
+  color: var(--muted);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+}
+.fact dd {
+  margin: 0;
+  overflow-wrap: anywhere;
 }

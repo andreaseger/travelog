@@ -177,6 +177,11 @@
     0 0 4px var(--land);
   pointer-events: none;
 }
+/* Only as much of it as there is room for. */
+.name[data-cut] {
+  overflow: clip;
+  text-overflow: ellipsis;
+}
 .name[data-side="left"] {
   right: calc(100% + 8px);
   left: auto;

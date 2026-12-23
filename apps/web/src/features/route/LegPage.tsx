@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { SEGMENT_MODE_LABEL } from "@travelog/domain/rules";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import {
   Button,
   DetailHead,
@@ -27,17 +27,20 @@ import {
   type Segment,
   useRouteMutations,
 } from "../../data/route.ts";
+import { useTripFixes } from "../../data/fixes.ts";
 import { type Overview, useOverview } from "../../data/trip.ts";
 import { TripFrame } from "../TripFrame.tsx";
 import { legOptionCurrency } from "../price.ts";
 import { PriceText } from "../PriceField.tsx";
 import { NotesEditor } from "../NotesEditor.tsx";
-import { OptionEditForm, SegmentForm, type SegmentFormValues } from "./forms.tsx";
+import { type LegPlace, OptionEditForm, SegmentForm, type SegmentFormValues } from "./forms.tsx";
 import { formatDate, formatDuration } from "./format.ts";
 import { LEG_NOTES_HINT, legPlace, modeIcon, restoreOption } from "./legParts.ts";
+import type { RideMove } from "./LegOptions.tsx";
+import { LegRides } from "./LegRides.tsx";
 import { ModeQuickAdd } from "./ModePicker.tsx";
 import { stopName } from "./RouteTimeline.tsx";
-import { legRoute, legSummary, rideEnds } from "./timeline.ts";
+import { legRoute, legSummary, todoOwner } from "./timeline.ts";
 import styles from "./Route.module.css";
 
 /**
@@ -51,6 +54,7 @@ export function LegPage({ tripId, legId }: { tripId: string; legId: string }) {
   const leg = useQuery(legQuery(tripId, legId));
   const mutations = useRouteMutations(tripId);
   const navigate = useNavigate();
+  const fixes = useTripFixes(tripId);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const summary = overview?.legs.find((l) => l.id === legId);
   const title =
@@ -71,28 +75,57 @@ export function LegPage({ tripId, legId }: { tripId: string; legId: string }) {
     );
   else {
     const options = leg.data.options;
+    const conflicts = overview.todos.filter(
+      (t) => t.kind === "conflict" && todoOwner(overview, t)?.id === legId,
+    );
     content = (
       <>
-        {options.map((option) => (
-          <OptionSection
-            key={option.id}
+        {summary.stopovers.length > 0 ? (
+          <LegRides
+            tripId={tripId}
             overview={overview}
-            legId={legId}
-            fromStopId={summary.fromStopId}
-            toStopId={summary.toStopId}
-            option={option}
+            leg={summary}
+            options={options}
+            loading={false}
+            conflicts={conflicts}
+            fixes={fixes}
             mutations={mutations}
+            renderOption={(option, place) => (
+              <OptionSection
+                overview={overview}
+                legId={legId}
+                option={option}
+                mutations={mutations}
+                {...place}
+              />
+            )}
           />
-        ))}
-        <DetailSection label="New Leg Option">
-          <ModeQuickAdd
-            label={options.length ? "Add another Leg Option by" : "How do you plan to travel?"}
-            busy={mutations.createOption.isPending ? (mutations.createOption.variables?.mode ?? null) : null}
-            onPick={(mode) =>
-              mutations.createOption.mutate({ legId, mode, ...(options.length === 0 && { select: true }) })
-            }
-          />
-        </DetailSection>
+        ) : (
+          options.map((option) => (
+            <OptionSection
+              key={option.id}
+              overview={overview}
+              legId={legId}
+              option={option}
+              mutations={mutations}
+              from={legPlace(overview, summary.fromStopId, "from")}
+              to={legPlace(overview, summary.toStopId, "to")}
+            />
+          ))
+        )}
+        {summary.stopovers.length === 0 && (
+          <DetailSection label="New Leg Option">
+            <ModeQuickAdd
+              label={options.length ? "Add another Leg Option by" : "How do you plan to travel?"}
+              busy={
+                mutations.createOption.isPending ? (mutations.createOption.variables?.mode ?? null) : null
+              }
+              onPick={(mode) =>
+                mutations.createOption.mutate({ legId, mode, ...(options.length === 0 && { select: true }) })
+              }
+            />
+          </DetailSection>
+        )}
         <NotesEditor
           label="Notes about this Leg"
           value={leg.data.notes}
@@ -188,38 +221,32 @@ export function LegPage({ tripId, legId }: { tripId: string; legId: string }) {
 
 type Form = { kind: "option" } | { kind: "segment"; id: string | null } | null;
 
-/** One Leg Option: its fields, then each Segment in full, and a way to add another. */
+/**
+ * One Leg Option: its fields, then each Segment in full, and a way to add another. With `moves` it
+ * stands under the ride it is for.
+ */
 function OptionSection({
   overview,
   legId,
-  fromStopId,
-  toStopId,
   option,
   mutations,
+  from,
+  to,
+  moves,
 }: {
   overview: Overview;
   legId: string;
-  fromStopId: string | null;
-  toStopId: string | null;
   option: LegOption;
   mutations: RouteMutations;
+  /** Where what it is for starts and ends. */
+  from: LegPlace;
+  to: LegPlace;
+  moves?: RideMove[];
 }) {
   const toast = useToast();
   const [form, setForm] = useState<Form>(null);
   const close = () => setForm(null);
-  const leg = overview.legs.find((l) => l.id === legId);
-  /** The rides it is for, on a Leg with Stopovers. */
-  const rides =
-    !!leg?.stopovers.length &&
-    (option.fromStopoverId || option.toStopoverId
-      ? rideEnds(leg, { from: option.fromStopoverId, to: option.toStopoverId }, [
-          stopName(overview, fromStopId),
-          stopName(overview, toStopId),
-        ]).join(" → ")
-      : "The whole Leg");
   const summary = legSummary(option.segments);
-  const from = legPlace(overview, fromStopId, "from");
-  const to = legPlace(overview, toStopId, "to");
   const last = option.segments.at(-1);
   // A Segment added after others starts where the last one ended.
   const nextDefaults = {
@@ -235,19 +262,21 @@ function OptionSection({
     ).then(close);
 
   return (
-    <DetailSection
+    <OptionFrame
       title={option.title}
-      label={`Leg Option ${option.title}`}
+      inRide={!!moves}
       action={
         <span className={styles.icons}>
           <IconButton icon="edit" label="Edit Leg Option" onClick={() => setForm({ kind: "option" })} />
           <Menu
             label={`Actions for ${option.title}`}
             items={[
+              ...(moves ?? []).map((move, i) => ({ id: `move${i}`, ...move })),
               {
                 id: "delete",
                 label: "Delete Leg Option",
                 icon: "delete",
+                separated: !!moves?.length,
                 onSelect: () =>
                   mutations.deleteOption.mutate(option.id, {
                     onSuccess: () =>
@@ -293,7 +322,6 @@ function OptionSection({
                 label: "Mode",
                 value: option.mode ? SEGMENT_MODE_LABEL[option.mode] : "Not chosen yet",
               },
-              rides && { label: "For", value: rides },
               summary && {
                 label: "Times",
                 value: separated([summary.times, formatDuration(summary.minutes)]),
@@ -364,7 +392,37 @@ function OptionSection({
           onCancel={close}
         />
       )}
-    </DetailSection>
+    </OptionFrame>
+  );
+}
+
+/** A part of the page of its own, or under the heading of a ride. */
+function OptionFrame({
+  title,
+  inRide,
+  action,
+  children,
+}: {
+  title: string;
+  inRide: boolean;
+  action: ReactNode;
+  children: ReactNode;
+}) {
+  const label = `Leg Option ${title}`;
+  if (!inRide)
+    return (
+      <DetailSection title={title} label={label} action={action}>
+        {children}
+      </DetailSection>
+    );
+  return (
+    <section className={styles.rideOption} aria-label={label}>
+      <div className={styles.segmentsHead}>
+        <h4>{title}</h4>
+        {action}
+      </div>
+      {children}
+    </section>
   );
 }
 

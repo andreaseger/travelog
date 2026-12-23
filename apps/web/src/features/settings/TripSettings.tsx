@@ -1,7 +1,7 @@
-import { currencyOfCountry } from "@travelog/domain/rules";
+import { currencyOfCountry, ownSettings } from "@travelog/domain/rules";
 import { Link } from "@tanstack/react-router";
 import { ListRow, separated } from "../../components/index.ts";
-import { setsAnything, useSetTripSettings } from "../../data/settings.ts";
+import { useSetTripSettings } from "../../data/settings.ts";
 import type { Overview } from "../../data/trip.ts";
 import { stopAt } from "../stop/logic.ts";
 import { stopLink } from "../stop/links.ts";
@@ -30,7 +30,9 @@ export function TripSettings({ tripId, overview }: { tripId: string; overview: O
   const props = { levels: overview.settings, onSet: set.mutate };
   const suggested = tripCurrencies(overview);
   const today = todayIso(overview);
-  const different = overview.destinations.filter((d) => setsAnything(d.own));
+  const different = overview.destinations
+    .map((d) => ({ ...d, texts: ownText(ownSettings({ ...overview.settings, stop: d.own })) }))
+    .filter((d) => d.texts.length > 0);
   return (
     <>
       <div className={styles.settings}>
@@ -60,7 +62,7 @@ export function TripSettings({ tripId, overview }: { tripId: string; overview: O
                         d.name
                       )
                     }
-                    meta={separated(ownText(d.own))}
+                    meta={separated(d.texts)}
                   />
                 </li>
               );

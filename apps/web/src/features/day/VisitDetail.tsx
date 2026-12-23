@@ -13,6 +13,7 @@ import {
   Select,
   separated,
   TextField,
+  TimeField,
   type IdeaCategory,
   type Priority,
 } from "../../components/index.ts";
@@ -63,7 +64,6 @@ export function VisitDetail({
   const { entry } = item;
   const idea = entry.idea!;
   const save = (patch: EntryPatch) => update.mutate({ id: entry.id, date: ctx.date, patch });
-  const [anchor, setAnchor] = useDraft(entry.anchorTime ?? "");
   const [duration, setDuration] = useDraft(entry.durationMin == null ? "" : String(entry.durationMin));
   const [hopMinutes, setHopMinutes] = useDraft(entry.hopMinutes == null ? "" : String(entry.hopMinutes));
   const hopSelect = useRef<HTMLDivElement>(null);
@@ -72,10 +72,6 @@ export function VisitDetail({
   }, [focusHop, entry.id]);
   const warning = warningFor(plan, item);
 
-  const saveAnchor = () => {
-    const next = anchor || null;
-    if (next !== entry.anchorTime) save({ anchorTime: next });
-  };
   const saveDuration = () => {
     const next = duration.trim() === "" ? null : Math.max(0, Math.round(Number(duration)));
     if (next !== entry.durationMin && !Number.isNaN(next)) save({ durationMin: next });
@@ -126,14 +122,11 @@ export function VisitDetail({
           onChange={(status) => actions.status(item, status)}
         />
         <div className={styles.fieldPair}>
-          <TextField
+          <TimeField
             label="Anchor time"
-            type="time"
-            value={anchor}
+            value={entry.anchorTime}
             hint="A fixed time, such as a booking"
-            onChange={(event) => setAnchor(event.target.value)}
-            onBlur={saveAnchor}
-            onKeyDown={(event) => event.key === "Enter" && saveAnchor()}
+            onCommit={(time) => save({ anchorTime: time || null })}
           />
           <TextField
             label="Duration"

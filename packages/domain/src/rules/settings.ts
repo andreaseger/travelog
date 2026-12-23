@@ -45,13 +45,28 @@ export const STOP_SETTINGS = ["reachKm", "currency"] as const satisfies SettingK
 
 export type ResolvedSetting<T> = {
   value: T;
-  /** The level that sets the value; what nobody set counts as from all Trips. */
+  /** The level the value comes from; what nobody set counts as from all Trips. */
   from: SettingLevel;
-  /** Whether the level asked about sets it itself. */
+  /**
+   * Whether the level asked about differs from what it would inherit. A stored value that is the same
+   * doesn't count, but it stays stored: it holds when the level above changes.
+   */
   own: boolean;
   /** What it would be without that: what "Back to …" goes back to. */
   inherited: T;
   inheritedFrom: SettingLevel;
+};
+
+const sameValue: { [K in SettingKey]: (a: SettingValues[K], b: SettingValues[K]) => boolean } = {
+  reachKm: Object.is,
+  currency: Object.is,
+  totalsCurrency: Object.is,
+  dayStart: Object.is,
+  home: (a, b) => a.name === b.name && a.timeZone === b.timeZone,
+  localNames: (a, b) => {
+    const [mine, theirs] = [a, b].map((tags) => new Set(tags.map(localNameLanguage)));
+    return mine!.size === theirs!.size && [...mine!].every((tag) => theirs!.has(tag));
+  },
 };
 
 /** The value of a setting at the last of the given levels, and where it comes from. */
@@ -71,13 +86,25 @@ export function resolveSetting<K extends SettingKey>(
   const { value, from } = find(last);
   const inherited = find(last - 1);
   const mine = levels[chain[last]!]![key];
+  const own = mine !== null && mine !== undefined && !sameValue[key](value, inherited.value);
   return {
     value,
-    from,
-    own: mine !== null && mine !== undefined,
+    from: own ? from : inherited.from,
+    own,
     inherited: inherited.value,
     inheritedFrom: inherited.from,
   };
+}
+
+/** What the last of the given levels does differently from the one above. */
+export function ownSettings(levels: SettingLevels): OwnSettings {
+  const own: OwnSettings = {};
+  const add = <K extends SettingKey>(key: K) => {
+    const resolved = resolveSetting(key, levels);
+    if (resolved.own) own[key] = resolved.value as OwnSettings[K];
+  };
+  (Object.keys(BUILT_IN_SETTINGS) as SettingKey[]).forEach(add);
+  return own;
 }
 
 /** Every setting's value at the last of the given levels. */
