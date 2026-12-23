@@ -49,6 +49,7 @@ export type TripFrameProps = {
   listLabel?: string;
   map?: ReactNode;
   detail?: ReactNode;
+  wideDetail?: boolean;
   /** Phone: the active tab and what to show; falls back to `list` when omitted. */
   phone?: {
     tab: PhoneTab;
@@ -174,6 +175,7 @@ export function TripFrame(props: TripFrameProps) {
       listLabel={props.listLabel}
       map={props.map}
       detail={props.detail}
+      wideDetail={props.wideDetail}
     />
   );
 }

@@ -11,12 +11,12 @@ import { useOverview } from "../data/trip.ts";
  * the Trip overview was last loaded from the server. `onReview` opens the list of failed writes.
  */
 export function useSyncState(
-  tripId: string,
+  tripId: string | undefined,
   onReview: () => void,
 ): { state: SyncState; failed: FailedWrite[] } {
   const online = useIsOnline();
   const { waiting, signedOut, failed } = useQueuedWrites();
-  const { dataUpdatedAt } = useOverview(tripId);
+  const { dataUpdatedAt } = useOverview(tripId ?? "", !!tripId);
   const navigate = useNavigate();
   const href = useLocation({ select: (l) => l.href });
   // Only tells today's sync time ("08:12") from an earlier day's ("17 Dec").
@@ -36,8 +36,8 @@ const reason = (write: FailedWrite) =>
       ? `Server error (${write.status})`
       : `Refused by the server (${write.status}): it may have changed elsewhere`;
 
-/** The top bar's sync mark; when writes failed, it opens a list to retry or discard them. */
-export function SyncStatus({ tripId }: { tripId: string }) {
+/** The top bar's sync mark, also outside a Trip; when writes failed, it opens a list to retry or discard them. */
+export function SyncStatus({ tripId }: { tripId?: string }) {
   const [reviewing, setReviewing] = useState(false);
   const { state, failed } = useSyncState(tripId, () => setReviewing(true));
   const retryable = failed.filter((w) => w.retryable);

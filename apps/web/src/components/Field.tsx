@@ -148,3 +148,39 @@ export function Select({ label, hint, error, icon, className, children, ...selec
     </div>
   );
 }
+
+/** Looks like a field and opens what it is changed with, such as a calendar. */
+export function PickField({
+  label,
+  value,
+  icon,
+  open,
+  onClick,
+}: {
+  label: string;
+  value: string;
+  icon: string;
+  open: boolean;
+  onClick: () => void;
+}) {
+  const id = useId();
+  return (
+    <div className={styles.field}>
+      <span id={id} className={styles.label}>
+        {label}
+      </span>
+      <button
+        type="button"
+        className={`${styles.box} ${styles.pick}`}
+        aria-labelledby={`${id} ${id}-value`}
+        aria-expanded={open}
+        onClick={onClick}
+      >
+        <span id={`${id}-value`} className={styles.picked}>
+          {value}
+        </span>
+        <Icon name={icon} size={20} />
+      </button>
+    </div>
+  );
+}

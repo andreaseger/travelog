@@ -56,6 +56,7 @@ export function useSetTripSettings(tripId: string) {
     tripId,
     (own: OwnSettings) => send(tripApi.$patch({ param: { tripId }, json: patchOf(own) })),
     (overview, own) => withOwnSettings(overview, { trip: own }),
+    "Saved for this Trip",
   );
 }
 
@@ -97,6 +98,7 @@ function useOverviewChange<V, R>(
   tripId: string,
   mutationFn: (vars: V) => Promise<R>,
   change: (overview: Overview, vars: V) => Overview,
+  saved?: string,
 ) {
   const client = useQueryClient();
   const toast = useToast();
@@ -109,6 +111,7 @@ function useOverviewChange<V, R>(
       if (before) client.setQueryData(queryKey, change(before, vars));
       return { before };
     },
+    onSuccess: () => saved && toast.show({ message: saved }),
     onError: (error: Error, _vars, context) => {
       if (context?.before) client.setQueryData(queryKey, context.before);
       toast.show({ message: error.message });
@@ -135,6 +138,7 @@ export function useSetDefaults() {
       if (before) client.setQueryData(queryKey, { ...before, own: { ...before.own, ...own } });
       return { before };
     },
+    onSuccess: () => toast.show({ message: "Saved for all Trips" }),
     onError: (error: Error, _own, context) => {
       if (context?.before) client.setQueryData(queryKey, context.before);
       toast.show({ message: error.message });

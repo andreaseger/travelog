@@ -1,8 +1,9 @@
-import { resolveSetting } from "@travelog/domain/rules";
+import { daysBetween, resolveSetting } from "@travelog/domain/rules";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import type { InferResponseType } from "hono/client";
 import { useState } from "react";
-import { Button } from "../components/Button.tsx";
+import { Button, IconButton } from "../components/Button.tsx";
 import { SectionTitle } from "../components/Labels.tsx";
 import { EmptyState } from "../components/EmptyState.tsx";
 import { TextField } from "../components/Field.tsx";
@@ -13,12 +14,18 @@ import { type City, CityField } from "../features/CityField.tsx";
 import type { DateRange } from "../features/dateRange.ts";
 import { RangeCalendar } from "../features/RangeCalendar.tsx";
 import { formText } from "../features/route/forms.tsx";
-import { formatLongDate } from "../features/route/format.ts";
-import styles from "../features/route/Route.module.css";
+import { formatDateRange, formatLongDate } from "../features/route/format.ts";
+import { SyncStatus } from "../features/SyncStatus.tsx";
+import { todayIso } from "../features/TripFrame.tsx";
+import { AppMenu } from "../features/TripMenu.tsx";
+import { NightBlock } from "../layouts/NightBar.tsx";
+import { stopNights } from "../layouts/nights.ts";
+import { PageShell } from "../layouts/PageShell.tsx";
+import styles from "./-trips.module.css";
 import { api } from "../lib/api.ts";
 import { defaultsQuery } from "../data/settings.ts";
 import { requireSession } from "../lib/auth.ts";
-import { Separated } from "../components/Separated.tsx";
+import { separated } from "../components/Separated.tsx";
 
 export const Route = createFileRoute("/")({
   beforeLoad: requireSession,
@@ -27,68 +34,82 @@ export const Route = createFileRoute("/")({
 
 const roleText: Record<string, string> = { owner: "Owner", coeditor: "Co-editor" };
 
-/** Your Trips, newest first, and a form for a new one. */
+/** Your Trips, the one under way or next first, those behind you last, and a form for a new one. */
 function Trips() {
   const trips = useQuery(tripsQuery);
   const [creating, setCreating] = useState(false);
   const list = trips.data ?? [];
+  const today = todayIso(undefined);
+  const ahead = list.filter((t) => t.endDate >= today).toReversed();
+  const past = list.filter((t) => t.endDate < today);
   return (
-    <main className={styles.tripsPage}>
-      <div className={styles.tripsHead}>
-        <div className={styles.section}>
-          <span className={styles.brand}>
-            <img src="/favicon.svg" width={30} height={30} alt="" /> Travelog
-          </span>
+    <PageShell status={<SyncStatus />} menu={<AppMenu />}>
+      <div className={styles.page}>
+        <div className={styles.head}>
           <h1>Trips</h1>
+          {!creating && list.length > 0 && (
+            <IconButton icon="add" size={22} label="New Trip" onClick={() => setCreating(true)} />
+          )}
         </div>
-        {!creating && list.length > 0 && (
-          <Button variant="primary" icon="add" onClick={() => setCreating(true)}>
-            New Trip
-          </Button>
+        {creating && <NewTrip onCancel={() => setCreating(false)} />}
+        {trips.isError && <p className={styles.error}>Couldn't load your Trips: {trips.error.message}</p>}
+        {trips.isSuccess && list.length === 0 && !creating && (
+          <EmptyState
+            title="Plan your first Trip"
+            actions={
+              <Button variant="primary" onClick={() => setCreating(true)}>
+                New Trip
+              </Button>
+            }
+          >
+            Plan the route first: where you go, how long you stay and how you get there.
+          </EmptyState>
+        )}
+        {list.length > 0 && (
+          <nav aria-label="Your Trips">
+            {ahead.map((trip) => (
+              <TripRow key={trip.id} trip={trip} today={today} />
+            ))}
+            {past.length > 0 && <h2 className={styles.past}>Past</h2>}
+            {past.map((trip) => (
+              <TripRow key={trip.id} trip={trip} today={today} />
+            ))}
+          </nav>
         )}
       </div>
-      {creating && <NewTrip onCancel={() => setCreating(false)} />}
-      {trips.isError && <p className={styles.error}>Couldn't load your Trips: {trips.error.message}</p>}
-      {trips.isSuccess && list.length === 0 && !creating && (
-        <EmptyState
-          title="Plan your first Trip"
-          actions={
-            <Button variant="primary" icon="add" onClick={() => setCreating(true)}>
-              New Trip
-            </Button>
-          }
-        >
-          Plan the route first: where you go, how long you stay and how you get there.
-        </EmptyState>
-      )}
-      {list.length > 0 && (
-        <nav aria-label="Your Trips">
-          {list.map((trip) => (
-            <Link key={trip.id} to="/trips/$tripId" params={{ tripId: trip.id }} className={styles.tripCard}>
-              <span className={styles.tripCardText}>
-                <strong className={styles.h3}>{trip.name}</strong>
-                <span className={`${styles.small} ${styles.muted}`}>
-                  <Separated
-                    parts={[
-                      <span key="dates" className={styles.mono}>
-                        {formatLongDate(trip.startDate)} – {formatLongDate(trip.endDate)}
-                      </span>,
-                      roleText[trip.role] ?? trip.role,
-                    ]}
-                  />
-                </span>
-              </span>
-              <Icon name="chevron_right" size={24} />
-            </Link>
-          ))}
-        </nav>
-      )}
-      <div>
-        <Link to="/settings" className={styles.linkButton}>
-          Settings
-        </Link>
-      </div>
-    </main>
+    </PageShell>
+  );
+}
+
+type ListedTrip = InferResponseType<typeof api.api.trips.$get, 200>[number];
+
+/** A Trip with its nights as in the night bar: how long, how far booked, and where you are. */
+function TripRow({ trip, today }: { trip: ListedTrip; today: string }) {
+  const under = trip.startDate <= today && today <= trip.endDate;
+  const sameYear = trip.startDate.slice(0, 4) === trip.endDate.slice(0, 4);
+  return (
+    <Link to="/trips/$tripId" params={{ tripId: trip.id }} className={styles.trip}>
+      <strong className={styles.name}>{trip.name}</strong>
+      <span className={styles.dates}>
+        {separated([
+          sameYear
+            ? `${formatDateRange(trip.startDate, trip.endDate)} ${trip.endDate.slice(0, 4)}`
+            : `${formatLongDate(trip.startDate)} – ${formatLongDate(trip.endDate)}`,
+          under && `day ${daysBetween(trip.startDate, today) + 1} today`,
+        ])}
+      </span>
+      <span className={styles.nights} aria-hidden="true">
+        {trip.stops.map((stop) => (
+          <span key={stop.id}>
+            {stopNights(stop, today).map((night) => (
+              <NightBlock key={night.date} {...night} />
+            ))}
+          </span>
+        ))}
+      </span>
+      <span className={styles.role}>{roleText[trip.role] ?? trip.role}</span>
+      <Icon name="chevron_right" size={20} className={styles.chevron} />
+    </Link>
   );
 }
 
@@ -118,7 +139,7 @@ function NewTrip({ onCancel }: { onCancel: () => void }) {
   });
   return (
     <form
-      className={`${styles.form} ${styles.card}`}
+      className={styles.form}
       aria-label="New Trip"
       onSubmit={(event) => {
         event.preventDefault();
@@ -138,7 +159,9 @@ function NewTrip({ onCancel }: { onCancel: () => void }) {
         });
       }}
     >
-      <SectionTitle as="h2">New Trip</SectionTitle>
+      <SectionTitle as="h2" small={false}>
+        New Trip
+      </SectionTitle>
       <TextField label="Name" name="name" required autoComplete="off" />
       <RangeCalendar
         label="Leave home and Back home"

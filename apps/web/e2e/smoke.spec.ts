@@ -5,7 +5,7 @@ test("the app loads, reaches the server and sends signed-out visitors to sign in
   expect(health.ok()).toBe(true);
   await page.goto("/");
   await expect(page).toHaveURL(/\/login\?redirect=/);
-  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Travelog" })).toBeVisible();
 });
 
 test("a missing file under /assets is a 404, not the app's HTML", async ({ page }) => {

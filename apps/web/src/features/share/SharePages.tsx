@@ -230,7 +230,7 @@ function RouteList({ trip }: { trip: SharedTrip }) {
   rows.push(
     <li key="home-start">
       <ListRow
-        leading={<Icon name="home" filled size={20} />}
+        leading={<Icon name="home" size={20} />}
         title={`Home · ${trip.trip.homeName}`}
         meta={<span className={styles.mono}>{formatDate(trip.trip.startDate)}</span>}
       />
@@ -275,7 +275,7 @@ function RouteList({ trip }: { trip: SharedTrip }) {
   rows.push(
     <li key="home-end">
       <ListRow
-        leading={<Icon name="home" filled size={20} />}
+        leading={<Icon name="home" size={20} />}
         title={`Home · ${trip.trip.homeName}`}
         meta={<span className={styles.mono}>{formatDate(trip.trip.endDate)}</span>}
       />
@@ -310,8 +310,8 @@ export function SharedTripPage({ token }: { token: string }) {
   return (
     <ShareShell title={trip.trip.name} map={<SharedRouteMap trip={trip} />}>
       <section className={styles.section} aria-labelledby="share-route">
-        <div className={styles.head}>
-          <h1 className={styles.h1}>{trip.trip.name}</h1>
+        <div>
+          <h1>{trip.trip.name}</h1>
           <p className={styles.muted}>
             <Separated
               parts={[
@@ -485,13 +485,13 @@ export function SharedDayPage({ token, date }: { token: string; date: string }) 
         />
       }
     >
-      <section className={`${styles.section} ${styles.dayPage}`} aria-labelledby="share-day">
+      <section className={styles.section} aria-labelledby="share-day">
         <Link to="/share/$token" params={{ token }} className={styles.backLink}>
           <Icon name="arrow_back" size={20} />
           Route and all days
         </Link>
-        <div className={styles.head}>
-          <h1 id="share-day" className={styles.h1}>
+        <div>
+          <h1 id="share-day">
             {plan.dayNumber ? `Day ${plan.dayNumber} · ` : ""}
             {formatDate(plan.date)}
           </h1>

@@ -64,6 +64,34 @@ export function listTrips(ctx: Ctx) {
     .all();
 }
 
+/** The same Trips with the nights of their Stops and the beds for them, for the list of Trips. */
+export function listTripsWithStops(ctx: Ctx) {
+  const trips = listTrips(ctx);
+  const ids = trips.map((t) => t.id);
+  if (!ids.length) return [];
+  const stops = ctx.db.select().from(schema.stop).where(inArray(schema.stop.tripId, ids)).all();
+  const stays = ctx.db
+    .select({
+      stopId: schema.stay.stopId,
+      checkInDate: schema.stay.checkInDate,
+      checkOutDate: schema.stay.checkOutDate,
+      bookingStatus: schema.stay.bookingStatus,
+    })
+    .from(schema.stay)
+    .innerJoin(schema.stop, eq(schema.stop.id, schema.stay.stopId))
+    .where(inArray(schema.stop.tripId, ids))
+    .all();
+  return trips.map((trip) => ({
+    ...trip,
+    stops: sortStops(stops.filter((s) => s.tripId === trip.id)).map(({ id, arriveDate, departDate }) => ({
+      id,
+      arriveDate,
+      departDate,
+      stays: stays.filter((s) => s.stopId === id),
+    })),
+  }));
+}
+
 /** The Trip's own fields as every member sees them; the Share link and ICS tokens are the Owner's. */
 export function tripFields(trip: Trip) {
   return {

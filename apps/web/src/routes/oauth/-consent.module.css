@@ -1,53 +1,48 @@
-/* OAuth consent page: the choices on top of the login page's card and buttons. */
-
-.choices {
+/* What an app may do. Tokens only: see docs/design/design-language.md. */
+.form {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  border: none;
+  gap: var(--space-4);
 }
-
-.choices legend {
-  margin-bottom: var(--space-2);
+.error {
+  color: var(--problem);
+}
+.choices {
+  margin: var(--space-2) 0 0;
   padding: 0;
+  border: 0;
+  border-bottom: var(--hairline) solid var(--line);
+}
+.choices legend {
+  padding: 0 0 var(--space-2);
   font-weight: 600;
 }
-
 .choice {
   display: flex;
   align-items: flex-start;
-  gap: var(--space-2);
-  padding: var(--space-3);
-  background: var(--ground);
-  border: var(--hairline) solid var(--line);
-  border-radius: var(--radius);
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+  border-top: var(--hairline) solid var(--line);
   cursor: pointer;
 }
-
-.choice input {
-  margin-top: 3px;
-  accent-color: var(--ink);
-}
-
 .choice small {
   display: block;
   color: var(--muted);
   font-size: var(--text-small);
   line-height: var(--leading-small);
 }
-
+.choice:has(input:checked) > span {
+  font-weight: 600;
+}
+.choice:has(input:checked) small {
+  font-weight: 400;
+}
 .choice:has(input:disabled) {
+  color: var(--muted);
   cursor: default;
-  opacity: 0.6;
 }
-
 .actions {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   gap: var(--space-2);
-}
-
-.actions > * {
-  flex: 1;
 }

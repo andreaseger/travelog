@@ -21,40 +21,41 @@ test("desktop: a default shows on a Trip and its Stops until they set their own,
   test.skip(info.project.name !== "desktop", "the phone test uses another setting");
   const { tripId } = await signInWithDemoTrip(page);
   await page.goto("/");
-  await page.getByRole("link", { name: "Settings", exact: true }).click();
+  await page.getByRole("button", { name: "Menu", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Settings", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Settings" })).toBeVisible();
   const prices = setting(page, "New prices in");
   await prices.getByRole("combobox").selectOption("CHF");
-  await expect(prices).toContainText("Set here");
+  await expect(prices.getByRole("button", { name: "Back to EUR" })).toBeVisible();
 
   await page.goto(`/trips/${tripId}/route`);
   await page.getByRole("button", { name: "Menu", exact: true }).click();
   await page.getByRole("menuitem", { name: "Trip settings" }).click();
   await expect(prices.getByRole("combobox")).toHaveValue("CHF");
-  await expect(prices).toContainText("From all Trips");
+  await expect(prices).toContainText("From Settings");
   await prices.getByRole("combobox").selectOption("USD");
   await expect(prices.getByRole("button", { name: "Back to CHF" })).toBeVisible();
 
   const osaka = await stopPath(page, tripId, "Osaka");
   await page.goto(osaka.path);
   await expect(prices.getByRole("combobox")).toHaveValue("USD");
-  await expect(prices).toContainText("From the Trip");
+  await expect(prices).toContainText("From Trip settings");
   await prices.getByRole("combobox").selectOption("JPY");
   await expect(prices.getByRole("button", { name: "Back to USD" })).toBeVisible();
 
   // The distance shows where it comes from too, beside the Ideas it is about.
   await page.getByRole("button", { name: /^Within 130 km of Osaka/ }).click();
   const reach = setting(page, "How far around Osaka");
-  await expect(reach).toContainText("From all Trips");
+  await expect(reach).toContainText("From Settings");
   await reach.getByRole("button", { name: "200 km" }).click();
   await reach.getByRole("button", { name: "Back to 130 km" }).click();
-  await expect(reach).toContainText("From all Trips");
+  await expect(reach).toContainText("From Settings");
 
   await page.goto(`/trips/${tripId}/settings`);
   const stops = page.getByRole("region", { name: "Stops with their own values" });
   await expect(stops.getByRole("listitem")).toHaveText(/Osaka.*new prices in JPY/);
   await prices.getByRole("button", { name: "Back to CHF" }).click();
-  await expect(prices).toContainText("From all Trips");
+  await expect(prices).toContainText("From Settings");
   await page.reload();
   await expect(prices.getByRole("combobox")).toHaveValue("CHF");
 
@@ -63,7 +64,7 @@ test("desktop: a default shows on a Trip and its Stops until they set their own,
   await expect(trips.getByRole("listitem")).toContainText("local names Japanese and Korean");
   await prices.getByRole("button", { name: "Back to EUR" }).click();
   await expect(prices.getByRole("combobox")).toHaveValue("EUR");
-  await expect(prices).not.toContainText("Set here");
+  await expect(prices.getByRole("button", { name: /^Back to/ })).toHaveCount(0);
 });
 
 test("phone: local names for all Trips, more of them on one Trip, and back", async ({ page }, info) => {
@@ -77,7 +78,7 @@ test("phone: local names for all Trips, more of them on one Trip, and back", asy
   await page.getByRole("link", { name: /^Settings/ }).click();
   const names = setting(page, "Local names");
   await names.getByRole("button", { name: "Thai", exact: true }).click();
-  await expect(names).toContainText("Set here");
+  await expect(names.getByRole("button", { name: "Back to none" })).toBeVisible();
 
   await page.goto(`/trips/${id}/more`);
   await page.getByRole("link", { name: /^Trip settings/ }).click();
@@ -85,7 +86,7 @@ test("phone: local names for all Trips, more of them on one Trip, and back", asy
     "aria-pressed",
     "true",
   );
-  await expect(names).toContainText("From all Trips");
+  await expect(names).toContainText("From Settings");
   await names.getByRole("button", { name: "Korean", exact: true }).click();
   // The Trip takes the list over and adds to it.
   await expect(names.getByRole("button", { name: "Thai", exact: true })).toHaveAttribute(

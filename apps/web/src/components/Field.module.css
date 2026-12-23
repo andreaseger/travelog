@@ -108,3 +108,17 @@
   line-height: var(--leading-small);
   color: var(--problem);
 }
+
+.pick {
+  width: 100%;
+  border-width: 0 0 var(--hairline);
+  color: inherit;
+  font: inherit;
+  font-size: var(--text-field);
+  text-align: left;
+  cursor: pointer;
+}
+.picked {
+  flex: 1;
+  min-width: 0;
+}

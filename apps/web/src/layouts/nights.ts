@@ -2,7 +2,10 @@ import { addDays } from "@travelog/domain/rules";
 import type { BookingStatus } from "../components/StatusMark.tsx";
 import type { Overview } from "../data/trip.ts";
 
-type Stop = Pick<Overview["stops"][number], "arriveDate" | "departDate" | "stays">;
+type Whole = Overview["stops"][number];
+type Stop = Pick<Whole, "arriveDate" | "departDate"> & {
+  stays: readonly Pick<Whole["stays"][number], "checkInDate" | "checkOutDate" | "bookingStatus">[];
+};
 
 /** One night of a Stop as a block: the more certain the bed, the more ink. */
 export type Night = {

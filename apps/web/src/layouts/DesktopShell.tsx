@@ -25,6 +25,8 @@ export type DesktopShellProps = {
   /** The detail pane. Leave it out when nothing is selected: it closes and the map takes the space. */
   detail?: ReactNode;
   detailLabel?: string;
+  /** The details take all the room beside the list, on a page without a map. */
+  wideDetail?: boolean;
   /** Fill the parent instead of the viewport, e.g. inside a frame on the kit page. */
   embedded?: boolean;
 };
@@ -47,6 +49,7 @@ export function DesktopShell({
   map,
   detail,
   detailLabel = "Details",
+  wideDetail,
   embedded,
 }: DesktopShellProps) {
   return (
@@ -74,7 +77,12 @@ export function DesktopShell({
         </div>
       </header>
       {banner}
-      <div className={styles.panes} data-map={map ? "" : undefined} data-detail={detail ? "" : undefined}>
+      <div
+        className={styles.panes}
+        data-map={map ? "" : undefined}
+        data-detail={detail ? "" : undefined}
+        data-wide-detail={wideDetail || undefined}
+      >
         <section aria-label={listLabel} className={styles.list}>
           {list}
         </section>

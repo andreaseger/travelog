@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState, type FormEvent, type ReactNode } from "react";
-import { Button, Dialog, Icon, IconButton, ListRow, separated, TextField } from "../../components/index.ts";
+import { Button, Dialog, IconButton, ListRow, separated, TextField } from "../../components/index.ts";
 import {
   devicesQuery,
   passkeysQuery,
@@ -9,21 +9,13 @@ import {
   type Passkey,
 } from "../../data/account.ts";
 import { deviceName, passkeysSupported, useSession, type Session } from "../../lib/auth.ts";
-import { MapAppField } from "../MapAppField.tsx";
-import { formatLongDate } from "../route/format.ts";
 import { useSignOut } from "../SignOut.tsx";
-import { Appearance } from "./Appearance.tsx";
-import { Section } from "./Section.tsx";
+import { useDraft } from "../useDraft.ts";
+import { Part } from "./SettingsLayout.tsx";
+import { dayOf } from "./settingText.ts";
 import styles from "./Settings.module.css";
 
-/** An ISO time as the day it was here: "21 Apr 2027". */
-function day(iso: string) {
-  const d = new Date(iso);
-  const two = (n: number) => String(n).padStart(2, "0");
-  return formatLongDate(`${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`);
-}
-
-/** The signed-in person's own settings: nobody else sees or changes these. */
+/** Name, passkeys and where you are signed in: nobody else sees or changes these. */
 export function AccountSettings() {
   const session = useSession();
   if (!session.data)
@@ -33,50 +25,40 @@ export function AccountSettings() {
   const { data } = session;
   return (
     <>
-      <Appearance />
-      <NameSection key={data.user.name} user={data.user} />
-      <Section title="This device" as="h3">
-        <MapAppField />
-      </Section>
+      <NameFields user={data.user} />
       <PasskeysSection email={data.user.email} />
       <DevicesSection sessionId={data.session.id} />
     </>
   );
 }
 
-function NameSection({ user }: { user: Session["user"] }) {
+function NameFields({ user }: { user: Session["user"] }) {
   const { rename } = useAccountMutations();
-  const [name, setName] = useState(user.name);
-  const wanted = name.trim();
+  const [name, setName] = useDraft(user.name);
+  const save = () => {
+    const wanted = name.trim();
+    if (!wanted) setName(user.name);
+    else if (wanted !== user.name) rename.mutate(wanted);
+  };
   return (
-    <Section title="Account" as="h3">
-      <form
-        className={styles.inline}
-        aria-label="Your name"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (wanted && wanted !== user.name) rename.mutate(wanted);
-        }}
-      >
-        <TextField label="Name" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} />
-        {wanted && wanted !== user.name && (
-          <Button type="submit" busy={rename.isPending}>
-            Save name
-          </Button>
-        )}
-      </form>
-      <TextField label="Email" value={user.email} readOnly />
-    </Section>
+    <div className={styles.fieldRow}>
+      <TextField
+        label="Name"
+        autoComplete="name"
+        value={name}
+        onChange={(event) => setName(event.target.value)}
+        onBlur={save}
+        onKeyDown={(event) => event.key === "Enter" && save()}
+      />
+      <TextField label="Email" value={user.email} readOnly hint="Sign-in links go here" />
+    </div>
   );
 }
 
 /** What a passkey is kept in, as far as the browser told when it was added. */
-function passkeyKind({ synced, transports }: Passkey): { icon: string; text: string } {
-  if (synced) return { icon: "passkey", text: "Synced to your other devices" };
-  if (transports.includes("internal")) return { icon: "devices", text: "On one device only" };
-  return transports.length > 0
-    ? { icon: "security_key", text: "Security key" }
-    : { icon: "passkey", text: "On one device only" };
+function passkeyKind({ synced, transports }: Passkey): string {
+  if (synced) return "Synced to your other devices";
+  return transports.length > 0 && !transports.includes("internal") ? "Security key" : "On one device only";
 }
 
 function PasskeysSection({ email }: { email: string }) {
@@ -94,27 +76,23 @@ function PasskeysSection({ email }: { email: string }) {
     setRenaming(null);
   };
   return (
-    <Section title="Passkeys" as="h3">
-      <p className={styles.text}>
+    <Part title="Passkeys">
+      <p className={styles.small}>
         Sign in with your fingerprint, face or screen lock. A sign-in link by email always works too.
       </p>
       {passkeys.isError && <p className={styles.error}>Couldn't load your passkeys.</p>}
-      {passkeys.isSuccess && list.length === 0 && (
-        <p className={`${styles.text} ${styles.muted}`}>You have no passkey yet.</p>
-      )}
+      {passkeys.isSuccess && list.length === 0 && <p className={styles.muted}>You have no passkey yet.</p>}
       {list.length > 0 && (
         <ul className={styles.list} aria-label="Your passkeys">
           {list.map((p) => {
-            const kind = passkeyKind(p);
             return (
               <li key={p.id}>
                 <ListRow
-                  media={<Icon name={kind.icon} size={24} />}
                   title={nameOf(p)}
                   meta={separated([
-                    kind.text,
-                    p.createdAt && `added ${day(p.createdAt)}`,
-                    p.lastUsedAt ? `last used ${day(p.lastUsedAt)}` : "not used yet",
+                    passkeyKind(p),
+                    p.createdAt && `added ${dayOf(p.createdAt)}`,
+                    p.lastUsedAt ? `last used ${dayOf(p.lastUsedAt)}` : "not used yet",
                   ])}
                   trailing={
                     <>
@@ -137,7 +115,7 @@ function PasskeysSection({ email }: { email: string }) {
         </ul>
       )}
       {!passkeysSupported() ? (
-        <p className={`${styles.text} ${styles.muted}`}>
+        <p className={styles.muted}>
           Passkeys can only be added over https (or on localhost), and this page is open over plain http.
         </p>
       ) : addPasskey.error instanceof SignInAgain ? (
@@ -148,7 +126,7 @@ function PasskeysSection({ email }: { email: string }) {
         />
       ) : (
         <div className={styles.actions}>
-          <Button icon="add" busy={addPasskey.isPending} onClick={() => addPasskey.mutate(undefined)}>
+          <Button icon="passkey" busy={addPasskey.isPending} onClick={() => addPasskey.mutate(undefined)}>
             Add a passkey
           </Button>
         </div>
@@ -201,7 +179,7 @@ function PasskeysSection({ email }: { email: string }) {
             : "It no longer signs you in to Travelog. Your device may still offer it until you delete it there."}
         </p>
       </Dialog>
-    </Section>
+    </Part>
   );
 }
 
@@ -237,10 +215,8 @@ function SignInAgainPrompt({
       </div>
     );
   return (
-    <div className={styles.section}>
-      <p className={styles.text} role="alert">
-        You signed in more than a day ago. Confirm it's you before adding a passkey.
-      </p>
+    <div className={styles.form}>
+      <p role="alert">You signed in more than a day ago. Confirm it's you before adding a passkey.</p>
       {action}
     </div>
   );
@@ -254,7 +230,7 @@ function DevicesSection({ sessionId }: { sessionId: string }) {
   const here = list.filter((d) => d.id === sessionId);
   const others = list.filter((d) => d.id !== sessionId);
   return (
-    <Section title="Signed in on" as="h3">
+    <Part title="Signed in on">
       {devices.isError && <p className={styles.error}>Couldn't load where you are signed in.</p>}
       <ul className={styles.list} aria-label="Signed in on">
         {[...here, ...others].map((d) => {
@@ -263,13 +239,11 @@ function DevicesSection({ sessionId }: { sessionId: string }) {
           return (
             <li key={d.id}>
               <ListRow
-                media={<Icon name={current ? "where_to_vote" : "devices"} size={24} />}
                 title={name}
-                meta={current ? "This device" : `Last seen ${day(d.lastSeen)}`}
+                meta={current ? "This device" : `Last seen ${dayOf(d.lastSeen)}`}
                 trailing={
                   <Button
                     variant="text"
-                    icon="logout"
                     aria-label={current ? "Sign out here" : `Sign out ${name}`}
                     busy={!current && signOutDevice.isPending && signOutDevice.variables === d.id}
                     onClick={() => (current ? signOut.signOut() : signOutDevice.mutate(d.id))}
@@ -283,6 +257,6 @@ function DevicesSection({ sessionId }: { sessionId: string }) {
         })}
       </ul>
       {signOut.dialog}
-    </Section>
+    </Part>
   );
 }

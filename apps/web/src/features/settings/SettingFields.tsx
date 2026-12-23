@@ -10,6 +10,7 @@ import {
   type SettingLevels,
   type SettingValues,
 } from "@travelog/domain/rules";
+import { Link, useParams } from "@tanstack/react-router";
 import { useId, useState, type ReactNode } from "react";
 import { Button, FilterChip, Select, TextField } from "../../components/index.ts";
 import { CityField } from "../CityField.tsx";
@@ -29,7 +30,7 @@ type FieldProps = {
   readOnly?: boolean;
 };
 
-/** Where a value comes from; one set here offers the value it would have without that. */
+/** Where a value comes from, with the way there; one set here offers the value it would have without that. */
 export function SettingSource<K extends SettingKey>({
   setting,
   levels,
@@ -41,21 +42,32 @@ export function SettingSource<K extends SettingKey>({
   onReset: () => void;
   readOnly?: boolean;
 }) {
+  const { tripId } = useParams({ strict: false });
   const { own, from, inherited } = resolveSetting(setting, levels);
   if (own)
-    return (
+    return readOnly ? null : (
       <p className={styles.source}>
-        <strong>Set here</strong>
-        {!readOnly && (
-          <Button variant="text" icon="undo" onClick={onReset}>
-            Back to {settingText(setting, inherited)}
-          </Button>
-        )}
+        <Button variant="text" onClick={onReset}>
+          Back to {settingText(setting, inherited)}
+        </Button>
       </p>
     );
   // On the level of all Trips there is nothing above but what the app comes with.
   if (!levels.trip) return null;
-  return <p className={styles.source}>{from === "trip" ? "From the Trip" : "From all Trips"}</p>;
+  return (
+    <p className={styles.source}>
+      From{" "}
+      {from === "trip" && tripId ? (
+        <Link to="/trips/$tripId/settings" params={{ tripId }} hash="defaults">
+          Trip settings
+        </Link>
+      ) : (
+        <Link to="/settings" hash="defaults">
+          Settings
+        </Link>
+      )}
+    </p>
+  );
 }
 
 function Row<K extends SettingKey>({
@@ -63,11 +75,22 @@ function Row<K extends SettingKey>({
   levels,
   onSet,
   readOnly,
+  wide,
   children,
-}: FieldProps & { setting: K; children: (resolved: ResolvedSetting<SettingValues[K]>) => ReactNode }) {
+}: FieldProps & {
+  setting: K;
+  /** Across both columns. */
+  wide?: boolean;
+  children: (resolved: ResolvedSetting<SettingValues[K]>) => ReactNode;
+}) {
+  const resolved = resolveSetting(setting, levels);
   return (
-    <fieldset className={styles.setting} aria-label={settingLabel[setting]}>
-      {children(resolveSetting(setting, levels))}
+    <fieldset
+      className={wide ? `${styles.setting} ${styles.wide}` : styles.setting}
+      aria-label={settingLabel[setting]}
+      data-inherited={(!!levels.trip && !resolved.own) || undefined}
+    >
+      {children(resolved)}
       <SettingSource
         setting={setting}
         levels={levels}
@@ -169,7 +192,7 @@ export function LocalNamesSetting({
   // One switched off stays in the row, to switch it on again.
   const [added, setAdded] = useState<string[]>([]);
   return (
-    <Row setting="localNames" {...props}>
+    <Row setting="localNames" wide {...props}>
       {({ value }) => {
         const on = sortLanguages(value);
         const offered = sortLanguages([...COMMON, ...spoken, ...on, ...added]);
@@ -194,13 +217,12 @@ export function LocalNamesSetting({
                 />
               ))}
             </div>
-            <span className={`${styles.small} ${styles.muted}`}>
+            <span className={styles.small}>
               Shown next to a place's name{on.length === 0 && ": none now"}
             </span>
             {!props.readOnly && (
               <Select
                 label="Another language"
-                className={styles.another}
                 value=""
                 onChange={(event) => set([...on, localNameLanguage(event.target.value)])}
               >
@@ -244,11 +266,11 @@ export function DayStartSetting(props: FieldProps) {
   );
 }
 
-/** Home's name and time zone. A city from the list is saved at once, anything typed with Save. */
+/** Home's name and time zone. A city from the list is saved at once, anything typed on leaving the two. */
 export function HomeSetting(props: FieldProps) {
   const zonesId = useId();
   return (
-    <Row setting="home" {...props}>
+    <Row setting="home" wide {...props}>
       {({ value }) =>
         props.readOnly ? (
           <TextField
@@ -279,18 +301,23 @@ function HomeForm({
   zonesId: string;
   onSave: (home: SettingValues["home"]) => void;
 }) {
-  const [typed, setTyped] = useState(false);
+  const save = (form: HTMLFormElement) => {
+    const data = new FormData(form);
+    const name = formText(data, "homeName");
+    const timeZone = formText(data, "homeTimeZone");
+    if (name && timeZone && (name !== home.name || timeZone !== home.timeZone)) onSave({ name, timeZone });
+  };
   return (
+    // Leaving the two fields saves them, as leaving any other field does.
+    // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
     <form
-      className={styles.form}
       aria-label="Home"
-      onInput={() => setTyped(true)}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) save(event.currentTarget);
+      }}
       onSubmit={(event) => {
         event.preventDefault();
-        const data = new FormData(event.currentTarget);
-        const name = formText(data, "homeName");
-        const timeZone = formText(data, "homeTimeZone");
-        if (name && timeZone) onSave({ name, timeZone });
+        save(event.currentTarget);
       }}
     >
       <div className={styles.fieldRow}>
@@ -311,12 +338,9 @@ function HomeForm({
           defaultValue={home.timeZone}
         />
         <TimeZoneList id={zonesId} />
+        {/* Enter saves too. */}
+        <button type="submit" aria-label="Save Home" hidden />
       </div>
-      {typed && (
-        <div className={styles.actions}>
-          <Button type="submit">Save Home</Button>
-        </div>
-      )}
     </form>
   );
 }

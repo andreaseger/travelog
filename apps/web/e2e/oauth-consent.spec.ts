@@ -54,5 +54,5 @@ test("connect Claude: consent with read and write, deleting off, then back to Cl
 test("signed out, the consent page sends you to sign in first", async ({ page, baseURL }) => {
   await page.goto(await authorizeUrl(page, baseURL));
   await expect(page).toHaveURL(/\/login\?redirect=%2Foauth%2Fconsent/);
-  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Travelog" })).toBeVisible();
 });

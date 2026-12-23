@@ -1,8 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Icon, ListRow, separated } from "../../components/index.ts";
+import { ListRow, separated } from "../../components/index.ts";
 import { defaultsQuery, setsAnything, useSetDefaults } from "../../data/settings.ts";
-import { Section } from "./Section.tsx";
+import { Part } from "./SettingsLayout.tsx";
 import {
   CurrencySetting,
   DayStartSetting,
@@ -27,27 +27,24 @@ export function DefaultsSettings() {
   return (
     <>
       {!canEdit && (
-        <p className={`${styles.text} ${styles.muted}`}>
-          You are here as a Co-editor, so you can see these but not change them.
-        </p>
+        <p className={styles.muted}>You are here as a Co-editor, so you can see these but not change them.</p>
       )}
       <div className={styles.settings}>
+        <HomeSetting {...props} />
+        <DayStartSetting {...props} />
         <ReachSetting {...props} />
         <CurrencySetting setting="currency" {...props} />
         <CurrencySetting setting="totalsCurrency" {...props} />
         <LocalNamesSetting {...props} />
-        <DayStartSetting {...props} />
-        <HomeSetting {...props} />
       </div>
-      <Section title="Trips with their own values" as="h3">
+      <Part title="Trips with their own values">
         {different.length === 0 ? (
-          <p className={`${styles.text} ${styles.muted}`}>None: every Trip uses these.</p>
+          <p className={styles.muted}>None: every Trip uses these.</p>
         ) : (
           <ul className={styles.list}>
             {different.map((trip) => (
               <li key={trip.id}>
                 <ListRow
-                  media={<Icon name="luggage" size={24} />}
                   title={
                     <Link to="/trips/$tripId/settings" params={{ tripId: trip.id }} className={styles.link}>
                       {trip.name}
@@ -59,7 +56,7 @@ export function DefaultsSettings() {
             ))}
           </ul>
         )}
-      </Section>
+      </Part>
     </>
   );
 }

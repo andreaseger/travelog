@@ -24,14 +24,10 @@ export function RouteError({ error }: ErrorComponentProps) {
   }, [offline, error]);
 
   const status = statusOf(error);
-  const allTrips = (
-    <Button icon="luggage" onClick={() => void router.navigate({ to: "/" })}>
-      All Trips
-    </Button>
-  );
+  const allTrips = <Button onClick={() => void router.navigate({ to: "/" })}>All Trips</Button>;
   return (
     <main className={styles.page}>
-      <div className={styles.card}>
+      <div>
         {offline ? (
           <EmptyState title="This wasn't saved for offline use" actions={allTrips}>
             Open it once you're online, and it's kept on this device.
@@ -44,7 +40,7 @@ export function RouteError({ error }: ErrorComponentProps) {
           <EmptyState
             title="Something went wrong"
             actions={
-              <Button variant="primary" icon="refresh" onClick={() => window.location.reload()}>
+              <Button variant="primary" onClick={() => window.location.reload()}>
                 Reload
               </Button>
             }

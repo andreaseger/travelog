@@ -1,12 +1,12 @@
 import { currencyOfCountry } from "@travelog/domain/rules";
 import { Link } from "@tanstack/react-router";
-import { Icon, ListRow, separated } from "../../components/index.ts";
+import { ListRow, separated } from "../../components/index.ts";
 import { setsAnything, useSetTripSettings } from "../../data/settings.ts";
 import type { Overview } from "../../data/trip.ts";
 import { stopAt } from "../stop/logic.ts";
 import { stopLink } from "../stop/links.ts";
 import { todayIso } from "../TripFrame.tsx";
-import { Section } from "./Section.tsx";
+import { Part } from "./SettingsLayout.tsx";
 import {
   CurrencySetting,
   DayStartSetting,
@@ -33,28 +33,17 @@ export function TripSettings({ tripId, overview }: { tripId: string; overview: O
   const different = overview.destinations.filter((d) => setsAnything(d.own));
   return (
     <>
-      <Section title="Settings of this Trip">
-        <p className={styles.text}>
-          Change only what is different for this Trip. The rest follows the{" "}
-          <Link to="/settings" hash="defaults" className={styles.link}>
-            Defaults for all Trips
-          </Link>
-          .
-        </p>
-        <div className={styles.settings}>
-          <HomeSetting {...props} />
-          <DayStartSetting {...props} />
-          <CurrencySetting setting="currency" suggested={suggested} {...props} />
-          <CurrencySetting setting="totalsCurrency" suggested={suggested} {...props} />
-          <LocalNamesSetting spoken={overview.destinations.flatMap((d) => d.lang ?? [])} {...props} />
-          <ReachSetting {...props} />
-        </div>
-      </Section>
-      <Section title="Stops with their own values">
+      <div className={styles.settings}>
+        <HomeSetting {...props} />
+        <DayStartSetting {...props} />
+        <ReachSetting {...props} />
+        <CurrencySetting setting="currency" suggested={suggested} {...props} />
+        <CurrencySetting setting="totalsCurrency" suggested={suggested} {...props} />
+        <LocalNamesSetting spoken={overview.destinations.flatMap((d) => d.lang ?? [])} {...props} />
+      </div>
+      <Part title="Stops with their own values">
         {different.length === 0 ? (
-          <p className={`${styles.text} ${styles.muted}`}>
-            None. A Stop's distance and currency are changed in its Stop view.
-          </p>
+          <p className={styles.muted}>None. A Stop's distance and currency are changed in its Stop view.</p>
         ) : (
           <ul className={styles.list}>
             {different.map((d) => {
@@ -62,7 +51,6 @@ export function TripSettings({ tripId, overview }: { tripId: string; overview: O
               return (
                 <li key={d.id}>
                   <ListRow
-                    media={<Icon name="location_city" size={24} />}
                     title={
                       stop ? (
                         <Link {...stopLink(tripId, overview, stop.id, null)} className={styles.link}>
@@ -79,7 +67,7 @@ export function TripSettings({ tripId, overview }: { tripId: string; overview: O
             })}
           </ul>
         )}
-      </Section>
+      </Part>
     </>
   );
 }

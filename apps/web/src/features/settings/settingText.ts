@@ -7,6 +7,7 @@ import {
   type SettingValues,
   type SettingsSuggestion,
 } from "@travelog/domain/rules";
+import { formatLongDate } from "../route/format.ts";
 
 // The settings that inherit, in words.
 
@@ -85,4 +86,11 @@ export function suggestionText(s: SettingsSuggestion, tripName: string): string 
   ].filter((part) => !!part) as string[];
   const text = parts.join(" and ");
   return `${text[0]!.toUpperCase()}${text.slice(1)} in ${s.wholeTrip || !s.currency ? tripName : places}?`;
+}
+
+/** An ISO time as the day it was here: "21 Apr 2027". */
+export function dayOf(iso: string) {
+  const d = new Date(iso);
+  const two = (n: number) => String(n).padStart(2, "0");
+  return formatLongDate(`${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`);
 }

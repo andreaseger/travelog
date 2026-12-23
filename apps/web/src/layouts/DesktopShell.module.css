@@ -129,12 +129,22 @@
   }
 }
 
+/* A list and what is picked in it, side by side at any width. */
+.panes[data-wide-detail] {
+  grid-template-columns: var(--pane-list) minmax(0, 1fr);
+}
+.panes[data-wide-detail] > .detail {
+  position: static;
+  width: auto;
+  animation: none;
+}
+
 /* Desktop: three panes; without a selection the detail pane closes and the map grows. */
 @container shell (min-width: 1024px) {
   .panes[data-map][data-detail] {
     grid-template-columns: var(--pane-list) minmax(var(--pane-map-min), 1fr) var(--pane-detail);
   }
-  .panes[data-detail]:not([data-map]) {
+  .panes[data-detail]:not([data-map], [data-wide-detail]) {
     grid-template-columns: minmax(0, 1fr) var(--pane-detail);
   }
   .detail {

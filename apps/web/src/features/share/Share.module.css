@@ -1,11 +1,7 @@
-/* The read-only Share link pages: the route overview and one Day Plan. */
+/* The read-only Share link pages: the route and one Day Plan. Tokens only: see docs/design/design-language.md. */
 
 .muted {
   color: var(--muted);
-}
-.small {
-  font-size: var(--text-small);
-  line-height: var(--leading-small);
 }
 .mono {
   font-variant-numeric: tabular-nums;
@@ -13,7 +9,7 @@
 .section {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-2);
   min-width: 0;
 }
 .list {
@@ -21,19 +17,8 @@
   padding: 0;
   list-style: none;
 }
-.h1 {
-  margin: 0;
-  font-size: var(--text-h1);
-  line-height: var(--leading-h1);
-  font-weight: 600;
-}
-.head {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
 
-/* No Trip shell: a plain bar that says it is read-only. */
+/* The frame: a bar that says it is read-only, then the list and the map side by side. */
 .shareShell {
   min-height: 100dvh;
   background: var(--ground);
@@ -42,12 +27,12 @@
 .shareBar {
   position: sticky;
   top: 0;
-  z-index: var(--z-sticky);
+  z-index: var(--z-sheet);
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  min-height: 56px;
-  padding: var(--space-2) var(--space-4);
+  height: var(--top-bar);
+  padding: 0 var(--pane-pad);
   border-bottom: var(--hairline) solid var(--line);
   background: var(--ground);
 }
@@ -62,75 +47,77 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.shareBody {
-  display: grid;
-  gap: var(--space-6);
-  max-width: 1440px;
-  margin: 0 auto;
-  padding: var(--space-6) var(--space-4) var(--space-12);
+.shareBody p {
+  margin: 0;
 }
 .content {
+  --row-bleed: var(--pane-pad);
   display: flex;
   flex-direction: column;
   gap: var(--space-8);
   min-width: 0;
+  max-width: 720px;
+  padding: var(--space-5) var(--pane-pad) var(--space-12);
 }
 
 /* Phone: the map full width under the bar, above the list. */
+.shareBody {
+  display: flex;
+  flex-direction: column;
+}
 .map {
   order: -1;
   height: 280px;
-  margin: calc(-1 * var(--space-6)) calc(-1 * var(--space-4)) 0;
   border-bottom: var(--hairline) solid var(--line);
 }
-/* Wider: the list on the left, the map beside it and staying in view while the list scrolls. */
+/* Wider: the map stays in view while the list scrolls. */
 @media (min-width: 600px) {
   .shareBody:has(> .map) {
-    grid-template-columns: minmax(0, 400px) minmax(0, 1fr);
+    display: grid;
+    grid-template-columns: 360px minmax(0, 1fr);
     align-items: start;
   }
   .map {
     order: 0;
     position: sticky;
-    top: calc(56px + var(--space-6));
-    height: calc(100dvh - 56px - 2 * var(--space-6));
-    min-height: 320px;
-    margin: 0;
-    overflow: hidden;
-    border: var(--hairline) solid var(--line);
-    border-radius: var(--radius);
-  }
-  .shareBody:has(> .map) .dayPage {
-    max-width: none;
+    top: var(--top-bar);
+    height: calc(100dvh - var(--top-bar));
+    border-bottom: 0;
+    border-left: var(--hairline) solid var(--line);
   }
 }
-@media (min-width: 1024px) {
+@media (min-width: 1440px) {
   .shareBody:has(> .map) {
-    grid-template-columns: minmax(0, 480px) minmax(0, 1fr);
+    grid-template-columns: 400px minmax(0, 1fr);
   }
 }
-.shareBody p {
-  margin: 0;
-}
+
+/* The whole row opens the day. */
 .dayLink {
   color: inherit;
   text-decoration: none;
 }
-.dayLink:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
+.dayLink::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.dayLink:hover::after {
+  z-index: -1;
+  background: var(--row-hover);
 }
 .dayLink:focus-visible {
-  outline: 3px solid var(--ink);
-  outline-offset: 2px;
+  outline: none;
 }
-.segments {
-  display: flex;
-  flex-direction: column;
+.dayLink:focus-visible::after {
+  border-radius: var(--radius);
+  outline: var(--ring) solid var(--ink);
+  outline-offset: calc(-1 * var(--ring));
 }
 .backLink {
   display: inline-flex;
   align-items: center;
+  align-self: flex-start;
   gap: var(--space-1);
   min-height: var(--target-min);
   color: var(--ink);
@@ -139,25 +126,19 @@
 }
 .backLink:hover {
   text-decoration: underline;
-  text-underline-offset: 3px;
 }
 .pager {
   display: flex;
   justify-content: space-between;
   gap: var(--space-2);
-}
-.dayPage {
-  width: 100%;
-  max-width: 720px;
-  margin: 0 auto;
+  padding-top: var(--space-3);
 }
 
-/* A Stopover: the small square station of the planner's Route. */
+/* A Stopover: the small square of the planner's Route. */
 .stopover {
   display: block;
-  width: 14px;
-  height: 14px;
-  margin: 0 3px;
-  border: 3px solid var(--ink);
-  background: var(--ground);
+  width: 10px;
+  height: 10px;
+  margin: 0 5px;
+  background: var(--ink);
 }

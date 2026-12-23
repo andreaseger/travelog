@@ -1,7 +1,9 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
+import { Button, TextField } from "../components/index.ts";
 import { useSignOut } from "../features/SignOut.tsx";
+import { SinglePage } from "../layouts/PageShell.tsx";
 import { api } from "../lib/api.ts";
 import {
   authClient,
@@ -38,21 +40,18 @@ const OFFER_KEY = "travelog.passkey-offer";
 function Login() {
   const session = useSession();
   return (
-    <main className={s.page}>
-      <section className={s.card} aria-labelledby="login-title">
-        <div className={s.brand}>
-          <img src="/favicon.svg" alt="" width={30} height={30} />
-          <span>Travelog</span>
-        </div>
-        {session.isPending ? (
+    <SinglePage labelledBy="login-title">
+      {session.isPending ? (
+        <>
+          <h1 id="login-title">Travelog</h1>
           <p className="muted">Checking…</p>
-        ) : session.data ? (
-          <SignedIn session={session.data} />
-        ) : (
-          <SignInForm />
-        )}
-      </section>
-    </main>
+        </>
+      ) : session.data ? (
+        <SignedIn session={session.data} />
+      ) : (
+        <SignInForm />
+      )}
+    </SinglePage>
   );
 }
 
@@ -134,47 +133,52 @@ function SignInForm() {
         <p>
           We sent a sign-in link to <strong>{sentTo}</strong>. It works once, for 15 minutes.
         </p>
-        <button type="button" className={s.quiet} onClick={() => setSentTo(null)}>
+        <Button size="large" fullWidth onClick={() => setSentTo(null)}>
           Use a different email
-        </button>
+        </Button>
       </>
     );
   }
 
   return (
     <>
-      <h1 id="login-title">Sign in</h1>
+      <h1 id="login-title">Travelog</h1>
       {error && (
         <p className={s.error} role="alert">
           {error}
         </p>
       )}
-      <form className={s.form} onSubmit={sendLink}>
-        <label className={s.field}>
-          <span>Email</span>
-          <input
-            type="email"
-            name="email"
-            required
-            // "webauthn" lets the browser offer saved passkeys here; the lint rule predates the token.
-            // oxlint-disable-next-line jsx-a11y/autocomplete-valid
-            autoComplete="email webauthn"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
-        </label>
-        <button type="submit" className={s.primary} disabled={busy !== null}>
-          {busy === "link" ? "Sending…" : "Send sign-in link"}
-        </button>
+      <Button
+        variant="primary"
+        size="large"
+        fullWidth
+        icon="passkey"
+        busy={busy === "passkey"}
+        disabled={busy !== null}
+        onClick={passkey}
+      >
+        Sign in with a passkey
+      </Button>
+      <form className={s.byEmail} onSubmit={sendLink}>
+        <TextField
+          label="Or get a link by email"
+          type="email"
+          name="email"
+          required
+          placeholder="name@example.com"
+          // "webauthn" lets the browser offer saved passkeys here.
+          autoComplete="email webauthn"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+        />
+        <Button type="submit" size="large" fullWidth busy={busy === "link"} disabled={busy !== null}>
+          Send me a link
+        </Button>
       </form>
-      <div className={s.or}>or</div>
-      <button type="button" className={s.secondary} onClick={passkey} disabled={busy !== null}>
-        {busy === "passkey" ? "Waiting for your passkey…" : "Sign in with a passkey"}
-      </button>
       {devLogin && (
-        <button type="button" className={s.secondary} onClick={signInAsDev} disabled={busy !== null}>
-          {busy === "dev" ? "Signing in…" : `Sign in as ${devLogin} (dev)`}
-        </button>
+        <Button size="large" fullWidth busy={busy === "dev"} disabled={busy !== null} onClick={signInAsDev}>
+          Sign in as {devLogin} (dev)
+        </Button>
       )}
     </>
   );
@@ -227,24 +231,26 @@ function SignedIn({ session }: { session: Session }) {
             Add a passkey to this device to sign in next time with your fingerprint, face or screen lock,
             without waiting for an email.
           </p>
-          <button type="button" className={s.primary} onClick={addPasskey} disabled={busy}>
-            {busy ? "Waiting for your device…" : "Add a passkey"}
-          </button>
-          <button type="button" className={s.secondary} onClick={skip} disabled={busy}>
+          <Button variant="primary" size="large" fullWidth icon="passkey" busy={busy} onClick={addPasskey}>
+            Add a passkey
+          </Button>
+          <Button size="large" fullWidth disabled={busy} onClick={skip}>
             Not now
-          </button>
+          </Button>
         </>
       ) : (
         <>
           {added && <p className="muted">Passkey added. Next time, sign in with it.</p>}
-          <button type="button" className={s.primary} onClick={() => void navigate({ href: target })}>
+          <Button variant="primary" size="large" fullWidth onClick={() => void navigate({ href: target })}>
             Continue
-          </button>
+          </Button>
         </>
       )}
-      <button type="button" className={s.quiet} onClick={signOut.signOut} disabled={signOut.busy}>
-        Sign out
-      </button>
+      <div className={s.quiet}>
+        <Button variant="text" onClick={signOut.signOut} disabled={signOut.busy}>
+          Sign out
+        </Button>
+      </div>
       {signOut.dialog}
     </>
   );

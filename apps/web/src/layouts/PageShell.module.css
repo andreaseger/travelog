@@ -1,0 +1,75 @@
+/* Pages outside a Trip. Tokens only: see docs/design/design-language.md. */
+.shell {
+  min-height: 100dvh;
+  background: var(--ground);
+  color: var(--ink);
+}
+.topBar {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-dialog);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  height: calc(var(--top-bar) + env(safe-area-inset-top));
+  padding: env(safe-area-inset-top) var(--pane-pad) 0;
+  border-bottom: var(--hairline) solid var(--line);
+  background: var(--ground);
+}
+.brand,
+.back {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  font-weight: 600;
+}
+.brand {
+  gap: var(--space-5);
+}
+.back {
+  gap: var(--space-2);
+  min-height: var(--target-min);
+  color: var(--ink);
+  text-decoration: none;
+}
+.back > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.back:hover > span:last-child {
+  text-decoration: underline;
+}
+.end {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-2);
+  margin-right: calc(-1 * var(--space-2));
+}
+
+.single {
+  min-height: 100dvh;
+  padding: min(120px, 12dvh) var(--pane-pad) var(--space-12);
+  background: var(--ground);
+  color: var(--ink);
+}
+.single > section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  width: 100%;
+  max-width: 350px;
+  margin: 0 auto;
+}
+.single img {
+  display: block;
+  margin-bottom: var(--space-2);
+}
+.single h1 {
+  margin-bottom: var(--space-2);
+}
+.single p {
+  margin: 0;
+}

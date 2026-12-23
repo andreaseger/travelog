@@ -21,7 +21,7 @@ export {
 } from "./Details.tsx";
 export { Dialog, type DialogProps } from "./Dialog.tsx";
 export { EmptyState } from "./EmptyState.tsx";
-export { Select, TextArea, TextField } from "./Field.tsx";
+export { PickField, Select, TextArea, TextField } from "./Field.tsx";
 export { Icon, type IconProps } from "./Icon.tsx";
 export {
   CategoryIcon,

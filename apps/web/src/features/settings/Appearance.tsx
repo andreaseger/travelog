@@ -2,7 +2,6 @@ import { Icon, Segmented } from "../../components/index.ts";
 import { useLookSettings, useSetLook, type LookSettings } from "../../data/look.ts";
 import { stopTone } from "../../design/tokens.ts";
 import { NightBlock } from "../../layouts/NightBar.tsx";
-import { Section } from "./Section.tsx";
 import styles from "./Settings.module.css";
 
 const looks: { value: LookSettings["stopsLook"]; name: string }[] = [
@@ -30,9 +29,9 @@ export function Appearance() {
   const look = useLookSettings();
   const setLook = useSetLook();
   return (
-    <Section title="Appearance" as="h3">
+    <>
       <div className={styles.look}>
-        <span className={styles.lookLabel}>Theme</span>
+        <span className={styles.settingLabel}>Theme</span>
         <div className={styles.themes}>
           <Segmented
             label="Theme"
@@ -47,7 +46,7 @@ export function Appearance() {
         </div>
       </div>
       <fieldset className={styles.look}>
-        <legend className={styles.lookLabel}>Stops</legend>
+        <legend className={styles.settingLabel}>Stops</legend>
         <div className={styles.looks}>
           {looks.map(({ value, name }) => (
             <label key={value} className={styles.lookCard}>
@@ -80,6 +79,6 @@ export function Appearance() {
           ))}
         </div>
       </fieldset>
-    </Section>
+    </>
   );
 }

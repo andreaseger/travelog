@@ -4,7 +4,6 @@ import { useOverview } from "../../../data/trip.ts";
 import styles from "../../../features/More.module.css";
 import { plural } from "../../../features/route/format.ts";
 import { openTodoCount } from "../../../features/route/TodoPanel.tsx";
-import { DataCredits, ServerVersion } from "../../../features/ServerVersion.tsx";
 import { useSignOut } from "../../../features/SignOut.tsx";
 import { ideasLink } from "../../../features/stop/links.ts";
 import { TripFrame } from "../../../features/TripFrame.tsx";
@@ -67,10 +66,6 @@ function Page() {
         <ActionRow icon="logout" label="Sign out" disabled={signOut.busy} onClick={signOut.signOut} />
       </nav>
       {signOut.dialog}
-      <footer className={styles.about}>
-        <ServerVersion />
-        <DataCredits />
-      </footer>
     </div>
   );
   return <TripFrame tripId={tripId} list={content} phone={{ tab: "more", title: <h1>More</h1>, content }} />;

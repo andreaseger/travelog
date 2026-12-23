@@ -8,6 +8,7 @@ import { overviewQuery, tripsQuery } from "../data/trip.ts";
 import { TripFrame, stopOn, todayIso } from "../features/TripFrame.tsx";
 import { sharedItem, type Shared, type SharedItem } from "../features/share.ts";
 import { requireSession } from "../lib/auth.ts";
+import styles from "./-share-target.module.css";
 
 const text = (value: unknown) => (typeof value === "string" ? value : undefined);
 
@@ -52,7 +53,7 @@ function SharePage() {
   if (!tripId) {
     const loading = !remembered && trips.isPending;
     return (
-      <main>
+      <main className={styles.page}>
         <EmptyState title={loading ? "Saving to the Inbox…" : "No Trip to save into"}>
           {loading ? null : "Open a Trip once, then share to Travelog again."}
         </EmptyState>
@@ -68,7 +69,6 @@ function SharePage() {
       actions={
         <Button
           variant="primary"
-          icon="inbox"
           onClick={() => void navigate({ to: "/trips/$tripId/inbox", params: { tripId } })}
         >
           Open Inbox
@@ -78,5 +78,11 @@ function SharePage() {
       {shared.title ?? shared.text ?? shared.url}
     </EmptyState>
   );
-  return <TripFrame tripId={tripId} list={body} phone={{ tab: "inbox", title: "Inbox" }} />;
+  return (
+    <TripFrame
+      tripId={tripId}
+      list={<div className={styles.inFrame}>{body}</div>}
+      phone={{ tab: "inbox", title: "Inbox" }}
+    />
+  );
 }

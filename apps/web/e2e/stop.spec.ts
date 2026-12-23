@@ -300,12 +300,13 @@ test("phone: an Inbox item becomes an Idea kept with its Destination", async ({ 
   const jazz = items.getByRole("listitem").filter({ hasText: "Jazz kissa in Shimokitazawa" });
   // Its Destination hint: Tokyo (the link only says "tokyo").
   await expect(jazz).toContainText("Tokyo");
-  await jazz.getByRole("button", { name: "Make Idea" }).click();
+  await jazz.getByRole("button", { name: "Jazz kissa in Shimokitazawa" }).click();
 
-  const sheet = page.getByRole("dialog", { name: "Make Idea" });
-  await expect(sheet.getByLabel("Name")).toHaveValue("Jazz kissa in Shimokitazawa");
+  const sheet = page.getByRole("dialog", { name: "Jazz kissa in Shimokitazawa" });
+  await expect(sheet.getByRole("link", { name: "Open the link" })).toHaveAttribute("href", /example\.com/);
+  await expect(sheet.getByLabel("Name of the Idea")).toHaveValue("Jazz kissa in Shimokitazawa");
   await sheet.getByLabel("Category").selectOption({ label: "Bar" });
-  await sheet.getByRole("button", { name: "Make Idea" }).click();
+  await sheet.getByRole("button", { name: "Make it an Idea" }).click();
 
   await expect(items.getByRole("listitem")).toHaveCount(2);
   await page.getByRole("status").getByRole("button", { name: "Show" }).click();
