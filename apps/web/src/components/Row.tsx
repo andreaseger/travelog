@@ -115,6 +115,8 @@ export type VisitRowProps = {
   onSelect?: () => void;
   /** Shows the box that marks it done. */
   onToggleDone?: () => void;
+  /** Its day is over: the box, once ticked, is grey. */
+  past?: boolean;
   trailing?: ReactNode;
   handle?: ReactNode;
 };
@@ -135,6 +137,7 @@ export function VisitRow({
   selected,
   onSelect,
   onToggleDone,
+  past,
   trailing,
   handle,
 }: VisitRowProps) {
@@ -175,7 +178,7 @@ export function VisitRow({
       ]}
     />
   );
-  const box = onToggleDone && <DoneBox name={name} done={done} onToggle={onToggleDone} />;
+  const box = onToggleDone && <DoneBox name={name} done={done} onToggle={onToggleDone} past={past} />;
   return (
     <ListRow
       leading={leading || undefined}

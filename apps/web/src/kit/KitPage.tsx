@@ -390,6 +390,7 @@ function ChoiceSection() {
       <Specimen name="Mark a Visit done">
         <DoneBox name="Umeda Sky Building" done={done} onToggle={() => setDone((d) => !d)} />
         <DoneBox name="Shinsekai kushikatsu" done={!done} onToggle={() => setDone((d) => !d)} />
+        <DoneBox name="Osaka Castle, on a past day" done={done} past onToggle={() => setDone((d) => !d)} />
       </Specimen>
       <Specimen name="Tick, choose, on or off">
         <label className={styles.row}>

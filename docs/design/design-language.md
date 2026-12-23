@@ -100,7 +100,7 @@ An icon stands alone when it repeats down a list or everyone knows it, and then 
 
 - `add`, beside the heading of the list it adds to · `edit` · `delete` · `more_horiz` · `close` · `tune` for filters
 - `cloud_done` synced · `lock` a fixed time · `bedtime` nights (after the number)
-- a checkbox at the end of a Visit's row: empty is not done, ink with a tick is done; pressed again it takes that back
+- a checkbox at the end of a Visit's row: empty is not done, ink with a tick is done, grey on a past day like its nights; pressed again it takes that back
 - the way of travel between two Visits, with a small arrow that opens the choices
 
 Words stay for:

@@ -10,3 +10,7 @@
   /* From inside the 1.5 px border. */
   inset: calc(-1 * var(--reach) - 1.5px);
 }
+.box[data-past]:checked:not(:hover) {
+  border-color: var(--past);
+  background: var(--past);
+}

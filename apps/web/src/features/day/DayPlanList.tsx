@@ -397,6 +397,7 @@ export function DayPlanList({
         state={state}
         selected={selectedId === item.key}
         onSelect={onSelect && (() => onSelect(item.key))}
+        past={ctx.date < ctx.today}
         onToggleDone={
           entry.status === "skipped"
             ? undefined
