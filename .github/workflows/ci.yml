@@ -55,13 +55,33 @@ jobs:
       - id: version
         name: Pick the version
         run: |
-          month="$(date -u +%Y).$(date -u +%-m)"
-          last="$(git tag --list "v$month.*" | sed "s/^v$month\.//" | sort -n | tail -1)"
-          if [ "$RELEASE" = true ]; then version="$month.$(( ${last:--1} + 1 ))"; else version=dev; fi
+          version=dev
+          if [ "$RELEASE" = true ]; then
+            # Run again, a commit keeps the version it got.
+            version="$(git tag --list 'v20*' --points-at "$GITHUB_SHA" | sed 's/^v//' | sort -V | tail -1)"
+            # An old commit must not become the newest image.
+            if [ -n "$(git tag --list 'v20*' --contains "$GITHUB_SHA" | grep -vxF "v$version")" ]; then
+              echo "::error::A newer release already has this commit; run that one again instead."
+              exit 1
+            fi
+            if [ -z "$version" ]; then
+              month="$(date -u +%Y).$(date -u +%-m)"
+              last="$(git tag --list "v$month.*" | sed "s/^v$month\.//" | sort -n | tail -1)"
+              version="$month.$(( ${last:--1} + 1 ))"
+            fi
+          fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "revision=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
           echo "branch=${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
           echo "Version: $version" >> "$GITHUB_STEP_SUMMARY"
+      # Before the image: should the build fail, the version is taken, and running it again uses it.
+      - name: Tag the release
+        if: env.RELEASE == 'true'
+        env:
+          TAG: v${{ steps.version.outputs.version }}
+        run: |
+          git rev-parse -q --verify "refs/tags/$TAG" || git tag "$TAG" "$GITHUB_SHA"
+          git push origin "$TAG"
       - uses: docker/setup-buildx-action@v4.4.1
       - uses: docker/login-action@v4.8.0
         if: env.RELEASE == 'true'
@@ -73,7 +93,7 @@ jobs:
         uses: docker/metadata-action@v6.2.0
         with:
           images: ghcr.io/${{ github.repository }}
-          # 2026.12.3, 2026.12, main, sha-dae9ec1
+          # 2026.12.3, 2026.12, latest (added by the action), main, sha-dae9ec1
           tags: |
             type=semver,pattern={{version}},value=${{ steps.version.outputs.version }},enable=${{ env.RELEASE }}
             type=semver,pattern={{major}}.{{minor}},value=${{ steps.version.outputs.version }},enable=${{ env.RELEASE }}
@@ -98,8 +118,3 @@ jobs:
             BRANCH=${{ steps.version.outputs.branch }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
-      - name: Tag the release
-        if: env.RELEASE == 'true'
-        run: |
-          git tag "v${{ steps.version.outputs.version }}" "$GITHUB_SHA"
-          git push origin "v${{ steps.version.outputs.version }}"
