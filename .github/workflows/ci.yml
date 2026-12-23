@@ -11,8 +11,36 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
+  # A merge usually gives main exactly the files its pull request was tested with (GitHub tests a
+  # pull request merged into its base). Then main only releases. If main had moved on, or the tests
+  # weren't green, there is no record of these files and they are tested here first.
+  tested:
+    name: Look for a green run of the same files
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      green: ${{ steps.find.outputs.green }}
+    steps:
+      - id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tree="$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$GITHUB_SHA" --jq .tree.sha)"
+          # Never trust a record made by a fork's run.
+          run="$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=tested-$tree" \
+            --jq '[.artifacts[] | select((.expired | not) and .workflow_run.head_repository_id == .workflow_run.repository_id)][0].workflow_run.id // empty')"
+          if [ -n "$run" ]; then
+            echo "green=true" >> "$GITHUB_OUTPUT"
+            echo "Already tested in $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$run" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
   check:
     name: Check and test
+    needs: tested
+    if: ${{ !cancelled() && needs.tested.outputs.green != 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
@@ -28,28 +56,100 @@ jobs:
         run: bun run check:chart
       - name: Unit and integration tests
         run: bun run test
+
+  e2e:
+    name: End-to-end (${{ matrix.shard }}/${{ strategy.job-total }})
+    needs: tested
+    if: ${{ !cancelled() && needs.tested.outputs.green != 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # More machines, not more workers: two workers on the two cores are no faster, and flaky.
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: jdx/mise-action@v5.6.2
+      - uses: actions/cache@v6.1.0
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ hashFiles('bun.lock') }}
+      - run: bun install --frozen-lockfile
+      - id: playwright
+        run: echo "version=$(jq -r '.devDependencies["@playwright/test"]' apps/web/package.json)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-shell-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+      # Does nothing when the cache had it. Without --with-deps: the runner has the libraries
+      # Chromium needs, and apt can take minutes on a slow mirror.
       - name: Install Playwright browser
-        run: cd apps/web && ./node_modules/.bin/playwright install --with-deps chromium
+        run: cd apps/web && ./node_modules/.bin/playwright install --only-shell chromium
       - name: End-to-end tests
-        run: bun run e2e
+        run: bun run e2e --shard=${{ matrix.shard }}/${{ strategy.job-total }}
       - uses: actions/upload-artifact@v7.0.2
         if: failure()
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.shard }}
           path: apps/web/playwright-report
           retention-days: 7
 
-  # Every build proves the image builds. Only a push to main releases one: it gets the next
-  # version (YYYY.M.PATCH, PATCH from 0 each month), goes to ghcr.io and the commit is tagged vYYYY.M.PATCH.
+  # Records which files passed, for the job "tested" on main.
+  passed:
+    name: Record the green run
+    needs: [check, e2e]
+    if: ${{ !cancelled() && github.ref != 'refs/heads/main' && needs.check.result == 'success' && needs.e2e.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - id: tree
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tree="$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$GITHUB_SHA" --jq .tree.sha)"
+          echo "$tree" > tree
+          echo "sha=$tree" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: tested-${{ steps.tree.outputs.sha }}
+          path: tree
+          retention-days: 30
+          overwrite: true
+
+  # Proves the image builds, next to the tests. Its layers stay in the cache, for the release too.
   image:
     name: Container image
+    if: github.ref != 'refs/heads/main'
     runs-on: ubuntu-latest
-    needs: check
+    steps:
+      - uses: actions/checkout@v7.0.1
+      # For the few commands of the last stage that run in the arm64 image.
+      - uses: docker/setup-qemu-action@v4.4.0
+        with:
+          platforms: arm64
+      - uses: docker/setup-buildx-action@v4.4.1
+      - uses: docker/build-push-action@v7.4.0
+        with:
+          context: .
+          file: Containerfile
+          platforms: linux/amd64,linux/arm64
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  # A push to main with green tests (here or in the pull request) releases an image: it gets the next
+  # version (YYYY.M.PATCH, PATCH from 0 each month), goes to ghcr.io and the commit is tagged vYYYY.M.PATCH.
+  release:
+    name: Release
+    needs: [tested, check, e2e]
+    if: >-
+      ${{ !cancelled() && github.ref == 'refs/heads/main' && github.event_name == 'push' &&
+      (needs.tested.outputs.green == 'true' || (needs.check.result == 'success' && needs.e2e.result == 'success')) }}
+    runs-on: ubuntu-latest
     permissions:
       contents: write
       packages: write
-    env:
-      RELEASE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -57,40 +157,34 @@ jobs:
       - id: version
         name: Pick the version
         run: |
-          version=dev
-          if [ "$RELEASE" = true ]; then
-            # Run again, a commit keeps the version it got.
-            version="$(git tag --list 'v20*' --points-at "$GITHUB_SHA" | sed 's/^v//' | sort -V | tail -1)"
-            # An old commit must not become the newest image.
-            if [ -n "$(git tag --list 'v20*' --contains "$GITHUB_SHA" | grep -vxF "v$version")" ]; then
-              echo "::error::A newer release already has this commit; run that one again instead."
-              exit 1
-            fi
-            if [ -z "$version" ]; then
-              month="$(date -u +%Y).$(date -u +%-m)"
-              last="$(git tag --list "v$month.*" | sed "s/^v$month\.//" | sort -n | tail -1)"
-              version="$month.$(( ${last:--1} + 1 ))"
-            fi
+          # Run again, a commit keeps the version it got.
+          version="$(git tag --list 'v20*' --points-at "$GITHUB_SHA" | sed 's/^v//' | sort -V | tail -1)"
+          # An old commit must not become the newest image.
+          if [ -n "$(git tag --list 'v20*' --contains "$GITHUB_SHA" | grep -vxF "v$version")" ]; then
+            echo "::error::A newer release already has this commit; run that one again instead."
+            exit 1
+          fi
+          if [ -z "$version" ]; then
+            month="$(date -u +%Y).$(date -u +%-m)"
+            last="$(git tag --list "v$month.*" | sed "s/^v$month\.//" | sort -n | tail -1)"
+            version="$month.$(( ${last:--1} + 1 ))"
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "revision=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
-          echo "branch=${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+          echo "branch=$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
           echo "Version: $version" >> "$GITHUB_STEP_SUMMARY"
       # Before the image: should the build fail, the version is taken, and running it again uses it.
       - name: Tag the release
-        if: env.RELEASE == 'true'
         env:
           TAG: v${{ steps.version.outputs.version }}
         run: |
           git rev-parse -q --verify "refs/tags/$TAG" || git tag "$TAG" "$GITHUB_SHA"
           git push origin "$TAG"
-      # For the few commands of the last stage that run in the arm64 image.
       - uses: docker/setup-qemu-action@v4.4.0
         with:
           platforms: arm64
       - uses: docker/setup-buildx-action@v4.4.1
       - uses: docker/login-action@v4.8.0
-        if: env.RELEASE == 'true'
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -101,10 +195,9 @@ jobs:
           images: ghcr.io/${{ github.repository }}
           # 2026.12.3, 2026.12, latest (added by the action), main, sha-dae9ec1
           tags: |
-            type=semver,pattern={{version}},value=${{ steps.version.outputs.version }},enable=${{ env.RELEASE }}
-            type=semver,pattern={{major}}.{{minor}},value=${{ steps.version.outputs.version }},enable=${{ env.RELEASE }}
+            type=semver,pattern={{version}},value=${{ steps.version.outputs.version }}
+            type=semver,pattern={{major}}.{{minor}},value=${{ steps.version.outputs.version }}
             type=ref,event=branch
-            type=ref,event=pr
             type=sha,format=short
           labels: |
             org.opencontainers.image.title=Travelog
@@ -116,7 +209,7 @@ jobs:
           context: .
           file: Containerfile
           platforms: linux/amd64,linux/arm64
-          push: ${{ env.RELEASE == 'true' }}
+          push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           build-args: |

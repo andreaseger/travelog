@@ -107,9 +107,9 @@ Everything is in one SQLite database (Documents stay in Paperless). Stop the con
 - **Upgrade:** make that copy first, then start the new image. It changes the database at startup if needed; if that fails, nothing is changed and the server doesn't start.
 - **Go back:** restore the copy together with the older image. An older version doesn't notice that a newer one has changed the database, and may then fail in confusing ways.
 
-CI is in `.github/workflows/ci.yml`. It runs the checks, unit and integration tests and end-to-end tests, then builds the image on every branch and pull request.
+CI is in `.github/workflows/ci.yml`. The checks with the unit and integration tests, the end-to-end tests (split over four machines) and, except on `main`, a trial build of the image run side by side. A push to `main` skips the tests when a pull request or `dev` already passed them with exactly the same files; otherwise it runs them before the release.
 
-Only a push to `main` publishes the image to `ghcr.io/andreaseger/travelog`, and every one is a release. When several come within minutes, GitHub may skip the ones in between; their changes are in the next. Running a release again keeps its version.
+Only a push to `main` that passes the tests publishes the image to `ghcr.io/andreaseger/travelog`, and every one is a release. When several come within minutes, GitHub may skip the ones in between; their changes are in the next. Running a release again keeps its version.
 
 - **Version:** `YEAR.MONTH.PATCH`, for example `2026.12.0`. PATCH starts at 0 each month and counts up with each release. The commit gets the git tag `v2026.12.0`.
 - **Image tags:** `2026.12.0`, `2026.12` (the newest release of the month), `latest`, `main` and `sha-<short commit>`.
