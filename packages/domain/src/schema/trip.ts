@@ -533,25 +533,100 @@ export const inboxItem = sqliteTable(
   (t) => [index("inbox_trip").on(t.tripId)],
 );
 
-export const attachment = sqliteTable(
-  "attachment",
+export const DOCUMENT_OWNER = ["stay", "legOption", "idea", "trip"] as const;
+export type DocumentOwner = (typeof DOCUMENT_OWNER)[number];
+const documentOwner = () => ({
+  tripId: text("trip_id")
+    .notNull()
+    .references(() => trip.id, { onDelete: "cascade" }),
+  /**
+   * What it belongs to; "trip" is the whole Trip. The owner may be gone: the link then counts for
+   * nothing, and works again when Undo brings the owner back with its id.
+   */
+  ownerType: text("owner_type", { enum: DOCUMENT_OWNER }).notNull(),
+  ownerId: text("owner_id").notNull(),
+});
+
+/** A link to a document in Paperless (ADR 0008). The file stays there; only what a row shows is kept. */
+export const document = sqliteTable(
+  "document",
   {
     id: id(),
+    ...documentOwner(),
+    paperlessId: integer("paperless_id").notNull(),
+    title: text("title").notNull(),
+    /** The type of the file that was put into Paperless. */
+    mime: text("mime").notNull(),
+    pages: integer("pages"),
+    /** Bytes of the file Travelog shows, when Paperless said. */
+    size: integer("size"),
+    /** The date on the document, as Paperless has it. */
+    date: text("date"),
+    linkedBy: text("linked_by").notNull(),
+    createdAt: createdAt(),
+    /** Kept for a while after removing, for Undo. */
+    removedAt: text("removed_at"),
+    removedBy: text("removed_by"),
+  },
+  (t) => [
+    index("document_trip").on(t.tripId),
+    uniqueIndex("document_once")
+      .on(t.ownerType, t.ownerId, t.paperlessId)
+      .where(sql`removed_at is null`),
+  ],
+);
+
+/** A file handed to Paperless that it is still reading, or couldn't take. It becomes a `document`. */
+export const documentUpload = sqliteTable(
+  "document_upload",
+  {
+    id: id(),
+    ...documentOwner(),
+    title: text("title").notNull(),
+    mime: text("mime").notNull(),
+    /** The task in Paperless. */
+    taskId: text("task_id").notNull(),
+    uploadedBy: text("uploaded_by").notNull(),
+    /** Why it didn't work, in words to show; null while Paperless is reading it. */
+    problem: text("problem"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("document_upload_trip").on(t.tripId)],
+);
+
+/** "Not for this Trip", for a document that Paperless has with the travel tag. */
+export const documentDismissal = sqliteTable(
+  "document_dismissal",
+  {
     tripId: text("trip_id")
       .notNull()
       .references(() => trip.id, { onDelete: "cascade" }),
-    /** What it belongs to: "segment" | "stay" | "idea" | "trip". */
-    ownerType: text("owner_type").notNull(),
-    ownerId: text("owner_id").notNull(),
-    filename: text("filename").notNull(),
-    mime: text("mime").notNull(),
-    size: integer("size").notNull(),
-    /** Path relative to the attachments directory. */
-    path: text("path").notNull(),
+    paperlessId: integer("paperless_id").notNull(),
     createdAt: createdAt(),
   },
-  (t) => [index("attachment_owner").on(t.ownerType, t.ownerId)],
+  (t) => [uniqueIndex("document_dismissal_pk").on(t.tripId, t.paperlessId)],
 );
+
+/** What Travelog knows about its Paperless: one row, with the id "main". */
+export const paperlessConnection = sqliteTable("paperless_connection", {
+  id: text("id").primaryKey(),
+  /** First used then: the Inbox offers only documents added to Paperless since. */
+  since: text("since").notNull(),
+  /** Paperless didn't let Travelog make a tag for a Trip, so uploads only get the main one. */
+  tagsRefused: integer("tags_refused", { mode: "boolean" }).notNull().default(false),
+});
+
+/** The tag in Paperless that stands for a Trip, below the main tag. */
+export const paperlessTripTag = sqliteTable("paperless_trip_tag", {
+  tripId: text("trip_id")
+    .primaryKey()
+    .references(() => trip.id, { onDelete: "cascade" }),
+  tagId: integer("tag_id").notNull(),
+  /** The Trip's name it was last named after. */
+  tripName: text("trip_name").notNull(),
+  /** Made by Travelog, which then also renames it with the Trip; a tag someone else made stays as it is. */
+  made: integer("made", { mode: "boolean" }).notNull(),
+});
 
 export const ACTOR_TYPE = ["user", "agent"] as const;
 

@@ -34,6 +34,8 @@ import { useReplan } from "../day/useReplan.ts";
 import { daysNear, useNearness } from "../nearness.ts";
 import { stopLink } from "../stop/links.ts";
 import { TripFrame } from "../TripFrame.tsx";
+import { useDocumentAccess } from "../../data/documents.ts";
+import { DocumentsSection } from "../documents/DocumentsSection.tsx";
 import { NotesEditor } from "../NotesEditor.tsx";
 import { StopForm, type StopPreview } from "./forms.tsx";
 import { TripDatesForm } from "./TripDatesForm.tsx";
@@ -109,6 +111,7 @@ export function RouteView(props: RouteViewProps) {
 
 function LoadedRoute({ tripId, search, setSearch, overview }: RouteViewProps & { overview: Overview }) {
   const isPhone = useIsPhone();
+  const hasDocuments = useDocumentAccess().enabled;
   const mutations = useRouteMutations(tripId);
   // The New Stop's place, pinned on the Route map until it is saved or the form closes.
   const [preview, setPreview] = useState<StopPreview | null>(null);
@@ -383,14 +386,17 @@ function LoadedRoute({ tripId, search, setSearch, overview }: RouteViewProps & {
 
   const todoPane = <TodoPanel tripId={tripId} overview={overview} mutations={mutations} onOpen={open} />;
   const notesPane = (
-    <NotesEditor
-      // The phone's bar says Trip notes already.
-      title={isPhone ? overview.trip.name : "Trip notes"}
-      label="Trip notes"
-      value={overview.trip.notes}
-      busy={mutations.patchTrip.isPending}
-      onSave={(notes) => mutations.patchTrip.mutateAsync({ notes })}
-    />
+    <>
+      <NotesEditor
+        // The phone's bar says Trip notes already, unless there is more below them.
+        title={isPhone && !hasDocuments ? overview.trip.name : "Trip notes"}
+        label="Trip notes"
+        value={overview.trip.notes}
+        busy={mutations.patchTrip.isPending}
+        onSave={(notes) => mutations.patchTrip.mutateAsync({ notes })}
+      />
+      <DocumentsSection tripId={tripId} ownerType="trip" ownerId={tripId} name={overview.trip.name} />
+    </>
   );
 
   if (isPhone) {
@@ -410,7 +416,9 @@ function LoadedRoute({ tripId, search, setSearch, overview }: RouteViewProps & {
           list={null}
           phone={{
             tab: "more",
-            title: <h1>{tab === "todos" ? "To-dos" : "Trip notes"}</h1>,
+            title: (
+              <h1>{tab === "todos" ? "To-dos" : hasDocuments ? "Notes and Documents" : "Trip notes"}</h1>
+            ),
             back: {
               label: "Back to More",
               onClick: () => void navigate({ to: "/trips/$tripId/more", params: { tripId } }),

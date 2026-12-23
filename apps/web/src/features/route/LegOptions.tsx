@@ -16,6 +16,7 @@ import {
 } from "../../components/index.ts";
 import type { TripFixes } from "../../data/fixes.ts";
 import type { LegOption, RouteMutations, Segment } from "../../data/route.ts";
+import { DocumentsSection } from "../documents/DocumentsSection.tsx";
 import { PriceText } from "../PriceField.tsx";
 import { BookingForm, legBookingStatuses, type LegPlace, OptionEditForm } from "./forms.tsx";
 import { formatDuration, plural } from "./format.ts";
@@ -48,6 +49,7 @@ type OpenForm = { kind: "edit" | "booking"; optionId: string } | null;
  * a mode makes one.
  */
 export function LegOptions({
+  tripId,
   legId,
   title,
   route,
@@ -63,6 +65,7 @@ export function LegOptions({
   mutations,
   renderOption,
 }: {
+  tripId: string;
   legId: string;
   /** The heading over them, on a Leg with Stopovers. */
   title?: string;
@@ -121,6 +124,7 @@ export function LegOptions({
     return (
       <OptionPart
         key={option.id}
+        tripId={tripId}
         option={option}
         main={main}
         conflict={option.selected && isConflict}
@@ -253,6 +257,7 @@ export function LegOptions({
  * open, shown in place of all that.
  */
 function OptionPart({
+  tripId,
   option,
   main,
   conflict,
@@ -268,6 +273,7 @@ function OptionPart({
   moves,
   children,
 }: {
+  tripId: string;
   option: LegOption;
   main: boolean;
   conflict: boolean;
@@ -373,6 +379,14 @@ function OptionPart({
               )
             )}
           </div>
+          <DocumentsSection
+            tripId={tripId}
+            ownerType="legOption"
+            ownerId={option.id}
+            name={title}
+            inside
+            onlyWithDocuments={!option.selected}
+          />
         </>
       )}
     </article>

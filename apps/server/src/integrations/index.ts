@@ -1,8 +1,10 @@
 import type { Config } from "../config.ts";
 import {
+  E2E_DOCUMENTS,
   E2E_PLACES,
   E2E_RATES,
   E2E_TRANSIT_LINES,
+  fakePaperless,
   fakePlaces,
   fakeRates,
   fakeTransitLines,
@@ -13,6 +15,7 @@ import { createGoogleRoutes } from "./google-routes.ts";
 import { createOsmPlaces } from "./osm-places.ts";
 import { createOverpass } from "./overpass.ts";
 import { createValhalla } from "./valhalla.ts";
+import { createPaperless } from "./paperless.ts";
 import { stackPlaces } from "./place-stack.ts";
 import type { Integrations } from "./types.ts";
 
@@ -41,6 +44,12 @@ export function createIntegrations(config: Config, fetchFn: typeof fetch = fetch
       : config.E2E
         ? fakeTransitLines(E2E_TRANSIT_LINES)
         : null,
+    paperless:
+      config.PAPERLESS_URL && config.PAPERLESS_TOKEN
+        ? createPaperless({ url: config.PAPERLESS_URL, token: config.PAPERLESS_TOKEN }, fetchFn)
+        : config.E2E && config.PAPERLESS_USER
+          ? fakePaperless(E2E_DOCUMENTS)
+          : null,
     fetch: fetchFn,
   };
 }

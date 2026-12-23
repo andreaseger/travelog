@@ -7,6 +7,8 @@ import { z } from "zod";
 import type { AppEnv } from "../app.ts";
 import type { Auth } from "./auth.ts";
 import { seedDemoTrip } from "../demo.ts";
+import type { FakePaperless } from "../integrations/fakes.ts";
+import type { PaperlessClient } from "../integrations/types.ts";
 import { requireAuth } from "./principal.ts";
 
 const LookPatch = z.strictObject({
@@ -100,7 +102,7 @@ export const meRoutes = new Hono<AppEnv>()
  * `POST /login { email, name? }`: signs in without a mail round trip, creating the user if needed.
  * Mounted only when E2E=1, so Playwright can start each test signed in.
  */
-export function testLoginRoutes(auth: Auth) {
+export function testLoginRoutes(auth: Auth, paperless: PaperlessClient | null) {
   return (
     new Hono<AppEnv>()
       .post("/login", async (c) =>
@@ -108,5 +110,10 @@ export function testLoginRoutes(auth: Auth) {
       )
       // Gives the signed-in user the demo Trip, so e2e tests and screenshots start from real data.
       .post("/seed", requireAuth, (c) => c.json(seedDemoTrip(c.var.db, c.var.principal.userId), 201))
+      // Puts a document into the made-up Paperless, as if it had come in by email.
+      .post("/paperless", async (c) => {
+        if (!paperless || !("add" in paperless)) return c.notFound();
+        return c.json({ id: (paperless as FakePaperless).add(await c.req.json()) }, 201);
+      })
   );
 }

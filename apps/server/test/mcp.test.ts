@@ -1,4 +1,7 @@
+import { schema } from "@travelog/domain/db";
 import { expect, test } from "bun:test";
+import { fakePaperless } from "../src/integrations/fakes.ts";
+import type { Integrations } from "../src/integrations/types.ts";
 import { makeApp } from "./helpers.ts";
 import { ALL_SCOPES, connectAgent, mcpClient, signIn } from "./oauth.ts";
 
@@ -8,8 +11,8 @@ import { ALL_SCOPES, connectAgent, mcpClient, signIn } from "./oauth.ts";
 const READ = "offline_access trips:read";
 const WRITE = "offline_access trips:read trips:write";
 
-async function setup() {
-  const t = makeApp({ E2E: "1" });
+async function setup(env: Record<string, string> = {}, integrations: Partial<Integrations> = {}) {
+  const t = makeApp({ E2E: "1", ...env }, {}, integrations);
   const ana = await signIn(t, "ana@example.com", "Ana");
   const trip = (
     await t.call(ana.userId, "POST", "/trips", {
@@ -423,4 +426,30 @@ test("a Conflict lists its Visits, and an agent clears it with a Day Trip or by 
   const stop = await call(client, "get_stop", { tripId: trip.id, stopId: busan.id });
   expect(stop.arrivingLeg.options[0].bookingStatus).toBe("noBooking");
   expect(stop.todos.map((x: any) => x.key)).not.toContain(`leg-unbooked:${leg.id}`);
+});
+
+test("Documents: linked by the user of the Paperless only, their text read by any member", async () => {
+  const paperless = fakePaperless([{ id: 7, title: "Rail ticket", text: "Car 4 Seat 12A" }]);
+  const { t, ana, trip } = await setup({ PAPERLESS_USER: "ana@example.com" }, { paperless });
+  const ben = await signIn(t, "ben@example.com", "Ben");
+  t.db.insert(schema.tripMember).values({ tripId: trip.id, userId: ben.userId, role: "coeditor" }).run();
+  const as = async (cookie: string) => mcpClient(t, (await connectAgent(t, cookie, WRITE)).access_token);
+  const [anas, bens] = [await as(ana.cookie), await as(ben.cookie)];
+  const args = {
+    tripId: trip.id,
+    ownerType: "trip",
+    ownerId: trip.id,
+    paperlessId: 7,
+    idempotencyKey: "link-1",
+  };
+  expect(call(bens, "link_document", args)).rejects.toThrow("Only the person whose Paperless");
+  const linked = await call(anas, "link_document", args);
+  expect(await call(anas, "link_document", args)).toEqual(linked);
+
+  expect(await call(bens, "list_documents", { tripId: trip.id })).toMatchObject([
+    { id: linked.id, title: "Rail ticket", openUrl: null },
+  ]);
+  const read = await call(bens, "read_document", { tripId: trip.id, id: linked.id });
+  expect(read).toEqual({ text: "Car 4 Seat 12A", cut: false });
+  expect(call(bens, "read_document", { tripId: trip.id, id: "7" })).rejects.toThrow("not found");
 });

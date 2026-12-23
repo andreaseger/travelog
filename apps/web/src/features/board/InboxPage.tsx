@@ -24,6 +24,8 @@ import {
 } from "../../data/board.ts";
 import { useOverview, type Overview } from "../../data/trip.ts";
 import { useIsPhone } from "../../lib/useMediaQuery.ts";
+import { DocumentInbox } from "../documents/DocumentInbox.tsx";
+import { useDocumentAccess, useDocumentInbox } from "../../data/documents.ts";
 import { formatDate } from "../route/format.ts";
 import { ideaLink } from "../stop/links.ts";
 import { TripFrame, stopOn, todayIso } from "../TripFrame.tsx";
@@ -218,6 +220,8 @@ function AddToInbox({
 export function InboxPage({ tripId }: { tripId: string }) {
   const overview = useOverview(tripId).data;
   const inbox = useInbox(tripId);
+  const { mayChoose } = useDocumentAccess();
+  const newDocuments = useDocumentInbox(tripId).data?.items.length ?? 0;
   const remove = useDeleteInboxItem(tripId);
   const create = useCreateInboxItem(tripId);
   const toast = useToast();
@@ -229,6 +233,7 @@ export function InboxPage({ tripId }: { tripId: string }) {
   const items = inbox.data ?? [];
   const open = items.filter((i) => !i.convertedIdeaId);
   const done = items.filter((i) => i.convertedIdeaId);
+  const count = open.length + newDocuments;
   // There is always one open beside the list; on the phone only what was tapped.
   const picked = open.find((i) => i.id === pickedId) ?? (isPhone ? undefined : open[0]);
 
@@ -248,17 +253,19 @@ export function InboxPage({ tripId }: { tripId: string }) {
 
   const list = (
     <div className={styles.pane}>
-      {!isPhone && <h1>Inbox {open.length > 0 && <span className={styles.count}>{open.length}</span>}</h1>}
+      {!isPhone && <h1>Inbox {count > 0 && <span className={styles.count}>{count}</span>}</h1>}
       <AddToInbox
         tripId={tripId}
         hintId={current?.destinationId ?? null}
         onAdded={(id) => !isPhone && setPickedId(id)}
       />
+      <DocumentInbox tripId={tripId} tripName={overview.trip.name} />
       {inbox.isPending && <p className={styles.muted}>Loading the Inbox…</p>}
-      {inbox.isSuccess && !open.length && (
+      {inbox.isSuccess && count === 0 && (
         <EmptyState title="The Inbox is empty">
           Share a link to Travelog from your phone, or paste one above. Later you make each one an Idea, or
           delete it.
+          {mayChoose && " Documents you tag in Paperless show up here too."}
         </EmptyState>
       )}
       {open.length > 0 && (

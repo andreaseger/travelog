@@ -1,5 +1,8 @@
 import { Link, type LinkProps } from "@tanstack/react-router";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { breakpoints } from "../design/tokens.ts";
+import { useMediaQuery } from "../lib/useMediaQuery.ts";
+import { MapPlace } from "./mapPlace.ts";
 import styles from "./DesktopShell.module.css";
 
 export type DesktopShellProps = {
@@ -50,6 +53,9 @@ export function DesktopShell({
   wideDetail,
   embedded,
 }: DesktopShellProps) {
+  const [mapPane, setMapPane] = useState<HTMLElement | null>(null);
+  // Below it the details lie over the map.
+  const beside = useMediaQuery(`(min-width: ${breakpoints.desktop}px)`);
   return (
     <div className={`${styles.shell} ${embedded ? styles.embedded : ""}`}>
       <header className={styles.topBar}>
@@ -72,15 +78,21 @@ export function DesktopShell({
         data-detail={detail ? "" : undefined}
         data-wide-detail={wideDetail || undefined}
       >
-        <section aria-label={listLabel} className={styles.list}>
-          {list}
-        </section>
-        {map && <div className={styles.map}>{map}</div>}
-        {detail && (
-          <section aria-label={detailLabel} className={styles.detail}>
-            {detail}
+        <MapPlace value={beside ? mapPane : null}>
+          <section aria-label={listLabel} className={styles.list}>
+            {list}
           </section>
-        )}
+          {map && (
+            <div ref={setMapPane} className={styles.map}>
+              {map}
+            </div>
+          )}
+          {detail && (
+            <section aria-label={detailLabel} className={styles.detail}>
+              {detail}
+            </section>
+          )}
+        </MapPlace>
       </div>
     </div>
   );

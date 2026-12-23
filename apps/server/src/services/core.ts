@@ -48,7 +48,8 @@ export type Entity =
   | "planEntry"
   | "dayPlan"
   | "todo"
-  | "inboxItem";
+  | "inboxItem"
+  | "document";
 
 /** Never in the history: bookkeeping, and the Trip's secret tokens (Co-editors read the history). */
 const NOT_RECORDED = new Set(["id", "tripId", "createdAt", "updatedAt", "shareToken", "icsToken"]);

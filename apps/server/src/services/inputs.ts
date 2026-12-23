@@ -1,5 +1,6 @@
 import {
   BOOKING_STATUS,
+  DOCUMENT_OWNER,
   ENTRY_STATUS,
   HOP_MODE,
   IDEA_CATEGORY,
@@ -393,5 +394,12 @@ export const InboxConvert = IdeaFields.partial().extend({
   /** Without a location, the item's Destination hint unless this says otherwise. */
   destinationId: KeptWith,
 });
+
+/** What a Document belongs to; for the whole Trip `ownerId` is the Trip's id. */
+export const DocumentOwnerRef = z.object({ ownerType: z.enum(DOCUMENT_OWNER), ownerId: Id });
+/** The id a document has in Paperless. */
+export const PaperlessId = z.number().int().positive();
+export const DocumentLink = DocumentOwnerRef.extend({ paperlessId: PaperlessId });
+export const DocumentSearch = DocumentOwnerRef.extend({ q: z.string().trim().min(2).max(200) });
 
 export type In<T extends z.ZodType> = z.output<T>;

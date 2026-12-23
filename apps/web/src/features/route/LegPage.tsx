@@ -32,6 +32,7 @@ import { type Overview, useOverview } from "../../data/trip.ts";
 import { TripFrame } from "../TripFrame.tsx";
 import { legOptionCurrency } from "../price.ts";
 import { PriceText } from "../PriceField.tsx";
+import { DocumentsSection } from "../documents/DocumentsSection.tsx";
 import { NotesEditor } from "../NotesEditor.tsx";
 import { type LegPlace, OptionEditForm, SegmentForm, type SegmentFormValues } from "./forms.tsx";
 import { formatDate, formatDuration } from "./format.ts";
@@ -92,6 +93,7 @@ export function LegPage({ tripId, legId }: { tripId: string; legId: string }) {
             mutations={mutations}
             renderOption={(option, place) => (
               <OptionSection
+                tripId={tripId}
                 overview={overview}
                 legId={legId}
                 option={option}
@@ -104,6 +106,7 @@ export function LegPage({ tripId, legId }: { tripId: string; legId: string }) {
           options.map((option) => (
             <OptionSection
               key={option.id}
+              tripId={tripId}
               overview={overview}
               legId={legId}
               option={option}
@@ -225,6 +228,7 @@ type Form = { kind: "option" } | { kind: "segment"; id: string | null } | null;
  * stands under the ride it is for.
  */
 function OptionSection({
+  tripId,
   overview,
   legId,
   option,
@@ -233,6 +237,7 @@ function OptionSection({
   to,
   moves,
 }: {
+  tripId: string;
   overview: Overview;
   legId: string;
   option: LegOption;
@@ -391,6 +396,13 @@ function OptionSection({
           onCancel={close}
         />
       )}
+      <DocumentsSection
+        tripId={tripId}
+        ownerType="legOption"
+        ownerId={option.id}
+        name={option.title}
+        inside
+      />
     </OptionFrame>
   );
 }

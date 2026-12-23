@@ -1,3 +1,6 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { dirname, join } from "node:path";
 import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
@@ -34,9 +37,40 @@ self.addEventListener("activate", (event) => event.waitUntil((async () => {
   },
 };
 
+const pdfjs = dirname(createRequire(import.meta.url).resolve("pdfjs-dist/package.json"));
+/** Its address changes with the version, so browsers may keep it for good like the other assets. */
+const pdfjsFiles = `assets/pdfjs-${JSON.parse(readFileSync(join(pdfjs, "package.json"), "utf8")).version}/`;
+
+/**
+ * What pdf.js fetches only for some PDFs, from our own server: the character maps and fonts of files
+ * that bring none (many East Asian tickets), and the decoders of rare image formats.
+ */
+const servePdfjsFiles: Plugin = {
+  name: "travelog:pdfjs-files",
+  config: () => ({ define: { __PDFJS_FILES__: JSON.stringify(`/${pdfjsFiles}`) } }),
+  configureServer(server) {
+    server.middlewares.use(`/${pdfjsFiles}`, (req, res, next) => {
+      const [, folder, file] = /^\/(cmaps|standard_fonts|wasm)\/([\w.-]+)$/.exec(req.url ?? "") ?? [];
+      if (!folder || !file) return next();
+      if (file.endsWith(".wasm")) res.setHeader("content-type", "application/wasm");
+      res.end(readFileSync(join(pdfjs, folder, file)));
+    });
+  },
+  generateBundle() {
+    for (const folder of ["cmaps", "standard_fonts", "wasm"])
+      for (const file of readdirSync(join(pdfjs, folder)))
+        this.emitFile({
+          type: "asset",
+          fileName: `${pdfjsFiles}${folder}/${file}`,
+          source: readFileSync(join(pdfjs, folder, file)),
+        });
+  },
+};
+
 export default defineConfig({
   plugins: [
     retireServiceWorker,
+    servePdfjsFiles,
     tanstackRouter({ target: "react", autoCodeSplitting: true }),
     react(),
     // Installable app with an offline app shell. The service worker only runs in production
@@ -70,7 +104,8 @@ export default defineConfig({
       workbox: {
         globPatterns: ["**/*.{js,mjs,css,html,svg,png,ico,woff2}"],
         // The CJK fonts are hundreds of unicode-range slices: cached when first used (below).
-        globIgnores: ["**/noto-sans-*.woff2"],
+        // So are the extra files of pdf.js; pdf.js itself is there from the start, for kept Documents.
+        globIgnores: ["**/noto-sans-*.woff2", "**/pdfjs-*/**"],
         navigateFallback: "/index.html",
         navigateFallbackDenylist: [/^\/api\//, /^\/mcp/, /^\/ics\//, /^\/\.well-known\//],
         cleanupOutdatedCaches: true,
@@ -100,6 +135,11 @@ export default defineConfig({
               cacheName: "cjk-fonts",
               expiration: { maxEntries: 600, maxAgeSeconds: 365 * 24 * 60 * 60 },
             },
+          },
+          {
+            urlPattern: ({ url, sameOrigin }) => sameOrigin && /\/assets\/pdfjs-/.test(url.pathname),
+            handler: "CacheFirst",
+            options: { cacheName: "pdfjs-files", expiration: { maxEntries: 60 } },
           },
         ],
       },

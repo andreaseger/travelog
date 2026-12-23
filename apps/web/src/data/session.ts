@@ -1,4 +1,5 @@
 import { authClient, sessionQuery } from "../lib/auth.ts";
+import { forgetFiles } from "./documentFiles.ts";
 import { forgetLook } from "./look.ts";
 import { resendAfterSignIn } from "./offline.ts";
 import { forgetLastTrip } from "./prefetch.ts";
@@ -7,7 +8,7 @@ import { clearOfflineCopy, queryClient } from "./queryClient.ts";
 // Signing in and out, as far as this device's copy is concerned.
 //
 // Signing out leaves nothing of the account on this device: not the offline copy in IndexedDB,
-// not the caches in memory, not the last Trip opened. Other open tabs of the app are told, so
+// not the Documents kept here, not the caches in memory, not the last Trip opened. Other open tabs of the app are told, so
 // they forget too (they would otherwise save their copy again).
 //
 // Signing in again sends the writes the server refused because the session had ended. Other
@@ -19,6 +20,7 @@ const channel =
 async function forgetDevice() {
   forgetLastTrip();
   forgetLook();
+  await forgetFiles();
   await clearOfflineCopy();
 }
 

@@ -124,9 +124,9 @@ export function PhoneDay({ ctx }: { ctx: DayContext }) {
         </header>
         <UntimedLegNotes overview={ctx.overview} date={date} />
         {next?.kind === "visit" && <NextUpVisit item={next} items={plan.items} ctx={ctx} actions={actions} />}
-        {next?.kind === "segment" && <TicketCard item={next} nextUp />}
+        {next?.kind === "segment" && <TicketCard tripId={tripId} item={next} nextUp />}
         {nextLeg && <LegNotes overview={ctx.overview} leg={nextLeg} />}
-        {ticket && <TicketCard item={ticket} nextUp={false} />}
+        {ticket && <TicketCard tripId={tripId} item={ticket} nextUp={false} />}
         {isToday && !next && plan.items.some((i) => i.kind === "visit") && (
           <p className={styles.muted}>Everything planned for today is done.</p>
         )}

@@ -1,4 +1,5 @@
 import type { HopMode } from "@travelog/domain/schema";
+import { fold } from "@travelog/domain/rules";
 import { TYPES } from "./google-places.ts";
 import { resolveLinkWithSearch } from "./maps-link.ts";
 import {
@@ -6,6 +7,10 @@ import {
   type EurRate,
   type LatLng,
   type OpeningHours,
+  type PaperlessClient,
+  type PaperlessDocument,
+  type PaperlessTag,
+  type PaperlessTask,
   type PlaceDetails,
   type PlaceKind,
   type PlaceProvider,
@@ -258,4 +263,181 @@ export function fakeTransitLines(lines: TransitLine[]): FakeTransitLines {
       return lines;
     },
   };
+}
+
+export type FakeDocument = {
+  id?: number;
+  title: string;
+  /** What Paperless read in it; also what stands on its pages. */
+  text?: string;
+  mime?: string;
+  pages?: number;
+  date?: string;
+  tagIds?: number[];
+  added?: string;
+  /** Not shared with the Travelog user: as if it weren't there. */
+  hidden?: boolean;
+  file?: Uint8Array;
+};
+
+export type FakePaperless = PaperlessClient & {
+  /** Puts a document in, as if it had come by email; with the travel tag unless it says otherwise. */
+  add: (document: FakeDocument) => number;
+  tagList: PaperlessTag[];
+  uploads: { title: string; tagIds: number[]; mime: string }[];
+  calls: string[];
+  /** Set it to have Paperless be away. */
+  down: boolean;
+  /** Set it to have Paperless refuse to make tags. */
+  mayTag: boolean;
+  /** What becomes of the next uploads; without it they are read at the second look. */
+  outcome: PaperlessTask | null;
+};
+
+/** Documents of the e2e server for the demo Trip; tests add their own. */
+export const E2E_DOCUMENTS: FakeDocument[] = [
+  { title: "Travel insurance", text: "Policy for Korea and Japan", pages: 3, date: "2026-11-20" },
+  { title: "Salary slip", text: "Not for travelling", date: "2026-11-30", tagIds: [] },
+];
+
+const MAIN_TAG = 1;
+
+export function fakePaperless(start: FakeDocument[] = []): FakePaperless {
+  const docs = new Map<number, Required<Omit<FakeDocument, "file">> & { file?: Uint8Array }>();
+  const tasks = new Map<string, { file: FakeDocument; looks: number; documentId?: number }>();
+  let nextId = 100;
+  const visible = (d: { hidden: boolean }) => !d.hidden;
+  const show = (d: Required<Omit<FakeDocument, "file">>): PaperlessDocument => ({
+    id: d.id,
+    title: d.title,
+    mime: d.mime,
+    pages: d.mime.startsWith("image/") ? null : d.pages,
+    date: d.date,
+    tagIds: d.tagIds,
+    added: d.added,
+    modified: d.added,
+  });
+  const fake: FakePaperless = {
+    tagList: [{ id: MAIN_TAG, name: "Travel", parent: null }],
+    uploads: [],
+    calls: [],
+    down: false,
+    mayTag: true,
+    outcome: null,
+    add(d) {
+      const id = d.id ?? nextId++;
+      docs.set(id, {
+        text: "",
+        mime: "application/pdf",
+        pages: 1,
+        date: "2026-12-03",
+        tagIds: [MAIN_TAG],
+        added: new Date(Date.now() + 1000).toISOString(),
+        hidden: false,
+        ...d,
+        id,
+      });
+      return id;
+    },
+    async tags() {
+      called("tags");
+      return { tags: [...fake.tagList], version: "3.6.3" };
+    },
+    async createTag(name, parent) {
+      called("createTag");
+      if (!fake.mayTag) return null;
+      if (fake.tagList.some((t) => t.name === name)) return "taken";
+      const tag = { id: nextId++, name, parent };
+      fake.tagList.push(tag);
+      return tag;
+    },
+    async renameTag(id, name) {
+      called("renameTag");
+      fake.tagList = fake.tagList.map((t) => (t.id === id ? { ...t, name } : t));
+      return true;
+    },
+    documents: async (query) => (await fake.documentsWithText(query)).map((d) => show(docs.get(d.id)!)),
+    async documentsWithText({ text, tagId, addedAfter, ids, limit }) {
+      called("documents");
+      const words = fold(text ?? "").split(" ");
+      return [...docs.values()]
+        .filter(visible)
+        .filter((d) => words.every((w) => fold(`${d.title} ${d.text}`).includes(w)))
+        .filter((d) => tagId === undefined || d.tagIds.includes(tagId))
+        .filter((d) => !addedAfter || d.added > addedAfter)
+        .filter((d) => !ids || ids.includes(d.id))
+        .sort((a, b) => b.added.localeCompare(a.added))
+        .slice(0, limit)
+        .map((d) => ({ ...show(d), text: d.text }));
+    },
+    async document(id) {
+      called("document");
+      const d = docs.get(id);
+      return d && visible(d) ? { ...show(d), text: d.text } : null;
+    },
+    async fileSize(id) {
+      called("fileSize");
+      return docs.get(id)?.file?.length ?? 2048;
+    },
+    async file(id) {
+      called("file");
+      const d = docs.get(id);
+      if (!d || !visible(d)) return null;
+      const bytes = d.file ?? fakePdf(d.title, d.text, d.pages);
+      return { body: new Blob([bytes as BlobPart]).stream(), mime: d.mime, size: bytes.length };
+    },
+    async upload(file, title, tagIds) {
+      called("upload");
+      fake.uploads.push({ title, tagIds, mime: file.type });
+      const id = crypto.randomUUID();
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      tasks.set(id, { file: { title, tagIds, mime: file.type, file: bytes }, looks: 0 });
+      return id;
+    },
+    async task(id) {
+      called("task");
+      const task = tasks.get(id);
+      if (!task) return { state: "unknown" };
+      if (fake.outcome) return fake.outcome;
+      if (task.looks++ < 1) return { state: "reading" };
+      task.documentId ??= fake.add(task.file);
+      return { state: "done", documentId: task.documentId };
+    },
+  };
+  function called(what: string) {
+    fake.calls.push(what);
+    if (fake.down) throw new IntegrationError("Paperless can't be reached", 503);
+  }
+  for (const d of start) fake.add({ ...d, added: "2026-11-30T08:00:00.000Z" });
+  return fake;
+}
+
+/** A small real PDF: the title and the text on each of its pages. */
+function fakePdf(title: string, text: string, pages: number): Uint8Array {
+  const plain = (s: string) => s.replace(/[^\x20-\x7e]/g, "?").replace(/[\\()]/g, "\\$&");
+  const kids = Array.from({ length: pages }, (_, i) => `${4 + i * 2} 0 R`).join(" ");
+  const objects = [
+    "<</Type/Catalog/Pages 2 0 R>>",
+    `<</Type/Pages/Kids[${kids}]/Count ${pages}>>`,
+    "<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>",
+  ];
+  for (let page = 1; page <= pages; page++) {
+    const lines = [title, "", ...text.split("\n"), "", `Page ${page} of ${pages}`];
+    const content = `BT /F1 16 Tf 24 TL 60 760 Td ${lines.map((l) => `(${plain(l)}) Tj T*`).join(" ")} ET`;
+    objects.push(
+      `<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<</Font<</F1 3 0 R>>>>/Contents ${3 + page * 2} 0 R>>`,
+      `<</Length ${content.length}>>stream\n${content}\nendstream`,
+    );
+  }
+  let pdf = "%PDF-1.4\n";
+  const offsets = objects.map((body, i) => {
+    const at = pdf.length;
+    pdf += `${i + 1} 0 obj\n${body}\nendobj\n`;
+    return at;
+  });
+  const xref = pdf.length;
+  pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+  pdf += offsets.map((at) => `${String(at).padStart(10, "0")} 00000 n \n`).join("");
+  pdf += `trailer<</Size ${objects.length + 1}/Root 1 0 R>>\nstartxref\n${xref}\n%%EOF\n`;
+  return new TextEncoder().encode(pdf);
 }

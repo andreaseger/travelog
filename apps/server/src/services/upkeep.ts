@@ -3,10 +3,11 @@ import { schema } from "@travelog/domain/db";
 import { and, eq, isNotNull, isNull, lt } from "drizzle-orm";
 import type { PlaceProvider } from "../integrations/types.ts";
 import { ROUTE_CACHE_DAYS } from "./days.ts";
+import { purgeRemovedDocuments } from "./documents.ts";
 
 // Daily upkeep of what came from outside services (ADR 0005). Places keep their coordinates for
 // good; this only fills in the ones saved without (the source didn't answer, or an agent gave a
-// bare ref) and drops travel times too old to be used.
+// bare ref) and drops travel times too old to be used, and links to Documents removed days ago.
 
 const DAY = 86_400_000;
 /** Lookups per run and table: a long import is spread over days instead of spending a day's quota. */
@@ -50,8 +51,9 @@ export function scheduleUpkeep(db: Db, places: PlaceProvider | null): () => void
   const run = () => {
     try {
       purgeRouteCache(db);
+      purgeRemovedDocuments(db);
     } catch (err) {
-      console.error(`Purging travel times failed: ${(err as Error).message}`);
+      console.error(`Purging failed: ${(err as Error).message}`);
     }
     if (!places) return;
     fillCoordinates(db, places)

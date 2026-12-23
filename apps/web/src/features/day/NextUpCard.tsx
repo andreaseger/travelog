@@ -1,5 +1,9 @@
-import { Button, DoneBox, Icon, IconButton, LinkButton } from "../../components/index.ts";
+import { useState } from "react";
+import { Button, DoneBox, Icon, IconButton, LinkButton, Sheet } from "../../components/index.ts";
 import type { PlanItem } from "../../data/day.ts";
+import { useDocumentAccess, useDocuments } from "../../data/documents.ts";
+import { DocumentPreview } from "../documents/DocumentPreview.tsx";
+import { DocumentsSection } from "../documents/DocumentsSection.tsx";
 import { modeWords } from "../route/timeline.ts";
 import type { DayContext } from "./context.ts";
 import { HopLine, visitName } from "./DayPlanList.tsx";
@@ -101,7 +105,7 @@ function NextTime({ time, label, fixed }: { time: string; label?: string; fixed?
  * The next Segment with what its ticket says: car, seat, platform and booking reference, Show ticket and
  * directions to the station. As Next up it looks like any Next up, else it is a part of the day.
  */
-export function TicketCard({ item, nextUp }: { item: SegmentItem; nextUp: boolean }) {
+export function TicketCard({ tripId, item, nextUp }: { tripId: string; item: SegmentItem; nextUp: boolean }) {
   const maps = useMapLinks();
   const s = item.segment;
   const details = [
@@ -145,10 +149,44 @@ export function TicketCard({ item, nextUp }: { item: SegmentItem; nextUp: boolea
         >
           To the station
         </LinkButton>
-        <Button size="large" disabledReason="No ticket attached yet">
-          Show ticket
-        </Button>
+        <ShowTicket tripId={tripId} segment={s} />
       </div>
     </article>
+  );
+}
+
+/** The Documents of the Segment's Leg Option: a single one opens at once, of several you pick. */
+function ShowTicket({ tripId, segment }: { tripId: string; segment: SegmentItem["segment"] }) {
+  const { enabled } = useDocumentAccess();
+  const documents = useDocuments(tripId).data?.documents ?? [];
+  const [open, setOpen] = useState(false);
+  if (!enabled) return null;
+  const tickets = documents.filter((d) => d.ownerType === "legOption" && d.ownerId === segment.legOptionId);
+  const [first] = tickets;
+  const close = () => setOpen(false);
+  return (
+    <>
+      <Button
+        size="large"
+        disabledReason={first ? undefined : "No Document linked to this Leg yet"}
+        onClick={() => setOpen(true)}
+      >
+        Show ticket
+      </Button>
+      {open && first && tickets.length === 1 && (
+        <DocumentPreview tripId={tripId} document={first} onClose={close} />
+      )}
+      {open && tickets.length > 1 && (
+        <Sheet title="Tickets" subtitle={`${segment.fromName} → ${segment.toName}`} onClose={close}>
+          <DocumentsSection
+            tripId={tripId}
+            ownerType="legOption"
+            ownerId={segment.legOptionId}
+            name={`${segment.fromName} → ${segment.toName}`}
+            inside
+          />
+        </Sheet>
+      )}
+    </>
   );
 }

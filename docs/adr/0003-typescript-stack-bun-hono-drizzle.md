@@ -40,4 +40,4 @@ packages/domain  Drizzle schema, zod schemas, merge and To-do rules (shared)
 - **Version risk:** Drizzle v1 is a release candidate and Vite+ is in beta. We start on Drizzle v1 rather than migrate from 0.x later. One v1 change to know: the `bun:sqlite` client must be created with `safeIntegers: true`.
 - **Schema changes:** rename prompts from `drizzle-kit generate` must be answered carefully. Backfilling data goes in a custom migration (`drizzle-kit generate --custom`).
 - **One process writes to the database.** Never run two pods against the same SQLite file. That's why the deployment uses one replica with `Recreate` rather than rolling updates.
-- **Attachments** (ticket PDFs, GPX files) live on the same persistent volume as the database. Litestream only backs up SQLite, so attachments need their own backup, for example a nightly restic or rclone job.
+- **Attachments** (superseded by [ADR 0008](0008-documents-live-in-paperless.md): files stay in Paperless) live on the same persistent volume as the database. Litestream only backs up SQLite, so attachments need their own backup, for example a nightly restic or rclone job.

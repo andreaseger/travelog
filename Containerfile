@@ -37,7 +37,6 @@ ENV NODE_ENV=production \
     MIGRATIONS_DIR=/app/drizzle \
     CITIES_PATH=/app/cities.json \
     DATABASE_PATH=/data/travelog.sqlite \
-    ATTACHMENTS_DIR=/data/attachments \
     TRAVELOG_VERSION=${VERSION} \
     TRAVELOG_REVISION=${REVISION}
 VOLUME /data

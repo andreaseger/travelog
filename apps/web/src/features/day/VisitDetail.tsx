@@ -27,6 +27,7 @@ import type { DayActions } from "./useDayActions.tsx";
 import { useMapLinks } from "../../lib/mapApp.ts";
 import { visitCurrency } from "../price.ts";
 import { PriceField } from "../PriceField.tsx";
+import { DocumentsSection } from "../documents/DocumentsSection.tsx";
 import { useDraft } from "../useDraft.ts";
 import styles from "./day.module.css";
 
@@ -114,6 +115,13 @@ export function VisitDetail({
         ]}
       />
 
+      <DocumentsSection
+        tripId={ctx.tripId}
+        ownerType="idea"
+        ownerId={idea.id}
+        name={idea.name}
+        onlyWithDocuments
+      />
       <DetailSection label="Status and times">
         <Segmented
           label="Status"

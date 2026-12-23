@@ -165,6 +165,71 @@ export interface RatesProvider {
   eurRates(date: string, currencies: string[]): Promise<Record<string, EurRate>>;
 }
 
+/** A tag in Paperless; tags can lie below another. */
+export type PaperlessTag = { id: number; name: string; parent: number | null };
+
+/** What Paperless knows about a document, without its file and text. */
+export type PaperlessDocument = {
+  id: number;
+  title: string;
+  /** The type of the file that was put in. */
+  mime: string;
+  pages: number | null;
+  /** The date on the document. */
+  date: string | null;
+  tagIds: number[];
+  /** When it came into Paperless, and when it last changed there. */
+  added: string;
+  modified: string;
+};
+
+export type PaperlessQuery = {
+  /** All of these words, anywhere in title or text. */
+  text?: string;
+  tagId?: number;
+  addedAfter?: string;
+  ids?: number[];
+  limit: number;
+};
+
+export type PaperlessTask =
+  | { state: "reading" }
+  | { state: "done"; documentId: number }
+  | { state: "duplicate"; documentId: number; inTrash: boolean }
+  | { state: "failed" }
+  /** Paperless has no such task (any more). */
+  | { state: "unknown" };
+
+export type PaperlessFile = {
+  body: ReadableStream<Uint8Array<ArrayBuffer>> | null;
+  mime: string;
+  size: number | null;
+};
+
+/**
+ * The user's Paperless-ngx (ADR 0008), seen as its Travelog user sees it: a document that user may
+ * not see doesn't exist here. Every failure is an IntegrationError whose message can be shown.
+ */
+export interface PaperlessClient {
+  /** Asks for the tags, so it also proves the address and the token. */
+  tags(): Promise<{ tags: PaperlessTag[]; version: string | null }>;
+  /** Makes a tag below another, seen and changed by the same people; null when that isn't allowed. */
+  createTag(name: string, parent: number): Promise<PaperlessTag | null | "taken">;
+  /** False when that isn't allowed, the name is taken or the tag is gone. */
+  renameTag(id: number, name: string): Promise<boolean>;
+  documents(query: PaperlessQuery): Promise<PaperlessDocument[]>;
+  /** The same with the text Paperless read in them: for matching on the server only. */
+  documentsWithText(query: PaperlessQuery): Promise<(PaperlessDocument & { text: string })[]>;
+  document(id: number): Promise<(PaperlessDocument & { text: string }) | null>;
+  /** Bytes of the file that `file()` gives, when Paperless says. */
+  fileSize(id: number, mime: string): Promise<number | null>;
+  /** An image as it is, anything else as the PDF Paperless made of it; null when it is gone. */
+  file(id: number, mime: string): Promise<PaperlessFile | null>;
+  /** Hands over a file and returns the id of the task that reads it. */
+  upload(file: File, title: string, tagIds: number[]): Promise<string>;
+  task(id: string): Promise<PaperlessTask>;
+}
+
 /** Outside services the app uses; null when not configured (the app keeps working without them). */
 export type Integrations = {
   places: PlaceProvider | null;
@@ -172,6 +237,7 @@ export type Integrations = {
   routes: RoutesProvider[];
   rates: RatesProvider | null;
   transit: TransitLinesProvider | null;
+  paperless: PaperlessClient | null;
   /** Used to follow short links (maps.app.goo.gl) even without a place provider. */
   fetch: typeof fetch;
 };

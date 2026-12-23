@@ -1,6 +1,13 @@
+import { readFileSync } from "node:fs";
 import { z } from "zod";
 
 const DEV_SECRET = "travelog-dev-only-secret-0f3a9c2e7b1d4a68";
+
+/** An optional http(s) address, without the slash at its end. */
+const WebUrl = z
+  .union([z.literal(""), z.url({ protocol: /^https?$/ })])
+  .optional()
+  .transform((v) => v?.replace(/\/+$/, "") || undefined);
 
 const Env = z.object({
   PORT: z.coerce.number().default(3000),
@@ -10,7 +17,6 @@ const Env = z.object({
    */
   BASE_URL: z.string().url().default("http://localhost:3000"),
   DATABASE_PATH: z.string().default(".data/travelog.sqlite"),
-  ATTACHMENTS_DIR: z.string().default(".data/attachments"),
   /** Directory with the built web app; served at / when it exists. */
   WEB_DIST: z.string().default(new URL("../../web/dist", import.meta.url).pathname),
   /** Folder with the SQL migrations; the bundled server in the container sets it. */
@@ -39,6 +45,31 @@ const Env = z.object({
     .enum(["0", "1"])
     .default("1")
     .transform((v) => v === "1"),
+  /**
+   * Paperless-ngx for Documents (docs/paperless.md): its address as this server reaches it, and the
+   * API token of a Paperless user of its own. The token never leaves the server. PAPERLESS_TOKEN_FILE
+   * reads it from a file instead. Without PAPERLESS_URL there are no Documents in the app.
+   */
+  PAPERLESS_URL: WebUrl,
+  PAPERLESS_TOKEN: z
+    .string()
+    .trim()
+    .optional()
+    .transform((v) => v || undefined),
+  PAPERLESS_TOKEN_FILE: z
+    .string()
+    .optional()
+    .transform((v) => v || undefined),
+  /** Paperless as a browser reaches it, for "Open in Paperless", when that is another address. */
+  PAPERLESS_PUBLIC_URL: WebUrl,
+  /** The email of the one Travelog user who searches Paperless and gets its new documents in the Inbox. */
+  PAPERLESS_USER: z
+    .union([z.literal("").transform(() => undefined), z.string().trim().toLowerCase().pipe(z.email())])
+    .optional(),
+  /** The tag in Paperless that marks a document as one for travelling. */
+  PAPERLESS_TAG: z.string().trim().min(1).max(100).default("Travel"),
+  /** The largest file that can be uploaded to Paperless from here. */
+  PAPERLESS_MAX_MB: z.coerce.number().min(1).max(100).default(25),
   /** e.g. smtps://user:pass@smtp.example.com:465. Without it, sign-in links are printed to the console. */
   SMTP_URL: z.string().optional(),
   MAIL_FROM: z.string().default("Travelog <travelog@localhost>"),
@@ -95,10 +126,16 @@ const Checked = Env.refine((c) => !(c.BASE_URL.startsWith("https://") && c.AUTH_
     message:
       "DEV_LOGIN signs in anyone who opens the page: never with NODE_ENV=production or an https BASE_URL",
     path: ["DEV_LOGIN"],
+  })
+  .refine((c) => !(c.PAPERLESS_URL && !c.PAPERLESS_TOKEN && !c.E2E), {
+    message: "PAPERLESS_URL needs PAPERLESS_TOKEN or PAPERLESS_TOKEN_FILE",
+    path: ["PAPERLESS_TOKEN"],
   });
 
 export type Config = z.infer<typeof Env>;
 
 export function loadConfig(env: Record<string, string | undefined> = process.env): Config {
-  return Checked.parse(env);
+  const file = env.PAPERLESS_TOKEN_FILE;
+  if (!file || env.PAPERLESS_TOKEN) return Checked.parse(env);
+  return Checked.parse({ ...env, PAPERLESS_TOKEN: readFileSync(file, "utf8") });
 }

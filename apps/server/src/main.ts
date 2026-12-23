@@ -14,7 +14,6 @@ import { scheduleUpkeep } from "./services/upkeep.ts";
 
 const config = loadConfig();
 mkdirSync(dirname(config.DATABASE_PATH), { recursive: true });
-mkdirSync(config.ATTACHMENTS_DIR, { recursive: true });
 const db = openDb(config.DATABASE_PATH, config.MIGRATIONS_DIR);
 const auth = createAuth({ db, config, sendMail: createSendMail(config) });
 const integrations = createIntegrations(config);
@@ -57,6 +56,8 @@ if (existsSync(config.WEB_DIST)) {
 
 const server = Bun.serve({
   port: config.PORT,
+  // Seconds: a file on its way to or from Paperless may stand still for longer than the default 10.
+  idleTimeout: 60,
   fetch(req, srv) {
     // Our one proxy appends the address it saw: the last entry. Earlier ones come from the client.
     const forwarded = config.TRUST_PROXY

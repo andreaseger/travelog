@@ -14,7 +14,9 @@ Working list while the MVP is cleaned up in PR #1 (`dev` → `main`). Andreas dr
 - [ ] **Out now, next steps** after trying it: the next ticket on a Travel Day, reordering the day there, today's opening hours in the list.
 - [ ] Ideas from OpenStreetMap open in Google Maps as a bare pin (Google's links take a spot or a name, not both); Apple Maps, Amap and `geo:` links carry the name.
 - [ ] Follow-up: **host the search data ourselves** in the cluster (Overture, only countries of interest; Japan and South Korea: 4.35M places, 260 MB before an index). One more source behind the same place search.
-- [ ] Later: **files on a Stay**, such as a booking PDF.
+- [ ] **Try Documents with the real Paperless** (`docs/paperless.md`): so far only tried with an empty one in a container and made-up files.
+- [ ] Documents: **share a PDF or photo to Travelog** from the phone. The share target takes links and text only (GET); files need a POST that the service worker catches, keeps and hands to the app, where you pick what it belongs to.
+- [ ] Documents: a title changed in Paperless stays old in Travelog; refresh it when the file is opened. Thumbnails, if titles aren't enough.
 - [ ] **UX pass with lessons from the TREK trial**: collect what annoyed and what to take over, then plan it.
 
 ## Open questions (Andreas)
@@ -55,7 +57,7 @@ From the logs, reviews and our own notes. "Idea" lines are a first thought, not 
 
 - [ ] A Segment's Stopover Destination has no form in the web app (API and MCP only).
 - [ ] Legs from or to Home can't have a Stopover (a day in Helsinki on the flight out).
-- [ ] Stops can't be resized by dragging; no ticket attachments ("Show ticket" is disabled).
+- [ ] Stops can't be resized by dragging.
 - [ ] Desktop: no Sign out while offline (the session check fails); the phone's More tab works.
 - [ ] A queued day reorder dropped as stale after signing in again goes without a note.
 - [ ] Browsers without Web Locks share one queue key, so two tabs can overwrite each other there.
@@ -92,6 +94,7 @@ From the logs, reviews and our own notes. "Idea" lines are a first thought, not 
 
 ## Done
 
+- **Documents from Paperless** (decision 94, ADR 0008): link, upload and read booking confirmations and tickets on a Stay, a Leg Option, an Idea and the Trip; new ones in the Inbox with where they belong; kept on the phone for the next 7 days; "Show ticket" on a Travel Day (`feat/paperless-documents`).
 - **Details for a Stay** (decision 93): status, dates, booking reference and address to copy, price per night, contact and notes in the details pane, from the map, the lists, the Route and the phone's Today and Out now; Stay notes left the calendar feed (`feat/stay-panel`).
 - **Map layers, nights and the Stay** (decisions 90–92): a layers button with natural colours and public transport lines from OpenStreetMap, per device; nights without a Stay as light blocks; a larger Stay marker, filled when booked (`feat/map-layers`).
 - **Quiet, open questions settled** (decision 88): a checkbox marks a Visit done, "Make it a Stop" in the area's menu once there is a route, the logo in one colour inside the app; no current Stop next to Route in the top bar (decision 89) (`fix/quiet-decisions`).
