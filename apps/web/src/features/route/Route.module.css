@@ -1,14 +1,5 @@
 /* The Route screens around the list: its head, the Stop and Leg details, the forms. Tokens only. */
 
-.pane {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  padding: var(--space-4);
-}
-.pane p {
-  margin: 0;
-}
 .listHead {
   position: sticky;
   top: 0;
@@ -106,26 +97,6 @@
 }
 .muted {
   color: var(--muted);
-}
-.small {
-  font-size: var(--text-small);
-  line-height: var(--leading-small);
-}
-.mono {
-  font-variant-numeric: tabular-nums;
-  font-size: var(--text-body);
-  line-height: var(--leading-body);
-}
-.h3 {
-  margin: 0;
-  font-size: var(--text-body);
-  line-height: var(--leading-body);
-  font-weight: 600;
-}
-.section {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
 }
 
 /* The details of a Stop and a Leg */
@@ -320,75 +291,6 @@
   line-height: var(--leading-small);
 }
 
-.linkButton {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--ink);
-  font: inherit;
-  font-weight: 600;
-  text-align: left;
-  cursor: pointer;
-}
-.linkButton:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-/* Trips list */
-.tripsPage {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-6);
-  max-width: 720px;
-  margin: 0 auto;
-  padding: var(--space-8) var(--space-4) var(--space-12);
-}
-.tripsHead {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: var(--space-4);
-  flex-wrap: wrap;
-}
-.brand {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  font-weight: 600;
-}
-.brand img {
-  display: block;
-}
-.tripCard {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
-  border: var(--hairline) solid var(--line);
-  border-radius: var(--radius);
-  color: var(--ink);
-  text-decoration: none;
-  min-height: var(--target-min);
-}
-.tripCard:hover {
-  background: var(--panel);
-  border-color: var(--ink);
-}
-.tripCard + .tripCard {
-  margin-top: var(--space-2);
-}
-.tripCardText {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  min-width: 0;
-}
-.moreLinks {
-  display: flex;
-  flex-direction: column;
-}
-
 /* A Leg's All details page: one column, every Leg Option and Segment in full. */
 .legPage {
   width: 100%;
@@ -443,4 +345,19 @@
 .segmentsHead > h5 {
   flex: 1;
   margin-left: 10px;
+}
+
+.linkButton {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.linkButton:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }

@@ -21,13 +21,6 @@
   font-size: var(--text-small);
   line-height: var(--leading-small);
 }
-.pageTitle {
-  margin: 0;
-  font-size: var(--text-h1);
-  line-height: var(--leading-h1);
-  font-weight: 600;
-  letter-spacing: var(--tight-h1);
-}
 .titleLine {
   display: flex;
   align-items: center;

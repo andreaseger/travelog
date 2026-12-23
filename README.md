@@ -66,7 +66,7 @@ Only a push to `main` publishes the image to `ghcr.io/andreaseger/travelog`, and
 - **Image tags:** `2026.12.0`, `2026.12` (the newest release of the month), `main` and `sha-<short commit>`.
 - **Image labels:** the OCI version, revision (the full commit), source and created labels, plus `travelog.branch` and `travelog.commit` (the short commit).
 
-The app shows its version under More and at the bottom of Trip settings. Run from a checkout, or built locally without `--build-arg VERSION=…`, it says `dev`.
+The app shows its version at the bottom of Settings. Run from a checkout, or built locally without `--build-arg VERSION=…`, it says `dev`.
 
 ## Connect Claude
 

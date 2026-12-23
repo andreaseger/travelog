@@ -178,7 +178,7 @@ Two pages, named by who they are for:
 
 What the operator of the server sets (allowed emails, mail) stays in environment variables.
 
-Both have the section names at the left on desktop, sections separated by hairlines with their name and one sentence in a first column, fields in the second. The black button stays unused: changes save by themselves, with a toast.
+Both have the section names at the left on desktop, sections separated by hairlines with their name and one sentence in a first column, fields in the second. The black button stays unused: changes save by themselves, with a toast that says for whom. Only the Trip's dates have a (secondary) "Save dates": a new start can move everything with it.
 
 **A setting that inherits** (All Trips → Trip → Stop) shows the value it has, never an empty field:
 

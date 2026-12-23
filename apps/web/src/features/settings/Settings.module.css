@@ -152,6 +152,16 @@
   flex-shrink: 0;
   margin-right: -8px;
 }
+@media (max-width: 599.98px) {
+  .note {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+  }
+  .note > button {
+    margin: 0 0 0 -8px;
+  }
+}
 /* The icons at the end of a field line up with its padding. */
 .inField {
   display: flex;

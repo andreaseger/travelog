@@ -52,3 +52,20 @@ export function RouteError({ error }: ErrorComponentProps) {
     </main>
   );
 }
+
+/** An address the app doesn't have. */
+export function NotFound() {
+  const router = useRouter();
+  return (
+    <main className={styles.page}>
+      <div>
+        <EmptyState
+          title="This isn't here"
+          actions={<Button onClick={() => void router.navigate({ to: "/" })}>All Trips</Button>}
+        >
+          The address may be wrong or incomplete.
+        </EmptyState>
+      </div>
+    </main>
+  );
+}

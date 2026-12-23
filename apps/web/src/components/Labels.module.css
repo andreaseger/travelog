@@ -6,11 +6,6 @@
   font-weight: 600;
 }
 
-.filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1);
-}
 .filter {
   position: relative;
   display: inline-flex;
