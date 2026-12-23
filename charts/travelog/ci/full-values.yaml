@@ -1,0 +1,16 @@
+# For `bun run check:chart`: every optional part of the templates, switched on.
+imagePullSecrets: [ghcr]
+image:
+  pullPolicy: Always
+ingress:
+  className: nginx
+  host: travelog.example.com
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt
+persistence:
+  storageClass: longhorn
+env:
+  ALLOWED_EMAILS: you@example.com
+  PAPERLESS_MAX_MB: 50
+secretEnv:
+  SMTP_URL: smtps://user:pass@smtp.example.com:465

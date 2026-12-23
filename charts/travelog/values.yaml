@@ -1,0 +1,60 @@
+image:
+  repository: ghcr.io/andreaseger/travelog
+  # Pin a release (e.g. 2026.12.1) to decide yourself when the app upgrades and migrates its database.
+  tag: latest
+  # Empty: Kubernetes decides (Always for latest, IfNotPresent for any other tag).
+  pullPolicy: ""
+
+# Names of registry Secrets, needed while the image is private, e.g. [ghcr].
+imagePullSecrets: []
+
+# The address people open the app at. Empty: made from ingress.host and ingress.tls.enabled.
+# Set it when something other than this Ingress provides the address or the https.
+baseUrl: ""
+
+ingress:
+  enabled: true
+  # Empty: the cluster's default ingress class.
+  className: ""
+  # Required while the ingress is enabled, e.g. travelog.example.com.
+  host: ""
+  # e.g. cert-manager.io/cluster-issuer: letsencrypt
+  annotations: {}
+  tls:
+    enabled: true
+    # Empty: "<name>-tls". cert-manager fills it when the annotation above is set.
+    secretName: ""
+
+persistence:
+  size: 1Gi
+  # Empty: the cluster's default storage class.
+  storageClass: ""
+  accessModes:
+    - ReadWriteOnce
+  # Use this claim instead of creating one.
+  existingClaim: ""
+
+# Plain environment variables, listed in the README and apps/server/src/config.ts, e.g.
+#   ALLOWED_EMAILS: you@example.com
+#   MAIL_FROM: travelog@example.com
+env: {}
+
+# Environment variables kept in a Secret, e.g. SMTP_URL, PAPERLESS_TOKEN.
+# AUTH_SECRET is generated and kept across upgrades unless it is set here.
+secretEnv: {}
+
+# Use this Secret instead of creating one; its keys are the variable names. It must have AUTH_SECRET.
+existingSecret: ""
+
+# SQLite allows one pod only: Recreate stops the old one before the new one starts.
+strategy:
+  type: Recreate
+
+service:
+  type: ClusterIP
+  port: 80
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 256Mi

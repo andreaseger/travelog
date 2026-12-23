@@ -65,6 +65,41 @@ Instead of building it, you can use the released image `ghcr.io/andreaseger/trav
 - `GET /api/health` is the health check and reports the running version and commit. On SIGTERM the server finishes open requests and stops.
 - Run one replica only, because the database is SQLite.
 
+### Kubernetes
+
+The Helm chart is in `charts/travelog`. It makes a Deployment, a Service, an Ingress, a volume claim and a Secret. Put your settings in a file of your own, `travelog-values.yaml`:
+
+```yaml
+imagePullSecrets: [ghcr]
+ingress:
+  className: nginx # leave out for the cluster's default
+  host: travelog.example.com
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt
+persistence:
+  size: 1Gi
+  storageClass: longhorn # leave out for the cluster's default
+env:
+  ALLOWED_EMAILS: you@example.com
+  MAIL_FROM: travelog@example.com
+secretEnv:
+  SMTP_URL: smtps://user:pass@smtp.example.com:465
+```
+
+```sh
+kubectl create namespace travelog
+kubectl -n travelog create secret docker-registry ghcr \
+  --docker-server=ghcr.io --docker-username=<GitHub user> --docker-password=<token that may read packages>
+helm upgrade --install travelog charts/travelog -n travelog -f travelog-values.yaml
+```
+
+- `BASE_URL` comes from the host and `TRUST_PROXY=1` is set for you. If https is provided in front of the ingress, set `ingress.tls.enabled: false` and `baseUrl: https://…`.
+- `AUTH_SECRET` is generated once and kept. Tools that only render the chart (Argo CD, `helm template`) would make a new one every time: set `secretEnv.AUTH_SECRET`, or name a Secret of your own in `existingSecret`.
+- `helm uninstall` leaves the volume claim and the Secret, so installing again under the same name finds your Trips.
+- To upload Documents through ingress-nginx, raise its 1 MB limit with the annotation `nginx.ingress.kubernetes.io/proxy-body-size: 25m`.
+
+All settings are in [charts/travelog/values.yaml](charts/travelog/values.yaml).
+
 ### Back up, upgrade, go back
 
 Everything is in one SQLite database (Documents stay in Paperless). Stop the container and copy the files `travelog.sqlite*` from the data volume, for example with `podman volume export travelog-data -o travelog-backup.tar`.

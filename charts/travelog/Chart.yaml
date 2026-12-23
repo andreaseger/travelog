@@ -1,0 +1,8 @@
+apiVersion: v2
+name: travelog
+description: Self-hosted planner for long multi-city trips
+type: application
+version: 0.1.0
+home: https://github.com/andreaseger/travelog
+sources:
+  - https://github.com/andreaseger/travelog
