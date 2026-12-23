@@ -47,7 +47,6 @@ export function StopoverCard({
       <div className={styles.actions}>
         {leg.fromStopId && (
           <Button
-            icon="event"
             aria-label={`Open ${formatDate(stopover.date)}, the day in ${stopover.name}`}
             onClick={() => void navigate(stopLink(tripId, overview, leg.fromStopId!, stopover.date))}
           >

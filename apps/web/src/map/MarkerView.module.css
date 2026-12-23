@@ -50,6 +50,12 @@
 .stopover::after {
   inset: -15px;
 }
+/* Below it, clear of the line and of a Stop next to it. */
+.stopover .side {
+  left: 50%;
+  top: calc(100% + 2px);
+  translate: -50% 0;
+}
 .stopover .label {
   padding: 0 4px;
   border: 0;

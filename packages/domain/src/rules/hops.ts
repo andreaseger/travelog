@@ -14,10 +14,12 @@ const WALK_MAX_METERS = 1500;
 const WALK_METERS_PER_MIN = 75;
 /** Getting to the station, buying a ticket and waiting for the next train or bus. */
 const TRANSIT_OVERHEAD_MIN = 12;
-/** The first 10 km run at metro/bus speed (25 km/h with stops), the rest at regional rail speed (60 km/h). */
+/** The first 10 km run at metro/bus speed (25 km/h with stops), then regional rail speed (60 km/h), and beyond 50 km express trains (200 km/h). */
 const TRANSIT_CITY_METERS = 10_000;
 const TRANSIT_CITY_METERS_PER_MIN = 25_000 / 60;
 const TRANSIT_REGIONAL_METERS_PER_MIN = 60_000 / 60;
+const TRANSIT_EXPRESS_FROM_METERS = 50_000;
+const TRANSIT_EXPRESS_METERS_PER_MIN = 200_000 / 60;
 /** Taxi or car: finding the car and parking, then 30 km/h through town. */
 const ROAD_OVERHEAD_MIN = 5;
 const ROAD_METERS_PER_MIN = 30_000 / 60;
@@ -45,10 +47,12 @@ function estimateMinutes(meters: number, mode: HopMode): number {
   if (mode === "walk") return Math.ceil(meters / WALK_METERS_PER_MIN);
   if (mode === "taxi" || mode === "car") return Math.ceil(ROAD_OVERHEAD_MIN + meters / ROAD_METERS_PER_MIN);
   const cityMeters = Math.min(meters, TRANSIT_CITY_METERS);
-  const regionalMeters = meters - cityMeters;
+  const regionalMeters = Math.min(meters, TRANSIT_EXPRESS_FROM_METERS) - cityMeters;
+  const expressMeters = Math.max(0, meters - TRANSIT_EXPRESS_FROM_METERS);
   const minutes =
     TRANSIT_OVERHEAD_MIN +
     cityMeters / TRANSIT_CITY_METERS_PER_MIN +
-    regionalMeters / TRANSIT_REGIONAL_METERS_PER_MIN;
+    regionalMeters / TRANSIT_REGIONAL_METERS_PER_MIN +
+    expressMeters / TRANSIT_EXPRESS_METERS_PER_MIN;
   return Math.ceil(minutes);
 }

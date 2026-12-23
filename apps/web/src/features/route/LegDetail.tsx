@@ -112,6 +112,14 @@ export function LegDetail({
     const known = (id: string | null) => (stopovers.some((s) => s.key === id) ? id : null);
     return { from: known(option.fromStopoverId), to: known(option.toStopoverId) };
   };
+  /** "By JR Special Rapid, chosen for the whole Leg", for a ride that is part of more. */
+  const sharedText = (span: Span) => {
+    const ride = rides.find((r) => isSame(r, span) && r.shared);
+    const option = ride && options.find((o) => o.id === ride.optionId);
+    if (!option) return null;
+    const all = spanOf(option);
+    return `By ${option.title}, chosen for ${isSame(all, whole) ? "the whole Leg" : pathOf(all)}.`;
+  };
   const optionsFor = (span: Span) => options.filter((o) => isSame(spanOf(o), span));
   const group = (span: Span) => (
     <LegOptions
@@ -124,7 +132,7 @@ export function LegDetail({
       loading={leg.isPending}
       from={placeAt(span.from, "from")}
       to={placeAt(span.to, "to")}
-      with={rides.find((ride) => isSame(ride, span) && ride.shared)?.title ?? null}
+      sharedText={sharedText(span)}
       fixes={fixes}
       mutations={mutations}
     />
@@ -250,7 +258,7 @@ function LegOptions({
   loading,
   from,
   to,
-  with: sharedTitle,
+  sharedText,
   fixes,
   mutations,
 }: {
@@ -266,8 +274,8 @@ function LegOptions({
   loading: boolean;
   from: LegPlace;
   to: LegPlace;
-  /** The Leg Option for several rides that this ride is travelled with, if one is chosen. */
-  with: string | null;
+  /** Says that this ride is travelled with a Leg Option for several rides, if one is chosen. */
+  sharedText: string | null;
   fixes: TripFixes;
   mutations: RouteMutations;
 }) {
@@ -291,10 +299,10 @@ function LegOptions({
   const close = () => setForm(null);
 
   if (loading) return <p className={styles.muted}>Loading…</p>;
-  if (options.length === 0 && sharedTitle && !adding)
+  if (options.length === 0 && sharedText && !adding)
     return (
       <div className={styles.rideShared}>
-        <span className={styles.muted}>With the Leg Option for several rides: {sharedTitle}</span>
+        <span className={styles.muted}>{sharedText}</span>
         <Button variant="quiet" onClick={() => setAdding(true)} aria-label={`Choose for ${route} alone`}>
           Choose for this ride alone
         </Button>

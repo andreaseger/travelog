@@ -25,6 +25,13 @@ describe("estimateHop", () => {
     expect(dayTrip.minutes / dayTrip.meters).toBeLessThan(acrossTown.minutes / acrossTown.meters);
   });
 
+  test("between cities it is an express train, not hours of local ones", () => {
+    const himeji = { lat: 34.8394, lng: 134.6939 };
+    const tokyo = { lat: 35.6812, lng: 139.7671 };
+    expect(estimateHop(namba, himeji).minutes).toBeLessThan(100);
+    expect(estimateHop(namba, tokyo).minutes).toBeLessThan(4 * 60);
+  });
+
   test("a chosen mode is estimated as asked, even for a short distance", () => {
     const close = { lat: 34.6687, lng: 135.5013 };
     expect(estimateHop(namba, close, "taxi")).toMatchObject({ mode: "taxi", minutes: 6 });

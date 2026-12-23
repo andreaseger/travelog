@@ -917,6 +917,7 @@
   gap: var(--space-1);
   padding: var(--space-3);
   border: var(--outline-quiet) solid var(--line-strong);
+  border-radius: var(--radius-l);
 }
 .stopoverCard p {
   margin: 0;

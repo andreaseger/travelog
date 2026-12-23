@@ -357,31 +357,39 @@ export function seedDemoTrip(db: Db, userId: string, now = new Date()) {
       true,
     );
 
+    // On the way to Tokyo a day in Nagoya: the train there is chosen, how to go on is not.
     const toTokyo = leg(kyotoStop, tokyoStop);
+    const nagoya = id();
+    tx.insert(schema.legStopover)
+      .values({ id: nagoya, legId: toTokyo, position: 0, name: "Nagoya", lat: 35.1815, lng: 136.9066 })
+      .run();
     option(
       toTokyo,
-      "Nozomi to Tokyo",
+      "Nozomi to Nagoya",
       "planned",
       [
         {
           mode: "train",
           carrier: "JR Central",
           fromName: "Kyoto",
-          toName: "Tokyo",
+          fromLat: 34.9858,
+          fromLng: 135.7588,
+          toName: "Nagoya",
+          toLat: 35.1709,
+          toLng: 136.8815,
           departDate: day(32),
           departTime: "10:03",
           departTz: JST,
           arriveDate: day(32),
-          arriveTime: "12:18",
+          arriveTime: "10:37",
           arriveTz: JST,
         },
       ],
       true,
     );
-
-    // On the way to Tokyo a day in Nagoya, which the direct train above doesn't know of yet.
-    tx.insert(schema.legStopover)
-      .values({ id: id(), legId: toTokyo, position: 0, name: "Nagoya", lat: 35.1815, lng: 136.9066 })
+    tx.update(schema.legOption)
+      .set({ toStopoverId: nagoya })
+      .where(eq(schema.legOption.legId, toTokyo))
       .run();
 
     const home = leg(tokyoStop, null);
