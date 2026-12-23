@@ -650,12 +650,14 @@ function RouteList({
         <div className={styles.footer}>
           <div className={styles.totalLine}>
             <strong>Trip total</strong>
-            <span className={styles.mono}>{formatMoney(overview.totals.eur, "EUR")}</span>
+            <span className={styles.mono}>
+              {formatMoney(overview.totals.amount, overview.totals.currency)}
+            </span>
           </div>
           <span className={`${styles.small} ${styles.muted}`}>
             {overview.totals.missingRates.length > 0
               ? `Without ${plural(overview.totals.missingRates.length, "price")} that have no exchange rate yet (${[...new Set(overview.totals.missingRates.map((m) => m.currency))].join(", ")}).`
-              : "Stays, selected Leg Options and Visits, in EUR at each date's rate."}
+              : `Stays, selected Leg Options and Visits, in ${overview.totals.currency} at each date's rate.`}
           </span>
         </div>
       )}

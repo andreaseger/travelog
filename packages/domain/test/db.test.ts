@@ -23,6 +23,7 @@ describe("database", () => {
     const stops = await db.select().from(schema.stop).where(eq(schema.stop.tripId, trip!.id));
     expect(stops).toHaveLength(1);
     expect(stops[0]!.position).toBe(0);
-    expect(trip!.dayStart).toBe("09:00");
+    // Nothing set: a new Trip inherits its settings.
+    expect(trip).toMatchObject({ homeName: null, dayStart: null, currency: null, localNames: null });
   });
 });

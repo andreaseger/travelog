@@ -5,6 +5,7 @@ import type { Principal } from "../auth/principal.ts";
 import { type Ctx, notFound } from "./core.ts";
 import { getDayPlan } from "./days.ts";
 import { outingsOf } from "./nearness.ts";
+import { shownNames } from "./settings.ts";
 import { loadRoute, routeDays } from "./trips.ts";
 
 // The read-only view behind a Share link, for family and friends without an account. Every field is
@@ -68,6 +69,7 @@ function publicStay(s: StayRow) {
 export function sharedOverview(ctx: Pick<Ctx, "db">, tripId: string) {
   const route = loadRoute(ctx.db, tripId);
   const { trip } = route;
+  const local = shownNames(route);
   const live = route.stays.filter((s) => s.bookingStatus !== "cancelled");
   const visits = ctx.db
     .select({
@@ -76,6 +78,8 @@ export function sharedOverview(ctx: Pick<Ctx, "db">, tripId: string) {
       ideaId: schema.idea.id,
       name: schema.idea.name,
       localName: schema.idea.localName,
+      localNameHidden: schema.idea.localNameHidden,
+      destinationId: schema.idea.destinationId,
       category: schema.idea.category,
       lat: schema.idea.lat,
       lng: schema.idea.lng,
@@ -98,7 +102,7 @@ export function sharedOverview(ctx: Pick<Ctx, "db">, tripId: string) {
     destinations: route.destinations.map((d) => ({
       id: d.id,
       name: d.name,
-      localName: d.localName,
+      localName: local.destination(d),
       lang: d.lang,
       countryCode: d.countryCode,
       lat: d.lat,
@@ -147,13 +151,17 @@ export function sharedOverview(ctx: Pick<Ctx, "db">, tripId: string) {
       outings: (outings.get(date) ?? []).map(outingText),
     })),
     /** Every scheduled Visit with a location, for the map. */
-    visits,
+    visits: visits.map(({ localNameHidden, destinationId, ...v }) => ({
+      ...v,
+      localName: local.idea({ ...v, localNameHidden, destinationId }),
+    })),
   };
 }
 
 /** One Day Plan of a shared Trip, with the same times and Hops the planner sees. */
 export function sharedDayPlan(ctx: Pick<Ctx, "db">, tripId: string, date: string) {
   const plan = getDayPlan({ db: ctx.db, principal: VIEWER }, tripId, date);
+  const local = shownNames(loadRoute(ctx.db, tripId));
   return {
     date: plan.date,
     dayNumber: plan.dayNumber,
@@ -195,7 +203,7 @@ export function sharedDayPlan(ctx: Pick<Ctx, "db">, tripId: string, date: string
                 ? {
                     id: entry.idea.id,
                     name: entry.idea.name,
-                    localName: entry.idea.localName,
+                    localName: local.idea(entry.idea),
                     category: entry.idea.category,
                     lat: entry.idea.lat,
                     lng: entry.idea.lng,

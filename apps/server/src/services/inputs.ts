@@ -45,14 +45,43 @@ const TimeZone = z
     }
   }, "Unknown IANA time zone");
 
+const Reach = z
+  .number()
+  .int()
+  .min(0)
+  .max(MAX_REACH_KM)
+  .describe("How far from a Stop, in km in a straight line, Ideas count as near; 0 is the city only");
+const NewPrices = Currency.describe("Currency new prices get, ISO 4217");
+const INHERITED = "null inherits it again";
+
+/** The settings that inherit (all Trips → Trip → Stop): null takes the value of the level above. */
+const OwnSettings = {
+  homeName: Name.nullable().describe(`Where Trips start and end; ${INHERITED}`).optional(),
+  homeTimeZone: TimeZone.nullable().optional(),
+  dayStart: TimeString.nullable().describe(`When days start, HH:MM; ${INHERITED}`).optional(),
+  currency: NewPrices.nullable().describe(`Currency new prices get, ISO 4217; ${INHERITED}`).optional(),
+  totalsCurrency: Currency.nullable()
+    .describe(`Currency sums are converted to, ISO 4217; ${INHERITED}`)
+    .optional(),
+  localNames: z
+    .array(z.string().regex(/^[A-Za-z]{2,3}([-_][A-Za-z0-9]{2,8})*$/, "Expected a language tag like ja"))
+    .max(50)
+    .nullable()
+    .describe(
+      `Languages (BCP 47: ja, ko, zh-Hans, zh-Hant, th, …) whose local names are shown next to a place's name; [] shows none, ${INHERITED}`,
+    )
+    .optional(),
+  reachKm: Reach.nullable().optional(),
+};
+export const DefaultsPatch = z.object(OwnSettings);
+export const TripSettings = z.object(OwnSettings);
+export const SuggestionAnswer = z.object({ countryCode: z.string().length(2), accept: z.boolean() });
+
 const TripFields = z.object({
   name: Name,
   startDate: DateString,
   endDate: DateString,
-  homeName: Name.optional(),
-  homeTimeZone: TimeZone.optional(),
-  dayStart: TimeString.optional(),
-  currency: Currency.optional(),
+  ...OwnSettings,
   notes: Text.optional(),
 });
 export const TripCreate = TripFields.extend({ id: Id.optional() });
@@ -61,9 +90,15 @@ export const TripPatch = TripFields.partial().extend({
   moveEverything: z.boolean().optional(),
 });
 
+const HideLocalName = z
+  .boolean()
+  .describe("true never shows the local name, even with its language switched on; it is kept")
+  .optional();
+
 const DestinationFields = z.object({
   name: Name,
   localName: z.string().max(200).nullable().optional(),
+  localNameHidden: HideLocalName,
   lang: z.string().max(35).nullable().optional(),
   countryCode: z.string().length(2).nullable().optional(),
   /** Set when picked from Google's city suggestions: its coordinates are then refreshed. */
@@ -72,14 +107,13 @@ const DestinationFields = z.object({
   lng: Lng.nullable().optional(),
   /** Looked up from lat/lng when left out. */
   timeZone: TimeZone.optional(),
-  reachKm: z
-    .number()
-    .int()
-    .min(0)
-    .max(MAX_REACH_KM)
+  reachKm: Reach.nullable()
     .describe(
-      "How far from here, in km in a straight line, Ideas count as near (130 unless set); 0 is the city only",
+      "How far from here, in km in a straight line, Ideas count as near; 0 is the city only, null what the Trip says",
     )
+    .optional(),
+  currency: NewPrices.nullable()
+    .describe("Currency new prices here get, ISO 4217; null what the Trip says")
     .optional(),
   notes: Text.optional(),
 });
@@ -218,6 +252,7 @@ export const LegOptionBooking = z.object({
 const IdeaFields = z.object({
   name: Name,
   localName: z.string().max(200).nullable().optional(),
+  localNameHidden: HideLocalName,
   category: z.enum(IDEA_CATEGORY).optional(),
   priority: z.enum(PRIORITY).optional(),
   durationMin: z

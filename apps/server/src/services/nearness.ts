@@ -49,6 +49,15 @@ export function cityAt(at: { lat: number | null; lng: number | null }) {
   }
 }
 
+/** What a country writes its local names in, or null when it has no one main language. */
+export function countryLanguage(countryCode: string): string | null {
+  try {
+    return broken ? null : loadCities(citiesPath).languageOf(countryCode);
+  } catch {
+    return null;
+  }
+}
+
 /** An Idea just written, with its city like those of the list, so the web app can name its area at once. */
 export const withCity = <T extends { lat: number | null; lng: number | null }>(idea: T) => ({
   ...idea,

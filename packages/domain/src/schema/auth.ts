@@ -97,6 +97,8 @@ export const passkey = sqliteTable(
     transports: text("transports"),
     createdAt: millis("created_at"),
     aaguid: text("aaguid"),
+    /** Ours, not better-auth's: the last sign-in with it (auth.ts). */
+    lastUsedAt: millis("last_used_at"),
   },
   (t) => [index("passkey_user").on(t.userId), index("passkey_credential").on(t.credentialID)],
 );

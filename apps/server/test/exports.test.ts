@@ -168,6 +168,7 @@ async function withIdeas() {
   });
   const visit = (date: string, ideaId: string) =>
     f.call(OWNER, "POST", `${f.base}/days/${date}/entries`, { kind: "visit", ideaId });
+  await f.call(OWNER, "PATCH", f.base, { localNames: ["ko", "ja"] });
   await visit("2027-04-02", market.id);
   await visit("2027-04-02", palace.id);
   await visit("2027-04-08", castle.id);

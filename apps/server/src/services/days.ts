@@ -15,6 +15,7 @@ import { type Ctx, DomainError, deleteRow, insertRow, must, notFound, patchRow, 
 import { getIdea } from "./ideas.ts";
 import type { DaySettings, EntryCreate, EntryPatch, In } from "./inputs.ts";
 import { getDestination } from "./route.ts";
+import { currencyFor, visitDestination, withCurrency } from "./settings.ts";
 import { getTrip, loadRoute, routeDays } from "./trips.ts";
 import { undoable } from "./undo.ts";
 
@@ -139,6 +140,12 @@ export function updateDaySettings(ctx: Ctx, tripId: string, date: string, patch:
   });
 }
 
+/** The currency a new price of an entry gets: that of the place it is at. */
+function entryCurrency(q: Q, tripId: string, entry: { date: string; ideaId: string | null }) {
+  const idea = entry.ideaId ? getIdea(q, tripId, entry.ideaId) : null;
+  return currencyFor(q, tripId, visitDestination(loadRoute(q, tripId), entry.date, idea));
+}
+
 /** Adds a Visit or note at the end of the day. */
 export function addEntry(ctx: Ctx, tripId: string, date: string, input: In<typeof EntryCreate>) {
   return ctx.db.transaction((tx) => {
@@ -148,15 +155,19 @@ export function addEntry(ctx: Ctx, tripId: string, date: string, input: In<typeo
       if (input.dayTripFromId) getDestination(tx, tripId, input.dayTripFromId);
     }
     const position = entriesOf(tx, tripId, date).length;
-    return insertRow(tx, ctx, tripId, "planEntry", schema.planEntry, { ...input, tripId, date, position });
+    const ideaId = input.kind === "visit" ? input.ideaId : null;
+    const values = withCurrency(input, null, () => entryCurrency(tx, tripId, { date, ideaId }));
+    return insertRow(tx, ctx, tripId, "planEntry", schema.planEntry, { ...values, tripId, date, position });
   });
 }
 
 /** Changes an entry, including marking a Visit done or skipped. */
 export function updateEntry(ctx: Ctx, tripId: string, id: string, patch: In<typeof EntryPatch>) {
-  return ctx.db.transaction((tx) =>
-    patchRow(tx, ctx, tripId, "planEntry", schema.planEntry, getEntry(tx, tripId, id), patch),
-  );
+  return ctx.db.transaction((tx) => {
+    const before = getEntry(tx, tripId, id);
+    const values = withCurrency(patch, before, () => entryCurrency(tx, tripId, before));
+    return patchRow(tx, ctx, tripId, "planEntry", schema.planEntry, before, values);
+  });
 }
 
 /** Removes a Visit from the day; the Idea stays in the Trip. */

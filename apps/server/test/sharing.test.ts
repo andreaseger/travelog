@@ -127,7 +127,7 @@ test("the Share link shows route, dates and Day Plans without private details, a
   const f = await routeFixture();
   const { call, base, seoulHotel, ktx, ktxLeg } = f;
   // Private details everywhere: prices, booking refs, seats, coach, platform, notes, addresses.
-  await call(OWNER, "PATCH", base, { notes: "PRIVATE-TRIP-NOTE" });
+  await call(OWNER, "PATCH", base, { notes: "PRIVATE-TRIP-NOTE", localNames: ["ko"] });
   await call(OWNER, "PATCH", `${base}/stays/${seoulHotel.id}`, {
     price: 480000,
     currency: "KRW",

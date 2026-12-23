@@ -4,7 +4,7 @@ import { and, asc, eq, gte, lte } from "drizzle-orm";
 import { type Ctx, insertRow, must, patchRow, type Q } from "./core.ts";
 import type { IdeaCreate, IdeaPatch, In } from "./inputs.ts";
 import { areasOf, cityAt, stopsNear } from "./nearness.ts";
-import { deleteIdeaRows, getDestination, getStop } from "./route.ts";
+import { deleteIdeaRows, getDestination, getStop, readDestination } from "./route.ts";
 import { getTrip, loadRoute } from "./trips.ts";
 
 export function getIdea(q: Q, tripId: string, id: string) {
@@ -117,7 +117,7 @@ export function ideasAroundStop(ctx: Ctx, tripId: string, stopId: string) {
 
 /** The place refs of the Ideas in and near a Destination, and of those visited from it. */
 export function placeRefsNear(q: Q, tripId: string, destinationId: string): string[] {
-  const destination = getDestination(q, tripId, destinationId);
+  const destination = readDestination(q, tripId, destinationId);
   const visited = q
     .select({ id: schema.planEntry.ideaId })
     .from(schema.stop)
