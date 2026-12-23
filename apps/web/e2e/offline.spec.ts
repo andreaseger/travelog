@@ -247,7 +247,7 @@ test("phone: Next up marked done offline stays done after a reload, then syncs",
   await expect.poll(async () => statusOf(await dayCopy(), "Shinsekai kushikatsu")).toBe("planned");
 
   await context.setOffline(true);
-  await nextUp.getByRole("button", { name: "Mark done" }).click();
+  await nextUp.getByRole("checkbox", { name: "Shinsekai kushikatsu done" }).click();
   await expect(nextUp).toContainText("Teamwork okonomiyaki dinner");
   await expect(syncPill(page)).toContainText("Offline · 1 waiting");
   await expect.poll(async () => statusOf(await dayCopy(), "Shinsekai kushikatsu")).toBe("done");

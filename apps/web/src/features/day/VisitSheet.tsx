@@ -69,21 +69,17 @@ export function VisitSheet({
           </Button>
         </div>
       )}
-      {isVisit &&
-        (status === "planned" ? (
-          <ActionRow
-            icon="redo"
-            label="Skip"
-            text="Stays in your Ideas"
-            onClick={and(() => actions.status(item, "skipped"))}
-          />
-        ) : (
-          <ActionRow
-            icon="undo"
-            label={status === "done" ? "Not done yet" : "Don't skip"}
-            onClick={and(() => actions.status(item, "planned"))}
-          />
-        ))}
+      {isVisit && status === "planned" && (
+        <ActionRow
+          icon="redo"
+          label="Skip"
+          text="Stays in your Ideas"
+          onClick={and(() => actions.status(item, "skipped"))}
+        />
+      )}
+      {isVisit && status === "skipped" && (
+        <ActionRow icon="undo" label="Don't skip" onClick={and(() => actions.status(item, "planned"))} />
+      )}
       <section className={styles.move} aria-label="Move to another day">
         <h3 className={styles.line}>
           <Icon name="event" size={22} />

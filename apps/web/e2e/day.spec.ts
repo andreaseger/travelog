@@ -24,10 +24,36 @@ test("phone: Today shows Next up with Navigate, and marking it done moves on", a
     /^https:\/\/www\.google\.com\/maps\/dir\/\?api=1&destination=34\.6525%2C135\.5063/,
   );
 
-  await nextUp.getByRole("button", { name: "Mark done" }).click();
+  await nextUp.getByRole("checkbox", { name: "Shinsekai kushikatsu done" }).click();
   await expect(nextUp).toContainText("Teamwork okonomiyaki dinner");
   await page.reload();
-  await expect(page.getByRole("article", { name: "Next up" })).toContainText("Teamwork okonomiyaki dinner");
+  await expect(nextUp).toContainText("Teamwork okonomiyaki dinner");
+
+  // Ticked by mistake: its box in the list takes it back.
+  await page.getByText(/Earlier today/).click();
+  await page
+    .getByRole("list", { name: /^Earlier today/ })
+    .getByRole("checkbox", { name: "Shinsekai kushikatsu done" })
+    .click();
+  await expect(nextUp).toContainText("Shinsekai kushikatsu");
+});
+
+test("desktop: the box in a row marks a Visit done and not done, without opening it", async ({
+  page,
+}, info) => {
+  desktopOnly(info.project.name);
+  const { tripId, today } = await signInWithDemoTrip(page);
+  await page.goto(`/trips/${tripId}/days/${today}`);
+
+  const box = page.getByRole("checkbox", { name: "Shinsekai kushikatsu done" });
+  await expect(box).not.toBeChecked();
+  await box.click();
+  await expect(box).toBeChecked();
+  await expect(page.getByRole("button", { name: "Close details" })).toHaveCount(0);
+  await page.reload();
+  await expect(box).toBeChecked();
+  await box.press("Space");
+  await expect(box).not.toBeChecked();
 });
 
 test.describe("on a device whose clock is still on another time zone", () => {

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { ideaCategoryIcons, transportIcons } from "../design/tokens.ts";
-import { IconButton } from "./Button.tsx";
+import { DoneBox } from "./DoneBox.tsx";
 import { Icon } from "./Icon.tsx";
 import type { IdeaCategory } from "./Labels.tsx";
 import { Separated } from "./Separated.tsx";
@@ -113,13 +113,13 @@ export type VisitRowProps = {
   waiting?: boolean;
   selected?: boolean;
   onSelect?: () => void;
-  /** Shows the done tick button. */
+  /** Shows the box that marks it done. */
   onToggleDone?: () => void;
   trailing?: ReactNode;
   handle?: ReactNode;
 };
 
-/** A Visit in a Day Plan: time, category, name and second line, done tick, menu and drag handle. */
+/** A Visit in a Day Plan: time, category, name and second line, done box, menu and drag handle. */
 export function VisitRow({
   time,
   category,
@@ -175,34 +175,25 @@ export function VisitRow({
       ]}
     />
   );
-  const tick = onToggleDone && (
-    <IconButton
-      icon="check"
-      size={22}
-      label={`${name} done`}
-      pressed={done}
-      className={styles.tick}
-      onClick={onToggleDone}
-    />
-  );
+  const box = onToggleDone && <DoneBox name={name} done={done} onToggle={onToggleDone} />;
   return (
     <ListRow
       leading={leading || undefined}
       media={
         <Icon
-          // With a tick button at the other end one tick is enough.
-          name={done && !tick ? "check" : ideaCategoryIcons[category]}
+          // With a box at the other end one tick is enough.
+          name={done && !box ? "check" : ideaCategoryIcons[category]}
           className={styles.icon}
-          label={done && !tick ? "Done" : categoryLabel}
+          label={done && !box ? "Done" : categoryLabel}
         />
       }
       title={title}
       meta={metaLine || undefined}
       trailing={
-        tick || trailing ? (
+        box || trailing ? (
           <>
+            {box}
             {trailing}
-            {tick}
           </>
         ) : undefined
       }

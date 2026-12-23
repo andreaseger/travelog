@@ -142,17 +142,15 @@
 .trailing:last-child > div:last-child {
   margin-right: -8px;
 }
+.trailing:last-child > input:last-child {
+  margin-right: 0;
+}
 .trailing {
   gap: var(--space-1);
 }
 .handle {
   margin-left: calc(-1 * var(--space-2));
   margin-right: calc(-1 * var(--space-2));
-}
-
-.tick[aria-pressed="true"] {
-  background: transparent;
-  color: var(--muted);
 }
 
 /* The travel to the next place belongs to the row above it: no hairline between them. */

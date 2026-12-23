@@ -63,7 +63,11 @@ test("phone: with a position, distances count from you, and a find is pinned whe
   const card = page.getByRole("article", { name: "Castle takoyaki stand" });
   await expect(card).toContainText("0 m from you");
   await card.getByRole("button", { name: /^Day 21/ }).click();
-  await expect(card.getByRole("button", { name: "Mark done" })).toBeVisible();
+  const done = card.getByRole("checkbox", { name: "Castle takoyaki stand done" });
+  await done.click();
+  await expect(done).toBeChecked();
+  await done.click();
+  await expect(done).not.toBeChecked();
 });
 
 test("phone: changing plans works offline and syncs later", async ({ page, context }) => {
