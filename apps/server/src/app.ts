@@ -74,6 +74,14 @@ export function createApp(deps: AppDeps) {
     c.set("auth", deps.auth);
     c.set("resolvePrincipal", deps.resolvePrincipal);
     await next();
+    // On every answer, the app's pages too. No other site may show Travelog in a frame (think of the page
+    // that lets an agent in), and links out tell where from, but not the page: a Share link is a secret.
+    // Google checks that address for the Maps key, so it can't be left out.
+    const { headers } = c.res;
+    if (!headers.has("content-security-policy"))
+      c.header("content-security-policy", "frame-ancestors 'none'");
+    c.header("x-content-type-options", "nosniff");
+    c.header("referrer-policy", "strict-origin-when-cross-origin");
   });
   app.onError((err, c) => {
     if (err instanceof DomainError) return c.json({ error: err.message }, STATUS[err.kind]);

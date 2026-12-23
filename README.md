@@ -52,19 +52,32 @@ How to get both Google keys, restricted and capped: [docs/guides/google-maps-key
 podman build -t travelog -f Containerfile .
 podman run -p 3000:3000 -v travelog-data:/data \
   -e BASE_URL=https://travelog.example.ts.net -e AUTH_SECRET=… -e ALLOWED_EMAILS=you@example.com \
+  -e SMTP_URL=smtps://user:pass@smtp.example.com:465 -e MAIL_FROM=travelog@example.com \
   -e TRUST_PROXY=1 travelog
 ```
+
+Instead of building it, you can use the released image `ghcr.io/andreaseger/travelog`. It is private, so sign in first: `podman login ghcr.io` with a GitHub token that may read packages.
+
+- Without `SMTP_URL` nobody gets a sign-in email: the link is only printed in the container's log. Without `ALLOWED_EMAILS` anyone with an email address can sign in.
+- The app runs as uid 1000. A named volume just works. A folder of the host (`-v /srv/travelog:/data`) has to belong to that user (with rootless podman: add `:U` to the volume), and a Kubernetes volume needs `fsGroup: 1000`.
 
 - The image runs a single process, keeps everything under the `/data` volume, and applies database migrations at startup.
 - `GET /api/health` is the health check and reports the running version and commit. On SIGTERM the server finishes open requests and stops.
 - Run one replica only, because the database is SQLite.
 
+### Back up, upgrade, go back
+
+Everything is in one SQLite database (Documents stay in Paperless). Stop the container and copy the files `travelog.sqlite*` from the data volume, for example with `podman volume export travelog-data -o travelog-backup.tar`.
+
+- **Upgrade:** make that copy first, then start the new image. It changes the database at startup if needed; if that fails, nothing is changed and the server doesn't start.
+- **Go back:** restore the copy together with the older image. An older version doesn't notice that a newer one has changed the database, and may then fail in confusing ways.
+
 CI is in `.github/workflows/ci.yml`. It runs the checks, unit and integration tests and end-to-end tests, then builds the image on every branch and pull request.
 
-Only a push to `main` publishes the image to `ghcr.io/andreaseger/travelog`, and every one is a release:
+Only a push to `main` publishes the image to `ghcr.io/andreaseger/travelog`, and every one is a release. When several come within minutes, GitHub may skip the ones in between; their changes are in the next. Running a release again keeps its version.
 
 - **Version:** `YEAR.MONTH.PATCH`, for example `2026.12.0`. PATCH starts at 0 each month and counts up with each release. The commit gets the git tag `v2026.12.0`.
-- **Image tags:** `2026.12.0`, `2026.12` (the newest release of the month), `main` and `sha-<short commit>`.
+- **Image tags:** `2026.12.0`, `2026.12` (the newest release of the month), `latest`, `main` and `sha-<short commit>`.
 - **Image labels:** the OCI version, revision (the full commit), source and created labels, plus `travelog.branch` and `travelog.commit` (the short commit).
 
 The app shows its version at the bottom of Settings. Run from a checkout, or built locally without `--build-arg VERSION=…`, it says `dev`.
@@ -84,3 +97,5 @@ Follow `docs/guides/connect-claude.md`. You add `BASE_URL/mcp` as a custom conne
 ## Data and credits
 
 City suggestions (name, local name, time zone, coordinates) come from [GeoNames](https://www.geonames.org), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The compact list in `apps/server/data/cities.json` is built from it by `bun apps/server/scripts/build-cities.ts`, which downloads the GeoNames files into `.data/geonames`.
+
+Maps, places and transit lines are © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors (ODbL), drawn by [OpenFreeMap](https://openfreemap.org). The fonts Inter, Noto Sans and Material Symbols Sharp (the icons) come from [Fontsource](https://fontsource.org) under the SIL Open Font License 1.1.

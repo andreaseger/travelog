@@ -39,6 +39,8 @@ ENV NODE_ENV=production \
     DATABASE_PATH=/data/travelog.sqlite \
     TRAVELOG_VERSION=${VERSION} \
     TRAVELOG_REVISION=${REVISION}
+# A named volume takes over this owner; a folder of the host has to belong to uid 1000 itself.
+RUN mkdir -p /data && chown bun:bun /data
 VOLUME /data
 EXPOSE 3000
 USER bun

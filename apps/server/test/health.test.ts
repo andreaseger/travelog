@@ -30,3 +30,13 @@ test("GET /api/config exposes the browser Maps key, whether place search is on, 
     mcpUrl: null,
   });
 });
+
+test("no other site can show the app in a frame", async () => {
+  const { app } = makeApp();
+  for (const path of ["/api/health", "/api/trips", "/not-there"]) {
+    const { headers } = await app.request(path);
+    expect(headers.get("content-security-policy")).toBe("frame-ancestors 'none'");
+    expect(headers.get("x-content-type-options")).toBe("nosniff");
+    expect(headers.get("referrer-policy")).toBe("strict-origin-when-cross-origin");
+  }
+});

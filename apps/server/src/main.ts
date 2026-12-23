@@ -28,6 +28,12 @@ if (!config.GOOGLE_SERVER_API_KEY)
   console.log(
     "GOOGLE_SERVER_API_KEY not set: places, walking and driving times come from open data; transit times are estimates",
   );
+if (config.BASE_URL.startsWith("https://")) {
+  if (!config.SMTP_URL)
+    console.warn("SMTP_URL not set: nobody gets a sign-in email, the links are only printed here.");
+  if (!config.ALLOWED_EMAILS.length)
+    console.warn("ALLOWED_EMAILS not set: anyone with an email address can sign in and make Trips.");
+}
 // Read the city list now, so the first suggestion doesn't wait for it.
 try {
   loadCities(config.CITIES_PATH);
