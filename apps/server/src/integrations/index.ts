@@ -1,4 +1,5 @@
 import type { Config } from "../config.ts";
+import { createAppReleases } from "./app-releases.ts";
 import {
   E2E_DOCUMENTS,
   E2E_PLACES,
@@ -50,6 +51,7 @@ export function createIntegrations(config: Config, fetchFn: typeof fetch = fetch
         : config.E2E && config.PAPERLESS_USER
           ? fakePaperless(E2E_DOCUMENTS)
           : null,
+    appReleases: config.GITHUB_TOKEN ? createAppReleases(config.GITHUB_TOKEN, userAgent, fetchFn) : null,
     fetch: fetchFn,
   };
 }

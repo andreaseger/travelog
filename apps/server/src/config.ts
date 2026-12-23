@@ -70,6 +70,16 @@ const Env = z.object({
   PAPERLESS_TAG: z.string().trim().min(1).max(100).default("Travel"),
   /** The largest file that can be uploaded to Paperless from here. */
   PAPERLESS_MAX_MB: z.coerce.number().min(1).max(100).default(25),
+  /**
+   * Lets the Android app update itself: a fine-grained GitHub token that may read the contents of
+   * andreaseger/travelog, where the app is released (apps/android/README.md). It never leaves the
+   * server, which passes the APK on. Without it the app offers no updates.
+   */
+  GITHUB_TOKEN: z
+    .string()
+    .trim()
+    .optional()
+    .transform((v) => v || undefined),
   /** e.g. smtps://user:pass@smtp.example.com:465. Without it, sign-in links are printed to the console. */
   SMTP_URL: z.string().optional(),
   MAIL_FROM: z.string().default("Travelog <travelog@localhost>"),

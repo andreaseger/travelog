@@ -13,12 +13,14 @@ import { IntegrationError, type Integrations } from "./integrations/types.ts";
 import { createMcpHandler } from "./mcp/server.ts";
 import { idempotency, permission, tripMember } from "./routes/middleware.ts";
 import { documentRoutes, paperlessRoutes } from "./routes/documents.ts";
+import { androidRoutes } from "./routes/android.ts";
 import { placeIdeaRoutes, placeRoutes } from "./routes/places.ts";
 import { planRoutes } from "./routes/plan.ts";
 import { routeRoutes } from "./routes/route.ts";
 import { defaultsRoutes, ratesRoutes } from "./routes/settings.ts";
 import { shareRoutes, sharingRoutes } from "./routes/sharing.ts";
 import { tripRoutes } from "./routes/trips.ts";
+import { type AppUpdate, createAppUpdate } from "./services/app-update.ts";
 import { cachedPlaces } from "./services/place-cache.ts";
 import { cachedTransitLines } from "./services/transit-cache.ts";
 import { DomainError } from "./services/core.ts";
@@ -40,6 +42,8 @@ export type AppEnv = {
     integrations: Integrations;
     /** Documents in Paperless; null when it isn't set up. */
     documents: Documents | null;
+    /** Newer versions of the Android app; null without GITHUB_TOKEN. */
+    appUpdate: AppUpdate | null;
     principal: Principal;
     /** Set on /trips/:tripId routes once the principal is known to be a member. */
     tripId: string;
@@ -57,6 +61,7 @@ export function createApp(deps: AppDeps) {
     rates: null,
     transit: null,
     paperless: null,
+    appReleases: null,
     fetch,
     ...deps.integrations,
   };
@@ -66,10 +71,12 @@ export function createApp(deps: AppDeps) {
   setCityList(deps.config.CITIES_PATH);
   const { paperless } = integrations;
   const documents = paperless && createDocuments({ db: deps.db, config: deps.config, paperless });
+  const appUpdate = integrations.appReleases && createAppUpdate(integrations.appReleases);
   const app = new Hono<AppEnv>();
   app.use(async (c, next) => {
     c.set("integrations", integrations);
     c.set("documents", documents);
+    c.set("appUpdate", appUpdate);
     c.set("db", deps.db);
     c.set("config", deps.config);
     c.set("auth", deps.auth);
@@ -162,6 +169,8 @@ export function createApp(deps: AppDeps) {
     .route("/rates", ratesRoutes)
     .use("/documents/*", requireAuth)
     .route("/documents", paperlessRoutes)
+    .use("/android/*", requireAuth)
+    .route("/android", androidRoutes)
     // "/x/*" also matches "/x". Order matters: unknown Trips are a 404 before any 403.
     .use("/trips/*", requireAuth)
     .use("/trips/:tripId/*", tripMember)
