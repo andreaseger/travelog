@@ -19,6 +19,7 @@ Working list while the MVP is cleaned up in PR #1 (`dev` → `main`). Andreas dr
 ## Open questions (Andreas)
 
 - [ ] **Quiet, still undecided:** the width of nights in the night bar when a name needs more room, very long Trips there, the "mark done" icon, where "Make it a Stop" belongs, and whether the logo keeps its magenta band in the app.
+- [ ] **Date fields in the Segment form** follow the browser's language (`01/03/2027` for 3 January in an English one), like the time fields did. Use our own?
 - [ ] **New Stop quick picks** open with the panel and cover the top of the calendar until you type or press Escape. Keep, or open only on click/typing?
 
 - [ ] **Routes quota**: (on hold: the Google project is closed since 23 Dec, everything runs on open data) raise "ComputeRouteMatrix per-element per day" from 300 to ~1,000? The first load of a long Trip needs ~250–300 elements (see Known issues).
