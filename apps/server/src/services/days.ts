@@ -101,7 +101,7 @@ const travelOn = (q: Q, route: Route, date: string) =>
  * and estimated times, plus warnings and the day's travel totals.
  */
 export function getDayPlan(
-  ctx: Ctx,
+  ctx: Pick<Ctx, "db">,
   tripId: string,
   date: string,
   options: { onRouteMiss?: (miss: RouteMiss) => void } = {},

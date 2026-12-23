@@ -1,7 +1,9 @@
+import { Link } from "@tanstack/react-router";
 import { useState, type DragEvent, type ReactNode } from "react";
 import { MarkShape, Menu, separated, TimeField } from "../../components/index.ts";
 import { useDayPlan, useDaySettings, type DayPlan } from "../../data/day.ts";
 import { dropDateAt } from "./dropDate.ts";
+import { stopLink } from "../stop/links.ts";
 import type { DayContext } from "./context.ts";
 import { OutingsLine } from "./OutingsLine.tsx";
 import { UntimedLegNotes } from "./LegNotes.tsx";
@@ -104,6 +106,15 @@ export function DayPane({
       onDrop={onDrop}
     >
       <header className={styles.head}>
+        {/* The phone says it in the bar above. */}
+        {!phone &&
+          (ctx.stop && ctx.destination ? (
+            <Link {...stopLink(ctx.tripId, ctx.overview, ctx.stop.id, null)} className={styles.where}>
+              {ctx.destination.name}
+            </Link>
+          ) : (
+            <span className={styles.where}>{ctx.overview.trip.homeName}</span>
+          ))}
         <div className={styles.titleLine}>
           <DayTitle date={date} />
           {plan && (
@@ -122,8 +133,6 @@ export function DayPane({
         </div>
         <p className={styles.headMeta}>
           {separated([
-            // The phone says it in the bar above.
-            !phone && (ctx.destination?.name ?? ctx.overview.trip.homeName),
             ctx.day && `Day\u00a0${ctx.day.dayNumber}`,
             ctx.day?.isTravelDay && "Travel\u00a0Day",
             plan && dayInShort(plan),

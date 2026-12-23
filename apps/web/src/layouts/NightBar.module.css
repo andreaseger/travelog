@@ -206,7 +206,10 @@ a.name:focus-visible {
 }
 .all {
   display: flex;
-  flex: 0 0 64px; /* ALL in nights.ts */
+  flex: none;
+}
+.all .name {
+  text-overflow: ellipsis;
 }
 .scope {
   display: flex;

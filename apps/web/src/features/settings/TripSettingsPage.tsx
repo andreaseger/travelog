@@ -290,12 +290,27 @@ function CalendarSection({ tripId, sharing }: { tripId: string; sharing: Sharing
   const m = useSharingMutations(tripId);
   const toast = useToast();
   const [confirm, setConfirm] = useState(false);
+  const shown = m.icsVisits.isPending ? m.icsVisits.variables : sharing.icsVisits;
   return (
     <>
       <CopyField label="Calendar URL" value={sharing.icsUrl} />
+      <label className={styles.switch}>
+        <span>
+          Planned Visits
+          <span className={styles.small}>Legs and Stays are always in it.</span>
+        </span>
+        <input
+          type="checkbox"
+          role="switch"
+          checked={shown}
+          aria-checked={shown}
+          disabled={m.icsVisits.isPending}
+          onChange={(e) => m.icsVisits.mutate(e.target.checked)}
+        />
+      </label>
       <div className={styles.note}>
         <p className={styles.small}>
-          Secret: anyone with this URL can read the bookings' times. Subscribe to it, don't import it: in
+          Secret: anyone with this URL can read when you are where. Subscribe to it, don't import it: in
           Google Calendar use Other calendars → From URL, in Apple Calendar File → New Calendar Subscription.
         </p>
         <Button variant="text" busy={m.rotateIcs.isPending} onClick={() => setConfirm(true)}>

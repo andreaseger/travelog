@@ -58,6 +58,19 @@
     padding-top: 0;
   }
 }
+/* The Stop the day is in, above its date. */
+.where {
+  align-self: flex-start;
+  color: var(--ink);
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+  font-weight: 600;
+  text-decoration: none;
+}
+a.where:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .headMeta {
   margin: 0;
   color: var(--muted);

@@ -1,7 +1,16 @@
 import { describe, expect, test } from "vite-plus/test";
 import type { Overview } from "../../data/trip.ts";
 import { formatDuration, formatMoney, parseMoney } from "./format.ts";
-import { legSummary, moreOptionsText, newStopDates, offRouteLegs, timelineRows } from "./timeline.ts";
+import {
+  clockText,
+  clockWords,
+  legClock,
+  legSummary,
+  moreOptionsText,
+  newStopDates,
+  offRouteLegs,
+  timelineRows,
+} from "./timeline.ts";
 
 const seg = (over: Partial<Parameters<typeof legSummary>[0][number]> = {}) => ({
   departDate: "2027-04-14",
@@ -28,6 +37,7 @@ describe("legSummary", () => {
     expect(summary?.times).toBe("19:25 → 14:15+1");
     // Vienna is UTC+2 in April, Seoul UTC+9: 19:25+2 → 14:15+9 is 11 h 50.
     expect(formatDuration(summary!.minutes)).toBe("11\u00a0h\u00a050");
+    expect(clockText(summary!.clock)).toBe("clocks\u00a0+7\u00a0h");
   });
 
   test("several Segments run from the first departure to the last arrival", () => {
@@ -40,8 +50,27 @@ describe("legSummary", () => {
         arriveTz: "Asia/Tokyo",
       }),
     ]);
-    expect(summary).toMatchObject({ times: "10:30 → 18:20", minutes: 470 });
+    expect(summary).toMatchObject({ times: "10:30 → 18:20", minutes: 470, clock: 0 });
     expect(legSummary([])).toBeNull();
+  });
+
+  test("without times the clocks follow from the time zones of the Leg's ends", () => {
+    const overview = {
+      trip: { startDate: "2027-01-10", homeTimeZone: "Europe/Vienna" },
+      stops: [
+        { id: "ishigaki", destinationId: "ishigaki", departDate: "2027-01-20" },
+        { id: "taipei", destinationId: "taipei", departDate: "2027-01-25" },
+      ],
+      destinations: [
+        { id: "ishigaki", timeZone: "Asia/Tokyo" },
+        { id: "taipei", timeZone: "Asia/Taipei" },
+      ],
+    } as unknown as Parameters<typeof legClock>[0];
+    const leg = (fromStopId: string | null, toStopId: string | null) =>
+      ({ fromStopId, toStopId, selected: null }) as Parameters<typeof legClock>[1];
+    expect(clockWords(legClock(overview, leg(null, "ishigaki")))).toBe("Clocks go forward 8\u00a0h");
+    expect(clockWords(legClock(overview, leg("ishigaki", "taipei")))).toBe("Clocks go back 1\u00a0h");
+    expect(clockWords(legClock(overview, leg("taipei", "taipei")))).toBe(false);
   });
 
   test("counts the other options", () => {

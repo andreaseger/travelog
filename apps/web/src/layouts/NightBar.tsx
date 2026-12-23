@@ -240,6 +240,9 @@ export type Neighbour = { number: number; name: string; onSelect: () => void };
 /** An arrow and the room after it; the most a name of a neighbour gets (`.neighbourName`). */
 const NEIGHBOUR = 22;
 const NEIGHBOUR_NAME = 100;
+/** The least and the most the block of the Stop itself gets. */
+const WHOLE = 64;
+const WHOLE_NAMED = 140;
 /** Below it a weekday is cut to two letters. */
 const SHORT_DAY = 60;
 
@@ -258,10 +261,10 @@ export function ScopeBar({
 }: {
   /** Names the bar for screen readers: "Scope of Osaka". */
   label: string;
-  /** The Stop's number, for its colour; left out for days outside every Stop. */
+  /** The Stop's number; left out for days outside every Stop. */
   stop?: number;
-  /** Left out for days outside every Stop. */
-  all?: { nights: readonly Night[]; line: string; label: string };
+  /** The whole Stop, by its name; left out for days outside every Stop. */
+  all?: { name: string; nights: readonly Night[]; line: string; label: string };
   days: readonly BarDay[];
   /** The date shown; undefined is All. */
   selected: string | undefined;
@@ -276,10 +279,16 @@ export function ScopeBar({
   const { ref: bar, width } = useWidth();
   const ref = useRef<HTMLElement>(null);
   useSideways(ref, `${selected} ${width}`);
+  const whole = all
+    ? Math.min(
+        WHOLE_NAMED,
+        Math.max(WHOLE, Math.ceil(wordWidth(String(stop), styles.number) + wordWidth(all.name, styles.word))),
+      )
+    : 0;
   const { dayWidth, named } = fitDays({
     width,
     days: days.length,
-    all: !!all,
+    all: whole,
     neighbours: [previous, next].flatMap((n) => {
       if (!n) return [];
       const bare = NEIGHBOUR + wordWidth(String(n.number), styles.number);
@@ -322,17 +331,19 @@ export function ScopeBar({
       {previous && neighbour(previous, "previous")}
       <Scroller innerRef={ref}>
         {all && (
-          <li className={styles.all}>
+          <li className={styles.all} style={{ width: whole }}>
             <button
               type="button"
               className={styles.scope}
               aria-current={selected === undefined ? "true" : undefined}
               aria-label={all.label}
+              data-tip={all.label}
               data-in-view={selected === undefined || undefined}
               onClick={() => onScope(undefined)}
             >
               <span className={styles.name}>
-                <span className={styles.word}>All</span>
+                <span className={styles.number}>{stop}</span>
+                <span className={styles.word}>{all.name}</span>
               </span>
               <span className={styles.nights}>
                 {all.nights.map((night) => (

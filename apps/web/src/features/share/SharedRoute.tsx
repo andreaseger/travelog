@@ -6,7 +6,7 @@ import { font } from "../../design/tokens.ts";
 import { formatDate, formatDateRange, formatDuration } from "../route/format.ts";
 import { LegMark, ModeIcons, Nights, Times } from "../route/RouteTimeline.tsx";
 import rows from "../route/RouteTimeline.module.css";
-import { legSummary, modeWords, segmentsOfRide, stopoverText } from "../route/timeline.ts";
+import { clockText, legSummary, modeWords, segmentsOfRide, stopoverText } from "../route/timeline.ts";
 import { todayIso } from "../TripFrame.tsx";
 import styles from "./Share.module.css";
 
@@ -66,7 +66,9 @@ function TravelRow({
           <>
             <Times text={summary.times} />
             <span className={rows.meta}>
-              <Separated parts={[formatDuration(summary.minutes), names.join(", ") || title]} />
+              <Separated
+                parts={[formatDuration(summary.minutes), clockText(summary.clock), names.join(", ") || title]}
+              />
             </span>
           </>
         ) : (

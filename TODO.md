@@ -94,6 +94,7 @@ From the logs, reviews and our own notes. "Idea" lines are a first thought, not 
 
 ## Done
 
+- **The Stop's name on a day, Visits in the calendar, clocks on a Leg** (decisions 95, 96); ticked Visits on past days are grey.
 - **Documents from Paperless** (decision 94, ADR 0008): link, upload and read booking confirmations and tickets on a Stay, a Leg Option, an Idea and the Trip; new ones in the Inbox with where they belong; kept on the phone for the next 7 days; "Show ticket" on a Travel Day (`feat/paperless-documents`).
 - **Details for a Stay** (decision 93): status, dates, booking reference and address to copy, price per night, contact and notes in the details pane, from the map, the lists, the Route and the phone's Today and Out now; Stay notes left the calendar feed (`feat/stay-panel`).
 - **Map layers, nights and the Stay** (decisions 90–92): a layers button with natural colours and public transport lines from OpenStreetMap, per device; nights without a Stay as light blocks; a larger Stay marker, filled when booked (`feat/map-layers`).

@@ -41,7 +41,7 @@ import type { RideMove } from "./LegOptions.tsx";
 import { LegRides } from "./LegRides.tsx";
 import { ModeQuickAdd } from "./ModePicker.tsx";
 import { stopName } from "./RouteTimeline.tsx";
-import { legRoute, legSummary, todoOwner } from "./timeline.ts";
+import { clockWords, legClock, legRoute, legSummary, todoOwner } from "./timeline.ts";
 import styles from "./Route.module.css";
 
 /**
@@ -190,6 +190,7 @@ export function LegPage({ tripId, legId }: { tripId: string; legId: string }) {
         <DetailHead
           kind={separated(["Leg", departs && formatDate(departs)])}
           title={title}
+          meta={(overview && summary && clockWords(legClock(overview, summary))) || undefined}
           as="h1"
           actions={
             leg.data && (

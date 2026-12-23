@@ -1,6 +1,6 @@
-import { addDays, daysBetween, zonedToUtc } from "@travelog/domain/rules";
+import { addDays, daysBetween, timeToMinutes, zonedToUtc } from "@travelog/domain/rules";
 import type { Overview } from "../../data/trip.ts";
-import { formatDateRange, formatShortDate } from "./format.ts";
+import { formatDateRange, formatDuration, formatShortDate } from "./format.ts";
 
 export type OverviewStop = Overview["stops"][number];
 export type OverviewLeg = Overview["legs"][number];
@@ -20,6 +20,8 @@ export type LegSummary = {
   times: string;
   /** Door to door, from the first departure to the last arrival, across time zones. */
   minutes: number;
+  /** What a clock is set forward (or back, below 0) by on the way, in minutes. */
+  clock: number;
   departDate: string;
 };
 
@@ -36,9 +38,35 @@ export function legSummary(segments: readonly SegmentTimes[]): LegSummary | null
   return {
     times: `${first.departTime} → ${last.arriveTime}${days > 0 ? `+${days}` : ""}`,
     minutes,
+    clock: days * 1440 + timeToMinutes(last.arriveTime) - timeToMinutes(first.departTime) - minutes,
     departDate: first.departDate,
   };
 }
+
+/**
+ * What a clock is set forward or back by on a Leg: by the times of what is chosen, else by the time
+ * zones of its two ends on the day it starts.
+ */
+export function legClock(overview: Overview, leg: OverviewLeg): number {
+  const summary = legSummary(leg.selected?.segments ?? []);
+  if (summary) return summary.clock;
+  const from = overview.stops.find((s) => s.id === leg.fromStopId);
+  const to = overview.stops.find((s) => s.id === leg.toStopId);
+  const zoneOf = (stop: OverviewStop | undefined) =>
+    stop
+      ? overview.destinations.find((d) => d.id === stop.destinationId)!.timeZone
+      : overview.trip.homeTimeZone;
+  const date = from?.departDate ?? overview.trip.startDate;
+  return (zonedToUtc(date, "12:00", zoneOf(from)) - zonedToUtc(date, "12:00", zoneOf(to))) / 60_000;
+}
+
+/** "clocks +8 h", or nothing when they stay as they are. */
+export const clockText = (minutes: number) =>
+  minutes !== 0 && `clocks\u00a0${minutes > 0 ? "+" : "−"}${formatDuration(Math.abs(minutes))}`;
+
+/** "Clocks go back 1 h", where there is room for words. */
+export const clockWords = (minutes: number) =>
+  minutes !== 0 && `Clocks go ${minutes > 0 ? "forward" : "back"} ${formatDuration(Math.abs(minutes))}`;
 
 /** "train or bus": the modes a Leg shows, in words. */
 export function modeWords(modes: readonly string[], joiner: "or" | "and" = "or"): string {

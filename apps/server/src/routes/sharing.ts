@@ -12,6 +12,7 @@ import {
   requireOwner,
   revokeShareLink,
   rotateIcsToken,
+  setIcsVisits,
   sharingLinks,
   withdrawInvite,
 } from "../services/sharing.ts";
@@ -46,6 +47,11 @@ export const sharingRoutes = new Hono<AppEnv>()
   )
   .delete("/sharing/link", (c) =>
     c.json(sharingLinks(c.var.config.BASE_URL, revokeShareLink(ctxOf(c), c.var.tripId))),
+  )
+  .patch("/sharing/ics", zValidator("json", z.object({ visits: z.boolean() })), (c) =>
+    c.json(
+      sharingLinks(c.var.config.BASE_URL, setIcsVisits(ctxOf(c), c.var.tripId, c.req.valid("json").visits)),
+    ),
   )
   .post("/sharing/ics/rotate", (c) =>
     c.json(sharingLinks(c.var.config.BASE_URL, rotateIcsToken(ctxOf(c), c.var.tripId))),

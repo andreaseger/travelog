@@ -121,6 +121,79 @@ test("a Stay's notes stay out of the ICS feed", async () => {
   expect(text).not.toContain("4711");
 });
 
+test("the ICS feed has the planned Visits in the zone of the day, across a flight home, until switched off", async () => {
+  const f = await routeFixture();
+  await f.call(OWNER, "POST", `${f.base}/legs/${f.backLeg.id}/options`, {
+    title: "OS 56",
+    bookingStatus: "booked",
+    segments: [
+      {
+        mode: "flight",
+        fromName: "Osaka Kansai",
+        toName: "Vienna",
+        departDate: "2027-04-10",
+        departTime: "11:00",
+        departTz: "Asia/Tokyo",
+        arriveDate: "2027-04-10",
+        arriveTime: "17:00",
+        arriveTz: "Europe/Vienna",
+      },
+    ],
+  });
+  const visit = async (date: string, name: string, more: Record<string, unknown> = {}) => {
+    const idea = (
+      await f.call(OWNER, "POST", `${f.base}/ideas`, { name, durationMin: 60, notes: "Ask for Kim" })
+    ).body;
+    return (
+      await f.call(OWNER, "POST", `${f.base}/days/${date}/entries`, {
+        kind: "visit",
+        ideaId: idea.id,
+        ...more,
+      })
+    ).body;
+  };
+  await visit("2027-04-02", "Night market", { anchorTime: "23:30" });
+  await visit("2027-04-02", "Late tea");
+  const skipped = await visit("2027-04-03", "Palace");
+  await f.call(OWNER, "PATCH", `${f.base}/entries/${skipped.id}`, { status: "skipped" });
+  const flight = (await f.call(OWNER, "GET", `${f.base}/days/2027-04-10`)).body.items.find(
+    (i: any) => i.kind === "segment",
+  );
+  const breakfast = await visit("2027-04-10", "Breakfast", { anchorTime: "07:30" });
+  const dinner = await visit("2027-04-10", "Dinner", { anchorTime: "19:00" });
+  await f.call(OWNER, "PUT", `${f.base}/days/2027-04-10/order`, {
+    ids: [breakfast.id, flight.key, dinner.id],
+  });
+
+  const path = await icsUrl(f);
+  const feed = async () => await (await f.app.request(path)).text();
+  const text = await feed();
+  expect(text).not.toContain("Ask for Kim");
+  const visits = new Map(
+    parseCalendar(text)
+      .events.filter((e) => e.uid.startsWith("visit-"))
+      .map((e) => [
+        e.summary,
+        [e.startDate, e.endDate].map((at) => at.toJSDate().toISOString().slice(5, 16)),
+      ]),
+  );
+  expect(Object.fromEntries(visits)).toEqual({
+    // 23:30 in Seoul, past midnight.
+    "Night market": ["04-02T14:30", "04-02T15:30"],
+    "Late tea": ["04-02T15:30", "04-02T16:30"],
+    // Before the flight in Osaka, after it in Vienna.
+    Breakfast: ["04-09T22:30", "04-09T23:30"],
+    Dinner: ["04-10T17:00", "04-10T18:00"],
+  });
+
+  expect((await f.call(OWNER, "GET", `${f.base}/sharing`)).body.icsVisits).toBe(true);
+  const off = await f.call(OWNER, "PATCH", `${f.base}/sharing/ics`, { visits: false });
+  expect(off.body.icsVisits).toBe(false);
+  const without = await feed();
+  expect(without).not.toContain("UID:visit-");
+  expect(without).toContain("Check in: Namba Inn");
+});
+
 test("rotating the ICS token retires the old URL", async () => {
   const f = await routeFixture();
   const old = await icsUrl(f);

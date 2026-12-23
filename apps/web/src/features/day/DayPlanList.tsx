@@ -30,7 +30,7 @@ import { LegNotes, legWithNotes } from "./LegNotes.tsx";
 import type { DayActions } from "./useDayActions.tsx";
 import { transportIcons } from "../../design/tokens.ts";
 import { plural } from "../route/format.ts";
-import { modeWords } from "../route/timeline.ts";
+import { clockText, legSummary, modeWords } from "../route/timeline.ts";
 import { PriceText } from "../PriceField.tsx";
 import { useMapLinks } from "../../lib/mapApp.ts";
 import styles from "./day.module.css";
@@ -120,6 +120,7 @@ export function SegmentRow({ item, time }: { item: SegmentItem | ArrivalItem; ti
           parts={[
             arrival && service,
             `${from}\u00a0${s.departTime} → ${to}\u00a0${s.arriveTime}${arrival ? ` +${daysBetween(s.departDate, s.arriveDate)}` : ""}`,
+            clockText(legSummary([s])!.clock),
             s.bookingRef && `Ref\u00a0${s.bookingRef}`,
           ]}
         />

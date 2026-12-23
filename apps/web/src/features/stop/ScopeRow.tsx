@@ -69,6 +69,7 @@ export function ScopeRow({
   const name = stop ? nameOf(stop) : before && after ? "Between Stops" : overview.trip.homeName;
 
   const all = stop && {
+    name,
     nights: stopNights(stop, today),
     line: open ? `${open}\u00a0open` : "",
     label: `All of ${name}${open ? `, ${open} open` : ""}`,

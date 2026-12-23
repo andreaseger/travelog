@@ -11,7 +11,7 @@ const sharingApi = api.api.trips[":tripId"].sharing;
 export type Sharing = InferResponseType<typeof sharingApi.$get, 200>;
 export type Member = Sharing["members"][number];
 export type Invite = Sharing["invites"][number];
-type Links = Pick<Sharing, "shareToken" | "shareUrl" | "icsUrl">;
+type Links = Pick<Sharing, "shareToken" | "shareUrl" | "icsUrl" | "icsVisits">;
 
 export const sharingQuery = (tripId: string) =>
   queryOptions({
@@ -57,6 +57,11 @@ export function useSharingMutations(tripId: string) {
     }),
     revokeLink: useMutation({
       mutationFn: () => send(sharingApi.link.$delete({ param })),
+      onSuccess: setLinks,
+      onError,
+    }),
+    icsVisits: useMutation({
+      mutationFn: (visits: boolean) => send(sharingApi.ics.$patch({ param, json: { visits } })),
       onSuccess: setLinks,
       onError,
     }),

@@ -101,6 +101,8 @@ export const trip = sqliteTable("trip", {
     .notNull()
     .unique()
     .$defaultFn(() => crypto.randomUUID()),
+  /** Whether the ICS feed has the planned Visits too, not just the Legs and Stays. */
+  icsVisits: integer("ics_visits", { mode: "boolean" }).notNull().default(true),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });

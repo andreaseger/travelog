@@ -131,12 +131,16 @@ export function hasCoeditorAccess(q: Q, rawEmail: string) {
 }
 
 /** Links for the Owner: the Share link (when active) and the ICS feed. */
-export function sharingLinks(baseUrl: string, trip: { shareToken: string | null; icsToken: string }) {
+export function sharingLinks(
+  baseUrl: string,
+  trip: { shareToken: string | null; icsToken: string; icsVisits: boolean },
+) {
   const origin = new URL(baseUrl).origin;
   return {
     shareToken: trip.shareToken,
     shareUrl: trip.shareToken ? `${origin}/share/${trip.shareToken}` : null,
     icsUrl: `${origin}/ics/${trip.icsToken}.ics`,
+    icsVisits: trip.icsVisits,
   };
 }
 
@@ -161,6 +165,12 @@ export function revokeShareLink(ctx: Ctx, tripId: string) {
     .where(eq(schema.trip.id, tripId))
     .returning()
     .get()!;
+}
+
+/** Whether the ICS feed has the planned Visits too. */
+export function setIcsVisits(ctx: Ctx, tripId: string, icsVisits: boolean) {
+  getTrip(ctx.db, tripId);
+  return ctx.db.update(schema.trip).set({ icsVisits }).where(eq(schema.trip.id, tripId)).returning().get()!;
 }
 
 /** Gives the ICS feed a new secret URL; calendars subscribed to the old one stop updating. */

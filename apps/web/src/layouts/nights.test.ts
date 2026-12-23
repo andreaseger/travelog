@@ -58,10 +58,10 @@ describe("fitDays", () => {
     { named: 80, bare: 30 },
     { named: 80, bare: 30 },
   ];
-  const fit = (width: number, days: number) => fitDays({ width, days, all: true, neighbours });
+  const fit = (width: number, days: number) => fitDays({ width, days, all: 64, neighbours });
 
   test("days share the room beside the named Stops", () => {
-    // 176 for the neighbours, 72 for All, 32 between the days.
+    // 176 for the neighbours, 72 for the Stop itself, 32 between the days.
     expect(fit(780, 5)).toEqual({ named: true, dayWidth: 100 });
   });
   test("the names of the Stops beside go before the words of a day", () => {

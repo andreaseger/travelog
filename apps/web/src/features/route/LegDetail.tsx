@@ -11,7 +11,7 @@ import { GoVia } from "./GoVia.tsx";
 import { LegRides } from "./LegRides.tsx";
 import { LEG_NOTES_HINT } from "./legParts.ts";
 import { stopName } from "./RouteTimeline.tsx";
-import { legRoute, todoOwner } from "./timeline.ts";
+import { clockWords, legClock, legRoute, todoOwner } from "./timeline.ts";
 import { LinkedTodos } from "./TodoPanel.tsx";
 import styles from "./Route.module.css";
 
@@ -52,6 +52,7 @@ export function LegDetail({
       <DetailHead
         kind={separated(["Leg", travelDate && formatDate(travelDate)])}
         title={legRoute(summary, ends)}
+        meta={clockWords(legClock(overview, summary)) || undefined}
         onClose={onClose}
       />
       <LinkedTodos

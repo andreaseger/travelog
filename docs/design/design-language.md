@@ -129,7 +129,7 @@ Idea categories and their symbols are `ideaCategoryIcons` in `tokens.ts`; ways o
 From left to right: **Trip name** (opens All Trips) · **Route** · **night bar** · **sync** · **menu**.
 
 - No logo here. It is on the Trips page, on sign-in and on the app's icon.
-- The night bar is the way to a Stop and from one to the next. Which Stop you are in stands at the top of the list pane: as its heading on All, below the date on a day.
+- The night bar is the way to a Stop and from one to the next. Which Stop you are in stands at the top of the list pane: as its heading when all of it is shown, above the date on a day (a link to all of it).
 - Route has a 2 px ink underline on the Route itself only. From inside a Stop it is the way back.
 - The Route page's own tabs (Route, Ideas, To-dos, Notes) sit at the top of its list pane, in the same tab style.
 - **Sync is always there, in the same place.** Synced is only a muted cloud with the time in its tooltip. Saving is an icon. Anything that needs you gets words: "2 waiting", "Offline · synced 08:12", "Sign in again to send 2 changes", and in red "1 change not saved".
@@ -144,7 +144,7 @@ One block per night, so a long Stop looks long. It takes the free width of the t
 - Blocks are filled or outlined by the Stay's Booking Status, grey when past, blue for tonight (12 px high). **A night without a Stay is a light block of the same size**, so the nights can be counted at a glance; it stays light when it is past, so grey means that there was a Stay. A free day inside a Stop is drawn the same way.
 - A Stop too narrow for its name shows only its number; the name is in the tooltip.
 - **Stopovers have no night and so no block.**
-- **Inside a Stop the bar zooms in and becomes the scope row:** ‹ 2 Busan · **All** (3 open) · one entry per day (weekday and date, a bar, and one line: "Travel Day", "2 Visits", "Nara", "Free") · 4 Kyoto ›. The chosen scope is underlined. Visits can be dropped on a day. There is no second row below the top bar.
+- **Inside a Stop the bar zooms in and becomes the scope row:** ‹ 2 Busan · **3 Osaka** (all of it, with its nights and "3 open") · one entry per day (weekday and date, a bar, and one line: "Travel Day", "2 Visits", "Nara", "Free") · 4 Kyoto ›. The chosen scope is underlined. Visits can be dropped on a day. There is no second row below the top bar.
 - **Names come first:** a Stop with few nights gets as much room as its name needs and wider blocks with it, the longest Stops first while there is room.
 - **Not decided:** very long Trips. Until then, blocks shrink to 6 px, and then the bar scrolls sideways by itself, with the current Stop in view.
 

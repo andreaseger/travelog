@@ -1,11 +1,22 @@
 import { schema } from "@travelog/domain/db";
-import { addDays, onRoute, SEGMENT_MODE_LABEL, selectedSegmentsByLeg } from "@travelog/domain/rules";
+import {
+  addDays,
+  daysBetween,
+  minutesToTime,
+  onRoute,
+  SEGMENT_MODE_LABEL,
+  selectedSegmentsByLeg,
+  timeToMinutes,
+} from "@travelog/domain/rules";
 import { eq } from "drizzle-orm";
 import { type Ctx, notFound } from "./core.ts";
-import { loadRoute } from "./trips.ts";
+import { getDayPlan } from "./days.ts";
+import { shownNames } from "./settings.ts";
+import { loadRoute, type Route } from "./trips.ts";
 
 // The ICS feed: a secret calendar URL per Trip with the Segments of the route's selected Leg Options, the Stays'
-// check-ins and check-outs, so phone and watch calendars pick them up. Times stay local with a TZID
+// check-ins and check-outs and (unless switched off) the planned Visits, so phone and watch calendars
+// pick them up. Times stay local with a TZID
 // per event, and every zone used gets a VTIMEZONE with its real offsets, so clients that don't know
 // IANA names (Outlook) still place events correctly.
 
@@ -30,6 +41,8 @@ type Event = {
   geo?: { lat: number | null; lng: number | null };
   description: string[];
   confirmed: boolean;
+  /** Doesn't make you busy: other appointments can lie on it. */
+  free?: boolean;
 };
 
 /** The whole feed as iCalendar text (RFC 5545). */
@@ -104,6 +117,8 @@ export function tripCalendar(ctx: Pick<Ctx, "db">, tripId: string, baseUrl: stri
     });
   }
 
+  if (route.trip.icsVisits) events.push(...visitEvents(ctx, route, host));
+
   const zones = new Set<string>();
   for (const e of events) {
     if (e.start.time) zones.add(e.start.tz);
@@ -128,18 +143,81 @@ export function tripCalendar(ctx: Pick<Ctx, "db">, tripId: string, baseUrl: stri
   return `${lines.map(fold).join("\r\n")}\r\n`;
 }
 
+/** The least a Visit takes in a calendar, in minutes: an event has to end after it starts. */
+const SHORTEST = 15;
+
+/**
+ * The Visits at the times their Day Plans work out, in the time zone the traveller is in by then: on a
+ * day that crosses into another, that of the last place reached. Skipped ones are left out. An Idea's
+ * notes stay out like a Stay's.
+ */
+function visitEvents(ctx: Pick<Ctx, "db">, route: Route, host: string): Event[] {
+  const local = shownNames(route);
+  const zoneOfStop = (stop: Route["stops"][number] | undefined) =>
+    route.destinations.find((d) => d.id === stop?.destinationId)?.timeZone;
+  const dates = ctx.db
+    .selectDistinct({ date: schema.planEntry.date })
+    .from(schema.planEntry)
+    .where(eq(schema.planEntry.tripId, route.trip.id))
+    .orderBy(schema.planEntry.date)
+    .all();
+  return dates
+    .filter(({ date }) => date >= route.trip.startDate && date <= route.trip.endDate)
+    .flatMap(({ date }) => {
+      // On a Travel Day it starts where you leave from.
+      const leaving = route.stops.find((s) => s.arriveDate < date && date <= s.departDate);
+      const arriving = route.stops.find((s) => s.arriveDate === date);
+      const plan = getDayPlan(ctx, route.trip.id, date);
+      const travels = plan.items.some((i) => i.kind === "segment" || i.kind === "arrival");
+      let tz = zoneOfStop(leaving) ?? (travels ? undefined : zoneOfStop(arriving)) ?? route.trip.homeTimeZone;
+      return plan.items.flatMap((item): Event[] => {
+        if (item.kind === "segment" || item.kind === "arrival") tz = item.segment.arriveTz;
+        if ("stay" in item) tz = zoneOfStop(route.stops.find((s) => s.id === item.stay.stopId)) ?? tz;
+        if (item.kind !== "visit" || !item.entry.idea || item.entry.status === "skipped") return [];
+        const { entry } = item;
+        const idea = item.entry.idea;
+        const name = local.idea(idea);
+        const start = clockTime(date, item.arrive);
+        const minutes = Math.max(SHORTEST, minutesFrom(start, clockTime(date, item.leave)));
+        return [
+          {
+            uid: `visit-${entry.id}@${host}`,
+            stamp: entry.updatedAt > idea.updatedAt ? entry.updatedAt : idea.updatedAt,
+            summary: idea.name,
+            start: { ...start, tz },
+            end: { ...later(start, minutes), tz },
+            location: idea.address ?? idea.name,
+            geo: { lat: idea.lat, lng: idea.lng },
+            description: [name, item.anchor ? null : "The time is an estimate."].filter(
+              (line): line is string => Boolean(line),
+            ),
+            confirmed: item.anchor !== null || entry.status === "done",
+            free: true,
+          },
+        ];
+      });
+    });
+}
+
+/** A Day Plan's "00:20+1" as the date and time it is. */
+function clockTime(date: string, at: string) {
+  const [time, days = "0"] = at.split("+") as [string, string?];
+  return { date: addDays(date, Number(days)), time };
+}
+
+type ClockTime = ReturnType<typeof clockTime>;
+
+const minutesFrom = (a: ClockTime, b: ClockTime) =>
+  daysBetween(a.date, b.date) * 24 * 60 + timeToMinutes(b.time) - timeToMinutes(a.time);
+
+const later = (at: ClockTime, minutes: number) =>
+  clockTime(at.date, minutesToTime(timeToMinutes(at.time) + minutes));
+
 /** An event an hour long, or a whole day when no time is known. */
 function timedEnd(date: string, time: string | null, tz: string) {
   if (!time) return { date: addDays(date, 1), tz };
-  const [h, m] = time.split(":").map(Number) as [number, number];
-  const minutes = h * 60 + m + 60;
-  return minutes < 24 * 60
-    ? { date, time: hhmm(minutes), tz }
-    : { date: addDays(date, 1), time: hhmm(minutes - 24 * 60), tz };
+  return { ...later({ date, time }, 60), tz };
 }
-
-const hhmm = (minutes: number) =>
-  `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
 
 function vevent(e: Event): string[] {
   const out = [
@@ -154,7 +232,11 @@ function vevent(e: Event): string[] {
   if (e.location) out.push(prop("LOCATION", text(e.location)));
   if (e.geo?.lat != null && e.geo.lng != null) out.push(prop("GEO", `${e.geo.lat};${e.geo.lng}`));
   if (e.description.length) out.push(prop("DESCRIPTION", text(e.description.join("\n"))));
-  out.push(prop("STATUS", e.confirmed ? "CONFIRMED" : "TENTATIVE"), "TRANSP:OPAQUE", "END:VEVENT");
+  out.push(
+    prop("STATUS", e.confirmed ? "CONFIRMED" : "TENTATIVE"),
+    `TRANSP:${e.free ? "TRANSPARENT" : "OPAQUE"}`,
+    "END:VEVENT",
+  );
   return out;
 }
 

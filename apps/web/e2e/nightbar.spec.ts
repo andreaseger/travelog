@@ -31,6 +31,14 @@ test("the night bar: a name opens the Stop, a block that day, a Visit dropped on
   await page.keyboard.press("Enter");
   const scopes = page.getByRole("navigation", { name: "Scope of Osaka" });
   await expect(scopes.getByRole("button", { name: /^Day 22 · / })).toHaveAttribute("aria-current", "date");
+  // On a day the bar and the list both say which Stop it is, and lead to all of it.
+  const whole = scopes.getByRole("button", { name: /^All of Osaka/ });
+  await expect(whole).toContainText("3Osaka");
+  await page
+    .getByRole("region", { name: "Day plan" })
+    .getByRole("link", { name: "Osaka", exact: true })
+    .click();
+  await expect(whole).toHaveAttribute("aria-current", "true");
 
   await route.click();
   await tonight.click();

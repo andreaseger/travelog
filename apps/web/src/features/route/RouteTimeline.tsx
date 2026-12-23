@@ -21,6 +21,8 @@ import {
   moreOptionsText,
   rideEnds,
   ridesOfTodo,
+  clockText,
+  legClock,
   segmentsOfRide,
   shortConflict,
   stopoverText,
@@ -298,7 +300,9 @@ function LegRow({
         ) : (
           <span className={option ? undefined : styles.muted}>{option ? option.title : missing}</span>
         )}
-        <span className={styles.meta}>{separated([summary && formatDuration(summary.minutes), more])}</span>
+        <span className={styles.meta}>
+          {separated([summary && formatDuration(summary.minutes), clockText(legClock(overview, leg)), more])}
+        </span>
       </button>
       {empty && onAddOption && !conflict ? (
         <span className={styles.action}>
@@ -441,7 +445,9 @@ function RideRows({
             {summary ? (
               <>
                 <Times text={summary.times} />
-                <span className={styles.meta}>{formatDuration(summary.minutes)}</span>
+                <span className={styles.meta}>
+                  {separated([formatDuration(summary.minutes), clockText(summary.clock)])}
+                </span>
               </>
             ) : (
               <span className={ride.title && !isMore ? undefined : styles.muted}>{text}</span>

@@ -1,7 +1,6 @@
 import { schema } from "@travelog/domain/db";
 import { nightsOf, outingText } from "@travelog/domain/rules";
 import { and, asc, eq, isNotNull } from "drizzle-orm";
-import type { Principal } from "../auth/principal.ts";
 import { type Ctx, notFound } from "./core.ts";
 import { getDayPlan } from "./days.ts";
 import { outingsOf } from "./nearness.ts";
@@ -12,9 +11,6 @@ import { legView, loadRoute, routeDays } from "./trips.ts";
 // picked explicitly, so a column added later stays private until someone decides to show it. Hidden:
 // booking references, tickets and attachments, prices, seats, coaches, platforms, Stay addresses,
 // notes and links (they often hold room numbers and confirmation codes), and the change history.
-
-/** Share link viewers act as nobody: the services only read with it. */
-const VIEWER: Principal = { kind: "user", userId: "", name: "Share link", canWrite: false, canDelete: false };
 
 /** The Trip behind an active Share link; a revoked or unknown token is a 404. */
 export function tripIdForShareToken(ctx: Pick<Ctx, "db">, token: string) {
@@ -173,7 +169,7 @@ export function sharedOverview(ctx: Pick<Ctx, "db">, tripId: string) {
 
 /** One Day Plan of a shared Trip, with the same times and Hops the planner sees. */
 export function sharedDayPlan(ctx: Pick<Ctx, "db">, tripId: string, date: string) {
-  const plan = getDayPlan({ db: ctx.db, principal: VIEWER }, tripId, date);
+  const plan = getDayPlan(ctx, tripId, date);
   const local = shownNames(loadRoute(ctx.db, tripId));
   return {
     date: plan.date,
