@@ -9,7 +9,7 @@ export type LatLng = { lat: number; lng: number };
 export type MarkerKind =
   /** A Stop on the route: a tile with its number. */
   | "stop"
-  /** The Stay, where the day starts and ends: round, with a bed. */
+  /** The Stay, where the day starts and ends: round and larger, with a bed. */
   | "stay"
   /** A Stopover on a Leg: a small square on the line, without a number. */
   | "stopover"
@@ -44,7 +44,9 @@ export type MapMarker = {
   nights?: number;
   /** When a Visit starts, "10:57": after its name. */
   time?: string;
-  /** Behind you (grey), or where you are (blue): for a Stop, a Stopover or a Visit. */
+  /** A Stay with a booking: filled. Any other is an outline, also where nothing says if it is booked. */
+  booked?: boolean;
+  /** Behind you (grey), or where you are (blue): for a Stop, a Stopover, a Visit or (grey) a Stay. */
   when?: "past" | "now";
   /** Material Symbols name for the pictogram, usually from `ideaCategoryIcons`. */
   icon?: string;

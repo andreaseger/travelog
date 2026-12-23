@@ -34,6 +34,9 @@
   outline: var(--ring) solid var(--ink);
   outline-offset: 1px;
 }
+.hovered.stay {
+  outline-offset: 3px;
+}
 
 /* Stops lie by importance (stackStops.ts); what is not a Stop stays below them or above all. */
 .stop {
@@ -65,11 +68,30 @@
 .stopover.past {
   background: var(--past);
 }
+/* Where you sleep: found at a glance, so it lies over the places around it. The halo keeps it clear of
+   them and tells it from a group's count. */
 .stay {
+  z-index: 50;
+  width: 36px;
+  height: 36px;
   border-radius: 50%;
+  background: var(--stay);
+  box-shadow: 0 0 0 3px var(--ground);
+  --stay: var(--ink);
+}
+.stay::after {
+  inset: -4px;
+}
+.stay.past {
+  --stay: var(--past);
+}
+/* Not booked yet. */
+.stay.open {
   background: var(--ground);
-  box-shadow: inset 0 0 0 2px var(--ink);
-  color: var(--ink);
+  box-shadow:
+    inset 0 0 0 2px var(--stay),
+    0 0 0 3px var(--ground);
+  color: var(--stay);
 }
 /* Not saved yet: a dashed ring over the other markers. */
 .preview {
@@ -148,6 +170,11 @@
   width: 14px;
   height: 14px;
 }
+.selected.stay {
+  width: 40px;
+  height: 40px;
+  outline-offset: 3px;
+}
 .selected.idea,
 .selected.marker.faded {
   border: 0;
@@ -202,12 +229,18 @@
   /* The dashed border isn't part of the box the name is placed from. */
   margin: 0 1.5px;
 }
+/* Clear of the halo as well. */
+.stay .name {
+  margin: 3px;
+}
 .selected .name,
 .nextUp .name,
+.stay .name,
 .stop .name {
   font-weight: 600;
 }
 .done .name,
+.stay.past .name,
 .visit.past .name {
   color: var(--muted);
 }

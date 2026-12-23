@@ -26,6 +26,7 @@ export function markerName(marker: MapMarker, selected: boolean) {
   if (marker.kind === "cluster") parts.push(`${marker.number ?? 0} Ideas`);
   else if (marker.kind !== "you")
     parts.push(marker.number ? `${kindName[marker.kind]} ${marker.number}` : kindName[marker.kind]);
+  if (marker.booked) parts.push("booked");
   if (selected) parts.push("selected");
   return parts.join(", ");
 }
@@ -66,7 +67,7 @@ export function MarkerView({
         styles[kind],
         when && styles[when],
         marker.faded && styles.faded,
-        marker.open && styles.open,
+        (marker.open || (kind === "stay" && !marker.booked)) && styles.open,
         selected && styles.selected,
         hovered && !selected && styles.hovered,
       ]
@@ -106,7 +107,7 @@ export function MarkerView({
 function Face({ marker, large }: { marker: MapMarker; large: boolean }) {
   const { kind, number, icon } = marker;
   if (kind === "done") return <Icon name="check" size={18} />;
-  if (kind === "stay") return <Icon name="bed" filled size={16} />;
+  if (kind === "stay") return <Icon name="bed" filled size={21} />;
   if (kind === "stop" || kind === "cluster" || (isTile(kind) && number !== undefined))
     return <span>{number}</span>;
   if (isTile(kind) && icon) return <Icon name={icon} filled size={large ? 22 : 18} />;

@@ -62,9 +62,9 @@ export function stackStops(
     const own = { x: p.x * world, y: p.y * world };
     let at = own;
     // Each step aside may meet a third tile; a handful of tries settles what a real route has.
-    const r = stop.kind === "nextUp" ? 18 : 14;
+    const r = stop.kind === "stay" ? 21 : stop.kind === "nextUp" ? 18 : 14;
     const apartFrom = (o: { r: number }) =>
-      stop.kind === "stop" || stop.kind === "done" ? APART : r + o.r + AIR;
+      stop.kind === "stop" || stop.kind === "done" ? APART + o.r - 14 : r + o.r + AIR;
     for (let tries = 0; tries < 8; tries++) {
       const near = placed.find((o) => Math.hypot(o.at.x - at.x, o.at.y - at.y) < apartFrom(o) - 0.01);
       if (!near) break;
