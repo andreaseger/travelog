@@ -1,0 +1,30 @@
+# A native Android app for the phone, released on its own
+
+The phone gets a native Android app in `apps/android`; the web app concentrates on planning on a desktop or tablet. The app is for the trip: Today, Route, Out now, Inbox and To-dos, all of it offline too. Planning stays on the web.
+
+It is Kotlin and Compose with few libraries: OkHttp (which the map brings along anyway), kotlinx-serialization and MapLibre. There is no database, no navigation or injection library and nothing from Play Services. The last answers of the server are kept as files. Changes wait in a second file until the server has them, and are shown on top of its answers until then; times come from the server alone.
+
+**One repository, no restructuring.** `apps/` already holds one folder per app. The Android folder has a `mise.toml` and a CI workflow of its own, so neither side installs or waits for the other's tools.
+
+**The map is OpenStreetMap drawn by MapLibre,** in the same grey style as the web's ([ADR 0005](0005-open-data-first-details-kept-on-the-server.md)); the web's tests write the style into the app. Navigating still opens Google Maps, which needs no key. Only `ui/TripMap.kt` knows MapLibre.
+
+**Signing in happens in the browser,** where passkeys and links by email already work. The app opens `/login/app`, and the page sends it back a code that works once, for two minutes, and only together with a secret the app kept (as OAuth's PKCE does). The app then has a session of its own, a cookie like the browser's. A fingerprint therefore signs in to the app too, with a passkey added in the browser. A passkey sheet inside the app would need the server to publish the app's signing certificate (`/.well-known/assetlinks.json`) where Google can read it, which a server on a private network can't.
+
+**App and server have versions of their own,** because the server is updated by itself and an app only when the phone gets round to it. What holds them together is one number, not a shared version: `/api/health` says which API the server speaks and the oldest it still understands (`apps/server/src/api-version.ts`), and the app says which side needs an update. Examples of every answer the app reads and every change it sends are in `apps/server/test/android-api`; tests on both sides check them, so a change that would break an installed app fails the server's tests.
+
+## Considered options
+
+- **Google's map in the app** (Maps SDK for Android, part of Play Services). Drawing the map costs nothing at any volume, but it needs an API key from a Google Cloud project with billing, and that project is closed. Android has no map of its own that an app could show without a key.
+- **Staying with the PWA:** no second code base, but the map is slow to start and the browser decides what stays offline.
+- **The web app in a native shell (Capacitor, a Trusted Web Activity):** the same app with the same limits.
+- **React Native or Kotlin Multiplatform:** more machinery, and nobody asked for iOS.
+- **One version for both:** every release of the server would need a new app, and still not say whether an older one works.
+- **A separate, versioned API for the app:** a second set of routes to keep in step with the first.
+
+## Consequences
+
+- **Some rules exist twice:** the time where you are, what is next, what is near. They are in `rules/` in Kotlin and in `packages/domain` or the web app in TypeScript, and say so.
+- **A field the app reads can't just go.** Keep it, or raise `API.current`, and `API.oldest` once no installed app needs it.
+- **The PWA stays until the app has replaced it on a real trip.** Missing in the app so far: Documents, turning an Inbox item into an Idea, new finds with place search, reordering by dragging, other map apps than Google Maps, transit lines on the map and coloured Stops.
+- **Waiting changes are sent while the app is open** or when it is opened again, not in the background.
+- The phone has to run Android 13 or later.

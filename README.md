@@ -11,6 +11,8 @@ You plan at two levels:
 
 On the trip, the phone shows Today, with Next up, Navigate and Show driver. It works offline, and changes made offline are sent once you are back online. Claude and other agents can read and edit a Trip through MCP.
 
+For the phone there is also a native Android app in `apps/android`, with the same Today, Route, Out now and Inbox. It signs in through the browser and has releases of its own: [apps/android/README.md](apps/android/README.md).
+
 Start with `docs/spec/product-spec.md`. The domain words are defined in `GLOSSARY.md`.
 
 ## Run it locally
