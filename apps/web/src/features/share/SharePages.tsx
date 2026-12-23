@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
+import { Fragment, useEffect, type ReactNode } from "react";
 import {
   EmptyState,
   Icon,
@@ -23,9 +23,9 @@ import {
 } from "../../data/share.ts";
 import { useScriptFonts } from "../../design/fonts.ts";
 import { font, transportIcons } from "../../design/tokens.ts";
-import { HopLine, SegmentTile } from "../day/DayPlanList.tsx";
+import { HopLine, RideRow, SegmentTile } from "../day/DayPlanList.tsx";
 import { formatDate, formatDuration, plural } from "../route/format.ts";
-import { legSummary, modeWords } from "../route/timeline.ts";
+import { legSummary, modeWords, rideEnds, segmentsOfRide, stopoverText } from "../route/timeline.ts";
 import { SharedDayMap, SharedRouteMap } from "./ShareMap.tsx";
 import styles from "./Share.module.css";
 
@@ -108,9 +108,13 @@ const stopName = (trip: SharedTrip, stopId: string | null) =>
     : (destinationOf(trip, stopOf(trip, stopId)?.destinationId ?? "")?.name ?? "?");
 
 type SharedLeg = SharedTrip["legs"][number];
+type Travel = Pick<SharedLeg, "modes" | "modesTentative"> & {
+  title: string | null;
+  segments: NonNullable<SharedLeg["selected"]>["segments"];
+};
 
-/** A Leg in one line: its modes, the selected option's title or Segments, times and duration. */
-function LegRow({
+/** A Leg: one line, or one for each of its rides with its Stopovers between them. */
+function LegRows({
   trip,
   leg,
   from,
@@ -121,10 +125,58 @@ function LegRow({
   from: string | null;
   to: string | null;
 }) {
-  const route = `${stopName(trip, from)} → ${stopName(trip, to)}`;
-  const segments = leg?.selected?.segments ?? [];
+  const ends = [stopName(trip, from), stopName(trip, to)] as const;
+  if (!leg?.stopovers.length) {
+    const travel = leg && {
+      ...leg,
+      title: leg.selected?.title ?? null,
+      segments: leg.selected?.segments ?? [],
+    };
+    return (
+      <li>
+        <TravelRow route={ends.join(" → ")} travel={travel} />
+      </li>
+    );
+  }
+  return leg.rides.map((ride, i) => {
+    const stopover = leg.stopovers[i];
+    return (
+      <Fragment key={ride.from ?? "start"}>
+        <li>
+          <TravelRow
+            route={rideEnds(leg, ride, ends).join(" → ")}
+            travel={{ ...ride, segments: segmentsOfRide(leg, ride) }}
+          />
+        </li>
+        {stopover && (
+          <li>
+            <ListRow
+              leading={<span className={styles.stopover} aria-hidden="true" />}
+              title={stopover.name}
+              meta={
+                <Separated
+                  parts={[
+                    "Stopover",
+                    <span key="date" className={styles.mono}>
+                      {formatDate(stopover.date)}
+                    </span>,
+                    ...stopoverText(stopover.visits),
+                  ]}
+                />
+              }
+            />
+          </li>
+        )}
+      </Fragment>
+    );
+  });
+}
+
+/** Getting from one place to the next in one line: the modes, the title or Segments, times and duration. */
+function TravelRow({ route, travel }: { route: string; travel: Travel | undefined }) {
+  const segments = travel?.segments ?? [];
   const summary = legSummary(segments);
-  const modes = leg?.modes ?? [];
+  const modes = travel?.modes ?? [];
   const mode = modes[0];
   if (!summary)
     return (
@@ -140,7 +192,7 @@ function LegRow({
         meta={
           modes.length === 0
             ? "Travel not decided yet"
-            : leg?.modesTentative
+            : travel?.modesTentative
               ? `Ideally ${modeWords(modes)}, not decided yet`
               : `By ${modeWords(modes, "and")}, not booked yet`
         }
@@ -150,7 +202,7 @@ function LegRow({
   return (
     <ListRow
       leading={<Icon name={transportIcons[mode ?? "train"]} size={20} label={mode} />}
-      title={leg?.selected?.title || route}
+      title={travel?.title || route}
       meta={
         <Separated
           parts={[
@@ -168,7 +220,7 @@ function LegRow({
   );
 }
 
-/** Home, each Stop with its dates and Stay, and the Leg between each pair. */
+/** Home, each Stop with its dates and Stay, and the Leg between each pair, with its Stopovers. */
 function RouteList({ trip }: { trip: SharedTrip }) {
   const rows: ReactNode[] = [];
   const legBetween = (from: string | null, to: string | null) =>
@@ -185,9 +237,13 @@ function RouteList({ trip }: { trip: SharedTrip }) {
   );
   for (const stop of trip.stops) {
     rows.push(
-      <li key={`leg-${stop.id}`}>
-        <LegRow trip={trip} leg={legBetween(previous, stop.id)} from={previous} to={stop.id} />
-      </li>,
+      <LegRows
+        key={`leg-${stop.id}`}
+        trip={trip}
+        leg={legBetween(previous, stop.id)}
+        from={previous}
+        to={stop.id}
+      />,
     );
     const stays = stop.stays.map((s) => s.name).join(", ");
     rows.push(
@@ -213,9 +269,7 @@ function RouteList({ trip }: { trip: SharedTrip }) {
   }
   if (trip.stops.length > 0)
     rows.push(
-      <li key="leg-home">
-        <LegRow trip={trip} leg={legBetween(previous, null)} from={previous} to={null} />
-      </li>,
+      <LegRows key="leg-home" trip={trip} leg={legBetween(previous, null)} from={previous} to={null} />,
     );
   rows.push(
     <li key="home-end">
@@ -346,6 +400,7 @@ function ItemRow({ item, stop, lang }: { item: SharedItem; stop: number | undefi
       />
     );
   }
+  if ("ride" in item) return <RideRow ride={item.ride} time={item.arrive} />;
   const { entry } = item;
   if (!entry.idea)
     return (
@@ -370,11 +425,14 @@ function ItemRow({ item, stop, lang }: { item: SharedItem; stop: number | undefi
   );
 }
 
-/** The Stop each item of a day belongs to: on a Travel Day, what follows the Segment or check-in belongs to the Stop arrived at. */
+/** The Stop each item of a day belongs to: on a Travel Day, what follows the last ride or the check-in belongs to the Stop arrived at. */
 function stopsOfItems(trip: SharedTrip, plan: SharedDayData) {
   const first = stopOf(trip, plan.stopIds[0]);
   const last = stopOf(trip, plan.stopIds.at(-1));
-  const arrival = plan.items.findIndex((i) => i.kind === "segment" || i.kind === "checkIn");
+  const checkIn = plan.items.findIndex((i) => i.kind === "checkIn");
+  const before = checkIn < 0 ? plan.items : plan.items.slice(0, checkIn);
+  const ride = before.findLastIndex((i) => i.kind === "segment" || i.kind === "ride");
+  const arrival = ride < 0 ? checkIn : ride;
   return (index: number) => (arrival >= 0 && index >= arrival ? last : first);
 }
 

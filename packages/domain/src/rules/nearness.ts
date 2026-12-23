@@ -13,6 +13,8 @@ export const MAX_REACH_KM = 2000;
 const DETOUR = 1.12;
 /** Ideas no listed city is close to form an area when they are this close to its first one. */
 const CLUSTER_KM = 15;
+/** Ideas go by a listed city's name only when at least one of them is this close to it. */
+const IN_TOWN_KM = 10;
 
 export type Located = { lat: number | null; lng: number | null };
 
@@ -78,7 +80,8 @@ const priorityOrder: Record<string, number> = { must: 0, want: 1, maybe: 2 };
 /**
  * The area of every Idea of a Trip: the Destination it is kept with or lies in, else the listed
  * city it is closest to, else the Ideas around it. An Idea alone in its area gives it its own
- * name. One without a location or a pin has no area.
+ * name, and so does the one that matters most where the listed city is only the nearest town, not
+ * where they are (Shirakawa-go is not "Nanto"). One without a location or a pin has no area.
  */
 export function tripAreas(
   ideas: readonly NearIdea[],
@@ -93,12 +96,17 @@ export function tripAreas(
     if (group) group.ideas.push(idea);
     else groups.set(key, { name, destination, ideas: [idea] });
   };
+  const cityKm = (idea: NearIdea) => kmBetween(idea, idea.city) ?? Infinity;
+  const inTown = new Set(
+    ideas.flatMap((idea) => (idea.city && cityKm(idea) <= IN_TOWN_KM ? [cityKey(idea.city)] : [])),
+  );
   const unlisted: NearIdea[] = [];
   for (const idea of ideas) {
     const own = destinations.find((d) => d.id === idea.destinationId) ?? closest(idea, destinations, CITY_KM);
     if (own) add(own.id, own.name, idea, own);
     else if (!positionOf(idea)) continue;
-    else if (idea.city) add(cityKey(idea.city), idea.city.name, idea);
+    else if (idea.city && cityKm(idea) <= CITY_KM && inTown.has(cityKey(idea.city)))
+      add(cityKey(idea.city), idea.city.name, idea);
     else unlisted.push(idea);
   }
   // Named after the one that matters most, and in the same order whatever the list's order is.
@@ -245,7 +253,24 @@ export type NearVisit = Pinned & {
 export type Outing<V = NearVisit> = {
   kind: "dayTrip" | "stopover";
   area: Area;
-  /** In the day's order. */
+  /** In the day's order; none at a Stopover set on the Leg with nothing planned yet. */
+  visits: V[];
+};
+
+/** A Stopover the Leg already has, whatever is planned there: set on it, or named by a Segment. */
+export type GivenStopover = Located & {
+  key: string;
+  /** Of the stored one; null for one a Segment names. */
+  id: string | null;
+  name: string;
+};
+
+/** A place a Leg goes through, with time there but no night: given, visited, or both. */
+export type Stopover<V = NearVisit> = GivenStopover & {
+  /** Whether it is there without its Visits. */
+  given: boolean;
+  /** The first day spent there: that of its Visits, else the day the Leg leaves. */
+  date: string;
   visits: V[];
 };
 
@@ -254,8 +279,11 @@ type OutingLeg = {
   id: string;
   fromStopId: string | null;
   toStopId: string | null;
-  /** Of its selected Leg Option, in order. */
+  /** The Stopovers it has without any Visit, in order. */
+  given?: readonly GivenStopover[];
+  /** Of its selected Leg Options, in order. */
   segments: readonly {
+    mode?: string;
     departDate: string;
     arriveDate: string;
     fromLat: number | null;
@@ -267,16 +295,21 @@ type OutingLeg = {
 
 /** A Visit this close to where a Leg departs or arrives is the airport or station itself. */
 const LEG_END_KM = 3;
+/** A train or bus that leaves from farther than this doesn't leave from the city, but from a Stopover. */
+const STATION_KM = 40;
 /** A place that says it is an airport, a station or a terminal. */
 const HUB_NAME =
   /(\b(airport|station|terminal|flughafen|bahnhof|aéroport)|空港|机场|機場|駅|车站|車站|火车站|공항|역)(\s+(t|terminal\s*)?\d+)?$/i;
 
 /**
- * The Day Trips and Stopovers of the Trip, from its Visits alone. An area visited outside the city
- * is a Day Trip on a day at one Stop. On a Travel Day it is a Stopover, whichever way it lies: you
- * are between two cities anyway, and an evening train leaves time for one in the other direction.
- * The airport or station you leave or arrive by is neither, unless more is visited there. Each date
- * and each Leg has its areas in the order of the Visits; skipped ones don't count.
+ * The Day Trips and Stopovers of the Trip. An area visited outside the city is a Day Trip on a day
+ * at one Stop. On a Travel Day it is a Stopover, whichever way it lies: you are between two cities
+ * anyway, and an evening train leaves time for one in the other direction. The airport or station
+ * you leave or arrive by is neither, unless more is visited there. A Stopover the Leg already has
+ * takes in the Visits around it, so it is never there twice. Skipped Visits don't count.
+ *
+ * A Leg's Stopovers come in the order of the Leg for the given ones; those that only follow from
+ * Visits sit between them in the order of the day, else where the detour is smallest.
  */
 export function tripOutings<V extends NearVisit>(input: {
   /** In route order. */
@@ -285,10 +318,10 @@ export function tripOutings<V extends NearVisit>(input: {
   destinations: readonly (Located & { id: string })[];
   visits: readonly V[];
   areas: ReadonlyMap<string, Area>;
-}): { byDate: Map<string, Outing<V>[]>; byLeg: Map<string, Outing<V>[]> } {
+}): { byDate: Map<string, Outing<V>[]>; byLeg: Map<string, Stopover<V>[]> } {
   const { stops, legs, areas } = input;
   const byDate = new Map<string, Outing<V>[]>();
-  const byLeg = new Map<string, Outing<V>[]>();
+  const visited = new Map<string, Map<string, Stopover<V>>>();
   const dates = new Map<string, V[]>();
   for (const visit of input.visits) {
     if (visit.status === "skipped") continue;
@@ -296,52 +329,144 @@ export function tripOutings<V extends NearVisit>(input: {
     if (there) there.push(visit);
     else dates.set(visit.date, [visit]);
   }
-  const ends = legs.flatMap(({ segments }) => {
+  const destinationOf = (stop: OutingStop | undefined) =>
+    input.destinations.find((d) => d.id === stop?.destinationId);
+  const ends = legs.flatMap(({ fromStopId, toStopId, segments }) => {
     const [first, last] = [segments[0], segments.at(-1)];
-    return first && last
-      ? [
-          { date: first.departDate, lat: first.fromLat, lng: first.fromLng },
-          { date: last.arriveDate, lat: last.toLat, lng: last.toLng },
-        ]
-      : [];
+    if (!first || !last) return [];
+    const isHubOf = (at: Located, stopId: string | null, mode: string | undefined) => {
+      if (mode !== "train" && mode !== "bus" && mode !== "car") return true;
+      return (kmBetween(at, destinationOf(stops.find((s) => s.id === stopId))) ?? 0) <= STATION_KM;
+    };
+    const start = { lat: first.fromLat, lng: first.fromLng };
+    const end = { lat: last.toLat, lng: last.toLng };
+    return [
+      ...(isHubOf(start, fromStopId, first.mode) ? [{ date: first.departDate, ...start }] : []),
+      ...(isHubOf(end, toStopId, last.mode) ? [{ date: last.arriveDate, ...end }] : []),
+    ];
   });
 
   for (const [date, visits] of [...dates].sort(([a], [b]) => a.localeCompare(b))) {
     const around = stopsAround(stops, date);
-    const here = around.flatMap((s) => input.destinations.find((d) => d.id === s.destinationId) ?? []);
+    const here = around.flatMap((s) => destinationOf(s) ?? []);
     const [first, last] = [around[0], around.at(-1)];
     if (!first || !last || here.length === 0) continue;
     const kind = first.destinationId === last.destinationId ? "dayTrip" : "stopover";
+    const leg =
+      kind === "stopover" ? legs.find((l) => l.fromStopId === first.id && l.toStopId === last.id) : undefined;
     const isHub = (v: V) =>
       HUB_NAME.test(v.name.trim()) ||
       ends.some((e) => e.date === date && (kmBetween(v, e) ?? Infinity) <= LEG_END_KM);
-    const groups = new Map<string, Outing<V>>();
+    const groups = new Map<string, { area: Area; given?: GivenStopover; visits: V[] }>();
     for (const visit of visits.sort((a, b) => a.position - b.position)) {
       const area = areas.get(visit.id);
-      if (!area || here.some((d) => isInCity(visit, d))) continue;
-      // Without a location on either side, only a pin can say it is somewhere else.
-      if (positionOf(visit) && !here.some(positionOf)) continue;
-      const group = groups.get(area.key);
+      if (!area) continue;
+      const given = givenAt(visit, area, leg?.given ?? [], here);
+      if (!given) {
+        if (here.some((d) => isInCity(visit, d))) continue;
+        // Without a location on either side, only a pin can say it is somewhere else.
+        if (positionOf(visit) && !here.some(positionOf)) continue;
+      }
+      const key = given?.key ?? area.key;
+      const group = groups.get(key);
       if (group) group.visits.push(visit);
-      else groups.set(area.key, { kind, area, visits: [visit] });
+      else groups.set(key, { area, given, visits: [visit] });
     }
-    const outings = [...groups.values()].filter((g) => !g.visits.every(isHub));
-    if (outings.length === 0) continue;
-    byDate.set(date, outings);
-    const leg = kind === "stopover" && legs.find((l) => l.fromStopId === first.id && l.toStopId === last.id);
-    if (!leg) continue;
-    const known = byLeg.get(leg.id) ?? [];
-    for (const outing of outings) {
-      const same = known.find((o) => o.area.key === outing.area.key);
-      if (same) same.visits = [...same.visits, ...outing.visits];
-      else known.push({ ...outing });
+    for (const [key, { area, given, visits }] of groups) {
+      if (!given && visits.every(isHub)) continue;
+      if (!leg) {
+        byDate.set(date, [...(byDate.get(date) ?? []), { kind, area, visits }]);
+        continue;
+      }
+      const known = visited.get(leg.id) ?? new Map<string, Stopover<V>>();
+      visited.set(leg.id, known);
+      const same = known.get(key);
+      if (same) same.visits = [...same.visits, ...visits];
+      else
+        known.set(key, {
+          ...(given ?? { key, id: null, name: area.name, lat: area.lat, lng: area.lng }),
+          given: !!given,
+          date,
+          visits,
+        });
     }
-    byLeg.set(leg.id, known);
+  }
+
+  const byLeg = new Map<string, Stopover<V>[]>();
+  for (const leg of legs) {
+    const [from, to] = [leg.fromStopId, leg.toStopId].map((id) => stops.find((s) => s.id === id));
+    if (!from || !to) continue;
+    const known = visited.get(leg.id);
+    const stopovers: Stopover<V>[] = (leg.given ?? []).map(
+      (g) => known?.get(g.key) ?? { ...g, given: true, date: from.departDate, visits: [] },
+    );
+    for (const stopover of known?.values() ?? []) {
+      if (stopover.given) continue;
+      const when = dayOrder(stopover);
+      const before = stopovers.findLastIndex((s) => s.visits.length > 0 && dayOrder(s) < when) + 1;
+      const after = stopovers.findIndex((s, i) => i >= before && s.visits.length > 0);
+      const end = after < 0 ? stopovers.length : after;
+      const at =
+        before +
+        bestPlace(
+          stopover,
+          stopovers[before - 1] ?? destinationOf(from),
+          stopovers.slice(before, end),
+          stopovers[end] ?? destinationOf(to),
+        );
+      stopovers.splice(at, 0, stopover);
+    }
+    if (stopovers.length === 0) continue;
+    byLeg.set(leg.id, stopovers);
+    for (const { key, name, lat, lng, date, visits } of stopovers) {
+      const area = { key, name, lat, lng, destinationId: null };
+      for (const day of visits.length ? new Set(visits.map((v) => v.date)) : [date]) {
+        const outing = { kind: "stopover" as const, area, visits: visits.filter((v) => v.date === day) };
+        byDate.set(day, [...(byDate.get(day) ?? []), outing]);
+      }
+    }
   }
   return { byDate, byLeg };
 }
 
-/** For each Leg, by id, the areas its Travel Day visits between the two Stops, in order. */
+const dayOrder = ({ visits: [first] }: { visits: readonly NearVisit[] }) =>
+  first ? `${first.date} ${String(first.position).padStart(6, "0")}` : "";
+
+/** The Stopover the Leg already has that a Visit is at: around it, and nearer to it than to a Stop. */
+function givenAt(
+  visit: Pinned,
+  area: Area,
+  given: readonly GivenStopover[],
+  here: readonly (Located & { id: string })[],
+): GivenStopover | undefined {
+  if (here.some((d) => d.id === visit.destinationId)) return undefined;
+  const near = closest(visit, given, CITY_KM);
+  if (near) {
+    const km = kmBetween(visit, near)!;
+    return here.some((d) => (kmBetween(visit, d) ?? Infinity) <= km) ? undefined : near;
+  }
+  if (here.some((d) => isInCity(visit, d))) return undefined;
+  return closest(area, given, CITY_KM);
+}
+
+/** Where to go through a place between two others on the way: the index with the smallest detour. */
+export function bestPlace(
+  at: Located,
+  from: Located | undefined,
+  through: readonly Located[],
+  to: Located | undefined,
+): number {
+  let best = { index: through.length, km: Infinity };
+  for (let index = through.length; index >= 0; index--) {
+    const before = index === 0 ? from : through[index - 1];
+    const after = through[index] ?? to;
+    const km = (kmBetween(before, at) ?? 0) + (kmBetween(at, after) ?? 0) - (kmBetween(before, after) ?? 0);
+    if (km < best.km) best = { index, km };
+  }
+  return best.index;
+}
+
+/** For each Leg, by id, its Stopovers in order. */
 export const stopoversOf = <V extends NearVisit>(input: Parameters<typeof tripOutings<V>>[0]) =>
   tripOutings(input).byLeg;
 

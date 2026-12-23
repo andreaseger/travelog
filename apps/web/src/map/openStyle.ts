@@ -1,6 +1,6 @@
 import type { ExpressionSpecification, LayerSpecification, StyleSpecification } from "maplibre-gl";
 import { mapStyle, type ColourMode } from "../design/tokens.ts";
-import { lineStyle } from "./lineStyle.ts";
+import { isLineSelected, lineStyle } from "./lineStyle.ts";
 import { arcLatLngs } from "./projection.ts";
 import type { MapLine } from "./types.ts";
 
@@ -192,7 +192,7 @@ function lineLayers(lines: readonly MapLine[], mode: ColourMode, selectedId: str
   const layers: LayerSpecification[] = [];
   for (const line of lines) {
     if (line.path.length < 2) continue;
-    const style = lineStyle(line, mode, line.id === selectedId);
+    const style = lineStyle(line, mode, isLineSelected(line, selectedId));
     const path =
       line.kind === "leg" && line.flight ? arcLatLngs(line.path[0]!, line.path.at(-1)!) : line.path;
     const id = `line:${line.id}`;

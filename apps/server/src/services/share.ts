@@ -1,12 +1,12 @@
 import { schema } from "@travelog/domain/db";
-import { legModes, nightsOf, outingText } from "@travelog/domain/rules";
+import { nightsOf, outingText } from "@travelog/domain/rules";
 import { and, asc, eq, isNotNull } from "drizzle-orm";
 import type { Principal } from "../auth/principal.ts";
 import { type Ctx, notFound } from "./core.ts";
 import { getDayPlan } from "./days.ts";
 import { outingsOf } from "./nearness.ts";
 import { shownNames } from "./settings.ts";
-import { loadRoute, routeDays } from "./trips.ts";
+import { legView, loadRoute, routeDays } from "./trips.ts";
 
 // The read-only view behind a Share link, for family and friends without an account. Every field is
 // picked explicitly, so a column added later stays private until someone decides to show it. Hidden:
@@ -90,7 +90,7 @@ export function sharedOverview(ctx: Pick<Ctx, "db">, tripId: string) {
     .orderBy(asc(schema.planEntry.date), asc(schema.planEntry.position))
     .all();
   const days = routeDays(route);
-  const outings = outingsOf(ctx.db, route).byDate;
+  const { byDate: outings, byLeg: stopovers } = outingsOf(ctx.db, route);
   return {
     trip: {
       name: trip.name,
@@ -119,18 +119,31 @@ export function sharedOverview(ctx: Pick<Ctx, "db">, tripId: string) {
       stays: live.filter((st) => st.stopId === s.id).map(publicStay),
     })),
     legs: route.legs.map((leg) => {
-      const options = route.options
-        .filter((o) => o.legId === leg.id)
-        .map((o) => ({ ...o, segments: route.segments.filter((sg) => sg.legOptionId === o.id) }));
-      const selected = options.find((o) => o.id === leg.selectedOptionId);
-      const shown = selected && selected.bookingStatus !== "cancelled" ? selected : null;
-      const { modes, tentative } = legModes(options, shown?.id ?? null);
+      const view = legView(route, leg, stopovers, (o) => o.bookingStatus !== "cancelled");
+      const shown = view.chosen;
       return {
         id: leg.id,
         fromStopId: leg.fromStopId,
         toStopId: leg.toStopId,
-        modes,
-        modesTentative: tentative,
+        stopovers: view.stopovers.map(({ key, name, lat, lng, date, visits }) => ({
+          key,
+          name,
+          lat,
+          lng,
+          date,
+          visits: visits.length,
+        })),
+        rides: view.rides.map(({ from, to, title, segmentIds, modes, modesTentative, bookingStatus }) => ({
+          from,
+          to,
+          title,
+          segmentIds,
+          modes,
+          modesTentative,
+          bookingStatus,
+        })),
+        modes: view.modes,
+        modesTentative: view.modesTentative,
         selected: shown
           ? {
               title: shown.title,
@@ -187,6 +200,10 @@ export function sharedDayPlan(ctx: Pick<Ctx, "db">, tripId: string, date: string
         case "segment":
         case "arrival":
           return { ...timing, segment: publicSegment(item.segment) };
+        case "ride": {
+          const { fromName, toName, toLat, toLng, modes, minutes } = item.ride;
+          return { ...timing, ride: { fromName, toName, toLat, toLng, modes, minutes } };
+        }
         case "visit":
         case "note": {
           const { entry } = item;

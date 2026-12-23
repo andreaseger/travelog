@@ -23,11 +23,14 @@ import {
   isFrame,
   recomputePlan,
   type ArrivalItem,
+  type RideItem,
   type SegmentItem,
   type VisitItem,
 } from "./plan.ts";
 import { LegNotes, legWithNotes } from "./LegNotes.tsx";
 import type { DayActions } from "./useDayActions.tsx";
+import { transportIcons } from "../../design/tokens.ts";
+import { modeWords } from "../route/timeline.ts";
 import { useMapLinks } from "../../lib/mapApp.ts";
 import styles from "./day.module.css";
 import { Separated, separated } from "../../components/Separated.tsx";
@@ -114,6 +117,35 @@ export function SegmentRow({ item, time }: { item: SegmentItem | ArrivalItem; ti
         </span>
       }
       className={styles.ticketRow}
+    />
+  );
+}
+
+/**
+ * A ride to or from a Stopover that has no times yet: where it goes, how, and about how long it
+ * takes. Its tile is an outline, because nothing about it is settled.
+ */
+export function RideRow({
+  ride,
+  time,
+}: {
+  ride: Pick<RideItem["ride"], "fromName" | "toName" | "modes" | "minutes">;
+  time: string;
+}) {
+  const mode = ride.modes[0];
+  return (
+    <ListRow
+      leading={<span className={styles.mono}>{time}</span>}
+      media={
+        <span className={styles.noteTile} aria-hidden="true">
+          <Icon name={mode ? transportIcons[mode] : "more_horiz"} size={18} />
+        </span>
+      }
+      title={`${ride.fromName} → ${ride.toName}`}
+      meta={separated([
+        ride.minutes > 0 && `≈ ${formatDuration(ride.minutes)}`,
+        mode ? `by ${modeWords(ride.modes, "and")}, no times yet` : "How to travel isn't chosen yet",
+      ])}
     />
   );
 }
@@ -306,6 +338,7 @@ export function DayPlanList({
     const time = timeOf(item);
     const warning = warningFor(preview ?? plan, item);
     if (item.kind === "segment" || item.kind === "arrival") return <SegmentRow item={item} time={time} />;
+    if (item.kind === "ride") return <RideRow ride={item.ride} time={time} />;
     if (!isEntry(item)) return <StayRow item={item} time={time} ctx={ctx} warning={warning} />;
     const { entry } = item;
     const menu = <Menu label={`Actions for ${visitName(item)}`} items={menuFor(item, index)} />;
@@ -376,7 +409,15 @@ export function DayPlanList({
       <SortableList
         items={movable}
         getId={(item) => item.key}
-        getLabel={(item) => (isEntry(item) ? visitName(item) : item.kind === "segment" ? "Segment" : "Stay")}
+        getLabel={(item) =>
+          isEntry(item)
+            ? visitName(item)
+            : item.kind === "segment"
+              ? "Segment"
+              : item.kind === "ride"
+                ? `${item.ride.fromName} → ${item.ride.toName}`
+                : "Stay"
+        }
         canDrag={isEntry}
         label={label}
         onPreview={(ids) => {

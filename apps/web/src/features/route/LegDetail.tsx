@@ -1,14 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { legOptionModes } from "@travelog/domain/rules";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { Button } from "../../components/Button.tsx";
 import { LabelTab, StatusChip, type BookingStatus } from "../../components/Chip.tsx";
 import { Icon } from "../../components/Icon.tsx";
 import { Menu } from "../../components/Menu.tsx";
 import { Separated, separated } from "../../components/Separated.tsx";
 import { useToast } from "../../components/Toast.tsx";
-import { useTripFixes } from "../../data/fixes.ts";
+import { type TripFixes, useTripFixes } from "../../data/fixes.ts";
 import { transportIcons } from "../../design/tokens.ts";
 import { legQuery, type LegOption, type RouteMutations, type Segment } from "../../data/route.ts";
 import type { Overview } from "../../data/trip.ts";
@@ -18,7 +18,8 @@ import { ModeQuickAdd } from "./ModePicker.tsx";
 import { stopName } from "./RouteTimeline.tsx";
 import type { OpenRoute } from "./GeneratedTodo.tsx";
 import { DetailHead } from "./StopDetail.tsx";
-import { legSummary, todoOwner } from "./timeline.ts";
+import { GoVia, StopoverCard } from "./GoVia.tsx";
+import { legRoute, legSummary, rideEnds, ridesOfTodo, todoOwner } from "./timeline.ts";
 import { LinkedTodos } from "./TodoPanel.tsx";
 import styles from "./Route.module.css";
 
@@ -49,6 +50,9 @@ export function restoreOption(mutations: RouteMutations, legId: string, option: 
     currency: option.currency,
     notes: option.notes,
     select: option.selected,
+    ...((option.fromStopoverId || option.toStopoverId) && {
+      ride: { from: option.fromStopoverId, to: option.toStopoverId },
+    }),
     segments: option.segments.map(
       ({ legOptionId: _l, position: _p, createdAt: _c, updatedAt: _u, ...s }) => s,
     ),
@@ -57,13 +61,10 @@ export function restoreOption(mutations: RouteMutations, legId: string, option: 
 
 export const LEG_NOTES_HINT = "Links, timetables, where to buy the ticket…";
 
-type OpenForm = { kind: "edit" | "booking"; optionId: string } | null;
-
 /**
- * A Leg in the detail pane or the phone's sheet: one card per Leg Option (mode, title, Booking
- * Status, and once booked its times, reference and seat), with Add booking for the usual single
- * ride, or No booking needed. Without a Leg Option, one tap on a mode makes one. The Leg's notes are
- * below. Everything else (several Segments, Stopovers, platforms) is on the Leg's All details page.
+ * A Leg in the detail pane or the phone's sheet: its Leg Options, or, when it goes via Stopovers,
+ * those of each ride with the Stopovers between them; where else it could go via; and its notes.
+ * Everything else (several Segments, platforms) is on the Leg's All details page.
  */
 export function LegDetail({
   tripId,
@@ -80,46 +81,76 @@ export function LegDetail({
   onOpen: OpenRoute;
   onClose?: () => void;
 }) {
-  const toast = useToast();
   const leg = useQuery(legQuery(tripId, legId));
   const fixes = useTripFixes(tripId);
-  const [form, setForm] = useState<OpenForm>(null);
-  const [adding, setAdding] = useState(false);
   const summary = overview.legs.find((l) => l.id === legId);
   if (!summary) return null;
 
-  const from = stopName(overview, summary.fromStopId);
-  const to = stopName(overview, summary.toStopId);
+  const ends = [stopName(overview, summary.fromStopId), stopName(overview, summary.toStopId)] as const;
+  const route = ends.join(" → ");
+  const { stopovers, rides } = summary;
   const options = leg.data?.options ?? [];
   const generated = overview.todos.filter((t) => {
     const owner = todoOwner(overview, t);
     return owner?.type === "leg" && owner.id === legId;
   });
-  const conflict = generated.some((t) => t.kind === "conflict");
-  const travelDate = summary.selected?.segments[0]?.departDate;
+  const conflicts = generated.filter((t) => t.kind === "conflict");
+  const travelDate = summary.selected?.segments[0]?.departDate ?? stopovers[0]?.date;
   const fromPlace = legPlace(overview, summary.fromStopId, "from");
   const toPlace = legPlace(overview, summary.toStopId, "to");
+  /** Where a ride starts or ends, to book it. */
+  const placeAt = (key: string | null, end: "from" | "to"): LegPlace => {
+    const stopover = stopovers.find((s) => s.key === key);
+    if (!stopover) return end === "from" ? fromPlace : toPlace;
+    return { name: stopover.name, timeZone: toPlace.timeZone, date: stopover.date };
+  };
 
-  const addOption = (mode: NonNullable<LegOption["mode"]>) =>
-    mutations.createOption.mutate(
-      { legId, mode, ...(options.length === 0 && { select: true }) },
-      { onSuccess: () => setAdding(false) },
-    );
-  const deleteOption = (option: LegOption) =>
-    mutations.deleteOption.mutate(option.id, {
-      onSuccess: () =>
-        toast.undoable(`${option.title} deleted`, () => restoreOption(mutations, legId, option)),
-    });
-  const busyMode = mutations.createOption.isPending ? (mutations.createOption.variables?.mode ?? null) : null;
+  const pathOf = (span: Span) => rideEnds(summary, span, ends).join(" → ");
+  const spans: Span[] = rides.map(({ from, to }) => ({ from, to }));
+  /** The rides an option is for: the ids of stored Stopovers are their keys. */
+  const spanOf = (option: LegOption): Span => {
+    const known = (id: string | null) => (stopovers.some((s) => s.key === id) ? id : null);
+    return { from: known(option.fromStopoverId), to: known(option.toStopoverId) };
+  };
+  /** "By JR Special Rapid, chosen for the whole Leg", for a ride that is part of more. */
+  const sharedText = (span: Span) => {
+    const ride = rides.find((r) => isSame(r, span) && r.shared);
+    const option = ride && options.find((o) => o.id === ride.optionId);
+    if (!option) return null;
+    const all = spanOf(option);
+    return `By ${option.title}, chosen for ${isSame(all, whole) ? "the whole Leg" : pathOf(all)}.`;
+  };
+  const optionsFor = (span: Span) => options.filter((o) => isSame(spanOf(o), span));
+  const group = (span: Span) => (
+    <LegOptions
+      legId={legId}
+      route={pathOf(span)}
+      span={stopovers.length ? span : undefined}
+      others={stopovers.length ? [whole, ...spans].map((s) => ({ span: s, route: pathOf(s) })) : []}
+      options={optionsFor(span)}
+      isConflict={conflicts.some((t) => ridesOfTodo(summary, t).some((ride) => covers(spans, span, ride)))}
+      loading={leg.isPending}
+      from={placeAt(span.from, "from")}
+      to={placeAt(span.to, "to")}
+      sharedText={sharedText(span)}
+      fixes={fixes}
+      mutations={mutations}
+    />
+  );
+  /** What was chosen for several rides together: usually for the whole Leg, before it had a Stopover. */
+  const shared = stopovers.length
+    ? options
+        .map(spanOf)
+        .filter((span) => !spans.some((s) => isSame(s, span)))
+        .filter((span, i, all) => all.findIndex((s) => isSame(s, span)) === i)
+    : [];
 
   return (
     <div className={styles.pane}>
       {onClose && (
         <>
           <DetailHead label="Leg" onClose={onClose} />
-          <h2 className={styles.h2}>
-            {from} → {to}
-          </h2>
+          <h2 className={styles.h2}>{legRoute(summary, ends)}</h2>
         </>
       )}
       {travelDate && <p className={`${styles.muted} ${styles.mono}`}>{formatDate(travelDate)}</p>}
@@ -132,68 +163,51 @@ export function LegDetail({
         onOpen={onOpen}
       />
 
-      <section className={styles.section} aria-label="Leg Options">
-        <LabelTab as="h3">Leg Options</LabelTab>
-        {leg.isPending && <p className={styles.muted}>Loading…</p>}
-        {!leg.isPending && options.length === 0 && (
-          <ModeQuickAdd label="How do you plan to travel?" busy={busyMode} onPick={addOption} />
-        )}
-        {options.map((option) => {
-          const open = form?.optionId === option.id ? form.kind : null;
-          const close = () => setForm(null);
+      {stopovers.length === 0 && (
+        <section className={styles.section} aria-label="Leg Options">
+          <LabelTab as="h3">Leg Options</LabelTab>
+          {group(whole)}
+        </section>
+      )}
+      {shared.map((span) => (
+        <section key={`${span.from} ${span.to}`} className={styles.section} aria-label={pathOf(span)}>
+          <LabelTab as="h3">{isSame(span, whole) ? "Whole Leg" : pathOf(span)}</LabelTab>
+          {group(span)}
+        </section>
+      ))}
+      {stopovers.length > 0 &&
+        spans.map((span, i) => {
+          const stopover = stopovers[i];
           return (
-            <OptionCard
-              key={option.id}
-              option={option}
-              conflict={option.selected && conflict}
-              alone={options.length === 1}
-              busy={mutations.selectOption.isPending && mutations.selectOption.variables === option.id}
-              onSelect={() =>
-                mutations.selectOption.mutate(option.id, {
-                  onSuccess: () => toast.show({ message: `${option.title} selected`, icon: "check" }),
-                })
-              }
-              onStatus={(bookingStatus) => mutations.updateOption.mutate({ id: option.id, bookingStatus })}
-              deciding={fixes.busy(`status:${option.id}`)}
-              onNoBooking={() => fixes.noBooking(option, `${from} → ${to}`)}
-              onBookAfterAll={() => fixes.bookAfterAll(option, `${from} → ${to}`)}
-              onEdit={() => setForm({ kind: "edit", optionId: option.id })}
-              onBook={() => setForm({ kind: "booking", optionId: option.id })}
-              onDelete={() => deleteOption(option)}
-            >
-              {open === "edit" ? (
-                <OptionEditForm
-                  option={option}
-                  busy={mutations.updateOption.isPending}
-                  onSubmit={(patch) =>
-                    mutations.updateOption.mutateAsync({ id: option.id, ...patch }).then(close)
-                  }
-                  onCancel={close}
+            <Fragment key={span.from ?? "start"}>
+              <section className={styles.section} aria-label={pathOf(span)}>
+                <LabelTab as="h3">{pathOf(span)}</LabelTab>
+                {group(span)}
+              </section>
+              {stopover && (
+                <StopoverCard
+                  tripId={tripId}
+                  overview={overview}
+                  leg={summary}
+                  stopover={stopover}
+                  busy={fixes.busy(`direct:${stopover.key}`)}
+                  onDirect={() => fixes.goDirect(legId, stopover, route)}
                 />
-              ) : open === "booking" ? (
-                <BookingForm
-                  option={option}
-                  from={fromPlace}
-                  to={toPlace}
-                  busy={mutations.bookOption.isPending}
-                  onSubmit={(values) =>
-                    mutations.bookOption.mutateAsync({ id: option.id, ...values }).then(close)
-                  }
-                  onCancel={close}
-                />
-              ) : undefined}
-            </OptionCard>
+              )}
+            </Fragment>
           );
         })}
-        {adding && (
-          <div className={styles.addOption}>
-            <ModeQuickAdd label="Another option by" busy={busyMode} onPick={addOption} />
-            <Button variant="quiet" onClick={() => setAdding(false)}>
-              Cancel
-            </Button>
-          </div>
-        )}
-      </section>
+
+      {summary.fromStopId && summary.toStopId && (
+        <GoVia
+          key={stopovers.length}
+          tripId={tripId}
+          overview={overview}
+          leg={summary}
+          fixes={fixes}
+          route={route}
+        />
+      )}
 
       <section className={styles.section} aria-label="Notes about this Leg">
         <LabelTab as="h3">Notes</LabelTab>
@@ -207,16 +221,184 @@ export function LegDetail({
       </section>
 
       <div className={styles.legFoot}>
-        {options.length > 0 && !adding && (
-          <Button variant="quiet" icon="add" onClick={() => setAdding(true)}>
-            Another option
-          </Button>
-        )}
         <Link to="/trips/$tripId/legs/$legId" params={{ tripId, legId }} className={styles.linkButton}>
           All details →
         </Link>
       </div>
     </div>
+  );
+}
+
+/** Rides in a row, by the keys of the Stopovers they start and end at; null is the Leg's own Stop. */
+type Span = { from: string | null; to: string | null };
+const whole: Span = { from: null, to: null };
+const isSame = (a: Span, b: Span) => a.from === b.from && a.to === b.to;
+/** Whether a ride is one of those in `span`. */
+function covers(rides: readonly Span[], span: Span, ride: Span) {
+  const at = rides.findIndex((r) => isSame(r, ride));
+  const first = rides.findIndex((r) => r.from === span.from);
+  const last = rides.findIndex((r) => r.to === span.to);
+  return first <= at && at <= last;
+}
+
+type OpenForm = { kind: "edit" | "booking"; optionId: string } | null;
+
+/**
+ * The Leg Options for a Leg or for one ride of it: one card each (mode, title, Booking Status, and
+ * once booked its times, reference and seat), with Add booking for the usual single ride, or No
+ * booking needed. Without a Leg Option, one tap on a mode makes one.
+ */
+function LegOptions({
+  legId,
+  route,
+  span,
+  others,
+  options,
+  isConflict,
+  loading,
+  from,
+  to,
+  sharedText,
+  fixes,
+  mutations,
+}: {
+  legId: string;
+  /** "Onomichi → Hiroshima" */
+  route: string;
+  /** The rides they are for; left out on a Leg without Stopovers. */
+  span?: Span;
+  /** What a Leg Option could be for instead. */
+  others: { span: Span; route: string }[];
+  options: readonly LegOption[];
+  isConflict: boolean;
+  loading: boolean;
+  from: LegPlace;
+  to: LegPlace;
+  /** Says that this ride is travelled with a Leg Option for several rides, if one is chosen. */
+  sharedText: string | null;
+  fixes: TripFixes;
+  mutations: RouteMutations;
+}) {
+  const toast = useToast();
+  const [form, setForm] = useState<OpenForm>(null);
+  const [adding, setAdding] = useState(false);
+  const isRide = !!span && !isSame(span, whole);
+  const addOption = (mode: NonNullable<LegOption["mode"]>) =>
+    mutations.createOption.mutate(
+      { legId, mode, ...(options.length === 0 && { select: true }), ...(isRide && { ride: span }) },
+      { onSuccess: () => setAdding(false) },
+    );
+  const deleteOption = (option: LegOption) =>
+    mutations.deleteOption.mutate(option.id, {
+      onSuccess: () =>
+        toast.undoable(`${option.title} deleted`, () => restoreOption(mutations, legId, option)),
+    });
+  const { isPending, variables } = mutations.createOption;
+  const isHere = (variables?.ride?.from ?? null) === (span?.from ?? null);
+  const busyMode = isPending && isHere ? (variables?.mode ?? null) : null;
+  const close = () => setForm(null);
+
+  if (loading) return <p className={styles.muted}>Loading…</p>;
+  if (options.length === 0 && sharedText && !adding)
+    return (
+      <div className={styles.rideShared}>
+        <span className={styles.muted}>{sharedText}</span>
+        <Button variant="quiet" onClick={() => setAdding(true)} aria-label={`Choose for ${route} alone`}>
+          Choose for this Ride alone
+        </Button>
+      </div>
+    );
+  return (
+    <>
+      {options.length === 0 && (
+        <ModeQuickAdd
+          label={isRide ? `How do you travel ${route}?` : "How do you plan to travel?"}
+          busy={busyMode}
+          onPick={addOption}
+        />
+      )}
+      {options.map((option) => {
+        const open = form?.optionId === option.id ? form.kind : null;
+        return (
+          <OptionCard
+            key={option.id}
+            option={option}
+            conflict={option.selected && isConflict}
+            alone={options.length === 1}
+            busy={mutations.selectOption.isPending && mutations.selectOption.variables === option.id}
+            onSelect={() =>
+              mutations.selectOption.mutate(option.id, {
+                onSuccess: () => toast.show({ message: `${option.title} selected`, icon: "check" }),
+              })
+            }
+            onStatus={(bookingStatus) => mutations.updateOption.mutate({ id: option.id, bookingStatus })}
+            deciding={fixes.busy(`status:${option.id}`)}
+            onNoBooking={() => fixes.noBooking(option, route)}
+            onBookAfterAll={() => fixes.bookAfterAll(option, route)}
+            onEdit={() => setForm({ kind: "edit", optionId: option.id })}
+            onBook={() => setForm({ kind: "booking", optionId: option.id })}
+            onDelete={() => deleteOption(option)}
+            moves={others
+              .filter((o) => span && !isSame(o.span, span))
+              .map((o) => ({
+                label: isSame(o.span, whole) ? "Use for the whole Leg" : `Use only for ${o.route}`,
+                onSelect: () =>
+                  mutations.updateOption.mutate(
+                    { id: option.id, ride: o.span },
+                    {
+                      onSuccess: () =>
+                        toast.undoable(`${option.title} is for ${o.route} now`, () =>
+                          mutations.updateOption.mutate({ id: option.id, ride: span! }),
+                        ),
+                    },
+                  ),
+              }))}
+          >
+            {open === "edit" ? (
+              <OptionEditForm
+                option={option}
+                busy={mutations.updateOption.isPending}
+                onSubmit={(patch) =>
+                  mutations.updateOption.mutateAsync({ id: option.id, ...patch }).then(close)
+                }
+                onCancel={close}
+              />
+            ) : open === "booking" ? (
+              <BookingForm
+                option={option}
+                from={from}
+                to={to}
+                busy={mutations.bookOption.isPending}
+                onSubmit={(values) =>
+                  mutations.bookOption.mutateAsync({ id: option.id, ...values }).then(close)
+                }
+                onCancel={close}
+              />
+            ) : undefined}
+          </OptionCard>
+        );
+      })}
+      {adding && options.length > 0 && (
+        <div className={styles.addOption}>
+          <ModeQuickAdd label="Another option by" busy={busyMode} onPick={addOption} />
+          <Button variant="quiet" onClick={() => setAdding(false)}>
+            Cancel
+          </Button>
+        </div>
+      )}
+      {options.length > 0 && !adding && (
+        <div className={styles.moreOptions}>
+          <Button
+            variant="quiet"
+            icon="add"
+            aria-label={isRide ? `Another option for ${route}` : undefined}
+            onClick={() => setAdding(true)}
+          >
+            Another option
+          </Button>
+        </div>
+      )}
+    </>
   );
 }
 
@@ -238,6 +420,7 @@ function OptionCard({
   onEdit,
   onBook,
   onDelete,
+  moves,
   children,
 }: {
   option: LegOption;
@@ -254,6 +437,8 @@ function OptionCard({
   onEdit: () => void;
   onBook: () => void;
   onDelete: () => void;
+  /** Making it the option for other rides of the Leg. */
+  moves: { label: string; onSelect: () => void }[];
   children?: React.ReactNode;
 }) {
   const summary = legSummary(option.segments);
@@ -296,6 +481,7 @@ function OptionCard({
               separated: i === 0,
               onSelect: () => onStatus(s.value),
             })),
+            ...moves.map((move, i) => ({ id: `move${i}`, separated: i === 0, ...move })),
             {
               id: "delete",
               label: "Delete Leg Option",

@@ -81,14 +81,77 @@ export function useTripFixes(tripId: string) {
       setStatus(option, "noBooking", `${route}: no booking needed. The reminder is gone.`),
     bookAfterAll: (option: { id: string; bookingStatus: LegOption["bookingStatus"] }, route: string) =>
       setStatus(option, "planned", `${route} is back on the list.`),
-    /** The first Leg Option of a Leg, by its mode alone. */
-    travelBy: (legId: string, mode: NonNullable<OptionInput["mode"]>, route: string) =>
+    /**
+     * "Go via Hiroshima": a Stopover on a Leg, whose `route` is "Onomichi → Kyoto". `isNew` is
+     * false for a place it goes through already, which there is nothing to undo about.
+     */
+    goVia: (
+      legId: string,
+      place: { name: string; lat: number; lng: number },
+      route: string,
+      isNew: boolean,
+      done?: () => void,
+    ) =>
+      run(
+        `via:${place.name}`,
+        (init) =>
+          send(
+            tripApi.legs[":id"].stopovers.$post(
+              { param: { tripId, id: legId }, json: { name: place.name, lat: place.lat, lng: place.lng } },
+              init,
+            ),
+          ),
+        (stopover) => {
+          done?.();
+          if (!isNew) toast.show({ message: `${route} goes via ${stopover.name} already.`, icon: "check" });
+          else
+            toast.undoable(`${route} goes via ${stopover.name}.`, () =>
+              run("undo", (init) =>
+                send(
+                  tripApi.legs[":id"].direct.$post(
+                    { param: { tripId, id: legId }, json: { stopover: stopover.id } },
+                    init,
+                  ),
+                ),
+              ),
+            );
+        },
+      ),
+    /** Takes a Stopover off a Leg, and its Visits off their day. */
+    goDirect: (
+      legId: string,
+      stopover: { key: string; name: string; visits: readonly unknown[] },
+      route: string,
+    ) => {
+      const { length } = stopover.visits;
+      const stay =
+        length > 1
+          ? ` The ${length} Visits stay as Ideas.`
+          : length === 1
+            ? " The Visit stays as an Idea."
+            : "";
+      bulk(`direct:${stopover.key}`, `${route} doesn't go via ${stopover.name} any more.${stay}`, (init) =>
+        send(
+          tripApi.legs[":id"].direct.$post(
+            { param: { tripId, id: legId }, json: { stopover: stopover.key } },
+            init,
+          ),
+        ),
+      );
+    },
+    /** The first Leg Option of a Leg, or of one of its rides, by its mode alone. */
+    travelBy: (
+      legId: string,
+      mode: NonNullable<OptionInput["mode"]>,
+      route: string,
+      ride?: OptionInput["ride"],
+    ) =>
       run(
         `mode:${legId}:${mode}`,
         (init) =>
           send(
             tripApi.legs[":id"].options.$post(
-              { param: { tripId, id: legId }, json: { mode, select: true } },
+              { param: { tripId, id: legId }, json: { mode, select: true, ride } },
               init,
             ),
           ),

@@ -53,6 +53,48 @@ export function modeWords(modes: readonly string[], joiner: "or" | "and" = "or")
   return `${modes.slice(0, -1).join(", ")} ${joiner} ${modes.at(-1)}`;
 }
 
+type RideLeg<S> = {
+  stopovers: readonly { key: string; name: string }[];
+  rides: readonly { from: string | null; to: string | null; segmentIds: readonly string[] }[];
+  selected: { segments: readonly S[] } | null;
+};
+
+/** The Segments of what is chosen on a Leg that are travelled on one of its rides. */
+export const segmentsOfRide = <S extends { id: string }>(
+  leg: RideLeg<S>,
+  ride: { segmentIds: readonly string[] },
+) => leg.selected?.segments.filter((s) => ride.segmentIds.includes(s.id)) ?? [];
+
+/** Where a ride (or several in a row) starts and ends: a Stopover's name, or that of the Leg's Stop. */
+export function rideEnds(
+  leg: Pick<RideLeg<unknown>, "stopovers">,
+  ride: { from: string | null; to: string | null },
+  /** The names of the Leg's two Stops. */
+  ends: readonly [string, string],
+): [string, string] {
+  const nameOf = (key: string) => leg.stopovers.find((s) => s.key === key)?.name ?? "?";
+  return [ride.from === null ? ends[0] : nameOf(ride.from), ride.to === null ? ends[1] : nameOf(ride.to)];
+}
+
+/** "Osaka → Himeji → Onomichi" */
+export const legRoute = (
+  leg: Pick<RideLeg<unknown>, "stopovers"> | undefined,
+  ends: readonly [string, string],
+) => [ends[0], ...(leg?.stopovers ?? []).map((s) => s.name), ends[1]].join(" → ");
+
+/** The rides of a Leg a To-do is about: all of them unless it names some. */
+export function ridesOfTodo(leg: OverviewLeg, todo: OverviewTodo): OverviewLeg["rides"] {
+  if (!todo.ride) return leg.rides;
+  const { from, to } = todo.ride;
+  const first = leg.rides.findIndex((r) => r.from === from);
+  const last = leg.rides.findIndex((r) => r.to === to);
+  return first < 0 || last < first ? leg.rides : leg.rides.slice(first, last + 1);
+}
+
+/** "3 Visits · no night" as its parts, or that nothing is planned there. */
+export const stopoverText = (visits: number): string[] =>
+  visits ? [`${visits} ${visits === 1 ? "Visit" : "Visits"}`, "no night"] : ["nothing planned yet"];
+
 /** "+2 options" when a Leg has alternatives besides the selected one. */
 export function moreOptionsText(optionCount: number, hasSelection: boolean): string | null {
   const others = hasSelection ? optionCount - 1 : optionCount;

@@ -1,5 +1,5 @@
 import { schema } from "@travelog/domain/db";
-import { addDays, onRoute, SEGMENT_MODE_LABEL } from "@travelog/domain/rules";
+import { addDays, onRoute, SEGMENT_MODE_LABEL, selectedSegmentsByLeg } from "@travelog/domain/rules";
 import { eq } from "drizzle-orm";
 import { type Ctx, notFound } from "./core.ts";
 import { loadRoute } from "./trips.ts";
@@ -42,9 +42,9 @@ export function tripCalendar(ctx: Pick<Ctx, "db">, tripId: string, baseUrl: stri
     route.stops.map((s) => [s.id, route.destinations.find((d) => d.id === s.destinationId)?.timeZone]),
   );
   for (const leg of route.legs.filter(onRoute(route.stops))) {
-    const option = route.options.find((o) => o.id === leg.selectedOptionId);
-    if (!option || option.bookingStatus === "cancelled") continue;
-    for (const s of route.segments.filter((sg) => sg.legOptionId === option.id)) {
+    for (const s of selectedSegmentsByLeg([leg], route.segments).get(leg.id) ?? []) {
+      const option = route.options.find((o) => o.id === s.legOptionId)!;
+      if (option.bookingStatus === "cancelled") continue;
       const service = [s.carrier, s.number].filter(Boolean).join(" ");
       const from = s.fromCode ? `${s.fromName} (${s.fromCode})` : s.fromName;
       const to = s.toCode ? `${s.toName} (${s.toCode})` : s.toName;

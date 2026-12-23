@@ -53,7 +53,7 @@ Rules worth spelling out:
 - **Days are derived** from the Trip's dates, so they never drift. A Day knows its Stop or Stops from the arrival and departure dates. A **Travel Day** is a Day on which a selected Leg Option has a Segment.
 - **An Idea can be scheduled more than once.** It stays an Idea, with "Day 5" badges. Removing a Visit never deletes it, nor does deleting a Stop or Destination.
 - **An Idea belongs to the Trip and its spot on the map** ([ADR 0006](../adr/0006-ideas-belong-to-the-trip-and-the-map.md)). In the city means within 20 km of the Destination; near means within its reach, 130 km unless changed. "Keep with Kyoto" counts an Idea as in Kyoto wherever it is.
-- **Day Trips and Stopovers** follow from the Visits. A day with Visits outside the city says "Day trip · Mutianyu"; on a Travel Day, Visits away from both cities say "Stopover · Himeji", also in the opposite direction. The airport or station of the day's Leg is neither. A Visit beyond the reach is a Conflict until you say it is a day trip.
+- **Day Trips and Stopovers** follow from the Visits. A day with Visits outside the city says "Day trip · Mutianyu"; on a Travel Day, Visits away from both cities say "Stopover · Himeji", also in the opposite direction. A Stopover can also be set on the Leg before anything is planned there; it and Visits within 20 km of it are one Stopover. An area is named after a known city only if an Idea lies within 10 km of it, otherwise after its most important Idea (Shirakawa-go, not Nanto). The airport or station of the day's Leg is neither. A Visit beyond the reach is a Conflict until you say it is a day trip.
 - **Times:** every time is stored as local time plus an IANA time zone, taken from the place's coordinates. Segments show both ends ("dep 19:25 VIE · arr 14:15+1 ICN").
 - **Booking Status:** idea → planned → booked (→ cancelled), on Leg Options and Stays. A Leg Option can also be **No booking needed** (the ticket is bought on the spot): it counts as settled, asks for no booking and causes no Conflict.
 - **Costs:** a price and currency on Stays, Leg Options and Visits. The Trip total is in EUR, converted at the exchange rate for that date.
@@ -78,6 +78,8 @@ Rules worth spelling out:
 - Problems are shown in the timeline itself: a night without a Stop or a bed, Stops that overlap, two Stops with no Leg between them, a Stay that doesn't cover its Stop's nights, a Segment arriving after the next one departs.
 
 **Leg detail panel:** the Leg Options side by side, with mode, duration, price, Segments and Booking Status, and a "select" button. Add an option by hand (picking a mode is enough: its title defaults to the mode's name, and its new Segments take the mode), or let the agent fill them in (see §9).
+
+**Stopovers on the Route:** a Leg with a Stopover shows it between its two Stops as a small square station without a number ("Stopover · Sun 20 Apr · 3 Visits · no night", or "nothing planned yet"), and the map's line bends through it. The Leg then consists of **Rides**, each with its own Leg Options, Booking Status and To-dos. The Leg details offer "Go via …" for areas with Ideas within reach or on the way, and a search for any place; "Open the day"; and "Go direct instead", which removes the Stopover and takes its Visits off that day (they stay Ideas), with Undo. The rules are in decision 83. A Share link shows Stopovers too; Day Trips stay off the Route map.
 
 **Leg notes** (Markdown: links, timetables, where to buy the ticket) are shown and edited in the Leg details, and shown to read on the Travel Day, also offline.
 
@@ -121,7 +123,7 @@ The second tab of the Route level (Route, Ideas, To-dos, Notes; on the phone Rou
 
 **Purpose:** turn Ideas into a realistic order for each day. A Day Plan is what the Stop view shows on one of its days. A day outside every Stop (at Home, a gap in the route) keeps a page of its own, `/days/:date`.
 
-- **Each Day Plan starts and ends at the Stay automatically.** On a Travel Day it starts out as: check-out → (luggage note) → Segment(s) and Stopover Visits → check-in.
+- **Each Day Plan starts and ends at the Stay automatically.** On a Travel Day it starts out as: check-out → (luggage note) → Ride → Stopover Visits → Ride → check-in. Visits near the city left come before the first Ride, Visits near the city reached after check-in; an order set by hand stays. A Ride without times takes an estimate from the distance.
 - **Drag Ideas** from the list below into the plan. **Reorder by dragging** any row (desktop and phone), with arrival times updating live while you drag.
 - **A Hop** sits between each pair of entries and shows its mode (walk / transit / taxi) and duration. Durations come from the Google Routes API and are kept for 30 days; where Google has no route, a distance-based estimate is used; you can override by hand.
 - **Times:** each entry shows an estimated arrival time, computed from the day's start time (a Trip default of 09:00, which any Day can override; a Travel Day starts from its check-out or first Segment), the Hops and each Visit's duration. **Anchors** (a reservation at 19:00, a timed entry, a Segment's departure) are fixed. Warnings appear when an estimate misses an Anchor, falls outside opening hours, or the day runs past a set end time.
@@ -169,7 +171,7 @@ The second tab of the Route level (Route, Ideas, To-dos, Notes; on the phone Rou
 
 - Uses OAuth on top of the app's own login. Each token is limited to **read-only** or **read + write**. **Delete is off by default** and can be switched on per token.
 - **Read tools:** list Trips; get a Trip's overview; get a Stop, Destination, Day Plan, To-dos or Inbox.
-- **Write tools:** create or update Legs, Leg Options and Segments; Stays; Ideas; Visits and Day Plan order; moving or removing several Visits at once; accepting a far Visit as a day trip; the reach of a Destination; To-dos; Inbox items (including turning one into an Idea).
+- **Write tools:** create or update Legs, Leg Options (for the whole Leg or one Ride) and Segments; set a Stopover on a Leg or go direct; Stays; Ideas; Visits and Day Plan order; moving or removing several Visits at once; accepting a far Visit as a day trip; the reach of a Destination; To-dos; Inbox items (including turning one into an Idea).
 - Writes are idempotent (the client supplies a key), and every change is recorded as made by the agent.
 - Main uses:
   - **Bookings in:** the agent reads a confirmation email or PDF and writes Segments and Stays with Booking Status "booked".

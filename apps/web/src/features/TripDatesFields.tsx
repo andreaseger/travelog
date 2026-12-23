@@ -10,8 +10,8 @@ import styles from "./route/Route.module.css";
 /** Booked Stays, and booked Legs with dates: they keep their dates when everything else moves. */
 function bookedCount(overview: Overview) {
   const stays = overview.stops.flatMap((s) => s.stays).filter((s) => s.bookingStatus === "booked");
-  const legs = overview.legs.filter(
-    (l) => l.selected?.bookingStatus === "booked" && l.selected.segments.length > 0,
+  const legs = overview.legs.filter((l) =>
+    l.rides.some((r) => r.bookingStatus === "booked" && r.segmentIds.length > 0),
   );
   return stays.length + legs.length;
 }

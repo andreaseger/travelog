@@ -132,7 +132,8 @@
 .content {
   flex: 1;
   min-height: 0;
-  overflow: auto;
+  /* Never sideways: a hidden tooltip near the edge would make the sheet wider than the phone. */
+  overflow: hidden auto;
   padding: var(--space-2) var(--space-4) var(--space-4);
   overscroll-behavior: contain;
 }

@@ -33,6 +33,7 @@ import type {
   StopResize,
   TripPatch,
 } from "./inputs.ts";
+import { outingsOf } from "./nearness.ts";
 import {
   allTripsSettings,
   countriesSwitchedOff,
@@ -44,6 +45,7 @@ import {
 import {
   checkDates,
   getTrip,
+  legView,
   loadRoute,
   type Route,
   routeDays,
@@ -51,6 +53,7 @@ import {
   tripFields,
   tripRow,
 } from "./trips.ts";
+import { choose, clearChoice, isFree, rideSpan } from "./stopovers.ts";
 import { undoable } from "./undo.ts";
 import { timeZoneAt } from "../integrations/timezone.ts";
 
@@ -185,10 +188,14 @@ function deleteOptionRows(q: Q, ctx: Ctx, tripId: string, option: Row<typeof sch
   deleteRow(q, ctx, tripId, "legOption", schema.legOption, option);
 }
 
-/** Deletes a Leg with its Leg Options and their Segments. */
+/** Deletes a Leg with its Leg Options and their Segments, and its Stopovers. */
 function deleteLegRows(q: Q, ctx: Ctx, tripId: string, leg: Row<typeof schema.leg>) {
   const options = q.select().from(schema.legOption).where(eq(schema.legOption.legId, leg.id)).all();
   for (const option of options) deleteOptionRows(q, ctx, tripId, option);
+  const stopovers = q.select().from(schema.legStopover).where(eq(schema.legStopover.legId, leg.id)).all();
+  for (const stopover of stopovers) {
+    deleteRow(q, ctx, tripId, "legStopover", schema.legStopover, stopover);
+  }
   deleteRow(q, ctx, tripId, "leg", schema.leg, leg);
 }
 
@@ -265,7 +272,7 @@ export function getStopDetail(ctx: Ctx, tripId: string, id: string) {
   const route = loadRoute(ctx.db, tripId);
   const index = route.stops.findIndex((s) => s.id === id);
   const stop = must(route.stops[index], "Stop");
-  const legOf = (legId: string | undefined) => (legId ? getLegDetail(ctx, tripId, legId) : null);
+  const legOf = (legId: string | undefined) => (legId ? getLegDetail(ctx, tripId, legId, route) : null);
   const stays = route.stays.filter((s) => s.stopId === id);
   const arriving = route.legs.find((l) => l.toStopId === id);
   const departing = route.legs.find((l) => l.fromStopId === id);
@@ -294,7 +301,7 @@ function renumber(q: Q, ctx: Ctx, tripId: string, stops: (typeof schema.stop.$in
 }
 
 /**
- * Which of the given Legs hold nothing: no Leg Option, no notes, no To-do written about them. Such
+ * Which of the given Legs hold nothing: no Leg Option, no Stopover set on it, no notes, no To-do written about them. Such
  * a Leg can go without losing anything that was added (decision 39).
  */
 function emptyLegs(q: Q, tripId: string, legs: Row<typeof schema.leg>[]): Set<string> {
@@ -307,6 +314,12 @@ function emptyLegs(q: Q, tripId: string, legs: Row<typeof schema.leg>[]): Set<st
       .where(inArray(schema.legOption.legId, ids))
       .all()
       .map((o) => o.id),
+    ...q
+      .select({ id: schema.legStopover.legId })
+      .from(schema.legStopover)
+      .where(inArray(schema.legStopover.legId, ids))
+      .all()
+      .map((s) => s.id),
     ...q
       .select({ id: schema.todo.linkId })
       .from(schema.todo)
@@ -699,34 +712,27 @@ function makeRoomForLeg(
   for (const leg of there) deleteRow(q, ctx, tripId, "leg", schema.leg, leg);
 }
 
-export function getLegDetail(ctx: Ctx, tripId: string, id: string) {
-  const leg = getLeg(ctx.db, tripId, id);
-  const options = ctx.db
-    .select()
-    .from(schema.legOption)
-    .where(eq(schema.legOption.legId, id))
-    .orderBy(asc(schema.legOption.position))
-    .all();
-  const segments = options.length
-    ? ctx.db
-        .select()
-        .from(schema.segment)
-        .where(
-          inArray(
-            schema.segment.legOptionId,
-            options.map((o) => o.id),
-          ),
-        )
-        .orderBy(asc(schema.segment.position))
-        .all()
-    : [];
+/** One Leg with its Stopovers, its rides, and all its Leg Options with their Segments. */
+export function getLegDetail(ctx: Ctx, tripId: string, id: string, route = loadRoute(ctx.db, tripId)) {
+  const { optionIds, ...leg } = must(
+    route.legs.find((l) => l.id === id),
+    "Leg",
+  );
+  const { stopovers, rides } = legView(route, { ...leg, optionIds }, outingsOf(ctx.db, route).byLeg);
   return {
     ...leg,
-    options: options.map((o) => ({
-      ...o,
-      selected: o.id === leg.selectedOptionId,
-      segments: segments.filter((s) => s.legOptionId === o.id),
+    stopovers: stopovers.map(({ visits, ...stopover }) => ({
+      ...stopover,
+      visits: visits.map((v) => ({ entryId: v.entryId, ideaId: v.id, name: v.name, date: v.date })),
     })),
+    rides,
+    options: route.options
+      .filter((o) => o.legId === id)
+      .map((o) => ({
+        ...o,
+        selected: optionIds.includes(o.id),
+        segments: route.segments.filter((s) => s.legOptionId === o.id),
+      })),
   };
 }
 
@@ -783,7 +789,7 @@ function legCurrency(q: Q, tripId: string, leg: { fromStopId: string | null }) {
 export function createLegOption(ctx: Ctx, tripId: string, legId: string, input: In<typeof LegOptionCreate>) {
   return ctx.db.transaction((tx) => {
     const leg = getLeg(tx, tripId, legId);
-    const { segments: inputSegments = [], select, title, ...given } = input;
+    const { segments: inputSegments = [], select, title, ride, ...given } = input;
     const values = withCurrency(given, null, () => legCurrency(tx, tripId, leg));
     const segments = inputSegments.map((s) => newSegment(s, values.mode));
     const fallback = defaultOptionTitle({ mode: values.mode ?? null, segments });
@@ -793,6 +799,7 @@ export function createLegOption(ctx: Ctx, tripId: string, legId: string, input: 
       ...values,
       title: title ?? fallback!,
       titleCustom: !!title,
+      ...(ride && rideSpan(tx, ctx, tripId, legId, ride)),
       legId,
       position: count,
     });
@@ -804,9 +811,7 @@ export function createLegOption(ctx: Ctx, tripId: string, legId: string, input: 
         position,
       });
     });
-    if (select || !leg.selectedOptionId) {
-      patchRow(tx, ctx, tripId, "leg", schema.leg, leg, { selectedOptionId: option.id });
-    }
+    if (select || isFree(tx, leg, option)) choose(tx, ctx, tripId, leg, option);
     return option;
   });
 }
@@ -818,16 +823,21 @@ export function createLegOption(ctx: Ctx, tripId: string, legId: string, input: 
 export function updateLegOption(ctx: Ctx, tripId: string, id: string, patch: In<typeof LegOptionPatch>) {
   return ctx.db.transaction((tx) => {
     const before = getOption(tx, tripId, id);
-    const { title, ...given } = patch;
+    const { title, ride, ...given } = patch;
     const rest = withCurrency(given, before, () => legCurrency(tx, tripId, getLeg(tx, tripId, before.legId)));
     const mode = rest.mode === undefined ? before.mode : rest.mode;
     if (title === null && !defaultOptionTitle({ mode, segments: segmentModes(tx, id) }))
       throw invalid("A Leg Option needs a title or a mode");
+    const leg = getLeg(tx, tripId, before.legId);
+    // For other rides than before, it is chosen for those if it was chosen.
+    const wasChosen = !!ride && clearChoice(tx, ctx, tripId, leg, id);
     const option = patchRow(tx, ctx, tripId, "legOption", schema.legOption, before, {
       ...rest,
+      ...(ride && rideSpan(tx, ctx, tripId, leg.id, ride)),
       ...(title !== undefined && { titleCustom: title !== null }),
       ...(title && { title }),
     });
+    if (wasChosen) choose(tx, ctx, tripId, getLeg(tx, tripId, leg.id), option);
     return followMode(tx, ctx, tripId, option);
   });
 }
@@ -851,22 +861,20 @@ function followMode(q: Q, ctx: Ctx, tripId: string, option: Row<typeof schema.le
   return title ? patchRow(q, ctx, tripId, "legOption", schema.legOption, option, { title }) : option;
 }
 
+/** Chooses a Leg Option for the rides it is for, which is the whole Leg unless it says otherwise. */
 export function selectLegOption(ctx: Ctx, tripId: string, id: string) {
   return ctx.db.transaction((tx) => {
     const option = getOption(tx, tripId, id);
-    const leg = getLeg(tx, tripId, option.legId);
-    return patchRow(tx, ctx, tripId, "leg", schema.leg, leg, { selectedOptionId: option.id });
+    choose(tx, ctx, tripId, getLeg(tx, tripId, option.legId), option);
+    return getLeg(tx, tripId, option.legId);
   });
 }
 
-/** Deleting the selected option leaves the Leg without a selection (a generated To-do). */
+/** Deleting the selected option leaves its rides without a selection (a generated To-do). */
 export function deleteLegOption(ctx: Ctx, tripId: string, id: string) {
   ctx.db.transaction((tx) => {
     const option = getOption(tx, tripId, id);
-    const leg = getLeg(tx, tripId, option.legId);
-    if (leg.selectedOptionId === id) {
-      patchRow(tx, ctx, tripId, "leg", schema.leg, leg, { selectedOptionId: null });
-    }
+    clearChoice(tx, ctx, tripId, getLeg(tx, tripId, option.legId), id);
     deleteOptionRows(tx, ctx, tripId, option);
   });
 }
@@ -917,7 +925,7 @@ function legEnd(q: Q, tripId: string, stopId: string | null) {
 
 /**
  * The booking of a Leg Option that is one ride: creates its Segment (by the Leg Option's mode,
- * from the Leg's first Stop to its second, in their time zones) or changes the one it has, and
+ * from the Leg's first Stop to its second, or between the Stopovers it is for, in their time zones) or changes the one it has, and
  * marks it booked or not. A Leg Option of several Segments is changed Segment by Segment.
  */
 export function bookLegOption(ctx: Ctx, tripId: string, id: string, input: In<typeof LegOptionBooking>) {
@@ -935,8 +943,17 @@ export function bookLegOption(ctx: Ctx, tripId: string, id: string, input: In<ty
     } else {
       if (!option.mode) throw invalid("Pick the Leg Option's mode first");
       const leg = getLeg(tx, tripId, option.legId);
-      const from = legEnd(tx, tripId, leg.fromStopId);
-      const to = legEnd(tx, tripId, leg.toStopId);
+      const end = (stopoverId: string | null, stopId: string | null) => {
+        const own = legEnd(tx, tripId, stopId);
+        const at = stopoverId
+          ? tx.select().from(schema.legStopover).where(eq(schema.legStopover.id, stopoverId)).get()
+          : null;
+        if (!at) return own;
+        const tz = at.lat != null && at.lng != null ? timeZoneAt(at.lat, at.lng) : null;
+        return { name: at.name, tz: tz ?? own.tz, lat: at.lat, lng: at.lng };
+      };
+      const from = end(option.fromStopoverId, leg.fromStopId);
+      const to = end(option.toStopoverId, leg.toStopId);
       const values = {
         ...fields,
         mode: option.mode,

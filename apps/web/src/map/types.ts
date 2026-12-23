@@ -9,6 +9,8 @@ export type LatLng = { lat: number; lng: number };
 export type MarkerKind =
   /** Station dot: the Stay, where the day starts and ends; on the route map, a Stop. */
   | "stay"
+  /** A Stopover on a Leg: a small square with its name, weaker than a Stop. */
+  | "stopover"
   /** A Visit: tile in its Stop's colour with its order number. */
   | "visit"
   /** The next Visit or Segment: the only yellow marker on the map. */
@@ -52,13 +54,15 @@ export type HopLine = {
   path: LatLng[];
 };
 
-/** Long-distance transport between Stops, in ink: booked solid, planned dashed, idea dotted. */
 /** How a Leg is drawn by its Booking Status: one that needs no booking is as settled as a booked one. */
 export const legLineStatus = (status: string | undefined): LegLine["status"] =>
   status === "booked" || status === "noBooking" ? "booked" : status === "planned" ? "planned" : "idea";
 
+/** Long-distance transport between Stops, in ink: booked solid, planned dashed, idea dotted. */
 export type LegLine = {
   id: string;
+  /** The Leg it is a ride of, when the Leg has several lines; selecting the Leg marks them all. */
+  legId?: string;
   kind: "leg";
   status: "booked" | "planned" | "idea";
   /** Flights are drawn as arcs so they never read as a road. */

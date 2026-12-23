@@ -10,7 +10,7 @@ import {
 import { IconButton } from "../components/Button.tsx";
 import { mapStyle } from "../design/tokens.ts";
 import { useColourMode } from "../lib/useMediaQuery.ts";
-import { lineStyle } from "./lineStyle.ts";
+import { isLineSelected, lineStyle } from "./lineStyle.ts";
 import { groupMarkers, zoomStep } from "./groupMarkers.ts";
 import { MarkerView } from "./MarkerView.tsx";
 import { arcPath, fitPadding, fitProjection, type Bounds, type Point } from "./projection.ts";
@@ -191,7 +191,7 @@ export function SchematicMap({
         </g>
         {projection &&
           lines.map((line) => {
-            const style = lineStyle(line, mode, line.id === selectedId);
+            const style = lineStyle(line, mode, isLineSelected(line, selectedId));
             const points = line.path.map(at);
             const d =
               line.kind === "leg" && line.flight && points.length >= 2

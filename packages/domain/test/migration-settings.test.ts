@@ -33,7 +33,7 @@ let before: Record<string, Row[]>;
 
 beforeAll(() => {
   const old = join(dir, "drizzle");
-  for (const name of readdirSync(MIGRATIONS_FOLDER).filter((n) => n < "20261222230000"))
+  for (const name of readdirSync(MIGRATIONS_FOLDER).filter((n) => !n.endsWith("_settings_that_inherit")))
     cpSync(join(MIGRATIONS_FOLDER, name), join(old, name), { recursive: true });
   (openDb(path, old).$client as Database).close();
   const db = new Database(path);

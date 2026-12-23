@@ -1,7 +1,7 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "f9041476-efeb-4091-8f87-7723e5d396ba",
+  "id": "77f7bc85-0e2f-401a-a071-705d0c4d113a",
   "prevIds": [
     "dc9c67e9-fd1d-45b1-9fea-98f1530558fd"
   ],
@@ -47,6 +47,10 @@
       "entityType": "tables"
     },
     {
+      "name": "leg_stopover",
+      "entityType": "tables"
+    },
+    {
       "name": "place_cache",
       "entityType": "tables"
     },
@@ -76,10 +80,6 @@
     },
     {
       "name": "trip",
-      "entityType": "tables"
-    },
-    {
-      "name": "trip_defaults",
       "entityType": "tables"
     },
     {
@@ -464,16 +464,6 @@
     },
     {
       "table": "destination",
-      "name": "local_name_hidden",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": "false",
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "destination",
       "name": "lang",
       "type": "text",
       "notNull": false,
@@ -546,19 +536,9 @@
       "table": "destination",
       "name": "reach_km",
       "type": "integer",
-      "notNull": false,
+      "notNull": true,
       "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "destination",
-      "name": "currency",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
+      "default": "130",
       "generated": null,
       "entityType": "columns"
     },
@@ -689,16 +669,6 @@
       "notNull": false,
       "autoincrement": false,
       "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "idea",
-      "name": "local_name_hidden",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": "false",
       "generated": null,
       "entityType": "columns"
     },
@@ -1054,6 +1024,26 @@
     },
     {
       "table": "leg_option",
+      "name": "from_stopover_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "leg_option",
+      "name": "to_stopover_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "leg_option",
       "name": "title",
       "type": "text",
       "notNull": true,
@@ -1144,6 +1134,96 @@
     },
     {
       "table": "leg_option",
+      "name": "updated_at",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "leg_stopover",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "leg_stopover",
+      "name": "leg_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "leg_stopover",
+      "name": "position",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "0",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "leg_stopover",
+      "name": "name",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "leg_stopover",
+      "name": "lat",
+      "type": "real",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "leg_stopover",
+      "name": "lng",
+      "type": "real",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "leg_stopover",
+      "name": "selected_option_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "leg_stopover",
+      "name": "created_at",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "leg_stopover",
       "name": "updated_at",
       "type": "text",
       "notNull": true,
@@ -2156,9 +2236,9 @@
       "table": "trip",
       "name": "home_name",
       "type": "text",
-      "notNull": false,
+      "notNull": true,
       "autoincrement": false,
-      "default": null,
+      "default": "'Home'",
       "generated": null,
       "entityType": "columns"
     },
@@ -2166,9 +2246,9 @@
       "table": "trip",
       "name": "home_time_zone",
       "type": "text",
-      "notNull": false,
+      "notNull": true,
       "autoincrement": false,
-      "default": null,
+      "default": "'Europe/Vienna'",
       "generated": null,
       "entityType": "columns"
     },
@@ -2176,9 +2256,9 @@
       "table": "trip",
       "name": "day_start",
       "type": "text",
-      "notNull": false,
+      "notNull": true,
       "autoincrement": false,
-      "default": null,
+      "default": "'09:00'",
       "generated": null,
       "entityType": "columns"
     },
@@ -2186,49 +2266,9 @@
       "table": "trip",
       "name": "currency",
       "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "trip",
-      "name": "totals_currency",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "trip",
-      "name": "local_names",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "trip",
-      "name": "reach_km",
-      "type": "integer",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "trip",
-      "name": "dismissed_countries",
-      "type": "text",
       "notNull": true,
       "autoincrement": false,
-      "default": "'[]'",
+      "default": "'EUR'",
       "generated": null,
       "entityType": "columns"
     },
@@ -2274,96 +2314,6 @@
     },
     {
       "table": "trip",
-      "name": "updated_at",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))",
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "trip_defaults",
-      "name": "id",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "trip_defaults",
-      "name": "home_name",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "trip_defaults",
-      "name": "home_time_zone",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "trip_defaults",
-      "name": "day_start",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "trip_defaults",
-      "name": "currency",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "trip_defaults",
-      "name": "totals_currency",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "trip_defaults",
-      "name": "local_names",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "trip_defaults",
-      "name": "reach_km",
-      "type": "integer",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "trip_defaults",
       "name": "updated_at",
       "type": "text",
       "notNull": true,
@@ -3773,16 +3723,6 @@
       "entityType": "columns"
     },
     {
-      "table": "passkey",
-      "name": "last_used_at",
-      "type": "integer",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
       "table": "session",
       "name": "id",
       "type": "text",
@@ -4137,6 +4077,20 @@
     {
       "table": "leg_option",
       "name": "leg_option_leg",
+      "columns": [
+        {
+          "value": "leg_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "leg_stopover",
+      "name": "leg_stopover_leg",
       "columns": [
         {
           "value": "leg_id",
@@ -4765,6 +4719,21 @@
       "entityType": "fks"
     },
     {
+      "table": "leg_stopover",
+      "name": "fk_leg_stopover_leg_id_leg_id_fk",
+      "columns": [
+        "leg_id"
+      ],
+      "tableTo": "leg",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
       "table": "plan_entry",
       "name": "fk_plan_entry_trip_id_trip_id_fk",
       "columns": [
@@ -5221,6 +5190,15 @@
       "entityType": "pks"
     },
     {
+      "table": "leg_stopover",
+      "name": "leg_stopover_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
       "table": "plan_entry",
       "name": "plan_entry_pk",
       "columns": [
@@ -5268,15 +5246,6 @@
     {
       "table": "trip",
       "name": "trip_pk",
-      "columns": [
-        "id"
-      ],
-      "nameExplicit": false,
-      "entityType": "pks"
-    },
-    {
-      "table": "trip_defaults",
-      "name": "trip_defaults_pk",
       "columns": [
         "id"
       ],

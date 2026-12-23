@@ -10,6 +10,7 @@ export * from "./money.ts";
 export * from "./nearness.ts";
 export * from "./reorder.ts";
 export * from "./resize.ts";
+export * from "./rides.ts";
 export * from "./route.ts";
 export * from "./settings.ts";
 export * from "./text.ts";

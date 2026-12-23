@@ -1,7 +1,8 @@
 import { addDays, dateRuns, dateSpan, longDayMonth, weekdayDate, zonedToUtc } from "./dates.ts";
 import { type EntryConflict, entryConflicts } from "./entryconflicts.ts";
 import { bookingModeWords, legOptionModes } from "./modes.ts";
-import type { NearDestination } from "./nearness.ts";
+import type { NearDestination, Stopover } from "./nearness.ts";
+import { legRuns, type StoredStopover } from "./rides.ts";
 import {
   nightsOf,
   onRoute,
@@ -24,6 +25,8 @@ export type GeneratedTodo = {
   title: string;
   /** What it is about; a "day" is a date, for the Day Plan entries that don't fit it. */
   link: { type: "stop" | "stay" | "leg" | "segment" | "day"; id: string };
+  /** Of a "leg" To-do about one ride: the keys of the Stopovers it starts and ends at, null for the Stops. */
+  ride?: { from: string | null; to: string | null };
   /** The entries of a "day" Conflict and what would fix it. */
   conflict?: EntryConflict;
 };
@@ -42,6 +45,11 @@ export function generateTodos(input: {
   legs: readonly RouteLeg[];
   options: readonly RouteLegOption[];
   segments: readonly RouteSegment[];
+  /** Each Leg's Stopovers in order, by Leg id, and those of them that are stored. */
+  stopovers?: ReadonlyMap<string, readonly Stopover[]>;
+  stored?: readonly StoredStopover[];
+  /** A Leg before this date gets no To-dos for its single rides. */
+  today?: string;
   /** Day Plan entries; left out, they aren't checked. */
   entries?: readonly RouteEntry[];
   /** The Destinations by id, with where they are and their reach, to check the entries against. */
@@ -57,7 +65,6 @@ export function generateTodos(input: {
   const isOnRoute = onRoute(stops);
   const segmentsByLeg = selectedSegmentsByLeg(input.legs, input.segments);
   const travelled = input.legs.filter(isOnRoute).flatMap((l) => segmentsByLeg.get(l.id) ?? []);
-  const optionById = new Map(input.options.map((o) => [o.id, o]));
   const todos: GeneratedTodo[] = [];
 
   // Nights spent on an overnight Segment need no bed.
@@ -158,7 +165,6 @@ export function generateTodos(input: {
 
   for (const leg of input.legs) {
     const route = `${nameOf(leg.fromStopId)} → ${nameOf(leg.toStopId)}`;
-    const selected = leg.selectedOptionId ? optionById.get(leg.selectedOptionId) : undefined;
     if (!isOnRoute(leg)) {
       const booked = input.options.some((o) => o.legId === leg.id && o.bookingStatus === "booked");
       todos.push({
@@ -171,40 +177,70 @@ export function generateTodos(input: {
       });
       continue;
     }
-    if (!selected) {
-      todos.push({
-        key: `leg-unselected:${leg.id}`,
-        kind: "gap",
-        title: `Choose how to travel ${route}`,
-        link: legLink(leg),
-      });
-      continue;
-    }
     const segs = segmentsByLeg.get(leg.id) ?? [];
-    if (selected.bookingStatus !== "booked" && selected.bookingStatus !== "noBooking") {
-      const what = bookingModeWords(
-        legOptionModes({
-          mode: selected.mode ?? null,
-          segments: segs.flatMap(({ mode }) => (mode ? [{ mode }] : [])),
-        }),
-      );
-      todos.push({
-        key: `leg-unbooked:${leg.id}`,
-        kind: "gap",
-        title: what ? `Book the ${what} ${route}` : `Book ${route}`,
-        link: legLink(leg),
-      });
-    }
-    const first = segs[0];
     const fromStop = stops.find((s) => s.id === leg.fromStopId);
-    const expected = leg.fromStopId === null ? trip.startDate : fromStop?.departDate;
-    if (selected.bookingStatus === "booked" && first && expected && first.departDate !== expected) {
-      todos.push({
-        key: `leg-date:${leg.id}`,
-        kind: "conflict",
-        title: `${route} is booked for ${weekdayDate(first.departDate)}, but ${leg.fromStopId === null ? "the Trip starts" : `the Stop in ${nameOf(leg.fromStopId)} ends`} on ${weekdayDate(expected)}`,
+    const toStop = stops.find((s) => s.id === leg.toStopId);
+    const leaves = leg.fromStopId === null ? trip.startDate : fromStop?.departDate;
+    const stopovers = input.stopovers?.get(leg.id) ?? [];
+    let runs = legRuns(leg, stopovers, input.stored ?? [], input.options);
+    // Once the day is over, a Leg nobody chose anything for keeps its one To-do.
+    const isOver = !!input.today && !!toStop && toStop.arriveDate < input.today;
+    if (isOver && runs.every((r) => !r.option)) runs = [{ from: 0, to: stopovers.length + 1, option: null }];
+    for (const { from, to, option } of runs) {
+      const isWhole = from === 0 && to > stopovers.length;
+      const [start, end] = [stopovers[from - 1], stopovers[to - 1]];
+      const suffix = from === 0 ? leg.id : `${leg.id}:${start!.key}`;
+      const ends = `${start?.name ?? nameOf(leg.fromStopId)} → ${end?.name ?? nameOf(leg.toStopId)}`;
+      const about = {
         link: legLink(leg),
-      });
+        ...(!isWhole && { ride: { from: start?.key ?? null, to: end?.key ?? null } }),
+      };
+      if (!option) {
+        if (isOver && !isWhole) continue;
+        todos.push({
+          key: `leg-unselected:${suffix}`,
+          kind: "gap",
+          title: `Choose how to travel ${ends}`,
+          ...about,
+        });
+        continue;
+      }
+      const own = segs.filter((s) => s.legOptionId === option.id);
+      if (option.bookingStatus !== "booked" && option.bookingStatus !== "noBooking") {
+        const what = bookingModeWords(
+          legOptionModes({
+            mode: option.mode ?? null,
+            segments: own.flatMap(({ mode }) => (mode ? [{ mode }] : [])),
+          }),
+        );
+        todos.push({
+          key: `leg-unbooked:${suffix}`,
+          kind: "gap",
+          title: what ? `Book the ${what} ${ends}` : `Book ${ends}`,
+          ...about,
+        });
+      }
+      const first = own[0];
+      if (option.bookingStatus !== "booked" || !first || !leaves) continue;
+      if (from === 0 && first.departDate !== leaves) {
+        todos.push({
+          key: `leg-date:${leg.id}`,
+          kind: "conflict",
+          title: `${ends} is booked for ${weekdayDate(first.departDate)}, but ${leg.fromStopId === null ? "the Trip starts" : `the Stop in ${nameOf(leg.fromStopId)} ends`} on ${weekdayDate(leaves)}`,
+          ...about,
+        });
+      } else if (
+        from > 0 &&
+        (first.departDate < leaves || (toStop && first.departDate > toStop.arriveDate))
+      ) {
+        const early = first.departDate < leaves;
+        todos.push({
+          key: `leg-date:${suffix}`,
+          kind: "conflict",
+          title: `${ends} is booked for ${weekdayDate(first.departDate)}, but the Stop in ${nameOf(early ? leg.fromStopId : leg.toStopId)} ${early ? "ends" : "starts"} on ${weekdayDate(early ? leaves : toStop!.arriveDate)}`,
+          ...about,
+        });
+      }
     }
     for (let i = 0; i + 1 < segs.length; i++) {
       const a = segs[i]!;
@@ -230,6 +266,11 @@ export function generateTodos(input: {
     stops,
     entries: input.entries ?? [],
     travelled,
+    stopovers: input.legs.filter(isOnRoute).flatMap((leg) => {
+      const [from, to] = [leg.fromStopId, leg.toStopId].map((id) => stops.find((s) => s.id === id));
+      const given = (input.stopovers?.get(leg.id) ?? []).filter((s) => s.given);
+      return from && to ? given.map((s) => ({ ...s, fromDate: from.departDate, toDate: to.arriveDate })) : [];
+    }),
     destinations: input.destinations ?? new Map(),
   });
   for (const { reason, title, ...conflict } of conflicts) {

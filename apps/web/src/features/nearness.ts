@@ -1,6 +1,7 @@
 import {
   areaOnRoute,
   type Area,
+  CITY_KM,
   ideasAround,
   isInCity,
   isOnTheWay,
@@ -43,7 +44,11 @@ export function nearnessOf(overview: Overview, ideas: readonly Idea[]): Nearness
   );
   const { byDate } = tripOutings({
     stops: overview.stops,
-    legs: overview.legs.map((leg) => ({ ...leg, segments: leg.selected?.segments ?? [] })),
+    legs: overview.legs.map((leg) => ({
+      ...leg,
+      given: leg.stopovers.filter((s) => s.given),
+      segments: leg.selected?.segments ?? [],
+    })),
     destinations: overview.destinations,
     visits,
     areas,
@@ -79,6 +84,18 @@ export function stopIdeas(overview: Overview, stop: Stop, ideas: readonly Idea[]
     ideas,
     areas,
   });
+}
+
+/** The Stopovers of a date, each with the Ideas around it. */
+export function stopoversOn(overview: Overview, date: string, ideas: readonly Idea[]) {
+  return overview.legs.flatMap((leg) =>
+    leg.stopovers
+      .filter((s) => (s.visits.length ? s.visits.some((v) => v.date === date) : s.date === date))
+      .map((stopover) => ({
+        stopover,
+        ideas: ideas.filter((i) => (kmBetween(i, stopover) ?? Infinity) <= CITY_KM),
+      })),
+  );
 }
 
 /** What an area is to the route. */

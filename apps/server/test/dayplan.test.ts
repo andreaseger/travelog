@@ -78,17 +78,20 @@ describe("Day Plans", () => {
     let day = (await f.call(OWNER, "GET", `${f.base}/days/${date}`)).body;
     expect(day.isTravelDay).toBe(true);
     expect(day.start).toBe("11:00");
-    // Busan has no Stay yet, so the day ends after the train; the new Visit goes at the end.
-    expect(day.items.map((i: any) => i.kind)).toEqual(["checkOut", "segment", "visit"]);
-    const segmentKey = day.items[1].key;
-    expect(day.items[1]).toMatchObject({ arrive: "13:00", leave: "15:40" });
-
-    // Move the Visit between check-out and the train.
-    await f.call(OWNER, "PUT", `${f.base}/days/${date}/order`, { ids: ["checkOut", visit.id, segmentKey] });
-    day = (await f.call(OWNER, "GET", `${f.base}/days/${date}`)).body;
+    // The market is in Seoul, so its Visit comes before the train; Busan has no Stay yet.
     expect(day.items.map((i: any) => i.kind)).toEqual(["checkOut", "visit", "segment"]);
     expect(day.items[1].arrive > "11:00").toBe(true);
     expect(day.warnings).toEqual([]);
+    const segmentKey = day.items[2].key;
+    expect(day.items[2]).toMatchObject({ arrive: "13:00", leave: "15:40" });
+
+    // Put after the train by hand, it stays there.
+    const order = (ids: string[]) => f.call(OWNER, "PUT", `${f.base}/days/${date}/order`, { ids });
+    await order(["checkOut", segmentKey, visit.id]);
+    day = (await f.call(OWNER, "GET", `${f.base}/days/${date}`)).body;
+    expect(day.items.map((i: any) => i.kind)).toEqual(["checkOut", "segment", "visit"]);
+    day = (await order(["checkOut", visit.id, segmentKey])).body;
+    expect(day.items.map((i: any) => i.kind)).toEqual(["checkOut", "visit", "segment"]);
   });
 
   test("the day after an overnight Segment is a Travel Day that starts at the landing", async () => {

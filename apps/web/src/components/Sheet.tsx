@@ -2,6 +2,7 @@ import { useEffect, useEffectEvent, useId, useRef, useState, type PointerEvent, 
 import { useIsPhone } from "../lib/useMediaQuery.ts";
 import { IconButton } from "./Button.tsx";
 import styles from "./Sheet.module.css";
+import { useToastHost } from "./Toast.tsx";
 
 /** Bottom-sheet heights on the phone: title only, half the screen, or nearly all of it. */
 export type SheetDetent = "peek" | "half" | "full";
@@ -58,6 +59,7 @@ export function Sheet({
     if (open && !element.open) element.showModal();
     if (!open && element.open) element.close();
   }, [modal, open]);
+  useToastHost(dialog, modal && open);
   // A tap on the scrim (the dialog itself, outside the panel) closes the sheet; Esc does too.
   const closeFromScrim = useEffectEvent((event: MouseEvent) => {
     if (event.target === dialog.current) onClose?.();
