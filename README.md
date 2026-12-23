@@ -58,7 +58,7 @@ podman run -p 3000:3000 -v travelog-data:/data \
 
 Instead of building it, you can use the released image `ghcr.io/andreaseger/travelog`. It is private, so sign in first: `podman login ghcr.io` with a GitHub token that may read packages.
 
-- Without `SMTP_URL` nobody gets a sign-in email: the link is only printed in the container's log. Without `ALLOWED_EMAILS` anyone with an email address can sign in.
+- Without `SMTP_URL` nobody gets a sign-in email: the link is only printed in the container's log. Without `ALLOWED_EMAILS` anyone with an email address can sign in. With it, keep every Trip's owner on the list: an owner taken off it can't open their own Trips any more.
 - The app runs as uid 1000. A named volume just works. A folder of the host (`-v /srv/travelog:/data`) has to belong to that user (with rootless podman: add `:U` to the volume), and a Kubernetes volume needs `fsGroup: 1000`.
 
 - The image runs a single process, keeps everything under the `/data` volume, and applies database migrations at startup.

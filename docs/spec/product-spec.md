@@ -1,6 +1,6 @@
 # Travelog: product spec
 
-Status: draft v1, 2026-12-17. Tech stack: [ADR 0003](../adr/0003-typescript-stack-bun-hono-drizzle.md).
+Status: built, for the first release (written 2026-12-17, kept up to date since). Tech stack: [ADR 0003](../adr/0003-typescript-stack-bun-hono-drizzle.md).
 Vocabulary: [`/GLOSSARY.md`](../../GLOSSARY.md). Why each choice was made: [`decisions-log.md`](decisions-log.md) and [`docs/adr/`](../adr/). Research: [`docs/research/`](../research/).
 
 ## 1. What it is

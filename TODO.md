@@ -1,6 +1,6 @@
 # TODO
 
-Working list while the MVP is cleaned up in PR #1 (`dev` → `main`). Andreas drops issues under **Inbox**; they get sorted into the sections below. Done items move to **Done** with the commit or merge that fixed them.
+Working list. The first release is PR #1 (`dev` → `main`). Andreas drops issues under **Inbox**; they get sorted into the sections below. Done items move to **Done** with the commit or merge that fixed them.
 
 ## Inbox
 
@@ -27,7 +27,14 @@ Working list while the MVP is cleaned up in PR #1 (`dev` → `main`). Andreas dr
   - Delete the stored answers for repeated writes after about 30 days.
   - "Today" on the server is the UTC date: To-dos can be a day off around midnight.
   - Accessibility: no `<main>` on the Trip pages, no `<h1>` on the Route.
+  - The first visit stores 6.4 MB on the device.
+  - Refuse to start on a database from a newer version.
+  - A full content security policy (only framing is blocked so far).
+  - The MCP server always says it is version 1.0.0.
   - Before the repository goes public: real trip details in `docs/research/`, and a licence.
+
+- [ ] **After the first release**: check the release run, the image, the git tag and the version in `/api/health`.
+- [ ] **Not tried yet**: the calendar feed in Google and Apple Calendar, Safari and Firefox, a deployment on Kubernetes.
 
 ## Open questions (Andreas)
 
@@ -35,16 +42,11 @@ Working list while the MVP is cleaned up in PR #1 (`dev` → `main`). Andreas dr
 - [ ] **Date fields in the Segment form** follow the browser's language (`01/03/2027` for 3 January in an English one), like the time fields did. Use our own?
 - [ ] **New Stop quick picks** open with the panel and cover the top of the calendar until you type or press Escape. Keep, or open only on click/typing?
 
-- [ ] **Routes quota**: (on hold: the Google project is closed since 23 Dec, everything runs on open data) raise "ComputeRouteMatrix per-element per day" from 300 to ~1,000? The first load of a long Trip needs ~250–300 elements (see Known issues).
 - [ ] **Share link shows Booking Status** per Leg (booked solid, planned dashed on the map). Not on the spec's hidden list; fine?
 
 ## Known issues
 
 From the logs, reviews and our own notes. "Idea" lines are a first thought, not a decision.
-
-### Found in logs
-
-- [ ] **Opening a Trip spends the day's Routes quota.** Prefetching every day for offline use asks Google for every Hop of the Trip at once (demo: 49 days, ~250–300 elements). Results are cached for a year, so it's a first-load cost. Idea: fetch Google times only for days opened or within the next ~7 days; prefetch keeps estimates for the rest.
 
 ### Route and Day Plans
 
@@ -60,15 +62,12 @@ From the logs, reviews and our own notes. "Idea" lines are a first thought, not 
 
 ### Web and offline
 
-- [ ] **Not yet tried against real Google**: the Stay hotel search and the Google map's opening view (tests run without a key). Check on the dev server.
 - [ ] Leg pane: an option with several Segments lists each Segment's line; the phone booking form is tall.
 
 - [ ] New Stop preview pin can't be dragged to adjust the spot; Google suggestions show no pin until picked.
 
-- [ ] A Segment's Stopover Destination has no form in the web app (API and MCP only).
 - [ ] Legs from or to Home can't have a Stopover (a day in Helsinki on the flight out).
 - [ ] Stops can't be resized by dragging.
-- [ ] Desktop: no Sign out while offline (the session check fails); the phone's More tab works.
 - [ ] A queued day reorder dropped as stale after signing in again goes without a note.
 - [ ] Browsers without Web Locks share one queue key, so two tabs can overwrite each other there.
 - [ ] The hot-reload dev server has no service worker, so offline can't be tried there.
@@ -76,11 +75,12 @@ From the logs, reviews and our own notes. "Idea" lines are a first thought, not 
 ### Look
 
 - [ ] Leg Option mode chips wrap to two rows (four, then Car) in the desktop Leg detail.
-- [ ] A Leg Option's mode can't be changed on the phone.
 - [ ] A Leg Option's mode tag wins over its Segments' modes (tagged flight + ferry Segments shows a plane). Should Segments win once they exist?
 
 - [ ] Long Visit names wrap to three lines on desktop.
 - [ ] Some local names keep a suffix (경주시, 重庆市); Bangkok gets its full official Thai name.
+
+- [ ] Public transport on the map: some lines have no colour in OpenStreetMap and stay grey (Osaka Loop Line); lines overlap in Hong Kong (trams) and Tokyo.
 
 ### Agents (MCP)
 
@@ -92,14 +92,17 @@ From the logs, reviews and our own notes. "Idea" lines are a first thought, not 
 - [ ] E2E "a new Trip from the list gets its first Stop" (phone) failed about 1 in 32 runs before the calendar change: the open Home list could cover "Create Trip". Watch whether it still happens.
 - [ ] Still flaky under load: the same phone test timed out (33 s) once in two agents' full runs; the phone sign-out test in `offline.spec.ts` failed once. Both pass alone.
 
+### Google (on hold)
+
+The Google project is closed since 23 Dec; the app runs on open data. Only if there are keys again:
+
+- [ ] Try the Stay hotel search, the Google map's opening view and city picks with real keys. A picked city's local name can keep a suffix (平遥县).
+- [ ] The first load of a long Trip can use up the day's Routes quota (~250–300 elements when every day was loaded; the app now loads only the days around today ahead).
+
 ### Operations
 
 - [ ] Schema changes get their own migration from now on (the tailnet dev database has real data). Don't regenerate `init`.
-- [ ] Google city picks: the local name comes from the address and can keep a suffix (平遥县).
 
-- [ ] Every Owner must be on `ALLOWED_EMAILS`, or they are locked out of their own Trips. Document in the README or relax.
-- [ ] Not tried with real Google keys in production; dev keys work.
-- [ ] `docs/spec/decisions-log.md` still says must/nice/maybe (historical log).
 - [ ] Remove merged agent worktrees and branches (ask first).
 
 ## Done
