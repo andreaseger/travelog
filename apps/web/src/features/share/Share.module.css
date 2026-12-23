@@ -134,11 +134,16 @@
   padding-top: var(--space-3);
 }
 
-/* A Stopover: the small square of the planner's Route. */
-.stopover {
-  display: block;
-  width: 10px;
-  height: 10px;
-  margin: 0 5px;
-  background: var(--ink);
+/* The planner's rows bring the room at the sides themselves. */
+.route {
+  margin: 0 calc(-1 * var(--pane-pad));
+}
+/* Read out only: beside the number of a Stop. */
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
