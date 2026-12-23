@@ -12,10 +12,9 @@ import {
 } from "@travelog/domain/rules";
 import { Link, useParams } from "@tanstack/react-router";
 import { useId, useState, type ReactNode } from "react";
-import { Button, FilterChip, Select, TextField } from "../../components/index.ts";
+import { Button, FilterChip, Select, TextField, TimeField } from "../../components/index.ts";
 import { CityField } from "../CityField.tsx";
 import { formText, TimeZoneList } from "../route/forms.tsx";
-import { useDraft } from "../useDraft.ts";
 import { currencyName, languageName, settingLabel, settingText, sortLanguages } from "./settingText.ts";
 import styles from "./Settings.module.css";
 
@@ -242,24 +241,16 @@ export function LocalNamesSetting({
 }
 
 export function DayStartSetting(props: FieldProps) {
-  const { value } = resolveSetting("dayStart", props.levels);
-  const [draft, setDraft] = useDraft(value);
-  const save = () => {
-    if (draft && draft !== value) props.onSet({ dayStart: draft });
-  };
   return (
     <Row setting="dayStart" {...props}>
-      {() => (
-        <TextField
+      {({ value }) => (
+        <TimeField
           label={settingLabel.dayStart}
-          type="time"
           required
           disabled={props.readOnly}
           hint="A single day can still start at another time"
-          value={draft}
-          onChange={(event) => setDraft(event.target.value)}
-          onBlur={save}
-          onKeyDown={(event) => event.key === "Enter" && save()}
+          value={value}
+          onCommit={(dayStart) => props.onSet({ dayStart })}
         />
       )}
     </Row>

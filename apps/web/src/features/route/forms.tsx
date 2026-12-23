@@ -1,5 +1,13 @@
 import { useEffect, useEffectEvent, useId, useState, type FormEvent, type ReactNode } from "react";
-import { Button, MarkShape, Segmented, Select, TextArea, TextField } from "../../components/index.ts";
+import {
+  Button,
+  MarkShape,
+  Segmented,
+  Select,
+  TextArea,
+  TextField,
+  TimeField,
+} from "../../components/index.ts";
 import type {
   BookingInput,
   BookingStatusValue,
@@ -496,17 +504,15 @@ export function StayForm({
         </StayDatesLine>
       )}
       <div className={styles.fieldRow}>
-        <TextField
+        <TimeField
           label="Check-in time"
           name="checkInTime"
-          type="time"
-          defaultValue={stay ? (stay.checkInTime ?? "") : DEFAULT_CHECK_IN}
+          value={stay ? (stay.checkInTime ?? "") : DEFAULT_CHECK_IN}
         />
-        <TextField
+        <TimeField
           label="Check-out time"
           name="checkOutTime"
-          type="time"
-          defaultValue={stay ? (stay.checkOutTime ?? "") : DEFAULT_CHECK_OUT}
+          value={stay ? (stay.checkOutTime ?? "") : DEFAULT_CHECK_OUT}
         />
       </div>
       <div className={styles.statusField}>
@@ -686,12 +692,11 @@ export function BookingForm({
           value={departDate}
           onChange={(e) => setDepartDate(e.target.value)}
         />
-        <TextField
+        <TimeField
           label="Time"
           name="departTime"
-          type="time"
           required
-          defaultValue={segment?.departTime}
+          value={segment?.departTime}
           hint={`Local time in ${segment?.fromName ?? from.name}`}
         />
       </div>
@@ -704,12 +709,11 @@ export function BookingForm({
           value={arriveDate ?? departDate}
           onChange={(e) => setArriveDate(e.target.value)}
         />
-        <TextField
+        <TimeField
           label="Time"
           name="arriveTime"
-          type="time"
           required
-          defaultValue={segment?.arriveTime}
+          value={segment?.arriveTime}
           hint={`Local time in ${segment?.toName ?? to.name}`}
         />
       </div>
@@ -835,7 +839,7 @@ export function SegmentForm({
           required
           defaultValue={s?.departDate ?? defaults.from.date}
         />
-        <TextField label="Depart time" name="departTime" type="time" required defaultValue={s?.departTime} />
+        <TimeField label="Depart time" name="departTime" required value={s?.departTime} />
         <TextField
           label="Time zone"
           name="departTz"
@@ -857,7 +861,7 @@ export function SegmentForm({
           required
           defaultValue={s?.arriveDate ?? defaults.from.date}
         />
-        <TextField label="Arrive time" name="arriveTime" type="time" required defaultValue={s?.arriveTime} />
+        <TimeField label="Arrive time" name="arriveTime" required value={s?.arriveTime} />
         <TextField
           label="Time zone"
           name="arriveTz"

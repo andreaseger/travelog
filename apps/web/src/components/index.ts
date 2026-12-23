@@ -21,6 +21,7 @@ export {
 } from "./Details.tsx";
 export { Dialog, type DialogProps } from "./Dialog.tsx";
 export { EmptyState } from "./EmptyState.tsx";
+export { TimeField, type TimeFieldProps } from "./TimeField.tsx";
 export { PickField, Select, TextArea, TextField } from "./Field.tsx";
 export { Icon, type IconProps } from "./Icon.tsx";
 export {
