@@ -1,9 +1,17 @@
 import type { Config } from "../config.ts";
-import { E2E_PLACES, E2E_RATES, fakePlaces, fakeRates } from "./fakes.ts";
+import {
+  E2E_PLACES,
+  E2E_RATES,
+  E2E_TRANSIT_LINES,
+  fakePlaces,
+  fakeRates,
+  fakeTransitLines,
+} from "./fakes.ts";
 import { createFrankfurter } from "./frankfurter.ts";
 import { createGooglePlaces } from "./google-places.ts";
 import { createGoogleRoutes } from "./google-routes.ts";
 import { createOsmPlaces } from "./osm-places.ts";
+import { createOverpass } from "./overpass.ts";
 import { createValhalla } from "./valhalla.ts";
 import { stackPlaces } from "./place-stack.ts";
 import type { Integrations } from "./types.ts";
@@ -27,6 +35,12 @@ export function createIntegrations(config: Config, fetchFn: typeof fetch = fetch
       ...(key ? [createGoogleRoutes(key, fetchFn)] : []),
     ],
     rates: config.E2E ? fakeRates(E2E_RATES) : createFrankfurter(fetchFn),
+    transit: config.OPEN_DATA
+      ? // Fair use asks for a name of the program; this one says nothing about whose server it is.
+        createOverpass("trip-planner/1.0", fetchFn)
+      : config.E2E
+        ? fakeTransitLines(E2E_TRANSIT_LINES)
+        : null,
     fetch: fetchFn,
   };
 }

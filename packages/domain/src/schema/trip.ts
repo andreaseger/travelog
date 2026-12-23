@@ -452,6 +452,16 @@ export const placeCache = sqliteTable(
   (t) => [uniqueIndex("place_cache_pk").on(t.ref, t.language)],
 );
 
+/**
+ * The subway and tram lines around a spot, merged for the map (ADR 0005). `area` is its rounded
+ * position, so every Destination in a city shares one row; a city without lines has an empty one.
+ */
+export const transitCache = sqliteTable("transit_cache", {
+  area: text("area").primaryKey(),
+  data: text("data", { mode: "json" }).$type<unknown[]>().notNull(),
+  fetchedAt: text("fetched_at").notNull(),
+});
+
 /** Travel times between two places, from Google Routes or an estimate; kept for a year. */
 export const routeCache = sqliteTable(
   "route_cache",

@@ -18,6 +18,7 @@ import { defaultsRoutes, ratesRoutes } from "./routes/settings.ts";
 import { shareRoutes, sharingRoutes } from "./routes/sharing.ts";
 import { tripRoutes } from "./routes/trips.ts";
 import { cachedPlaces } from "./services/place-cache.ts";
+import { cachedTransitLines } from "./services/transit-cache.ts";
 import { DomainError } from "./services/core.ts";
 import { tripCalendar, tripIdForIcsToken } from "./services/ics.ts";
 import { setCityList } from "./services/nearness.ts";
@@ -49,11 +50,13 @@ export function createApp(deps: AppDeps) {
     places: null,
     routes: [],
     rates: null,
+    transit: null,
     fetch,
     ...deps.integrations,
   };
   // Whatever a source said about a place once is served from our database (ADR 0005).
   if (integrations.places) integrations.places = cachedPlaces(deps.db, integrations.places);
+  if (integrations.transit) integrations.transit = cachedTransitLines(deps.db, integrations.transit);
   setCityList(deps.config.CITIES_PATH);
   const app = new Hono<AppEnv>();
   app.use(async (c, next) => {
