@@ -8,7 +8,7 @@ Working list while the MVP is cleaned up in PR #1 (`dev` → `main`). Andreas dr
 
 ## In progress
 
-- [ ] **Quiet restyle**: on its own branch, merged as a whole. Plan and rules are on `t3/quiet-design-system` (`docs/design/quiet-rollout.md`); its decisions 83–85 become 85–87.
+- [ ] **Quiet restyle**: on its own branch, merged as a whole. Plan and rules are on `t3/quiet-design-system` (`docs/design/quiet-rollout.md`); decisions 85–87.
 
 ## Next
 
