@@ -57,6 +57,8 @@ test("a document found in Paperless is linked to a Stay, read, and taken away ag
   await documents.getByRole("button", { name: `Actions for ${title}` }).click();
   await page.getByRole("menuitem", { name: "Remove from this Stay" }).click();
   await expect(documents.getByRole("button", { name: title, exact: true })).toHaveCount(0);
+  // The message about linking it has an Undo too, and may still be there.
+  await expect(page.getByText("Removed here, still in Paperless")).toBeVisible();
   await page.getByRole("button", { name: "Undo" }).last().click();
   await expect(documents.getByRole("button", { name: title, exact: true })).toBeVisible();
 });

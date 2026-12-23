@@ -97,21 +97,21 @@ function ItemDetail({
     event.preventDefault();
     setTried(true);
     if (error) return;
-    convert.mutate(
-      { id: item.id, input: { destinationId: destinationId || null, name: name.trim(), category, priority } },
-      {
-        onSuccess: ({ idea }) => {
-          onDone();
-          const destination = overview.destinations.find((d) => d.id === idea.destinationId);
-          toast.show({
-            message: `${idea.name} is now an Idea${destination ? ` kept with ${destination.name}` : ""}`,
-            action: {
-              label: "Show",
-              onAction: () => void navigate(ideaLink(tripId, overview, idea)),
-            },
-          });
-        },
+    const input = { destinationId: destinationId || null, name: name.trim(), category, priority };
+    // Not with `mutate`'s own onSuccess: the item leaves the Inbox, and this form with it, before that runs.
+    convert.mutateAsync({ id: item.id, input }).then(
+      ({ idea }) => {
+        onDone();
+        const destination = overview.destinations.find((d) => d.id === idea.destinationId);
+        toast.show({
+          message: `${idea.name} is now an Idea${destination ? ` kept with ${destination.name}` : ""}`,
+          action: {
+            label: "Show",
+            onAction: () => void navigate(ideaLink(tripId, overview, idea)),
+          },
+        });
       },
+      () => {}, // The form says it.
     );
   };
   return (
