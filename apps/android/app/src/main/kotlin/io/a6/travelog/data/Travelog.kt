@@ -58,7 +58,10 @@ class Travelog(
     private val copies = Copies(File(context.filesDir, "copies"))
     private val outbox = Outbox(File(context.filesDir, "outbox.json"))
 
-    private val updater = Updater(context, scope, api, ::answered)
+    private val updater =
+        Updater(context, scope, api) { asked, status ->
+            if (asked == session.value) answered(status)
+        }
 
     /** A newer version of this app. */
     val update: StateFlow<Update?> = updater.update
@@ -362,7 +365,7 @@ class Travelog(
     private suspend fun resume(all: Boolean = false) {
         val session = session.value ?: return
         checkFit(session)
-        updater.check(session)
+        if (session == this.session.value) updater.check(session)
         send()
         tripId.value?.let { keep(it, all) }
         // A screen that is open and couldn't load, such as a day far from today.

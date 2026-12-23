@@ -39,7 +39,7 @@ class Updater(
     private val scope: CoroutineScope,
     private val api: Api,
     /** Hears the status of a refused request, such as 401. */
-    private val onRefused: (Int) -> Unit,
+    private val onRefused: (Session, Int) -> Unit,
 ) {
     private val folder = File(context.cacheDir, "updates")
     private var checking: Job? = null
@@ -102,7 +102,7 @@ class Updater(
                         Update(wanted.release, problem = "The download stopped. Try again.")
                     } catch (e: HttpError) {
                         ensureActive()
-                        onRefused(e.status)
+                        onRefused(session, e.status)
                         // Signed out: the app says so by itself.
                         Update(wanted.release, problem = e.message.takeIf { e.status != 401 })
                     } catch (e: SerializationException) {

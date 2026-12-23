@@ -1,5 +1,6 @@
 import { expect, spyOn, test } from "bun:test";
 import { createAppReleases } from "../src/integrations/app-releases.ts";
+import { IntegrationError } from "../src/integrations/types.ts";
 import { createAppUpdate } from "../src/services/app-update.ts";
 import { makeApp } from "./helpers.ts";
 
@@ -98,6 +99,37 @@ test("GitHub in trouble is not the same as no update, and is left alone for a wh
     now += 60 * 60_000;
     expect(await update.newest()).toEqual(found);
     expect(asked).toBe(3);
+  } finally {
+    warn.mockRestore();
+  }
+});
+
+test("a release that is gone is looked for again, and none is offered once the token has expired", async () => {
+  const warn = spyOn(console, "warn").mockImplementation(() => {});
+  try {
+    let id = 1;
+    let expired = false;
+    let now = 0;
+    const update = createAppUpdate(
+      {
+        async newest() {
+          if (expired) throw new IntegrationError("GitHub answered 401", 502, 401);
+          return { version: "2026.12.1", assetId: id, size: 3, sha256: null };
+        },
+        async download(release) {
+          if (release.assetId !== id) throw new IntegrationError("GitHub answered 404", 502, 404);
+          return new Blob(["apk"]).stream();
+        },
+      },
+      () => now,
+    );
+    const old = (await update.newest())!;
+    id = 2;
+    expect(await update.download(old).catch((e) => e.upstreamStatus)).toBe(404);
+    expect(await update.newest()).toMatchObject({ assetId: 2 });
+    expired = true;
+    now += 60 * 60_000;
+    expect(await update.newest().catch((e) => e.status)).toBe(503);
   } finally {
     warn.mockRestore();
   }

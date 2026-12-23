@@ -33,7 +33,7 @@ app/src/main/assets   Map styles, written by the web's tests (bun run test:web -
 
 The app offers a newer version under More, downloads it through the server and hands it to Android's installer. The first time, Android asks whether Travelog may install apps.
 
-The repository is private, so the server needs a GitHub token as `GITHUB_TOKEN`: a [fine-grained one](https://github.com/settings/personal-access-tokens/new?name=travelog-server&description=Travelog+server+reads+Android+releases&target_name=andreaseger&expires_in=365&contents=read) for this repository only, with "Contents: Read-only". The server asks GitHub once an hour at most. Without a token, or once it has expired, there are no updates and nothing else changes; the server's log says why.
+The repository is private, so the server needs a GitHub token as `GITHUB_TOKEN`: a [fine-grained one](https://github.com/settings/personal-access-tokens/new?name=travelog-server&description=Travelog+server+reads+Android+releases&target_name=andreaseger&expires_in=365&contents=read) for this repository only, with "Contents: Read-only". The server asks GitHub once an hour at most, or again after five minutes when that failed. Without a token, or once it has expired, there are no updates and nothing else changes; the server's log says why.
 
 A new app that needs a newer API than the server speaks can only read until the server is updated too: release such a change of the server first.
 
