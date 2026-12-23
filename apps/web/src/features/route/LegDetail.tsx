@@ -6,14 +6,15 @@ import { Button } from "../../components/Button.tsx";
 import { LabelTab, StatusChip, type BookingStatus } from "../../components/Chip.tsx";
 import { Icon } from "../../components/Icon.tsx";
 import { Menu } from "../../components/Menu.tsx";
-import { Separated, separated } from "../../components/Separated.tsx";
+import { Separated } from "../../components/Separated.tsx";
 import { useToast } from "../../components/Toast.tsx";
 import { type TripFixes, useTripFixes } from "../../data/fixes.ts";
 import { transportIcons } from "../../design/tokens.ts";
 import { legQuery, type LegOption, type RouteMutations, type Segment } from "../../data/route.ts";
 import type { Overview } from "../../data/trip.ts";
+import { PriceText } from "../PriceField.tsx";
 import { BookingForm, legBookingStatuses, type LegPlace, NotesEditor, OptionEditForm } from "./forms.tsx";
-import { formatDate, formatDuration, formatMoney } from "./format.ts";
+import { formatDate, formatDuration } from "./format.ts";
 import { ModeQuickAdd } from "./ModePicker.tsx";
 import { stopName } from "./RouteTimeline.tsx";
 import type { OpenRoute } from "./GeneratedTodo.tsx";
@@ -501,12 +502,16 @@ function OptionCard({
             <p className={styles.optionTimes}>
               <span className={styles.mono}>{summary.times}</span>
               <span className={`${styles.small} ${styles.muted}`}>
-                {separated([
-                  formatDuration(summary.minutes),
-                  option.segments.length > 1 &&
-                    `${option.segments.length - 1} change${option.segments.length > 2 ? "s" : ""}`,
-                  option.price !== null && option.currency && formatMoney(option.price, option.currency),
-                ])}
+                <Separated
+                  parts={[
+                    formatDuration(summary.minutes),
+                    option.segments.length > 1 &&
+                      `${option.segments.length - 1} change${option.segments.length > 2 ? "s" : ""}`,
+                    option.price !== null && option.currency && (
+                      <PriceText key="price" price={option.price} currency={option.currency} />
+                    ),
+                  ]}
+                />
               </span>
             </p>
           )}

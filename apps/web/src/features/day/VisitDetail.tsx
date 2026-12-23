@@ -20,6 +20,8 @@ import { DayGrid } from "./MoveSheet.tsx";
 import { formatDuration, type EntryPatch, type VisitItem } from "./plan.ts";
 import type { DayActions } from "./useDayActions.tsx";
 import { useMapLinks } from "../../lib/mapApp.ts";
+import { visitCurrency } from "../price.ts";
+import { PriceField } from "../PriceField.tsx";
 import { useDraft } from "../useDraft.ts";
 import styles from "./day.module.css";
 import { Separated } from "../../components/Separated.tsx";
@@ -146,6 +148,15 @@ export function VisitDetail({
           onChange={(event) => setDuration(event.target.value)}
           onBlur={saveDuration}
           onKeyDown={(event) => event.key === "Enter" && saveDuration()}
+        />
+      </div>
+
+      <div className={styles.fieldPair}>
+        <PriceField
+          price={entry.price}
+          currency={entry.currency}
+          newCurrency={visitCurrency(ctx.overview, ctx.date, idea)}
+          onCommit={save}
         />
       </div>
 

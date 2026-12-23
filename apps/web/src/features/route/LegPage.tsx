@@ -17,8 +17,10 @@ import {
 } from "../../data/route.ts";
 import { type Overview, useOverview } from "../../data/trip.ts";
 import { TripFrame } from "../TripFrame.tsx";
+import { legOptionCurrency } from "../price.ts";
+import { PriceText } from "../PriceField.tsx";
 import { NotesEditor, OptionEditForm, SegmentForm, type SegmentFormValues } from "./forms.tsx";
-import { formatDate, formatDuration, formatMoney } from "./format.ts";
+import { formatDate, formatDuration } from "./format.ts";
 import { LEG_NOTES_HINT, legPlace, modeIcon, restoreOption } from "./LegDetail.tsx";
 import { ModeQuickAdd } from "./ModePicker.tsx";
 import { stopName } from "./RouteTimeline.tsx";
@@ -233,6 +235,7 @@ function OptionSection({
       {form?.kind === "option" ? (
         <OptionEditForm
           option={option}
+          currency={legOptionCurrency(overview, legId, option)}
           full
           busy={mutations.updateOption.isPending}
           onSubmit={(patch) => mutations.updateOption.mutateAsync({ id: option.id, ...patch }).then(close)}
@@ -252,7 +255,7 @@ function OptionSection({
             )}
             {option.price !== null && option.currency && (
               <Field label="Price" mono>
-                {formatMoney(option.price, option.currency)}
+                <PriceText price={option.price} currency={option.currency} />
               </Field>
             )}
             {option.notes && <Field label="Notes">{option.notes}</Field>}

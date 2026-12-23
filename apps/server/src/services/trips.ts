@@ -270,8 +270,8 @@ export function legView(
     chosen.map((o) => o.id),
   );
   const titles = [...new Set(chosen.map((o) => o.title))];
-  const isOneCurrency = new Set(chosen.map((o) => o.currency)).size === 1;
-  const prices = chosen.flatMap((o) => (o.price === null ? [] : [o.price]));
+  const priced = chosen.filter((o) => o.price !== null);
+  const isOneCurrency = new Set(priced.map((o) => o.currency)).size === 1;
   const idOf = (key: string | null) => own.find((s) => s.key === key)?.id ?? null;
   return {
     stopovers: own,
@@ -297,8 +297,8 @@ export function legView(
           title: titles.join(" + "),
           mode: chosen.length === 1 ? first.mode : null,
           bookingStatus: runsStatus(runs)!,
-          price: isOneCurrency && prices.length ? prices.reduce((sum, p) => sum + p, 0) : null,
-          currency: isOneCurrency ? first.currency : null,
+          price: isOneCurrency ? priced.reduce((sum, o) => sum + o.price!, 0) : null,
+          currency: isOneCurrency ? priced[0]!.currency : null,
           segments: chosen.flatMap((o) => o.segments),
         }
       : null,

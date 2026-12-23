@@ -199,6 +199,21 @@ export function destinationAt<T extends Located & { id: string; reachKm: number 
   return near[0] ?? null;
 }
 
+/**
+ * The Destination a Leg Option's price belongs to: that of the Stop the Leg leaves, or for a ride
+ * leaving a Stopover the one that reaches it, if any. Null from Home.
+ */
+export function legOptionDestination<T extends Located & { id: string; reachKm: number }>(
+  option: { fromStopoverId: string | null },
+  fromDestinationId: string | null,
+  stopovers: readonly (Located & { id: string | null })[],
+  destinations: readonly T[],
+): T | null {
+  const stopover = option.fromStopoverId && stopovers.find((s) => s.id === option.fromStopoverId);
+  const there = stopover && destinationAt({ ...stopover, destinationId: null }, destinations);
+  return there || (destinations.find((d) => d.id === fromDestinationId) ?? null);
+}
+
 // The suggestion for a new country
 
 export type SuggestionDestination = {

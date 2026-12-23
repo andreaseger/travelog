@@ -21,7 +21,7 @@ export type ArrivalItem = Extract<PlanItem, { kind: "arrival" }>;
 export type RideItem = Extract<PlanItem, { kind: "ride" }>;
 export type Entry = VisitItem["entry"];
 export type EntryPatch = Partial<
-  Pick<Entry, "status" | "anchorTime" | "durationMin" | "hopMode" | "hopMinutes">
+  Pick<Entry, "status" | "anchorTime" | "durationMin" | "hopMode" | "hopMinutes" | "price" | "currency">
 >;
 
 export const isEntry = (item: PlanItem): item is VisitItem => item.kind === "visit" || item.kind === "note";
@@ -249,11 +249,4 @@ export function driverLine(lang: string | null | undefined): { text: string; lan
   if (base === "ko") return { text: "여기로 가 주세요.", lang: "ko" };
   if (base === "zh") return { text: "请带我去这里。", lang: "zh-Hans" };
   return { text: "Please take me here.", lang: "en" };
-}
-
-/** Money in minor units → `¥1,200` style, using the currency's own minor-unit digits. */
-export function formatMoney(amount: number, currency: string): string {
-  const digits = new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions()
-    .maximumFractionDigits;
-  return new Intl.NumberFormat("en", { style: "currency", currency }).format(amount / 10 ** (digits ?? 2));
 }

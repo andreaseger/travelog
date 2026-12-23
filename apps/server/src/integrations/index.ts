@@ -1,5 +1,5 @@
 import type { Config } from "../config.ts";
-import { E2E_PLACES, fakePlaces } from "./fakes.ts";
+import { E2E_PLACES, E2E_RATES, fakePlaces, fakeRates } from "./fakes.ts";
 import { createFrankfurter } from "./frankfurter.ts";
 import { createGooglePlaces } from "./google-places.ts";
 import { createGoogleRoutes } from "./google-routes.ts";
@@ -26,7 +26,7 @@ export function createIntegrations(config: Config, fetchFn: typeof fetch = fetch
       ...(config.OPEN_DATA ? [createValhalla(userAgent, fetchFn)] : []),
       ...(key ? [createGoogleRoutes(key, fetchFn)] : []),
     ],
-    rates: createFrankfurter(fetchFn),
+    rates: config.E2E ? fakeRates(E2E_RATES) : createFrankfurter(fetchFn),
     fetch: fetchFn,
   };
 }

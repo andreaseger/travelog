@@ -20,8 +20,8 @@ export const overviewQuery = (tripId: string) =>
     queryFn: async () => (await ok(await tripApi.$get({ param: { tripId } }))) as Overview,
   });
 
-export function useOverview(tripId: string) {
-  return useQuery(overviewQuery(tripId));
+export function useOverview(tripId: string, enabled = true) {
+  return useQuery({ ...overviewQuery(tripId), enabled });
 }
 
 export const tripsQuery = queryOptions({

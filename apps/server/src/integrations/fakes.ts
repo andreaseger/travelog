@@ -191,6 +191,9 @@ export function fakeRoutes(
   };
 }
 
+/** The exchange rates of the e2e server, per euro. */
+export const E2E_RATES = { JPY: 160, KRW: 1600, CHF: 0.95, USD: 1.1 };
+
 export type FakeRates = RatesProvider & { calls: { date: string; currencies: string[] }[] };
 
 /** Rates per currency, the same on every date (`date` in the answer is the asked date). */

@@ -2,6 +2,7 @@ import { schema } from "@travelog/domain/db";
 import {
   defaultOptionTitle,
   legChanges,
+  legOptionDestination,
   moveDays,
   moveTrip,
   reorderStops,
@@ -781,16 +782,24 @@ function checkSegment(
   if (s.stopoverDestinationId) getDestination(q, tripId, s.stopoverDestinationId);
 }
 
-/** New prices of a Leg are in the currency of the Stop it leaves, or the Trip's when it leaves Home. */
-function legCurrency(q: Q, tripId: string, leg: { fromStopId: string | null }) {
-  return currencyFor(q, tripId, leg.fromStopId && getStop(q, tripId, leg.fromStopId).destinationId);
+/** New prices of a Leg are in the currency of where the ride starts, or the Trip's when that is Home. */
+function legCurrency(
+  q: Q,
+  tripId: string,
+  leg: { fromStopId: string | null },
+  option: { fromStopoverId: string | null },
+) {
+  const { stops, stopovers, destinations } = loadRoute(q, tripId);
+  const from = stops.find((s) => s.id === leg.fromStopId)?.destinationId ?? null;
+  return currencyFor(q, tripId, legOptionDestination(option, from, stopovers, destinations)?.id);
 }
 
 export function createLegOption(ctx: Ctx, tripId: string, legId: string, input: In<typeof LegOptionCreate>) {
   return ctx.db.transaction((tx) => {
     const leg = getLeg(tx, tripId, legId);
     const { segments: inputSegments = [], select, title, ride, ...given } = input;
-    const values = withCurrency(given, null, () => legCurrency(tx, tripId, leg));
+    const span = ride ? rideSpan(tx, ctx, tripId, legId, ride) : { fromStopoverId: null, toStopoverId: null };
+    const values = withCurrency(given, null, () => legCurrency(tx, tripId, leg, span));
     const segments = inputSegments.map((s) => newSegment(s, values.mode));
     const fallback = defaultOptionTitle({ mode: values.mode ?? null, segments });
     if (!title && !fallback) throw invalid("A Leg Option needs a title or a mode");
@@ -799,7 +808,7 @@ export function createLegOption(ctx: Ctx, tripId: string, legId: string, input: 
       ...values,
       title: title ?? fallback!,
       titleCustom: !!title,
-      ...(ride && rideSpan(tx, ctx, tripId, legId, ride)),
+      ...span,
       legId,
       position: count,
     });
@@ -824,7 +833,9 @@ export function updateLegOption(ctx: Ctx, tripId: string, id: string, patch: In<
   return ctx.db.transaction((tx) => {
     const before = getOption(tx, tripId, id);
     const { title, ride, ...given } = patch;
-    const rest = withCurrency(given, before, () => legCurrency(tx, tripId, getLeg(tx, tripId, before.legId)));
+    const rest = withCurrency(given, before, () =>
+      legCurrency(tx, tripId, getLeg(tx, tripId, before.legId), before),
+    );
     const mode = rest.mode === undefined ? before.mode : rest.mode;
     if (title === null && !defaultOptionTitle({ mode, segments: segmentModes(tx, id) }))
       throw invalid("A Leg Option needs a title or a mode");

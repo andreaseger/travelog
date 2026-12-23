@@ -18,7 +18,6 @@ import { categoryLabel, type DayContext } from "./context.ts";
 import {
   formatDistance,
   formatDuration,
-  formatMoney,
   isEntry,
   isFrame,
   recomputePlan,
@@ -31,6 +30,7 @@ import { LegNotes, legWithNotes } from "./LegNotes.tsx";
 import type { DayActions } from "./useDayActions.tsx";
 import { transportIcons } from "../../design/tokens.ts";
 import { modeWords } from "../route/timeline.ts";
+import { PriceText } from "../PriceField.tsx";
 import { useMapLinks } from "../../lib/mapApp.ts";
 import styles from "./day.module.css";
 import { Separated, separated } from "../../components/Separated.tsx";
@@ -480,7 +480,7 @@ export function DayTotals({ plan }: { plan: DayPlan }) {
           ...parts,
           ...[...prices].map(([currency, amount]) => (
             <span key={currency} className={styles.mono}>
-              {formatMoney(amount, currency)}
+              <PriceText price={amount} currency={currency} />
             </span>
           )),
         ]}

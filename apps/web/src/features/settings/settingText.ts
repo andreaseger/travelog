@@ -29,13 +29,10 @@ export function currencyName(code: string): string {
   return name === code ? code : `${name} (${code})`;
 }
 
-/** "Japanese yen" as it is said in a sentence: "yen" alone would do, but only for some. */
-export function currencyWords(code: string): string {
-  try {
-    return new Intl.DisplayNames("en", { type: "currency" }).of(code) ?? code;
-  } catch {
-    return code;
-  }
+/** "Japanese yen", "US dollar"; `amount` 2 gives the plural. */
+export function currencyWords(code: string, amount = 1): string {
+  const format = new Intl.NumberFormat("en", { style: "currency", currency: code, currencyDisplay: "name" });
+  return format.formatToParts(amount).find((part) => part.type === "currency")?.value ?? code;
 }
 
 const listFormat = new Intl.ListFormat("en", { type: "conjunction" });
@@ -79,7 +76,7 @@ export function suggestionText(s: SettingsSuggestion, tripName: string): string 
   const places = listText(s.destinations.map((d) => d.name));
   const parts = [
     s.language && `show ${languageName(s.language)} names`,
-    s.currency && `use ${currencyWords(s.currency)}`,
+    s.currency && `use ${currencyWords(s.currency, 2)}`,
   ].filter((part) => !!part) as string[];
   const text = parts.join(" and ");
   return `${text[0]!.toUpperCase()}${text.slice(1)} in ${s.wholeTrip || !s.currency ? tripName : places}?`;
