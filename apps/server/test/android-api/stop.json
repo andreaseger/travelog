@@ -1,0 +1,68 @@
+[
+  {
+    "id": "id-1",
+    "destination": {
+      "notes": "Subway runs until about midnight. Many museums close on Mondays."
+    },
+    "stays": [
+      {
+        "id": "id-2",
+        "name": "Myeongdong Garden Hotel",
+        "address": "Myeongdong-gil, Jung-gu, Seoul",
+        "lat": 37.5609,
+        "lng": 126.9862,
+        "checkInDate": "2026-12-05",
+        "checkOutDate": "2026-12-17",
+        "checkInTime": "15:00",
+        "checkOutTime": "11:00",
+        "bookingStatus": "booked",
+        "bookingRef": "DEMO-SEL-1042",
+        "notes": ""
+      }
+    ]
+  },
+  {
+    "id": "id-3",
+    "destination": {
+      "notes": ""
+    },
+    "stays": [
+      {
+        "id": "id-4",
+        "name": "Haeundae Sea Breeze Guesthouse",
+        "address": null,
+        "lat": 35.1587,
+        "lng": 129.1604,
+        "checkInDate": "2026-12-17",
+        "checkOutDate": "2026-12-22",
+        "checkInTime": "15:00",
+        "checkOutTime": "09:00",
+        "bookingStatus": "booked",
+        "bookingRef": "DEMO-PUS-2213",
+        "notes": ""
+      }
+    ]
+  },
+  {
+    "id": "id-5",
+    "destination": {
+      "notes": ""
+    },
+    "stays": [
+      {
+        "id": "id-6",
+        "name": "Asakusa Riverside Hotel",
+        "address": null,
+        "lat": 35.7101,
+        "lng": 139.7981,
+        "checkInDate": "2027-01-04",
+        "checkOutDate": "2027-01-21",
+        "checkInTime": "15:00",
+        "checkOutTime": "10:00",
+        "bookingStatus": "planned",
+        "bookingRef": null,
+        "notes": ""
+      }
+    ]
+  }
+]

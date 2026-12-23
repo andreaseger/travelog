@@ -1,0 +1,66 @@
+[
+  {
+    "id": "id-1",
+    "destinationId": null,
+    "name": "Arashiyama Bamboo Grove",
+    "localName": "嵐山竹林",
+    "localNameHidden": false,
+    "category": "park",
+    "priority": "must",
+    "durationMin": 90,
+    "placeRef": null,
+    "lat": 35.017,
+    "lng": 135.6713,
+    "address": null,
+    "notes": "",
+    "links": [],
+    "city": {
+      "lang": "ja"
+    },
+    "visits": []
+  },
+  {
+    "id": "id-2",
+    "destinationId": null,
+    "name": "Bukchon Hanok Village",
+    "localName": "북촌한옥마을",
+    "localNameHidden": false,
+    "category": "photoSpot",
+    "priority": "want",
+    "durationMin": 90,
+    "placeRef": null,
+    "lat": 37.5826,
+    "lng": 126.983,
+    "address": null,
+    "notes": "",
+    "links": [],
+    "city": {
+      "lang": "ko"
+    },
+    "visits": [
+      {
+        "entryId": "id-3",
+        "date": "2026-12-06",
+        "status": "done"
+      }
+    ]
+  },
+  {
+    "id": "id-4",
+    "destinationId": "id-5",
+    "name": "Try sannakji",
+    "localName": "산낙지",
+    "localNameHidden": false,
+    "category": "food",
+    "priority": "maybe",
+    "durationMin": 60,
+    "placeRef": null,
+    "lat": null,
+    "lng": null,
+    "address": null,
+    "notes": "",
+    "links": [],
+    "city": null,
+    "visits": []
+  }
+]

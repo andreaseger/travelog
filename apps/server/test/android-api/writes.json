@@ -1,0 +1,23 @@
+[
+  {
+    "method": "POST",
+    "path": "trips/{trip}/days/{date}/entries",
+    "body": { "kind": "visit", "id": "{entry}", "ideaId": "{idea}" }
+  },
+  { "method": "PATCH", "path": "trips/{trip}/entries/{entry}", "body": { "status": "done" } },
+  { "method": "PUT", "path": "trips/{trip}/days/{date}/order", "body": { "ids": ["{entry}"] } },
+  { "method": "POST", "path": "trips/{trip}/entries/{entry}/move", "body": { "date": "{other}" } },
+  { "method": "DELETE", "path": "trips/{trip}/entries/{entry}", "body": null },
+  {
+    "method": "POST",
+    "path": "trips/{trip}/inbox",
+    "body": {
+      "id": "{item}",
+      "url": "https://example.com/ramen",
+      "title": "Ramen",
+      "text": null,
+      "destinationHintId": "{destination}"
+    }
+  },
+  { "method": "PATCH", "path": "trips/{trip}/todos/{todo}", "body": { "done": true } }
+]

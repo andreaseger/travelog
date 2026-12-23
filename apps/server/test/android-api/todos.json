@@ -1,0 +1,27 @@
+[
+  {
+    "manual": [
+      {
+        "id": "id-1",
+        "title": "Buy teamLab Planets tickets",
+        "notes": "",
+        "due": "2026-12-28",
+        "done": false
+      },
+      {
+        "id": "id-2",
+        "title": "Get a Suica card",
+        "notes": "",
+        "due": null,
+        "done": true
+      }
+    ],
+    "generated": [
+      {
+        "key": "stay-dates:id-3",
+        "kind": "conflict",
+        "title": "Gion Machiya Stay is booked from 28 December, but the Stop in Kyoto starts on 29 December"
+      }
+    ]
+  }
+]

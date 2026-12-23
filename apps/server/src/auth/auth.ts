@@ -12,6 +12,7 @@ import { z } from "zod";
 import type { Config } from "../config.ts";
 import type { Q } from "../services/core.ts";
 import { acceptInvites, hasCoeditorAccess } from "../services/sharing.ts";
+import { appLogin } from "./app-login.ts";
 import type { SendMail } from "./mail.ts";
 import type { ResolvePrincipal } from "./principal.ts";
 
@@ -164,6 +165,7 @@ export function createAuth({ db, config, sendMail }: AuthDeps) {
           return {};
         },
       }),
+      appLogin(),
       e2eLogin(),
     ],
   });

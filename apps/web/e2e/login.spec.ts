@@ -1,4 +1,5 @@
-import { expect, test } from "@playwright/test";
+import { createHash } from "node:crypto";
+import { expect, test, type Page } from "@playwright/test";
 
 test("a signed-out visitor can ask for a sign-in link", async ({ page }) => {
   await page.goto("/login");
@@ -24,14 +25,14 @@ test("after signing in, /login says so and continues to the redirect", async ({ 
   await expect(page.getByRole("heading", { name: "Trips" })).toBeVisible();
 });
 
-test("add a passkey after signing in, then sign in with it", async ({ page, context }) => {
-  // This test is about the button. Without autofill the virtual authenticator would answer the email
+/** A virtual authenticator that always answers, like a phone's screen lock. */
+async function withPasskeys(page: Page) {
+  // These tests are about the button. Without autofill the virtual authenticator would answer the email
   // field's passkey autofill on its own and sign in before the click; a person would have to pick it.
   await page.addInitScript(() => {
     PublicKeyCredential.isConditionalMediationAvailable = async () => false;
   });
-  // A virtual authenticator that always answers, like a phone's screen lock.
-  const cdp = await context.newCDPSession(page);
+  const cdp = await page.context().newCDPSession(page);
   await cdp.send("WebAuthn.enable");
   await cdp.send("WebAuthn.addVirtualAuthenticator", {
     options: {
@@ -43,7 +44,10 @@ test("add a passkey after signing in, then sign in with it", async ({ page, cont
       automaticPresenceSimulation: true,
     },
   });
+}
 
+test("add a passkey after signing in, then sign in with it", async ({ page }) => {
+  await withPasskeys(page);
   await page.request.post("/api/test/login", {
     data: { email: `pia-${test.info().project.name}@example.com`, name: "Pia" },
   });
@@ -55,4 +59,29 @@ test("add a passkey after signing in, then sign in with it", async ({ page, cont
   await expect(page.getByRole("heading", { name: "Travelog" })).toBeVisible();
   await page.getByRole("button", { name: "Sign in with a passkey" }).click();
   await expect(page.getByText("Signed in as Pia")).toBeVisible();
+});
+
+test("the Android app signs in with a passkey", async ({ page, request }) => {
+  await withPasskeys(page);
+  await page.request.post("/api/test/login", {
+    data: { email: `noa-${test.info().project.name}@example.com`, name: "Noa" },
+  });
+  await page.goto("/login");
+  await page.getByRole("button", { name: "Add a passkey" }).click();
+  await expect(page.getByText("Passkey added")).toBeVisible();
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page.getByRole("button", { name: "Sign in with a passkey" })).toBeVisible();
+
+  // What the app opens in the browser.
+  const verifier = "v".repeat(43);
+  const challenge = createHash("sha256").update(verifier).digest("base64url");
+  await page.goto(`/login/app?challenge=${challenge}`);
+  await page.getByRole("button", { name: "Sign in with a passkey" }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("button", { name: "Sign in to the app" }).click();
+  const back = await page.getByRole("link", { name: "Open the Travelog app" }).getAttribute("href");
+  const code = new URL(back!).searchParams.get("code");
+  // The app has none of the browser's cookies.
+  const res = await request.post("/api/auth/app/session", { data: { code, verifier } });
+  expect(await res.json()).toMatchObject({ name: "Noa" });
 });

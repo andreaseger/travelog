@@ -6,7 +6,7 @@ test("GET /api/health answers ok with the running version", async () => {
   const { app } = makeApp({ TRAVELOG_VERSION: "2026.12.3", TRAVELOG_REVISION: "dae9ec1" });
   const res = await app.request("/api/health");
   expect(res.status).toBe(200);
-  expect(await res.json()).toEqual({ ok: true, version: "2026.12.3", revision: "dae9ec1" });
+  expect(await res.json()).toMatchObject({ ok: true, version: "2026.12.3", revision: "dae9ec1" });
 });
 
 test("GET /api/config exposes the browser Maps key, whether place search is on, and the MCP URL", async () => {

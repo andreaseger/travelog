@@ -1,0 +1,18 @@
+[
+  {
+    "id": "id-1",
+    "url": "https://example.com/osaka-standing-sushi-bar",
+    "title": "Standing sushi bar near Namba",
+    "text": null,
+    "destinationHintId": "id-2",
+    "convertedIdeaId": null
+  },
+  {
+    "id": "id-3",
+    "url": null,
+    "title": null,
+    "text": "Takoyaki stand with the long queue at the north end of Dotonbori",
+    "destinationHintId": "id-2",
+    "convertedIdeaId": null
+  }
+]
