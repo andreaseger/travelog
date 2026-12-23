@@ -8,7 +8,8 @@ on:
 
 jobs:
   # The image gets the next version (YYYY.M.PATCH, PATCH from 0 each month), goes to ghcr.io and the
-  # commit is tagged vYYYY.M.PATCH.
+  # commit is tagged vYYYY.M.PATCH and gets a GitHub release, the "latest" one. The Android app has
+  # releases of its own (android.yml): a merge that changes both makes both.
   image:
     name: Container image
     runs-on: ubuntu-latest
@@ -83,3 +84,13 @@ jobs:
             BRANCH=${{ steps.version.outputs.branch }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+      # Last, so a release means that its image is there.
+      - name: GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          if gh release view "v$VERSION" >/dev/null 2>&1; then exit 0; fi
+          last="$(git describe --tags --match 'v20*' --abbrev=0 HEAD^ 2>/dev/null || true)"
+          gh release create "v$VERSION" --verify-tag --latest --title "Server $VERSION" --generate-notes \
+            --notes "Image: \`ghcr.io/$GITHUB_REPOSITORY:$VERSION\`" ${last:+--notes-start-tag "$last"}

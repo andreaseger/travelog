@@ -94,5 +94,5 @@ jobs:
           cp app/build/outputs/apk/release/app-release.apk "$apk"
           # Not "latest": that is the server's release.
           gh release create "android-$VERSION" "$apk" --target "$GITHUB_SHA" --latest=false \
-            --title "Android app $VERSION" --generate-notes \
+            --title "Android $VERSION" --generate-notes \
             ${LAST:+--notes-start-tag "$LAST"}

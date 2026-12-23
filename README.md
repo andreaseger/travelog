@@ -13,6 +13,8 @@ On the trip, the phone shows Today, with Next up, Navigate and Show driver. It w
 
 For the phone there is also a native Android app in `apps/android`, with the same Today, Route, Out now and Inbox. It signs in through the browser and has releases of its own: [apps/android/README.md](apps/android/README.md).
 
+**Newest releases:** [server with the web app](https://github.com/andreaseger/travelog/releases/latest) · [Android app](https://github.com/andreaseger/travelog/releases?q=android&expanded=true)
+
 Start with `docs/spec/product-spec.md`. The domain words are defined in `GLOSSARY.md`.
 
 ## Run it locally
@@ -115,7 +117,8 @@ CI is in `.github/workflows/ci.yml`. The checks with the unit and integration te
 
 Only a push to `main` that passes the tests publishes the image to `ghcr.io/andreaseger/travelog`, and only when something in the image changed since the last release: docs, tests, the Helm chart or `ci.yml` alone don't make a new version (the list is in `ci.yml`), while `release.yml`, which builds the published image, does. Every published image is a release. When several come within minutes, GitHub may skip the ones in between; their changes are in the next. Running a release again keeps its version.
 
-- **Version:** `YEAR.MONTH.PATCH`, for example `2026.12.0`. PATCH starts at 0 each month and counts up with each release. The commit gets the git tag `v2026.12.0`.
+- **Version:** `YEAR.MONTH.PATCH`, for example `2026.12.0`. PATCH starts at 0 each month and counts up with each release. The commit gets the git tag `v2026.12.0` and a GitHub release "Server 2026.12.0", marked as the latest.
+- **Android app:** counted by itself in the same way, with the tag `android-2026.12.0` and the release "Android 2026.12.0", which has the APK. A merge that changes both makes two releases, one that changes neither makes none.
 - **Image tags:** `2026.12.0`, `2026.12` (the newest release of the month), `latest`, `main` and `sha-<short commit>`.
 - **Image labels:** the OCI version, revision (the full commit), source and created labels, plus `travelog.branch` and `travelog.commit` (the short commit).
 
