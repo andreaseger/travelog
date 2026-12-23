@@ -4,14 +4,14 @@ import { useState, type ReactNode } from "react";
 import { Button, type ButtonProps } from "../../components/Button.tsx";
 import { Icon } from "../../components/Icon.tsx";
 import { useTripFixes, type TripFixes } from "../../data/fixes.ts";
-import type { SegmentMode } from "../../data/route.ts";
+import type { LegOption, SegmentMode } from "../../data/route.ts";
 import type { Overview } from "../../data/trip.ts";
 import { transportIcons } from "../../design/tokens.ts";
 import { dayLink } from "../stop/links.ts";
 import { legFix, stayFix, type StopFix } from "./fixes.ts";
 import { stopName } from "./RouteTimeline.tsx";
 import type { RouteSearch } from "./RouteView.tsx";
-import { todoOwner, type OverviewTodo } from "./timeline.ts";
+import { rideEnds, ridesOfTodo, todoOwner, type OverviewTodo } from "./timeline.ts";
 import styles from "./Todos.module.css";
 
 /** Shows a part of the Route: a Stop, a Leg, a Stay's form, the Trip's dates. */
@@ -67,7 +67,11 @@ function RouteFixes({ tripId, overview, todo, onOpen, here }: RowProps) {
   const { id } = todo.link;
   const owner = todoOwner(overview, todo);
   const leg = owner?.type === "leg" ? overview.legs.find((l) => l.id === owner.id) : undefined;
-  const route = leg && `${stopName(overview, leg.fromStopId)} → ${stopName(overview, leg.toStopId)}`;
+  const about = todo.ride ?? { from: null, to: null };
+  const route =
+    leg &&
+    rideEnds(leg, about, [stopName(overview, leg.fromStopId), stopName(overview, leg.toStopId)]).join(" → ");
+  const [ride] = leg ? ridesOfTodo(leg, todo) : [];
 
   const open = owner && !here && (
     <Action
@@ -122,7 +126,8 @@ function RouteFixes({ tripId, overview, todo, onOpen, here }: RowProps) {
         </Actions>
       );
     case "leg-unselected":
-      if (!leg || leg.optionCount > 0) return <Actions>{open}</Actions>;
+      // With Leg Options to choose between, that is done in the Leg's details.
+      if (!leg || ride?.modes.length) return <Actions>{open}</Actions>;
       return (
         <fieldset className={styles.modes} aria-label={`How to travel ${route}`}>
           {(Object.keys(SEGMENT_MODE_LABEL) as SegmentMode[]).map((mode) => (
@@ -130,7 +135,7 @@ function RouteFixes({ tripId, overview, todo, onOpen, here }: RowProps) {
               key={mode}
               icon={transportIcons[mode]}
               busy={fixes.busy(`mode:${leg.id}:${mode}`)}
-              onClick={() => fixes.travelBy(leg.id, mode, route!)}
+              onClick={() => fixes.travelBy(leg.id, mode, route!, todo.ride)}
             >
               {SEGMENT_MODE_LABEL[mode]}
             </Action>
@@ -138,7 +143,9 @@ function RouteFixes({ tripId, overview, todo, onOpen, here }: RowProps) {
         </fieldset>
       );
     case "leg-unbooked": {
-      const option = leg?.selected;
+      const option = ride?.optionId
+        ? { id: ride.optionId, bookingStatus: ride.bookingStatus as LegOption["bookingStatus"] }
+        : null;
       return (
         <Actions>
           {open}

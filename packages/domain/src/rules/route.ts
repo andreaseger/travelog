@@ -29,12 +29,18 @@ export type RouteLeg = {
   id: string;
   fromStopId: string | null;
   toStopId: string | null;
+  /** Chosen for the whole Leg, or for its rides up to the first Stopover it ends at. */
   selectedOptionId: string | null;
+  /** Everything chosen on the Leg in the order it is travelled (see `chosenOptions`). */
+  optionIds?: readonly string[];
 };
 
 export type RouteLegOption = {
   id: string;
   legId: string;
+  /** The stored Stopovers its rides start and end at; null is the Leg's own Stop. */
+  fromStopoverId?: string | null;
+  toStopoverId?: string | null;
   bookingStatus: string;
   /** Names the vehicle in the To-do to book it ("Book the train…"). */
   mode?: SegmentMode | null;
@@ -96,7 +102,7 @@ export function onRoute(stops: readonly { id: string; position: number }[]): (le
   return (leg) => pairs.has(`${leg.fromStopId}|${leg.toStopId}`);
 }
 
-/** The Segments people actually travel: those of the selected Leg Option of each Leg on the route. */
+/** The Segments people actually travel: those of the selected Leg Options of each Leg on the route. */
 export function travelSegments<S extends RouteSegment>(input: {
   stops: readonly RouteStop[];
   legs: readonly RouteLeg[];
@@ -106,17 +112,18 @@ export function travelSegments<S extends RouteSegment>(input: {
   return [...selectedSegmentsByLeg(legs, input.segments).values()].flat();
 }
 
-/** Segments of each Leg's selected Leg Option, in order. */
+/** Segments of each Leg's selected Leg Options, in order. */
 export function selectedSegmentsByLeg<S extends RouteSegment>(
   legs: readonly RouteLeg[],
   segments: readonly S[],
 ): Map<string, S[]> {
   const out = new Map<string, S[]>();
   for (const leg of legs) {
-    if (!leg.selectedOptionId) continue;
-    const segs = segments
-      .filter((s) => s.legOptionId === leg.selectedOptionId)
-      .sort((a, b) => a.position - b.position);
+    const chosen = leg.optionIds ?? (leg.selectedOptionId ? [leg.selectedOptionId] : []);
+    if (chosen.length === 0) continue;
+    const segs = chosen.flatMap((id) =>
+      segments.filter((s) => s.legOptionId === id).sort((a, b) => a.position - b.position),
+    );
     out.set(leg.id, segs);
   }
   return out;

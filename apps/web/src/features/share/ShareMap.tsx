@@ -1,8 +1,8 @@
 import { useMemo, useState } from "react";
 import type { SharedDay, SharedTrip } from "../../data/share.ts";
-import { legLineStatus, MapView, type LatLng, type LegLine, type MapMarker } from "../../map/index.ts";
-import { legFlies } from "@travelog/domain/rules";
+import { MapView, type LatLng, type LegLine, type MapMarker } from "../../map/index.ts";
 import { planMapData } from "../day/planMap.ts";
+import { legOnMap } from "../route/legMap.ts";
 import styles from "./Share.module.css";
 
 const located = (p: { lat: number | null; lng: number | null } | undefined): LatLng | null =>
@@ -28,21 +28,17 @@ export function sharedRouteMapData(trip: SharedTrip) {
       },
     ];
   });
-  const lines: LegLine[] = trip.legs.flatMap((leg) => {
+  const lines: LegLine[] = [];
+  const stopovers: MapMarker[] = [];
+  for (const leg of trip.legs) {
     const a = located(destination(leg.fromStopId));
     const b = located(destination(leg.toStopId));
-    if (!a || !b) return [];
-    return [
-      {
-        id: leg.id,
-        kind: "leg" as const,
-        status: legLineStatus(leg.selected?.bookingStatus),
-        flight: legFlies(leg),
-        path: [a, b],
-      },
-    ];
-  });
-  return { markers, lines };
+    if (!a || !b) continue;
+    const drawn = legOnMap(leg, a, b);
+    lines.push(...drawn.lines);
+    stopovers.push(...drawn.markers);
+  }
+  return { markers: [...stopovers, ...markers], lines };
 }
 
 /** The map beside a Share link's list; a marker shows its name when tapped. */

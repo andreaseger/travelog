@@ -126,7 +126,7 @@ export async function sumInEur(
 
 /**
  * Every price of a Trip with the date it applies to: Stays (check-in date) unless cancelled, the
- * selected Leg Options of the Legs on the route (their first departure), and Visits on the Trip's
+ * selected Leg Options of the Legs on the route, one for each ride or several (their first departure), and Visits on the Trip's
  * dates unless skipped. A price without a currency is in the Trip's currency.
  */
 export function tripPrices(ctx: Ctx, tripId: string): Price[] {
@@ -141,17 +141,17 @@ export function tripPrices(ctx: Ctx, tripId: string): Price[] {
     if (stay.bookingStatus !== "cancelled") add(stay.price, stay.currency, stay.checkInDate);
   }
   for (const leg of route.legs.filter(onRoute(route.stops))) {
-    const option = route.options.find((o) => o.id === leg.selectedOptionId);
-    if (!option) continue;
-    const firstSegment = route.segments
-      .filter((s) => s.legOptionId === option.id)
-      .sort((a, b) => a.departDate.localeCompare(b.departDate))[0];
-    const fromStop = route.stops.find((s) => s.id === leg.fromStopId);
-    add(
-      option.price,
-      option.currency,
-      firstSegment?.departDate ?? fromStop?.departDate ?? route.trip.startDate,
-    );
+    for (const option of route.options.filter((o) => leg.optionIds.includes(o.id))) {
+      const firstSegment = route.segments
+        .filter((s) => s.legOptionId === option.id)
+        .sort((a, b) => a.departDate.localeCompare(b.departDate))[0];
+      const fromStop = route.stops.find((s) => s.id === leg.fromStopId);
+      add(
+        option.price,
+        option.currency,
+        firstSegment?.departDate ?? fromStop?.departDate ?? route.trip.startDate,
+      );
+    }
   }
   const visits = ctx.db
     .select({

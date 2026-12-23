@@ -11,6 +11,9 @@ import { renumberDay } from "./days.ts";
 const TABLES = {
   stop: schema.stop,
   stay: schema.stay,
+  leg: schema.leg,
+  legOption: schema.legOption,
+  legStopover: schema.legStopover,
   segment: schema.segment,
   planEntry: schema.planEntry,
   dayPlan: schema.dayPlan,

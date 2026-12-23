@@ -208,6 +208,24 @@ test("an agent tags a Leg Option with a mode before anything is booked", async (
   expect(detail.options[0]).toMatchObject({ title: "Train", mode: "train" });
 });
 
+test("an agent sends a Leg via a place, chooses one ride, and goes direct again", async () => {
+  const { t, ana, trip } = await setup();
+  const client = await mcpClient(t, (await connectAgent(t, ana.cookie, WRITE)).access_token);
+  const legs = async () => (await call(client, "get_trip_overview", { tripId: trip.id })).legs;
+  const { id: legId } = (await legs()).find((l: any) => l.fromStopId && l.toStopId);
+  const of = { tripId: trip.id, legId };
+  const via = { name: "Daejeon", lat: 36.35, lng: 127.38 };
+  const { id: key } = await call(client, "add_stopover", { ...of, ...via, idempotencyKey: "via" });
+  const ride = { from: null, to: key };
+  await call(client, "create_leg_option", { ...of, mode: "bus", ride, select: true, idempotencyKey: "ride" });
+  expect((await call(client, "get_leg", of)).rides).toMatchObject([
+    { from: null, to: key, modes: ["bus"] },
+    { from: key, to: null },
+  ]);
+  await call(client, "remove_stopover", { ...of, stopover: key, idempotencyKey: "direct" });
+  expect((await call(client, "get_leg", of)).stopovers).toEqual([]);
+});
+
 test("a write tool with the same idempotencyKey runs once and returns the first result", async () => {
   const { t, ana, trip, seoulD } = await setup();
   const client = await mcpClient(t, (await connectAgent(t, ana.cookie, WRITE)).access_token);

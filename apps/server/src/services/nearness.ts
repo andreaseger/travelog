@@ -1,10 +1,12 @@
 import { schema } from "@travelog/domain/db";
 import {
   type Area,
+  givenStopovers,
   legFlies,
   legModes,
   type NearIdea,
   positionOf,
+  selectedSegmentsByLeg,
   tripAreas,
   tripOutings,
 } from "@travelog/domain/rules";
@@ -81,7 +83,7 @@ export function stopsNear(route: Route) {
     const options = route.options
       .filter((o) => o.legId === leg?.id)
       .map((o) => ({ ...o, segments: route.segments.filter((s) => s.legOptionId === o.id) }));
-    const { modes, tentative } = legModes(options, leg?.selectedOptionId ?? null);
+    const { modes, tentative } = legModes(options, leg?.optionIds ?? []);
     return {
       id: stop.id,
       destination: route.destinations.find((d) => d.id === stop.destinationId)!,
@@ -90,7 +92,7 @@ export function stopsNear(route: Route) {
   });
 }
 
-/** The Trip's Day Trips and Stopovers, by date and by Leg, from its Visits. */
+/** The Trip's Day Trips and Stopovers, by date and by Leg, from its Visits and what is set on the Legs. */
 export function outingsOf(q: Q, route: Route, areas = areasOf(q, route)) {
   const visits = q
     .select({
@@ -108,12 +110,20 @@ export function outingsOf(q: Q, route: Route, areas = areasOf(q, route)) {
     .innerJoin(schema.idea, eq(schema.idea.id, schema.planEntry.ideaId))
     .where(eq(schema.planEntry.tripId, route.trip.id))
     .all();
+  const segmentsByLeg = selectedSegmentsByLeg(route.legs, route.segments);
   return tripOutings({
     stops: route.stops,
-    legs: route.legs.map((leg) => ({
-      ...leg,
-      segments: route.segments.filter((s) => s.legOptionId === leg.selectedOptionId),
-    })),
+    legs: route.legs.map((leg) => {
+      const segments = segmentsByLeg.get(leg.id) ?? [];
+      const ends = [leg.fromStopId, leg.toStopId].map(
+        (id) => route.stops.find((s) => s.id === id)?.destinationId,
+      );
+      return {
+        ...leg,
+        segments,
+        given: givenStopovers(leg, route.stopovers, segments, route.destinations, ends),
+      };
+    }),
     destinations: route.destinations,
     visits,
     areas,

@@ -1,24 +1,18 @@
 import { useMemo } from "react";
 import type { Idea } from "../../data/board.ts";
 import type { Overview } from "../../data/trip.ts";
-import { legFlies } from "@travelog/domain/rules";
 import { ideaCategoryIcons } from "../../design/tokens.ts";
 import { MapView } from "../../map/MapView.tsx";
-import {
-  legLineStatus,
-  type LatLng,
-  type LegLine,
-  type MapMarker,
-  type MapViewProps,
-} from "../../map/types.ts";
+import { type LatLng, type LegLine, type MapMarker, type MapViewProps } from "../../map/types.ts";
 import { ideaMarker } from "../stop/mapData.ts";
+import { legOfMarker, legOnMap } from "./legMap.ts";
 import type { StopPreview } from "./forms.tsx";
 import type { RouteSelection } from "./RouteTimeline.tsx";
 import { destinationName } from "./RouteTimeline.tsx";
 
 /**
  * Stops as station markers and Legs as ink lines (booked solid, planned dashed, idea dotted,
- * flights as arcs). Legs to and from Home are left out: Home has no position yet.
+ * flights as arcs), through their Stopovers. Legs to and from Home are left out: Home has no position yet.
  */
 export function routeMapData(overview: Overview) {
   const position = (stopId: string | null) => {
@@ -40,21 +34,17 @@ export function routeMapData(overview: Overview) {
       },
     ];
   });
-  const lines: LegLine[] = overview.legs.flatMap((leg) => {
-    const a = position(leg.fromStopId);
-    const b = position(leg.toStopId);
-    if (!a || !b) return [];
-    return [
-      {
-        id: leg.id,
-        kind: "leg" as const,
-        status: legLineStatus(leg.selected?.bookingStatus),
-        flight: legFlies(leg),
-        path: [a, b],
-      },
-    ];
-  });
-  return { markers, lines };
+  const lines: LegLine[] = [];
+  const stopovers: MapMarker[] = [];
+  for (const leg of overview.legs) {
+    const [a, b] = [position(leg.fromStopId), position(leg.toStopId)];
+    if (!a || !b) continue;
+    const drawn = legOnMap(leg, a, b);
+    lines.push(...drawn.lines);
+    stopovers.push(...drawn.markers);
+  }
+  // The Stops last, so they lie over the Stopovers.
+  return { markers: [...stopovers, ...markers], lines };
 }
 
 /**
@@ -167,6 +157,7 @@ export function RouteMap({
       onMarkerClick={(id) => {
         const idea = ideaOf(id);
         if (idea) ideas?.onSelect(idea);
+        else if (legOfMarker(id)) onSelect?.({ type: "leg", id: legOfMarker(id)! });
         else if (route.markers.some((m) => m.id === id)) onSelect?.({ type: "stop", id });
       }}
       onMapClick={ideas?.onMapClick}

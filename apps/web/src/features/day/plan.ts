@@ -1,7 +1,8 @@
 import {
   buildDayPlan,
-  DAY_START,
+  dayBlocks,
   placeKey,
+  placesInOrder,
   timeToMinutes,
   type Place,
   type RouteLookup,
@@ -16,6 +17,8 @@ export type VisitItem = Extract<PlanItem, { kind: "visit" | "note" }>;
 export type SegmentItem = Extract<PlanItem, { kind: "segment" }>;
 /** Landing after an overnight Segment that left on an earlier date. */
 export type ArrivalItem = Extract<PlanItem, { kind: "arrival" }>;
+/** A ride to or from a Stopover that no Segment gives the times of. */
+export type RideItem = Extract<PlanItem, { kind: "ride" }>;
 export type Entry = VisitItem["entry"];
 export type EntryPatch = Partial<
   Pick<Entry, "status" | "anchorTime" | "durationMin" | "hopMode" | "hopMinutes">
@@ -73,21 +76,25 @@ export function recomputePlan(
   change: { keys?: readonly string[]; patch?: Record<string, EntryPatch>; remove?: string } = {},
 ): DayPlan {
   const byKey = new Map(plan.items.map((item) => [item.key, item]));
+  const { travel } = plan;
   const keys = (change.keys ?? orderOf(plan)).filter((key) => byKey.has(key) && key !== change.remove);
   const stays = new Map<string, Extract<PlanItem, { stay: unknown }>["stay"]>();
   const segments: SegmentItem["segment"][] = [];
   const entries: Entry[] = [];
-  let afterBlock = DAY_START;
   for (const key of keys) {
     const item = byKey.get(key)!;
     if (isEntry(item)) {
-      entries.push({ ...item.entry, ...change.patch?.[key], position: entries.length, afterBlock });
+      entries.push({ ...item.entry, ...change.patch?.[key], position: entries.length });
       continue;
     }
-    afterBlock = key;
     if (item.kind === "segment" || item.kind === "arrival") segments.push(item.segment);
-    else stays.set(item.stay.id, item.stay);
+    else if (item.kind !== "ride") stays.set(item.stay.id, item.stay);
   }
+  const blocks = dayBlocks(plan.date, [...stays.values()], segments, travel?.rides);
+  // Without a new order every entry stays placed as it is stored.
+  const places = change.keys
+    ? placesInOrder(keys, blocks, entries, travel)
+    : new Map(entries.map((entry) => [entry.id, entry.afterBlock]));
   const result = buildDayPlan({
     date: plan.date,
     tripDayStart: plan.start,
@@ -95,16 +102,24 @@ export function recomputePlan(
     dayEnd: plan.settings.endTime,
     stays: [...stays.values()],
     selectedSegments: segments,
-    entries,
+    travel,
+    entries: entries.map((entry) => ({ ...entry, afterBlock: places.get(entry.id) ?? null })),
     lookupRoute: knownHops(plan),
   });
   return { ...plan, ...result, items: result.items as unknown as DayPlan["items"] };
 }
 
-/** The Day Plan with an entry added at its end (before going back to the Stay), as on the server. */
+/**
+ * The Day Plan with an entry added at its end (before going back to the Stay), or on a Travel Day
+ * where it is on the way, as on the server.
+ */
 export function withEntry(plan: DayPlan, entry: Entry): DayPlan {
   if (plan.items.some((item) => item.key === entry.id)) return plan;
-  const placed = { key: entry.id, kind: entry.kind, entry } as unknown as PlanItem;
+  const placed = {
+    key: entry.id,
+    kind: entry.kind,
+    entry: { ...entry, afterBlock: null },
+  } as unknown as PlanItem;
   const items = [...plan.items];
   const last = items.at(-1);
   items.splice(last?.key === "stay:end" ? -1 : items.length, 0, placed);
@@ -125,6 +140,8 @@ function placesOf(item: PlanItem): { arrival: Place | null; departure: Place | n
     const idea = item.entry.status === "skipped" ? null : item.entry.idea;
     return { arrival: idea, departure: idea };
   }
+  if (item.kind === "ride")
+    return { arrival: null, departure: { lat: item.ride.toLat, lng: item.ride.toLng } };
   return { arrival: item.stay, departure: item.stay };
 }
 

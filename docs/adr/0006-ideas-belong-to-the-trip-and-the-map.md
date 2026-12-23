@@ -27,4 +27,5 @@ All in `packages/domain/src/rules/nearness.ts`, pure and shared by server and we
 - A Trip has one list of Ideas, loaded whole and kept offline. The web app works out groups and labels from it, so queued offline changes show at once.
 - Deleting a Stop or Destination never deletes Ideas.
 - The dated Day Trips, `baseDestinationId` and the page `/destinations/:id` are gone. A migration turned accepted ones into accepted Visits.
+- Since decision 83 a Stopover can also be set on a Leg before anything is planned there; with Visits nearby the two are one.
 - A Segment can still name a Stopover Destination (`stopoverDestinationId`); it shapes the Travel Day between two trains.

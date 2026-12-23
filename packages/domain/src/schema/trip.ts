@@ -206,12 +206,36 @@ export const leg = sqliteTable(
       .references(() => trip.id, { onDelete: "cascade" }),
     fromStopId: text("from_stop_id").references(() => stop.id, { onDelete: "set null" }),
     toStopId: text("to_stop_id").references(() => stop.id, { onDelete: "set null" }),
+    /** The Leg Option of its first ride, which is the whole Leg without (or whatever) Stopovers. */
     selectedOptionId: text("selected_option_id"),
     notes: text("notes").notNull().default(""),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
   (t) => [index("leg_trip").on(t.tripId)],
+);
+
+/**
+ * A place the Leg goes through with time there but no night, set on it or kept because a ride to or
+ * from it was chosen. One that only follows from the Visits of the Travel Day is never stored.
+ */
+export const legStopover = sqliteTable(
+  "leg_stopover",
+  {
+    id: id(),
+    legId: text("leg_id")
+      .notNull()
+      .references(() => leg.id, { onDelete: "cascade" }),
+    position: integer("position").notNull().default(0),
+    name: text("name").notNull(),
+    lat: real("lat"),
+    lng: real("lng"),
+    /** The Leg Option of the ride leaving it; null too while an earlier choice goes on past it. */
+    selectedOptionId: text("selected_option_id"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index("leg_stopover_leg").on(t.legId)],
 );
 
 export const legOption = sqliteTable(
@@ -221,6 +245,12 @@ export const legOption = sqliteTable(
     legId: text("leg_id")
       .notNull()
       .references(() => leg.id, { onDelete: "cascade" }),
+    /**
+     * The Stopovers of its Leg it starts and ends at, for a Leg Option of some rides only; null is
+     * the Leg's own Stop, so with both null it is for the whole Leg.
+     */
+    fromStopoverId: text("from_stopover_id"),
+    toStopoverId: text("to_stopover_id"),
     /** Shown everywhere. Unless `titleCustom`, it is the mode's name and follows the mode. */
     title: text("title").notNull(),
     /** Whether someone gave the title; otherwise it was derived from the mode ("Train"). */
@@ -347,8 +377,9 @@ export const planEntry = sqliteTable(
     position: integer("position").notNull(),
     /**
      * The key of the derived block this entry follows ("checkOut", "segment:<id>", "checkIn", …),
-     * "start" for before all of them, null for after all of them. Lets a Visit sit before
-     * check-out or at a Stopover, and keeps it there when other blocks come or go.
+     * "start" for before all of them, "end" for after all of them. Lets a Visit sit before
+     * check-out or at a Stopover, and keeps it there when other blocks come or go. Null is for one
+     * nobody placed: it goes where it is on the way, else after all of them.
      */
     afterBlock: text("after_block"),
     kind: text("kind", { enum: ENTRY_KIND }).notNull().default("visit"),

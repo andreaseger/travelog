@@ -26,11 +26,14 @@ import {
   SegmentPatch,
   StayCreate,
   StayPatch,
+  StopoverCreate,
+  StopoverRemove,
   TodoCreate,
   TodoPatch,
   VisitCreate,
 } from "../services/inputs.ts";
 import * as route from "../services/route.ts";
+import * as stopovers from "../services/stopovers.ts";
 import * as todos from "../services/todos.ts";
 import { outingsOf } from "../services/nearness.ts";
 import { listTrips, loadRoute, requireMember, tripOverview } from "../services/trips.ts";
@@ -54,10 +57,12 @@ export type Tool = {
 /** Shown to the agent when it connects: the conventions every tool follows. */
 export const INSTRUCTIONS = `Travelog is a planner for long multi-city trips. Vocabulary:
 - Trip: the whole journey from Home and back. Destination: a city or area you stay in or pass through. Stop: one stay at a Destination with arriveDate/departDate (departDate = day you leave; nights = days between).
-- Leg: transport between two Stops (fromStopId/toStopId; null means Home). Every pair of neighbouring Stops already has a Leg (Home → first Stop, each Stop → the next, last Stop → Home), made empty by the route: find its id in get_trip_overview and add Leg Options to it. Leg Option: one way to do a Leg (e.g. "KTX 09:00"); exactly one is selected. Segment: one vehicle ride inside a Leg Option, in order.
+- Leg: transport between two Stops (fromStopId/toStopId; null means Home). Every pair of neighbouring Stops already has a Leg (Home → first Stop, each Stop → the next, last Stop → Home), made empty by the route: find its id in get_trip_overview and add Leg Options to it. Leg Option: one way to do a Leg (e.g. "KTX 09:00"); one is selected for the whole Leg, or one for each ride when it has Stopovers. Segment: one vehicle ride inside a Leg Option, in order.
 - Stay: an accommodation booking at a Stop. Idea: a place or something to do. Day Plan: the ordered plan for one date; a Visit is an Idea scheduled on a date. To-do: something to do before or during the Trip. Inbox: saved links/notes not yet turned into Ideas.
 - An Idea belongs to the Trip and its spot on the map, not to a Destination: give it lat/lng and it shows at every Stop near it. Near is up to the Destination's reachKm in a straight line (130 unless set; update_destination changes it). destinationId is only a pin ("keep it with Kyoto"), for an Idea without a location or one to count as in a city it isn't in.
-- Day Trip and Stopover need nothing special: schedule the Visit on the day. A Visit outside the city makes the day a Day Trip there; on a Travel Day it is a Stopover instead, whichever way it lies. No Destination is needed for it. A Visit beyond the reach is a Conflict until it is moved, removed or accepted with accept_day_trip.
+- Day Trip and Stopover need nothing special: schedule the Visit on the day. A Stopover can also be set before anything is planned there, with add_stopover; its Visits then join it.
+- Ride: a Leg with Stopovers consists of rides (first Stop → Stopover, Stopover → next Stop). A Leg Option is for the whole Leg unless its ride says which ones it is for; each ride has its own To-dos.
+- A Visit outside the city makes the day a Day Trip there; on a Travel Day it is a Stopover instead, whichever way it lies. No Destination is needed for it. A Visit beyond the reach is a Conflict until it is moved, removed or accepted with accept_day_trip.
 - Booking Status: idea | planned | booked | cancelled, and for Leg Options also noBooking ("No booking needed": travelled flexibly, the ticket is bought on the spot). Write "booked" only for confirmed bookings.
 Conventions:
 - Dates are "YYYY-MM-DD" (local calendar date). Times are "HH:MM" 24-hour local time; each Segment end has its own IANA time zone (departTz/arriveTz, e.g. "Asia/Seoul").
@@ -121,7 +126,7 @@ export const TOOLS: Tool[] = [
   read(
     "get_trip_overview",
     "Trip overview",
-    "The Trip at a glance: Destinations, Stops in route order (with Stays in summary), Legs with their selected Leg Option and Segments and the Stopovers visited on the way (stopovers), every Day (date, dayNumber, stopIds, isTravelDay) and the generated To-dos (gaps such as a Stop without a Stay, and Conflicts; a Conflict about Visits too far from where the route is lists them in conflict.entries, with a day to move them to in conflict.moveTo and the Destination it would be a Day Trip from in conflict.dayTrip). Use it to find ids.",
+    "The Trip at a glance: Destinations, Stops in route order (with Stays in summary), Legs with their selected Leg Option and Segments the Stopovers on the way (stopovers) and what is chosen for each ride between them (rides), every Day (date, dayNumber, stopIds, isTravelDay) and the generated To-dos (gaps such as a Stop without a Stay, and Conflicts; a Conflict about Visits too far from where the route is lists them in conflict.entries, with a day to move them to in conflict.moveTo and the Destination it would be a Day Trip from in conflict.dayTrip). Use it to find ids.",
     { tripId },
     (ctx, a) => tripOverview(ctx, a.tripId, member(ctx, a.tripId)),
   ),
@@ -135,7 +140,7 @@ export const TOOLS: Tool[] = [
   read(
     "get_leg",
     "Get a Leg",
-    "One Leg with all its Leg Options (which one is selected) and their Segments.",
+    "One Leg with its Stopovers (stopovers, with the key that ride refers to), its rides with what is chosen for each, and all its Leg Options (which are selected) with their Segments.",
     { tripId, legId: id("Leg") },
     (ctx, a) => (member(ctx, a.tripId), route.getLegDetail(ctx, a.tripId, a.legId)),
   ),
@@ -159,7 +164,7 @@ export const TOOLS: Tool[] = [
   read(
     "get_day_plan",
     "Get a Day Plan",
-    'The Day Plan of one date: items in order (stay/checkOut/checkIn, segment and overnight arrival blocks derived from the route, and visit/note entries), each with estimated arrive/leave times, the Hop leading to it, Anchors, plus warnings, travel totals and the Day Trips and Stopovers its Visits make (outings). Entry ids and block keys (e.g. "checkOut", "segment:<id>") are what reorder_day_plan takes.',
+    'The Day Plan of one date: items in order (stay/checkOut/checkIn, segment, ride and overnight arrival blocks derived from the route, and visit/note entries; a ride goes to or from a Stopover and has no times yet, so it is an estimate), each with estimated arrive/leave times, the Hop leading to it, Anchors, plus warnings, travel totals and the Day Trips and Stopovers its Visits make (outings). Entry ids and block keys (e.g. "checkOut", "segment:<id>") are what reorder_day_plan takes.',
     { tripId, date: DateString.describe("YYYY-MM-DD within the Trip.") },
     (ctx, a) => {
       member(ctx, a.tripId);
@@ -201,14 +206,14 @@ export const TOOLS: Tool[] = [
   write(
     "create_leg_option",
     "Create a Leg Option",
-    `Adds one way to travel a Leg (the Legs between neighbouring Stops already exist; their ids are in get_trip_overview), optionally with all its Segments in order and select: true to make it the chosen option. Use bookingStatus "booked" when entering a confirmed booking, "noBooking" when none is needed. mode (flight, train, bus, ferry, car) says how you mean to travel even without Segments; the title then defaults to the mode's name and follows the mode until a title is given, and Segments without a mode take it.`,
+    `Adds one way to travel a Leg (the Legs between neighbouring Stops already exist; their ids are in get_trip_overview), optionally with all its Segments in order and select: true to make it the chosen option. Use bookingStatus "booked" when entering a confirmed booking, "noBooking" when none is needed. mode (flight, train, bus, ferry, car) says how you mean to travel even without Segments; the title then defaults to the mode's name and follows the mode until a title is given, and Segments without a mode take it. On a Leg with Stopovers, ride says which rides it is for (Stopover keys from get_leg; null is the Leg's own Stop); left out, it is for the whole Leg.`,
     { tripId, legId: id("Leg"), ...LegOptionCreate.shape },
     (ctx, { tripId: t, legId, ...input }) => (member(ctx, t), route.createLegOption(ctx, t, legId, input)),
   ),
   write(
     "update_leg_option",
     "Update a Leg Option",
-    "Changes a Leg Option's title (null goes back to the mode's name, which then follows the mode), mode (null clears it), Booking Status, price or notes.",
+    "Changes a Leg Option's title (null goes back to the mode's name, which then follows the mode), mode (null clears it), Booking Status, price, notes, or which rides of a Leg with Stopovers it is for (ride).",
     { tripId, legOptionId: id("Leg Option"), ...LegOptionPatch.shape },
     (ctx, { tripId: t, legOptionId, ...patch }) => (
       member(ctx, t),
@@ -218,9 +223,23 @@ export const TOOLS: Tool[] = [
   write(
     "select_leg_option",
     "Select a Leg Option",
-    "Makes this Leg Option the selected one of its Leg; its Segments then appear in Day Plans and the calendar.",
+    "Makes this Leg Option the selected one for the rides it is for (the whole Leg unless its ride says otherwise); one selected for more rides than those goes on counting for the others. Its Segments then appear in Day Plans and the calendar.",
     { tripId, legOptionId: id("Leg Option") },
     (ctx, a) => (member(ctx, a.tripId), route.selectLegOption(ctx, a.tripId, a.legOptionId)),
+  ),
+  write(
+    "add_stopover",
+    "Go via a place",
+    "Sets a Stopover on a Leg between two Stops: a place to spend time at on the way, without a night, before anything is planned there. It is put where the detour is smallest. A Leg that goes via this place already (within 20 km) keeps the one it has. Schedule Visits there on the Travel Day with add_visit.",
+    { tripId, legId: id("Leg"), ...StopoverCreate.shape },
+    (ctx, { tripId: t, legId, ...input }) => (member(ctx, t), stopovers.goVia(ctx, t, legId, input)),
+  ),
+  write(
+    "remove_stopover",
+    "Go direct",
+    "Takes a Stopover off a Leg (stopover: its key from get_leg; all of them when left out) and its Visits off that day; their Ideas stay. The rides to and from it become one again. Refused while one of those rides is booked on its own. Needs the permission to delete when Visits are planned there.",
+    { tripId, legId: id("Leg"), ...StopoverRemove.shape },
+    (ctx, { tripId: t, legId, stopover }) => (member(ctx, t), stopovers.goDirect(ctx, t, legId, stopover)),
   ),
   write(
     "create_segment",
@@ -337,7 +356,7 @@ export const TOOLS: Tool[] = [
   write(
     "reorder_day_plan",
     "Reorder a Day Plan",
-    'Sets the order of a date\'s entries. ids lists every entry id of the day exactly once and may include block keys from get_day_plan ("checkOut", "segment:<id>", "checkIn") to say which entries go before or after them. Returns the updated Day Plan.',
+    'Sets the order of a date\'s entries. ids lists every entry id of the day exactly once and may include block keys from get_day_plan ("checkOut", "segment:<id>", "ride:0", "checkIn") to say which entries go before or after them. Returns the updated Day Plan.',
     { tripId, date: DateString, ...DayOrder.shape },
     (ctx, a) => (member(ctx, a.tripId), days.reorderDay(ctx, a.tripId, a.date, a.ids)),
   ),

@@ -31,16 +31,20 @@ Long-distance transport between two Stops, such as a flight, train, bus, ferry o
 _Avoid_: Transfer, transport, connection, segment
 
 **Leg Option**:
-One possible way to travel a Leg, such as the 09:00 KTX or the express bus. A Leg has one or more Leg Options, and one of them is selected. It can be tagged with a mode (flight, train, bus, ferry, car) before it has any Segments.
+One possible way to travel a Leg, such as the 09:00 KTX or the express bus. A Leg has one or more Leg Options, and one of them is selected. On a Leg with Stopovers a Leg Option can be for some of its Rides only; then one is selected for each Ride. It can be tagged with a mode (flight, train, bus, ferry, car) before it has any Segments.
 _Avoid_: Alternative, candidate, connection
 
 **Segment**:
-One vehicle ride within a Leg Option, such as the flight PUS→KIX or the Nankai train to Namba. A Leg Option has one or more Segments, in order.
+One vehicle within a Leg Option, such as the flight PUS→KIX or the Nankai train to Namba. A Leg Option has one or more Segments, in order.
 _Avoid_: Leg (the whole trip between two Stops), hop, part
 
 **Stopover**:
-The same on a Travel Day: Visits away from both cities before you arrive, such as Himeji between Osaka and Onomichi. It need not lie on the way.
+A place where you spend part of a Travel Day without a night there, such as Himeji between Osaka and Onomichi. It follows from the Visits away from both cities, or is set on the Leg before anything is planned ("Go via Himeji"). It need not lie on the way.
 _Avoid_: Layover (that means waiting at the same hub), side trip
+
+**Ride**:
+The part of a Leg from one Stop or Stopover to the next, such as Onomichi → Hiroshima on the way to Kyoto. Each Ride has its own way to travel and Booking Status, unless one Leg Option covers several. A Leg without Stopovers is a single Ride.
+_Avoid_: Leg (from Stop to Stop), Segment (one vehicle), hop
 
 **Booking Status**:
 How far a Leg or Stay has got: idea, planned, booked or cancelled. A Leg can also need no booking ("No booking needed"), when its ticket is bought on the spot.

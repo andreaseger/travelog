@@ -22,7 +22,7 @@ import { formatDate, formatDuration, formatMoney } from "./format.ts";
 import { LEG_NOTES_HINT, legPlace, modeIcon, restoreOption } from "./LegDetail.tsx";
 import { ModeQuickAdd } from "./ModePicker.tsx";
 import { stopName } from "./RouteTimeline.tsx";
-import { legSummary } from "./timeline.ts";
+import { legRoute, legSummary, rideEnds } from "./timeline.ts";
 import styles from "./Route.module.css";
 
 /**
@@ -40,7 +40,7 @@ export function LegPage({ tripId, legId }: { tripId: string; legId: string }) {
   const summary = overview?.legs.find((l) => l.id === legId);
   const title =
     overview && summary
-      ? `${stopName(overview, summary.fromStopId)} → ${stopName(overview, summary.toStopId)}`
+      ? legRoute(summary, [stopName(overview, summary.fromStopId), stopName(overview, summary.toStopId)])
       : "Leg";
 
   let content: React.ReactNode;
@@ -186,6 +186,16 @@ function OptionSection({
   const [form, setForm] = useState<Form>(null);
   const close = () => setForm(null);
   const modes = [...new Set(legOptionModes(option))];
+  const leg = overview.legs.find((l) => l.id === legId);
+  /** The rides it is for, on a Leg with Stopovers. */
+  const rides =
+    leg?.stopovers.length &&
+    (option.fromStopoverId || option.toStopoverId
+      ? rideEnds(leg, { from: option.fromStopoverId, to: option.toStopoverId }, [
+          stopName(overview, fromStopId),
+          stopName(overview, toStopId),
+        ]).join(" → ")
+      : "The whole Leg");
   const summary = legSummary(option.segments);
   const from = legPlace(overview, fromStopId, "from");
   const to = legPlace(overview, toStopId, "to");
@@ -234,6 +244,7 @@ function OptionSection({
             <Field label="Mode">
               {option.mode ? SEGMENT_MODE_LABEL[option.mode] : "None: its Segments say"}
             </Field>
+            {rides && <Field label="For">{rides}</Field>}
             {summary && (
               <Field label="Times" mono>
                 {summary.times} · {formatDuration(summary.minutes)}

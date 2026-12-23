@@ -6,6 +6,7 @@ import styles from "./MarkerView.module.css";
 
 const kindName: Record<MapMarker["kind"], string> = {
   stay: "Stay",
+  stopover: "Stopover",
   visit: "Visit",
   nextUp: "Next up",
   done: "Done",
@@ -47,7 +48,7 @@ export function MarkerView({
 }) {
   const { kind } = marker;
   const colour = marker.stop && kind === "visit" ? lineColourForStop(marker.stop).hex : undefined;
-  const labelled = selected || kind === "preview";
+  const labelled = selected || kind === "preview" || kind === "stopover";
   const showNumber =
     marker.number !== undefined && (kind === "visit" || kind === "done" || kind === "nextUp");
   const icon = kind === "done" ? "check" : marker.icon;
@@ -77,6 +78,7 @@ export function MarkerView({
       ) : (
         icon &&
         kind !== "stay" &&
+        kind !== "stopover" &&
         kind !== "ideaDot" &&
         kind !== "you" &&
         kind !== "preview" && <Icon name={icon} filled={kind !== "done"} size={kind === "idea" ? 16 : 20} />
