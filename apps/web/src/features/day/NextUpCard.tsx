@@ -38,7 +38,7 @@ export function NextUpVisit({
 }) {
   const maps = useMapLinks();
   const idea = item.entry.idea!;
-  const local = ctx.localOf(item.entry);
+  const local = ctx.localOf(idea);
   const from = fromName(items, item.key);
   const duration = item.entry.durationMin ?? idea.durationMin;
   return (

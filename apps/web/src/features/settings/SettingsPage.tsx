@@ -1,11 +1,9 @@
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useState, type FormEvent } from "react";
 import {
   Button,
   Dialog,
-  EmptyState,
   Icon,
   IconButton,
-  LabelTab,
   LinkButton,
   ListRow,
   TextField,
@@ -20,6 +18,8 @@ import { changesDates, planTripDates } from "../tripDates.ts";
 import { TripDatesFields } from "../TripDatesFields.tsx";
 import { DataCredits, ServerVersion } from "../ServerVersion.tsx";
 import { TripFrame } from "../TripFrame.tsx";
+import { Section } from "./Section.tsx";
+import { TripSettings } from "./TripSettings.tsx";
 import styles from "./Settings.module.css";
 import { separated } from "../../components/Separated.tsx";
 
@@ -54,15 +54,6 @@ function CopyField({ label, value, hint }: { label: string; value: string; hint?
       </div>
       {hint && <p className={`${styles.small} ${styles.muted}`}>{hint}</p>}
     </div>
-  );
-}
-
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className={styles.section} aria-label={title}>
-      <LabelTab as="h2">{title}</LabelTab>
-      {children}
-    </section>
   );
 }
 
@@ -429,47 +420,47 @@ function AgentsSection() {
   );
 }
 
-/** Trip settings and who can see the Trip. Only the Owner sees and changes these. */
+/**
+ * What this Trip does differently from all Trips, and who can see it. A Co-editor changes the same
+ * settings as the Owner; only sharing stays with the Owner.
+ */
 export function SettingsPage({ tripId }: { tripId: string }) {
   const overview = useOverview(tripId).data;
   const owner = overview?.role === "owner";
   const sharing = useSharing(tripId, { enabled: owner });
 
-  let content: ReactNode;
-  if (!overview) content = null;
-  else if (!owner)
-    content = (
-      <EmptyState icon="lock" title="Only the Owner manages sharing">
-        Ask the Owner of {overview.trip.name} to invite someone, share a link or change the dates.
-      </EmptyState>
-    );
-  else
-    content = (
-      <>
-        <TripSection
-          key={`${overview.trip.name}|${overview.trip.startDate}|${overview.trip.endDate}`}
-          tripId={tripId}
-          overview={overview}
-        />
-        {sharing.isError && (
-          <p className={styles.error}>Couldn't load the sharing settings: {sharing.error.message}</p>
-        )}
-        {sharing.data && (
-          <>
-            <PeopleSection tripId={tripId} sharing={sharing.data} />
-            <ShareLinkSection tripId={tripId} sharing={sharing.data} />
-            <CalendarSection tripId={tripId} sharing={sharing.data} />
-          </>
-        )}
-        <ExportSection tripId={tripId} />
-        <AgentsSection />
-      </>
-    );
+  const content = overview && (
+    <>
+      <TripSection
+        key={`${overview.trip.name}|${overview.trip.startDate}|${overview.trip.endDate}`}
+        tripId={tripId}
+        overview={overview}
+      />
+      <TripSettings tripId={tripId} overview={overview} />
+      {!owner && (
+        <p className={`${styles.text} ${styles.muted}`}>
+          Only the Owner of {overview.trip.name} invites people and shares links.
+        </p>
+      )}
+      {sharing.isError && (
+        <p className={styles.error}>Couldn't load the sharing settings: {sharing.error.message}</p>
+      )}
+      {sharing.data && (
+        <>
+          <PeopleSection tripId={tripId} sharing={sharing.data} />
+          <ShareLinkSection tripId={tripId} sharing={sharing.data} />
+          <CalendarSection tripId={tripId} sharing={sharing.data} />
+        </>
+      )}
+      <ExportSection tripId={tripId} />
+      <AgentsSection />
+    </>
+  );
 
   const page = (
     <div className={styles.page}>
       <div className={styles.head}>
-        <h1 className={styles.h1}>Sharing and settings</h1>
+        <h1 className={styles.h1}>Trip settings</h1>
         {overview && <p className={styles.muted}>{overview.trip.name}</p>}
       </div>
       {content}
@@ -481,10 +472,10 @@ export function SettingsPage({ tripId }: { tripId: string }) {
     <TripFrame
       tripId={tripId}
       view="route"
-      crumbs={[{ label: "Sharing and settings" }]}
-      listLabel="Sharing and settings"
+      crumbs={[{ label: "Trip settings" }]}
+      listLabel="Trip settings"
       list={page}
-      phone={{ tab: "more", title: "Sharing and settings", content: page }}
+      phone={{ tab: "more", title: "Trip settings", content: page }}
     />
   );
 }

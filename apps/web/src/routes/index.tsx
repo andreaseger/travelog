@@ -1,3 +1,4 @@
+import { resolveSetting } from "@travelog/domain/rules";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
@@ -11,10 +12,11 @@ import { tripsQuery } from "../data/trip.ts";
 import { type City, CityField } from "../features/CityField.tsx";
 import type { DateRange } from "../features/dateRange.ts";
 import { RangeCalendar } from "../features/RangeCalendar.tsx";
-import { browserTimeZone, formText } from "../features/route/forms.tsx";
+import { formText } from "../features/route/forms.tsx";
 import { formatLongDate } from "../features/route/format.ts";
 import styles from "../features/route/Route.module.css";
 import { api } from "../lib/api.ts";
+import { defaultsQuery } from "../data/settings.ts";
 import { requireSession } from "../lib/auth.ts";
 import { Separated } from "../components/Separated.tsx";
 
@@ -82,6 +84,11 @@ function Trips() {
           ))}
         </nav>
       )}
+      <div>
+        <Link to="/settings" className={styles.linkButton}>
+          Settings
+        </Link>
+      </div>
     </main>
   );
 }
@@ -93,10 +100,13 @@ function NewTrip({ onCancel }: { onCancel: () => void }) {
   const [dates, setDates] = useState<DateRange>({ start: null, end: null });
   // Picking Home from the city list fills in its time zone; it stays editable.
   const [home, setHome] = useState<City | null>(null);
-  const [homeTimeZone, setHomeTimeZone] = useState(browserTimeZone);
+  // Both left alone, the Trip takes the Home of all Trips.
+  const [homeTimeZone, setHomeTimeZone] = useState<string | null>(null);
+  const defaults = useQuery(defaultsQuery).data;
+  const usual = resolveSetting("home", { allTrips: defaults?.own ?? {} }).value;
   const pickHome = (city: City | null) => {
     if (city) setHomeTimeZone(city.timeZone);
-    else if (home && homeTimeZone === home.timeZone) setHomeTimeZone(browserTimeZone());
+    else if (home && homeTimeZone === home.timeZone) setHomeTimeZone(null);
     setHome(city);
   };
   const create = useMutation({
@@ -125,7 +135,7 @@ function NewTrip({ onCancel }: { onCancel: () => void }) {
           startDate,
           endDate,
           homeName: formText(data, "homeName") || undefined,
-          homeTimeZone: homeTimeZone.trim() || undefined,
+          homeTimeZone: homeTimeZone?.trim() || undefined,
         });
       }}
     >
@@ -141,12 +151,18 @@ function NewTrip({ onCancel }: { onCancel: () => void }) {
         prompts={{ start: "Pick the day you leave home", end: "pick the day you're back home" }}
       />
       <div className={styles.fieldRow}>
-        <CityField label="Home" name="homeName" placeholder="Start typing a city" onPick={pickHome} />
+        <CityField
+          label="Home"
+          name="homeName"
+          placeholder={usual.name}
+          hint={`Left empty: ${usual.name}, as for all Trips`}
+          onPick={pickHome}
+        />
         <TextField
           label="Home time zone"
           name="homeTimeZone"
           autoComplete="off"
-          value={homeTimeZone}
+          value={homeTimeZone ?? usual.timeZone}
           onChange={(e) => setHomeTimeZone(e.target.value)}
         />
       </div>

@@ -8,6 +8,7 @@ import {
   PriorityChip,
   separated,
   type IdeaCategory,
+  type LocalName,
   type Priority,
 } from "../../components/index.ts";
 import type { Idea } from "../../data/board.ts";
@@ -152,7 +153,7 @@ export type IdeaRowsProps = {
   /** Names the list: "Ideas without a day". */
   label: string;
   ideas: readonly Idea[];
-  langOf: (idea: Idea) => string | undefined;
+  localOf: (idea: Idea) => LocalName | undefined;
   /** The day shown, which each row offers in one click; without one a row offers all of `days`. */
   day: string | undefined;
   days: readonly BoardDay[];
@@ -167,7 +168,7 @@ export type IdeaRowsProps = {
 export function IdeaRows({
   label,
   ideas,
-  langOf,
+  localOf,
   day,
   days,
   selectedId,
@@ -198,12 +199,7 @@ export function IdeaRows({
           <ListRow
             className={hoveredId === idea.id ? styles.hovered : undefined}
             media={<Pictogram category={idea.category} />}
-            title={
-              <PlaceName
-                name={idea.name}
-                local={idea.localName ? { text: idea.localName, lang: langOf(idea) ?? "" } : undefined}
-              />
-            }
+            title={<PlaceName name={idea.name} local={localOf(idea)} />}
             meta={separated([
               formatDuration(idea.durationMin),
               categoryLabels[idea.category],

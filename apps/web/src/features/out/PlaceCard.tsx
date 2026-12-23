@@ -40,16 +40,16 @@ export function PlaceCard({
   // In a straight line, like the list; the way there is the map app's to find.
   const meters = from && at ? distanceMeters(from.at, at) : null;
   const mode = item?.hop?.mode ?? (from && at ? estimateHop(from.at, at).mode : null);
-  const lang = ctx.langOf(idea);
+  const local = ctx.localOf(idea);
   const status = item?.entry.status;
   return (
     <article className={styles.card} aria-label={idea.name}>
       <div className={styles.cardHead}>
         <Pictogram category={idea.category} stop={plannedOn ? ctx.stopNumber : undefined} size={40} />
         <div className={styles.cardText}>
-          {idea.localName && (
+          {local && (
             <p className={styles.local}>
-              <PlaceName name="" local={{ text: idea.localName, lang: lang ?? "und" }} />
+              <PlaceName name="" local={local} />
             </p>
           )}
           <p className={styles.muted}>

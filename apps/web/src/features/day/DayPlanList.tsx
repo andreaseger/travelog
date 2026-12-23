@@ -341,7 +341,7 @@ export function DayPlanList({
         stop={ctx.stopNumber}
         category={idea.category as IdeaCategory}
         name={idea.name}
-        local={ctx.localOf(entry)}
+        local={ctx.localOf(idea)}
         meta={separated([
           categoryLabel(idea.category),
           formatDuration(duration),

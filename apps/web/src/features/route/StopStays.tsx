@@ -10,6 +10,7 @@ import type { Overview } from "../../data/trip.ts";
 import { bookingStatuses, StayForm } from "./forms.tsx";
 import { formatDate, formatMoney, formatShortDate } from "./format.ts";
 import { destinationName } from "./RouteTimeline.tsx";
+import { destinationOf } from "../TripFrame.tsx";
 import { todoOwner } from "./timeline.ts";
 import styles from "./Route.module.css";
 import stayStyles from "./Stay.module.css";
@@ -52,6 +53,7 @@ export function StopStays({
     setOpenForm(form);
     if (!form && edit) onEdited?.();
   };
+  const { currency } = destinationOf(overview, stop.destinationId) ?? overview.trip;
   const { name } = destinationName(overview, stop.destinationId);
   const stays = detail.data?.stays ?? [];
   const conflictStays = new Set(
@@ -88,7 +90,7 @@ export function StopStays({
               stop={{ ...stop, name }}
               stay={stay}
               pickDates={edit === stay.id}
-              currency={overview.trip.currency}
+              currency={currency}
               busy={mutations.updateStay.isPending}
               search={search}
               onSubmit={(values) =>
@@ -121,7 +123,7 @@ export function StopStays({
           <InView when={edit === "new"}>
             <StayForm
               stop={{ ...stop, name }}
-              currency={overview.trip.currency}
+              currency={currency}
               busy={mutations.createStay.isPending}
               search={search}
               onSubmit={(values) =>

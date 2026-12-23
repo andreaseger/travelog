@@ -4,6 +4,7 @@ import { destinationQuery, ideasQuery, inboxQuery } from "./board.ts";
 import { dayQuery } from "./day.ts";
 import { keepPlaces } from "./places.ts";
 import { stopQuery, todosQuery } from "./route.ts";
+import { ratesQuery } from "./settings.ts";
 import { overviewQuery, type Overview } from "./trip.ts";
 
 const LAST_TRIP = "travelog:lastTrip";
@@ -63,7 +64,7 @@ export function offlineDates(
 
 /**
  * Loads what the phone needs offline when a Trip is opened: the Day Plans around today, the
- * current Stop, the Trip's Ideas, To-dos and the Inbox. Cached queries are only
+ * current Stop, the Trip's Ideas, To-dos and the Inbox, and the exchange rates. Cached queries are only
  * refetched when stale. Place details come along from our server; map tiles stay
  * once seen (the service worker keeps them).
  */
@@ -83,6 +84,7 @@ export function prefetchForOffline(client: QueryClient, tripId: string, overview
     client.prefetchQuery(ideasQuery(tripId)),
     client.prefetchQuery(todosQuery(tripId)),
     client.prefetchQuery(inboxQuery(tripId)),
+    client.prefetchQuery(ratesQuery),
   ];
   if (stop) {
     queries.push(

@@ -18,6 +18,7 @@ import {
 import type { LatLng } from "../../map/index.ts";
 import { categoryLabels, priorityLabels } from "./logic.ts";
 import { isWebLink, usePlaceSearch } from "./usePlaceSearch.ts";
+import { HideLocalName } from "../HideLocalName.tsx";
 import styles from "./Board.module.css";
 
 /** The Destination the Idea is for: search is biased to its spot, the local name is in its language. */
@@ -185,6 +186,7 @@ export function IdeaForm({
 }: IdeaFormProps) {
   const [name, setName] = useState(idea?.name ?? (isWebLink(start) ? "" : start));
   const [localName, setLocalName] = useState(idea?.localName ?? "");
+  const [localHidden, setLocalHidden] = useState(idea?.localNameHidden ?? false);
   const [category, setCategory] = useState<IdeaCategory>(idea?.category ?? "activity");
   const [priority, setPriority] = useState<Priority>(idea?.priority ?? "want");
   const [duration, setDuration] = useState(String(idea?.durationMin ?? 60));
@@ -226,6 +228,7 @@ export function IdeaForm({
       {
         name: name.trim(),
         localName: localName.trim() || null,
+        ...(idea && { localNameHidden: localHidden }),
         category,
         priority,
         durationMin: minutes,
@@ -239,11 +242,14 @@ export function IdeaForm({
   };
 
   const localField = (
-    <TextField
-      label="Local name (optional)"
-      value={localName}
-      onChange={(e) => setLocalName(e.target.value)}
-    />
+    <>
+      <TextField
+        label="Local name (optional)"
+        value={localName}
+        onChange={(e) => setLocalName(e.target.value)}
+      />
+      {idea && localName.trim() && <HideLocalName hidden={localHidden} onChange={setLocalHidden} />}
+    </>
   );
   const durationField = (
     <TextField

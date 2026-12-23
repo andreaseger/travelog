@@ -1,7 +1,9 @@
 import type { LocalName } from "../../components/index.ts";
+import type { Idea } from "../../data/board.ts";
 import type { Overview } from "../../data/trip.ts";
 import { destinationOf, stopOn } from "../TripFrame.tsx";
 import { categoryLabels } from "../board/logic.ts";
+import { ideaLocalName } from "../localName.ts";
 import { languageOf, type Placed } from "../nearness.ts";
 import { tripClock } from "../tripClock.ts";
 import { shortDate, type Entry } from "./plan.ts";
@@ -28,8 +30,8 @@ export type DayContext = {
   /** The Days of that Stop (or the Home days around the date), for the scope row and move sheet. */
   stopDays: TripDay[];
   stopNumberOf: (stopId: string) => number;
-  /** The Idea's local name with the language tag of where it is. */
-  localOf: (entry: Pick<Entry, "idea">) => LocalName | undefined;
+  /** The Idea's local name, if the Trip shows it, with the language tag of where it is. */
+  localOf: (idea: Entry["idea"] | Idea) => LocalName | undefined;
   langOf: (at: Placed) => string | undefined;
   /** "Day 21 · Fri 18 Dec". */
   dayName: (date: string) => string;
@@ -72,10 +74,7 @@ export function dayContext(tripId: string, date: string, overview: Overview, sto
     stopDays,
     stopNumberOf: (stopId) => overview.stops.find((s) => s.id === stopId)?.number ?? stop?.number ?? 1,
     langOf,
-    localOf: ({ idea }) => {
-      if (!idea?.localName) return undefined;
-      return { text: idea.localName, lang: langOf(idea) ?? "und" };
-    },
+    localOf: (idea) => (idea ? ideaLocalName(overview, idea) : undefined),
     dayName: (d) => {
       const n = days.find((x) => x.date === d)?.dayNumber;
       return n ? `Day ${n} · ${shortDate(d)}` : shortDate(d);

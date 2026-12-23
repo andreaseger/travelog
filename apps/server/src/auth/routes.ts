@@ -1,12 +1,15 @@
 import { schema } from "@travelog/domain/db";
-import { asc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, gt } from "drizzle-orm";
 import { Hono } from "hono";
 import type { AppEnv } from "../app.ts";
 import type { Auth } from "./auth.ts";
 import { seedDemoTrip } from "../demo.ts";
 import { requireAuth } from "./principal.ts";
 
-/** `GET /me`: who is signed in, or 401. `GET /me/passkeys`: their passkeys, without the keys. */
+/**
+ * `GET /me`: who is signed in, or 401. `GET /me/passkeys`: their passkeys, without the keys.
+ * `/me/devices`: where they are signed in, without the session tokens, and signing one out.
+ */
 export const meRoutes = new Hono<AppEnv>()
   .get("/me/passkeys", requireAuth, (c) => {
     // Adding, renaming and removing go through better-auth (/api/auth/passkey/*), which checks the
@@ -30,6 +33,30 @@ export const meRoutes = new Hono<AppEnv>()
         transports: p.transports?.split(",").filter(Boolean) ?? [],
       })),
     );
+  })
+  // better-auth's own list hands out the tokens, and so wants a sign-in from the last day.
+  .get("/me/devices", requireAuth, (c) => {
+    const { principal, db } = c.var;
+    const { session } = schema;
+    const rows = db
+      .select({ id: session.id, userAgent: session.userAgent, lastSeen: session.updatedAt })
+      .from(session)
+      .where(and(eq(session.userId, principal.userId), gt(session.expiresAt, new Date())))
+      .orderBy(desc(session.updatedAt))
+      .all();
+    return c.json(rows.map((row) => ({ ...row, lastSeen: row.lastSeen.toISOString() })));
+  })
+  .delete("/me/devices/:id", requireAuth, (c) => {
+    const { principal, db } = c.var;
+    if (principal.kind !== "user") return c.json({ error: "Only a signed-in person can do this" }, 403);
+    const { session } = schema;
+    const gone = db
+      .delete(session)
+      .where(and(eq(session.id, c.req.param("id")), eq(session.userId, principal.userId)))
+      .returning({ id: session.id })
+      .all();
+    if (gone.length === 0) return c.json({ error: "That device isn't signed in any more" }, 404);
+    return c.body(null, 204);
   })
   .get("/me", requireAuth, async (c) => {
     const { principal, db } = c.var;

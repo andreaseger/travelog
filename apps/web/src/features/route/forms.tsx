@@ -60,13 +60,13 @@ const languages = [
 const languageNames = new Intl.DisplayNames(["en"], { type: "language" });
 
 /** The usual scripts, plus `current` when a picked city brought another one (Russian, Greek…). */
-function languageOptions(current: string) {
+export function languageOptions(current: string) {
   if (!current || languages.some((l) => l.value === current)) return languages;
   return [...languages, { value: current, label: languageNames.of(current) ?? current }];
 }
 
 /** Every IANA zone the browser knows, for the time zone fields. */
-function TimeZoneList({ id }: { id: string }) {
+export function TimeZoneList({ id }: { id: string }) {
   const zones = Intl.supportedValuesOf("timeZone");
   return (
     <datalist id={id}>

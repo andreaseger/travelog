@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import {
   Button,
   IconButton,
@@ -20,6 +20,7 @@ import { DayGrid } from "./MoveSheet.tsx";
 import { formatDuration, type EntryPatch, type VisitItem } from "./plan.ts";
 import type { DayActions } from "./useDayActions.tsx";
 import { useMapLinks } from "../../lib/mapApp.ts";
+import { useDraft } from "../useDraft.ts";
 import styles from "./day.module.css";
 import { Separated } from "../../components/Separated.tsx";
 
@@ -28,14 +29,6 @@ const statusOptions = [
   { value: "done", label: "Done" },
   { value: "skipped", label: "Skipped" },
 ] as const;
-
-/** A field that saves when it loses focus (or on Enter); a new saved value replaces the draft. */
-function useDraft(value: string) {
-  const [state, setState] = useState({ saved: value, draft: value });
-  if (state.saved !== value) setState({ saved: value, draft: value });
-  const draft = state.saved === value ? state.draft : value;
-  return [draft, (next: string) => setState({ saved: value, draft: next })] as const;
-}
 
 /**
  * The detail pane of a Visit: the Idea, its times, status, Anchor, duration and Hop overrides,
@@ -100,7 +93,7 @@ export function VisitDetail({
         <Pictogram category={idea.category as IdeaCategory} stop={ctx.stopNumber} size={56} />
         <div>
           <h2 className={styles.paneTitle}>
-            <PlaceName name={idea.name} local={ctx.localOf(entry)} />
+            <PlaceName name={idea.name} local={ctx.localOf(idea)} />
           </h2>
           <p className={styles.muted}>
             <Separated

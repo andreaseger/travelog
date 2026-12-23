@@ -69,6 +69,9 @@ const currencies = new Map<string, string>([
   }),
 ]);
 
+/** Every currency some country pays with (ISO 4217). */
+export const CURRENCIES: readonly string[] = [...new Set(currencies.values())].sort();
+
 /** What you pay with in a country, or null when that isn't known. */
 export const currencyOfCountry = (countryCode: string): string | null =>
   currencies.get(countryCode.toUpperCase()) ?? null;

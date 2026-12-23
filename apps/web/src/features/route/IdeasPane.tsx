@@ -9,7 +9,8 @@ import { FilterHead, IdeaRows } from "../board/IdeaList.tsx";
 import { byPriority, filterIdeas, noFilter, type IdeaFilter } from "../board/logic.ts";
 import type { IdeaPanel } from "../board/useIdeaPanel.tsx";
 import type { useReplan } from "../day/useReplan.ts";
-import { daysNear, destinationOfStop, languageOf, whereIs, type Nearness } from "../nearness.ts";
+import { ideaLocalName } from "../localName.ts";
+import { daysNear, destinationOfStop, whereIs, type Nearness } from "../nearness.ts";
 import { AddPlaceField } from "../stop/AddPlaceField.tsx";
 import { ideaSections, placeText, planFrom, stopPosition, type AreaGroup } from "./ideaAreas.ts";
 import stopStyles from "../stop/Stop.module.css";
@@ -63,7 +64,7 @@ export function IdeasPane({
     <IdeaRows
       label={label}
       ideas={list}
-      langOf={(idea) => languageOf(overview, idea)}
+      localOf={(idea) => ideaLocalName(overview, idea)}
       day={undefined}
       days={days}
       selectedId={panel.editing ? null : selectedId}
@@ -143,6 +144,7 @@ export function IdeasPane({
   return (
     <div className={stopStyles.pane}>
       <AddPlaceField
+        localOf={(idea) => ideaLocalName(overview, idea)}
         label="Search or add a place"
         ideas={ideas}
         where={(idea) => whereIs(idea, areas)}

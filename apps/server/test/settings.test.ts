@@ -184,6 +184,29 @@ test("with every Stop in one country, its currency goes on the Trip", async () =
   expect(destinations.every((d: any) => d.own.currency === null && d.currency === "KRW")).toBe(true);
 });
 
+test("a person sees where they are signed in and signs a device out, but nobody else's", async () => {
+  const t = makeApp({ E2E: "1" });
+  const phone = await signIn(t, "ana@example.com");
+  const laptop = await signIn(t, "ana@example.com");
+  const ben = await signIn(t, "ben@example.com");
+  const call = (cookie: string, path = "", method = "GET") =>
+    t.app.request(`/api/me/devices${path}`, { method, headers: { cookie } });
+  const devices = async (cookie: string) => (await call(cookie)).json();
+
+  const mine = await devices(laptop.cookie);
+  expect(mine).toHaveLength(2);
+  expect(JSON.stringify(mine)).not.toContain("token");
+  expect(await devices(ben.cookie)).toHaveLength(1);
+  expect((await call(ben.cookie, `/${mine[0].id}`, "DELETE")).status).toBe(404);
+
+  const session = await (
+    await t.app.request("/api/auth/get-session", { headers: { cookie: phone.cookie } })
+  ).json();
+  expect((await call(laptop.cookie, `/${session.session.id}`, "DELETE")).status).toBe(204);
+  expect((await call(phone.cookie)).status).toBe(401);
+  expect(await devices(laptop.cookie)).toHaveLength(1);
+});
+
 test("nobody can list, rename or remove another person's passkeys", async () => {
   const t = makeApp({ E2E: "1" });
   const ana = await signIn(t, "ana@example.com");

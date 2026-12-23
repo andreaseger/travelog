@@ -190,33 +190,6 @@ export function useDeleteDestination(tripId: string) {
   });
 }
 
-/** How far Ideas still count as near a Destination. The lists and the ring follow at once. */
-export function useSetReach(tripId: string) {
-  const queryClient = useQueryClient();
-  const toast = useToast();
-  const { queryKey } = overviewQuery(tripId);
-  return useMutation({
-    mutationFn: ({ id, reachKm }: { id: string; reachKm: number }) =>
-      send(tripApi.destinations[":id"].$patch({ param: { tripId, id }, json: { reachKm } })),
-    onMutate: async ({ id, reachKm }) => {
-      await queryClient.cancelQueries({ queryKey });
-      const before = queryClient.getQueryData(queryKey);
-      if (before)
-        queryClient.setQueryData(queryKey, {
-          ...before,
-          destinations: before.destinations.map((d) => (d.id === id ? { ...d, reachKm } : d)),
-        });
-      return { before };
-    },
-    onError: (error: Error, _vars, context) => {
-      if (context?.before) queryClient.setQueryData(queryKey, context.before);
-      toast.show({ message: error.message, icon: "error" });
-    },
-    // The Conflicts depend on it.
-    onSettled: () => queryClient.invalidateQueries({ queryKey }),
-  });
-}
-
 /** The overview with its Stops in a new order and renumbered, for the optimistic reorder. */
 function reorderOverview(overview: Overview, ids: string[]): Overview {
   const byId = new Map(overview.stops.map((s) => [s.id, s]));
