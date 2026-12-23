@@ -1,0 +1,14 @@
+.logo {
+  flex-shrink: 0;
+  border-radius: var(--radius);
+  background: var(--ink);
+  fill: var(--ink);
+}
+.tag {
+  fill: var(--ground);
+}
+.string {
+  fill: none;
+  stroke: var(--ground);
+  stroke-width: 4;
+}

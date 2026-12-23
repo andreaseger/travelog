@@ -36,6 +36,7 @@ export {
   type Priority,
 } from "./Labels.tsx";
 export { Loading } from "./Loading.tsx";
+export { Logo } from "./Logo.tsx";
 export { Menu, type MenuItem, type MenuProps } from "./Menu.tsx";
 export {
   HopRow,

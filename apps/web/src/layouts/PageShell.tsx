@@ -1,6 +1,7 @@
 import { Link, type LinkProps } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { Icon } from "../components/Icon.tsx";
+import { Logo } from "../components/Logo.tsx";
 import styles from "./PageShell.module.css";
 
 /** The frame of a page outside a Trip: the top bar with where it leads back to, or the mark. */
@@ -26,7 +27,7 @@ export function PageShell({
           </Link>
         ) : (
           <span className={styles.brand}>
-            <img src="/favicon.svg" width={30} height={30} alt="" />
+            <Logo size={30} />
             Travelog
           </span>
         )}
@@ -45,7 +46,7 @@ export function SinglePage({ labelledBy, children }: { labelledBy: string; child
   return (
     <main className={styles.single}>
       <section aria-labelledby={labelledBy}>
-        <img src="/favicon.svg" width={56} height={56} alt="" />
+        <Logo size={56} />
         {children}
       </section>
     </main>

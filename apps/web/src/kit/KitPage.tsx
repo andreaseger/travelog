@@ -29,6 +29,7 @@ import {
   TextArea,
   TextField,
   TimeField,
+  Logo,
   VisitRow,
   statusText,
   useToast,
@@ -237,6 +238,10 @@ function FoundationSections() {
           <Kicker now>Next up</Kicker>
           <Kicker>Leg · Sun 19 Apr</Kicker>
         </div>
+        <Specimen name="Logo, one colour in the app">
+          <Logo size={30} label="Travelog" />
+          <Logo size={56} label="Travelog, large" />
+        </Specimen>
       </Section>
     </>
   );
