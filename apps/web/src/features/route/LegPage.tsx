@@ -4,7 +4,6 @@ import { SEGMENT_MODE_LABEL } from "@travelog/domain/rules";
 import { useState } from "react";
 import {
   Button,
-  DetailActions,
   DetailHead,
   Details,
   DetailSection,
@@ -14,6 +13,7 @@ import {
   Icon,
   IconButton,
   Loading,
+  Menu,
   separated,
   StatusMark,
   statusText,
@@ -100,11 +100,6 @@ export function LegPage({ tripId, legId }: { tripId: string; legId: string }) {
           busy={mutations.updateLeg.isPending}
           onSave={(notes) => mutations.updateLeg.mutateAsync({ id: legId, notes })}
         />
-        <DetailActions>
-          <Button variant="text" icon="delete" onClick={() => setConfirmDelete(true)}>
-            Delete Leg
-          </Button>
-        </DetailActions>
         <Dialog
           open={confirmDelete}
           onClose={() => setConfirmDelete(false)}
@@ -156,7 +151,26 @@ export function LegPage({ tripId, legId }: { tripId: string; legId: string }) {
         </Link>
       </div>
       <Details>
-        <DetailHead kind={separated(["Leg", departs && formatDate(departs)])} title={title} as="h1" />
+        <DetailHead
+          kind={separated(["Leg", departs && formatDate(departs)])}
+          title={title}
+          as="h1"
+          actions={
+            leg.data && (
+              <Menu
+                label="Actions for this Leg"
+                items={[
+                  {
+                    id: "delete",
+                    label: "Delete Leg",
+                    icon: "delete",
+                    onSelect: () => setConfirmDelete(true),
+                  },
+                ]}
+              />
+            )
+          }
+        />
         {content}
       </Details>
     </div>
@@ -227,15 +241,22 @@ function OptionSection({
       action={
         <span className={styles.icons}>
           <IconButton icon="edit" label="Edit Leg Option" onClick={() => setForm({ kind: "option" })} />
-          <IconButton
-            icon="delete"
-            label="Delete Leg Option"
-            onClick={() =>
-              mutations.deleteOption.mutate(option.id, {
-                onSuccess: () =>
-                  toast.undoable(`${option.title} deleted`, () => restoreOption(mutations, legId, option)),
-              })
-            }
+          <Menu
+            label={`Actions for ${option.title}`}
+            items={[
+              {
+                id: "delete",
+                label: "Delete Leg Option",
+                icon: "delete",
+                onSelect: () =>
+                  mutations.deleteOption.mutate(option.id, {
+                    onSuccess: () =>
+                      toast.undoable(`${option.title} deleted`, () =>
+                        restoreOption(mutations, legId, option),
+                      ),
+                  }),
+              },
+            ]}
           />
         </span>
       }
@@ -267,9 +288,10 @@ function OptionSection({
         <div className={styles.facts}>
           <Facts
             facts={[
-              {
+              // Its Segments say how they are travelled.
+              option.segments.length === 0 && {
                 label: "Mode",
-                value: option.mode ? SEGMENT_MODE_LABEL[option.mode] : "None: its Segments say",
+                value: option.mode ? SEGMENT_MODE_LABEL[option.mode] : "Not chosen yet",
               },
               rides && { label: "For", value: rides },
               summary && {
@@ -367,7 +389,10 @@ function SegmentFields({
         <Icon name={modeIcon(s.mode)} size={20} />
         <h5>{[s.carrier, s.number].filter(Boolean).join(" ") || SEGMENT_MODE_LABEL[s.mode]}</h5>
         <IconButton icon="edit" label={`Edit Segment ${index + 1}`} onClick={onEdit} />
-        <IconButton icon="delete" label={`Delete Segment ${index + 1}`} onClick={onDelete} />
+        <Menu
+          label={`Actions for Segment ${index + 1}`}
+          items={[{ id: "delete", label: "Delete Segment", icon: "delete", onSelect: onDelete }]}
+        />
       </div>
       <Facts
         facts={[

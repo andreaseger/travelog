@@ -1,6 +1,14 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
-import { Button, DetailSection, Dialog, separated, TextField, useToast } from "../../components/index.ts";
+import {
+  Button,
+  DetailSection,
+  Dialog,
+  IconButton,
+  separated,
+  TextField,
+  useToast,
+} from "../../components/index.ts";
 import {
   useCreateTodo,
   useSaveDestinationNotes,
@@ -16,6 +24,8 @@ import { TodoRow } from "../TodoRow.tsx";
 import todoStyles from "../TodoRow.module.css";
 import { shortDate } from "./logic.ts";
 import styles from "./Board.module.css";
+
+const focusFirst = (form: HTMLFormElement | null) => form?.querySelector("input")?.focus();
 
 /** The Destination's notes: Markdown, shown rendered, edited as text. */
 export function DestinationNotes({
@@ -58,6 +68,7 @@ export function DestinationTodos({
   const todos = useTodos(tripId);
   const toggle = useToggleTodo(tripId);
   const create = useCreateTodo(tripId);
+  const [adding, setAdding] = useState(false);
   const [title, setTitle] = useState("");
   const ideaNames = new Map(ideas.map((i) => [i.id, i.name]));
   const mine = (todos.data?.manual ?? []).filter(
@@ -70,11 +81,20 @@ export function DestinationTodos({
     if (!title.trim()) return;
     create.mutate(
       { title: title.trim(), linkType: "destination", linkId: destination.id },
-      { onSuccess: () => setTitle("") },
+      {
+        onSuccess: () => {
+          setTitle("");
+          setAdding(false);
+        },
+      },
     );
   };
   return (
-    <DetailSection title="To-dos" label={`${destination.name} To-dos`}>
+    <DetailSection
+      title="To-dos"
+      label={`${destination.name} To-dos`}
+      action={!adding && <IconButton icon="add" label="Add a To-do" onClick={() => setAdding(true)} />}
+    >
       {mine.length > 0 && (
         <ul className={todoStyles.list}>
           {mine.map((todo) => (
@@ -91,15 +111,20 @@ export function DestinationTodos({
           ))}
         </ul>
       )}
-      {!mine.length && todos.isSuccess && (
+      {!mine.length && !adding && todos.isSuccess && (
         <p className={styles.quiet}>Nothing to do for {destination.name} yet.</p>
       )}
-      <form className={styles.addLine} onSubmit={add}>
-        <TextField label="New To-do" value={title} onChange={(e) => setTitle(e.target.value)} />
-        <Button type="submit" busy={create.isPending}>
-          Add
-        </Button>
-      </form>
+      {adding && (
+        <form className={styles.addLine} onSubmit={add} ref={(form) => form?.querySelector("input")?.focus()}>
+          <TextField label="New To-do" value={title} onChange={(e) => setTitle(e.target.value)} />
+          <Button type="submit" busy={create.isPending}>
+            Add
+          </Button>
+          <Button variant="text" onClick={() => setAdding(false)}>
+            Cancel
+          </Button>
+        </form>
+      )}
     </DetailSection>
   );
 }

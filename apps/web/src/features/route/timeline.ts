@@ -1,5 +1,6 @@
 import { addDays, daysBetween, zonedToUtc } from "@travelog/domain/rules";
 import type { Overview } from "../../data/trip.ts";
+import { formatDateRange, formatShortDate } from "./format.ts";
 
 export type OverviewStop = Overview["stops"][number];
 export type OverviewLeg = Overview["legs"][number];
@@ -233,4 +234,38 @@ export function conflictText(conflicts: readonly OverviewTodo[]): string {
   const [only] = conflicts;
   if (conflicts.length !== 1) return "Planned or booked things don't match the route.";
   return oneConflict[only!.key.split(":")[0]!] ?? `${only!.title}.`;
+}
+
+/**
+ * A Conflict in its Route row, which names the Stop, the Stay or the Leg already: "Booked from 27
+ * Dec, but this Stop starts on 28 Dec". The whole sentence where it can't be said shorter.
+ */
+export function shortConflict(overview: Overview, todo: OverviewTodo): string {
+  const [rule, id] = todo.key.split(":");
+  const day = formatShortDate;
+  if (rule === "stay-dates") {
+    const stop = overview.stops.find((s) => s.stays.some((stay) => stay.id === todo.link.id));
+    const stay = stop?.stays.find((s) => s.id === todo.link.id);
+    if (!stop || !stay) return todo.title;
+    const what = stay.bookingStatus === "booked" ? "Booked" : "Planned";
+    const early = stay.checkInDate < stop.arriveDate;
+    const late = stay.checkOutDate > stop.departDate;
+    const apart = stay.checkOutDate <= stop.arriveDate || stay.checkInDate >= stop.departDate;
+    if (apart || (early && late))
+      return `${what} for ${formatDateRange(stay.checkInDate, stay.checkOutDate)}, but this Stop is ${formatDateRange(stop.arriveDate, stop.departDate)}`;
+    return early
+      ? `${what} from ${day(stay.checkInDate)}, but this Stop starts on ${day(stop.arriveDate)}`
+      : `${what} until ${day(stay.checkOutDate)}, but this Stop ends on ${day(stop.departDate)}`;
+  }
+  if (rule === "leg-date") {
+    const leg = overview.legs.find((l) => l.id === id);
+    const booked = leg?.selected?.segments[0]?.departDate;
+    if (!leg || !booked || leg.stopovers.length) return todo.title;
+    const from = overview.stops.find((s) => s.id === leg.fromStopId);
+    const name = overview.destinations.find((d) => d.id === from?.destinationId)?.name;
+    return from
+      ? `Booked for ${day(booked)}, but ${name} ends on ${day(from.departDate)}`
+      : `Booked for ${day(booked)}, but the Trip starts on ${day(overview.trip.startDate)}`;
+  }
+  return todo.title;
 }

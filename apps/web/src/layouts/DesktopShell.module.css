@@ -144,12 +144,11 @@
   }
 }
 
-/* Just above 1024 there is no room for 360 | 400 | 360: the side panes give way to the map. */
+/* Just above 1024 there is no room for 360 | 400 | 360: the map and the details give way to the list. */
 @container shell (min-width: 1024px) and (max-width: 1119.98px) {
   .panes {
-    --pane-list: 320px;
     --pane-detail: 320px;
-    --pane-map-min: 360px;
+    --pane-map-min: 344px;
   }
 }
 

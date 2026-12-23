@@ -8,6 +8,7 @@ import type { Overview } from "../../data/trip.ts";
 import { transportIcons } from "../../design/tokens.ts";
 import { dayLink } from "../stop/links.ts";
 import { legFix, stayFix, type StopFix } from "./fixes.ts";
+import { rideSection } from "./LegOptions.tsx";
 import { stopName } from "./RouteTimeline.tsx";
 import type { RouteSearch } from "./RouteView.tsx";
 import { rideEnds, ridesOfTodo, todoOwner, type OverviewTodo } from "./timeline.ts";
@@ -29,19 +30,40 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 /** A To-do the route generates, with what puts it right: the likely fix first, then the others. */
 export function GeneratedTodo(props: RowProps) {
-  const { todo } = props;
+  const { overview, todo, here, onOpen } = props;
   const conflict = todo.kind === "conflict";
+  const owner = todoOwner(overview, todo);
+  // The row leads to what it is about; in the details of a Leg, to the ride it is about.
+  const lead =
+    owner && !here
+      ? () => onOpen(owner.type === "stop" ? { stop: owner.id } : { leg: owner.id })
+      : owner?.type === "leg" && !conflict
+        ? () => goToRide(todo.ride?.from)
+        : null;
   return (
     <li className={styles.row}>
       <span className={styles.icon}>
         <StatusMark status={conflict ? "conflict" : "idea"} tip={conflict ? undefined : "Still to arrange"} />
       </span>
       <div className={styles.text}>
-        <span>{todo.title}</span>
+        {lead ? (
+          <button type="button" className={styles.lead} onClick={lead}>
+            {todo.title}
+          </button>
+        ) : (
+          <span>{todo.title}</span>
+        )}
         {todo.conflict ? <DayFixes {...props} conflict={todo.conflict} /> : <RouteFixes {...props} />}
       </div>
     </li>
   );
+}
+
+/** In a Leg's details: to the part about the ride that starts there, ready to choose. */
+function goToRide(from: string | null | undefined) {
+  const part = document.getElementById(rideSection(from));
+  part?.scrollIntoView({ block: "start" });
+  part?.querySelector("button")?.focus({ preventScroll: true });
 }
 
 /** A row's button; the quiet ones line up with its text. */
@@ -67,14 +89,6 @@ function RouteFixes({ tripId, overview, todo, onOpen, here }: RowProps) {
     rideEnds(leg, about, [stopName(overview, leg.fromStopId), stopName(overview, leg.toStopId)]).join(" → ");
   const [ride] = leg ? ridesOfTodo(leg, todo) : [];
 
-  const open = owner && !here && (
-    <Action
-      variant="text"
-      onClick={() => onOpen(owner.type === "stop" ? { stop: owner.id } : { leg: owner.id })}
-    >
-      Open
-    </Action>
-  );
   const allDetails = leg && (
     <Action
       onClick={() => void navigate({ to: "/trips/$tripId/legs/$legId", params: { tripId, legId: leg.id } })}
@@ -101,27 +115,16 @@ function RouteFixes({ tripId, overview, todo, onOpen, here }: RowProps) {
     }
     case "leg-date": {
       const fix = legFix(overview, id);
-      const other = fix ? (
-        open
-      ) : (
-        <>
-          <Action onClick={() => onOpen({ dates: true })}>Change the Trip's dates</Action>
-          {open}
-        </>
-      );
+      const other = !fix && <Action onClick={() => onOpen({ dates: true })}>Change the Trip's dates</Action>;
       return <StopFixes fix={fix} todo={todo} fixes={fixes} likely other={other} />;
     }
     case "leg-off-route":
     case "segment-overlap":
-      return (
-        <Actions>
-          {allDetails}
-          {open}
-        </Actions>
-      );
+      return <Actions>{allDetails}</Actions>;
     case "leg-unselected":
-      // With Leg Options to choose between, that is done in the Leg's details.
-      if (!leg || ride?.modes.length) return <Actions>{open}</Actions>;
+      // With Leg Options to choose between, that is done in the Leg's details, where
+      // the ride has the same buttons.
+      if (!leg || here || ride?.modes.length) return null;
       return (
         <fieldset className={styles.modes} aria-label={`How to travel ${route}`}>
           {(Object.keys(SEGMENT_MODE_LABEL) as SegmentMode[]).map((mode) => (
@@ -142,7 +145,6 @@ function RouteFixes({ tripId, overview, todo, onOpen, here }: RowProps) {
         : null;
       return (
         <Actions>
-          {open}
           {option && !here && (
             <Action
               variant="text"
@@ -177,7 +179,6 @@ function RouteFixes({ tripId, overview, todo, onOpen, here }: RowProps) {
           <Action variant="text" icon="add" onClick={() => onOpen({ stop: id, stay: "new" })}>
             Add a Stay
           </Action>
-          {open}
         </Actions>
       );
     case "night-gap": {
@@ -185,7 +186,6 @@ function RouteFixes({ tripId, overview, todo, onOpen, here }: RowProps) {
       const position = overview.stops.filter((s) => s.arriveDate <= date).length;
       return (
         <Actions>
-          {open}
           <Action variant="text" icon="add" onClick={() => onOpen({ add: position })}>
             Add a Stop
           </Action>
@@ -193,7 +193,7 @@ function RouteFixes({ tripId, overview, todo, onOpen, here }: RowProps) {
       );
     }
     default:
-      return <Actions>{open}</Actions>;
+      return null;
   }
 }
 

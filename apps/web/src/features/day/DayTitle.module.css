@@ -1,0 +1,19 @@
+.title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  margin: 0;
+  font-size: var(--text-h1);
+  line-height: var(--leading-h1);
+  font-weight: 600;
+  letter-spacing: var(--tight-h1);
+  white-space: nowrap;
+}
+/* The rest of the weekday goes, but is still read out. */
+.title[data-short="true"] > span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}

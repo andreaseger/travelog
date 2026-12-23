@@ -2,6 +2,7 @@ import { daysBetween, legOptionModes, SEGMENT_MODE_LABEL } from "@travelog/domai
 import { useState, type ReactNode } from "react";
 import {
   Button,
+  DetailForm,
   DetailSection,
   Icon,
   IconButton,
@@ -27,6 +28,9 @@ import styles from "./LegOptions.module.css";
 export type Span = { from: string | null; to: string | null };
 export const wholeLeg: Span = { from: null, to: null };
 export const isSameSpan = (a: Span, b: Span) => a.from === b.from && a.to === b.to;
+
+/** The id of the part about a ride, by where it starts, for what leads to it. */
+export const rideSection = (from: string | null | undefined) => `ride-${from ?? "start"}`;
 
 type OpenForm = { kind: "edit" | "booking"; optionId: string } | null;
 
@@ -74,6 +78,7 @@ export function LegOptions({
   const [adding, setAdding] = useState(false);
   const isRide = !!span && !isSameSpan(span, wholeLeg);
   const label = title ? route : "Leg Options";
+  const id = rideSection(span?.from);
   const addOption = (mode: NonNullable<LegOption["mode"]>) =>
     mutations.createOption.mutate(
       { legId, mode, ...(options.length === 0 && { select: true }), ...(isRide && { ride: span }) },
@@ -127,21 +132,29 @@ export function LegOptions({
           }))}
       >
         {open === "edit" ? (
-          <OptionEditForm
-            option={option}
-            busy={mutations.updateOption.isPending}
-            onSubmit={(patch) => mutations.updateOption.mutateAsync({ id: option.id, ...patch }).then(close)}
-            onCancel={close}
-          />
+          <DetailForm title={`Edit ${option.title}`}>
+            <OptionEditForm
+              option={option}
+              busy={mutations.updateOption.isPending}
+              onSubmit={(patch) =>
+                mutations.updateOption.mutateAsync({ id: option.id, ...patch }).then(close)
+              }
+              onCancel={close}
+            />
+          </DetailForm>
         ) : open === "booking" ? (
-          <BookingForm
-            option={option}
-            from={from}
-            to={to}
-            busy={mutations.bookOption.isPending}
-            onSubmit={(values) => mutations.bookOption.mutateAsync({ id: option.id, ...values }).then(close)}
-            onCancel={close}
-          />
+          <DetailForm title={`Booking for ${option.title}`}>
+            <BookingForm
+              option={option}
+              from={from}
+              to={to}
+              busy={mutations.bookOption.isPending}
+              onSubmit={(values) =>
+                mutations.bookOption.mutateAsync({ id: option.id, ...values }).then(close)
+              }
+              onCancel={close}
+            />
+          </DetailForm>
         ) : undefined}
       </OptionPart>
     );
@@ -149,13 +162,13 @@ export function LegOptions({
 
   if (loading)
     return (
-      <DetailSection title={title} label={label}>
+      <DetailSection id={id} title={title} label={label}>
         <p className={styles.muted}>Loading…</p>
       </DetailSection>
     );
   if (options.length === 0 && sharedText && !adding)
     return (
-      <DetailSection title={title} label={label}>
+      <DetailSection id={id} title={title} label={label}>
         <p className={styles.muted}>{sharedText}</p>
         <div>
           <Button onClick={() => setAdding(true)} aria-label={`Choose for ${route} alone`}>
@@ -166,7 +179,7 @@ export function LegOptions({
     );
   if (options.length === 0)
     return (
-      <DetailSection title={title} label={label}>
+      <DetailSection id={id} title={title} label={label}>
         <ModeQuickAdd
           label={isRide ? `How do you travel ${route}?` : "How do you plan to travel?"}
           busy={busyMode}
@@ -199,7 +212,7 @@ export function LegOptions({
   );
   if (title)
     return (
-      <DetailSection title={title} label={label} action={add}>
+      <DetailSection id={id} title={title} label={label} action={add}>
         {chosen && part(chosen, false)}
         {rest.length > 0 && <p className={styles.muted}>{restLabel}</p>}
         {rest.map((o) => part(o, false))}
@@ -207,7 +220,7 @@ export function LegOptions({
       </DetailSection>
     );
   return (
-    <section aria-label={label}>
+    <section id={id} aria-label={label}>
       {chosen && <div className={styles.chosen}>{part(chosen, true)}</div>}
       <DetailSection>
         <div className={styles.restHead}>

@@ -79,13 +79,17 @@ export function TripFrame(props: TripFrameProps) {
     },
   });
   const isPhone = useIsPhone();
-  // Offered where the route is planned, not on the settings pages or out and about.
+  // Offered where the route is planned, not on a page about one Leg, on settings or out and about.
   const planning =
-    props.view && !pathname.endsWith("/settings") && (!props.phone || props.phone.tab === "route");
+    props.view &&
+    !/\/(settings|legs\/[^/]+)$/.test(pathname) &&
+    (!props.phone || props.phone.tab === "route");
   // Inside a Stop only when it is about that Stop.
   const pageStop = overview?.stops.find((s) => s.id === props.stopId);
   const suggested =
     overview?.suggestion &&
+    // A Conflict is worth more attention, also on a page that has no banner for it.
+    !overview.todos.some((t) => t.kind === "conflict") &&
     (!pageStop || overview.suggestion.destinations.some((d) => d.id === pageStop.destinationId));
   // One at a time: what the page has to say comes first.
   const banner =

@@ -7,7 +7,8 @@ import { OutingsLine } from "./OutingsLine.tsx";
 import { UntimedLegNotes } from "./LegNotes.tsx";
 import { DayMissing } from "./DayMissing.tsx";
 import { DayPlanList, DayTotals, dayInShort } from "./DayPlanList.tsx";
-import { formatDuration, longDate } from "./plan.ts";
+import { DayTitle } from "./DayTitle.tsx";
+import { formatDuration } from "./plan.ts";
 import type { DayActions } from "./useDayActions.tsx";
 import styles from "./day.module.css";
 
@@ -105,7 +106,7 @@ export function DayPane({
     >
       <header className={styles.head}>
         <div className={styles.titleLine}>
-          <h1 className={styles.pageTitle}>{longDate(date)}</h1>
+          <DayTitle date={date} />
           {plan && (
             <Menu
               label="Actions for this day"

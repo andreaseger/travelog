@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
+  DetailForm,
   DetailSection,
   Icon,
   IconButton,
@@ -91,20 +92,22 @@ export function StopStays({
       )}
       {stays.map((stay) =>
         stayForm === stay.id ? (
-          <InView key={stay.id} when={edit === stay.id}>
-            <StayForm
-              stop={{ ...stop, name }}
-              stay={stay}
-              pickDates={edit === stay.id}
-              currency={currency}
-              busy={mutations.updateStay.isPending}
-              search={search}
-              onSubmit={(values) =>
-                mutations.updateStay.mutateAsync({ id: stay.id, ...values }).then(() => setStayForm(null))
-              }
-              onCancel={() => setStayForm(null)}
-            />
-          </InView>
+          <DetailForm key={stay.id} title="Edit Stay">
+            <InView when={edit === stay.id}>
+              <StayForm
+                stop={{ ...stop, name }}
+                stay={stay}
+                pickDates={edit === stay.id}
+                currency={currency}
+                busy={mutations.updateStay.isPending}
+                search={search}
+                onSubmit={(values) =>
+                  mutations.updateStay.mutateAsync({ id: stay.id, ...values }).then(() => setStayForm(null))
+                }
+                onCancel={() => setStayForm(null)}
+              />
+            </InView>
+          </DetailForm>
         ) : (
           <StayRow
             key={stay.id}
@@ -118,20 +121,22 @@ export function StopStays({
         ),
       )}
       {stayForm === "new" && (
-        <InView when={edit === "new"}>
-          <StayForm
-            stop={{ ...stop, name }}
-            currency={currency}
-            busy={mutations.createStay.isPending}
-            search={search}
-            onSubmit={(values) =>
-              mutations.createStay
-                .mutateAsync({ ...values, id: crypto.randomUUID(), stopId: stop.id })
-                .then(() => setStayForm(null))
-            }
-            onCancel={() => setStayForm(null)}
-          />
-        </InView>
+        <DetailForm title="New Stay">
+          <InView when={edit === "new"}>
+            <StayForm
+              stop={{ ...stop, name }}
+              currency={currency}
+              busy={mutations.createStay.isPending}
+              search={search}
+              onSubmit={(values) =>
+                mutations.createStay
+                  .mutateAsync({ ...values, id: crypto.randomUUID(), stopId: stop.id })
+                  .then(() => setStayForm(null))
+              }
+              onCancel={() => setStayForm(null)}
+            />
+          </InView>
+        </DetailForm>
       )}
     </DetailSection>
   );

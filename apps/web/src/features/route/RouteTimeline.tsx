@@ -17,10 +17,12 @@ import { formatDate, formatDateRange, formatDuration, plural } from "./format.ts
 import {
   legSummary,
   byModes,
+  modeWords,
   moreOptionsText,
   rideEnds,
   ridesOfTodo,
   segmentsOfRide,
+  shortConflict,
   stopoverText,
   timelineRows,
   type LegSlot,
@@ -136,10 +138,10 @@ export function RouteTimeline({ overview, selected, onSelect, onAddLeg, onAddOpt
 }
 
 /** What is wrong or missing, in words: a Conflict in red, a gap muted. */
-function TodoNotes({ todos }: { todos: OverviewTodo[] }) {
+function TodoNotes({ overview, todos }: { overview: Overview; todos: OverviewTodo[] }) {
   return shownTodos(todos).map((t) => (
     <span key={t.key} className={styles.note} data-kind={t.kind}>
-      {t.title}
+      {t.kind === "conflict" ? shortConflict(overview, t) : t.title}
     </span>
   ));
 }
@@ -221,7 +223,7 @@ function StopRow({
             <span className={styles.muted}>No Stay</span>
           )}
         </div>
-        <TodoNotes todos={todos} />
+        <TodoNotes overview={overview} todos={todos} />
       </div>
     </li>
   );
@@ -247,7 +249,7 @@ function LegRow({
   const { leg, gapNights, todos } = slot;
   const from = stopName(overview, slot.fromStopId);
   const to = stopName(overview, slot.toStopId);
-  const notes = <Notes nights={gapNights} todos={todos} />;
+  const notes = <Notes overview={overview} nights={gapNights} todos={todos} />;
   if (!leg)
     return (
       <li className={`${styles.row} ${styles.leg}`}>
@@ -332,14 +334,24 @@ function LegMark({
   );
 }
 
-/** How it is travelled: the first way of several, or all that are still open, "train or bus". */
+const named = (modes: readonly string[]) => {
+  const words = modeWords(modes, "and");
+  return words[0]!.toUpperCase() + words.slice(1);
+};
+
+/** How it is travelled: the first way of several (its name has them all), or all that are still open, "train or bus". */
 function ModeIcons({ modes, tentative }: { modes: OverviewLeg["modes"]; tentative: boolean }) {
   return (
     <span className={styles.modes}>
       {(tentative ? modes : modes.slice(0, 1)).map((mode, i) => (
         <Fragment key={mode}>
           {tentative && i > 0 && <span className={styles.or}>or</span>}
-          <Icon name={transportIcons[mode] ?? "commute"} filled={mode === "flight"} size={20} />
+          <Icon
+            name={transportIcons[mode] ?? "commute"}
+            filled={mode === "flight"}
+            size={20}
+            label={named(tentative ? [mode] : modes)}
+          />
         </Fragment>
       ))}
     </span>
@@ -358,7 +370,7 @@ export function Times({ text }: { text: string }) {
 }
 
 /** Under a Leg: nights between two Stops that no Stop has, or that both have, and its To-dos. */
-function Notes({ nights, todos }: { nights: number; todos: OverviewTodo[] }) {
+function Notes({ overview, nights, todos }: { overview: Overview; nights: number; todos: OverviewTodo[] }) {
   if (nights === 0 && shownTodos(todos).length === 0) return null;
   return (
     <div className={styles.notes}>
@@ -369,7 +381,7 @@ function Notes({ nights, todos }: { nights: number; todos: OverviewTodo[] }) {
             : `The Stops overlap by ${plural(-nights, "night")}`}
         </span>
       )}
-      <TodoNotes todos={todos} />
+      <TodoNotes overview={overview} todos={todos} />
     </div>
   );
 }
@@ -436,6 +448,7 @@ function RideRows({
           />
           {/* One about several rides stands with the first of them. */}
           <Notes
+            overview={overview}
             nights={i === 0 ? slot.gapNights : 0}
             todos={todos.filter((t) => ridesOfTodo(leg, t)[0] === ride)}
           />

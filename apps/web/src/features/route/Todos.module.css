@@ -1,5 +1,6 @@
 /* The generated To-dos, with their fixes in the row. */
 .row {
+  position: relative;
   display: grid;
   grid-template-columns: 20px minmax(0, 1fr);
   gap: var(--space-1) var(--space-3);
@@ -12,7 +13,35 @@
   padding-top: 0;
   border-top: 0;
 }
+.row:has(.lead:hover) {
+  background: var(--row-hover);
+}
+/* The whole row leads there; its buttons lie above. */
+.lead {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.lead::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.lead:focus-visible {
+  outline: none;
+}
+.lead:focus-visible::after {
+  border-radius: var(--radius);
+  outline: var(--ring) solid var(--ink);
+  outline-offset: calc(-1 * var(--ring));
+}
 .icon {
+  position: relative;
+  z-index: 1;
   display: flex;
   justify-content: center;
   padding-top: 3px;
@@ -80,6 +109,21 @@
   color: var(--ink);
   font: inherit;
   cursor: pointer;
+}
+.actions,
+.modes,
+.entries {
+  position: relative;
+  z-index: 1;
+}
+.actions,
+.modes {
+  /* Beside the buttons the row itself takes the click. */
+  pointer-events: none;
+}
+.actions > *,
+.modes > * {
+  pointer-events: auto;
 }
 .modes {
   min-width: 0;

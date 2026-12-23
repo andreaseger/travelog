@@ -45,6 +45,7 @@ import { destinationLocalName } from "../localName.ts";
 import {
   destinationOfStop,
   kmText,
+  outingKind,
   outingWords,
   stopIdeas,
   stopoversOn,
@@ -323,9 +324,12 @@ export function StopPage({
                 whichStop(overview.stops, stop),
                 stop.stays.length === 0 && "No Stay yet",
                 ...dayTrips.map(({ outing, date }) => (
-                  <Link key={date + outing.area.key} {...stopLink(tripId, overview, stop.id, date)}>
-                    {outingWords(outing)}
-                  </Link>
+                  <span key={date + outing.area.key}>
+                    {outingKind(outing.kind)}{" "}
+                    <Link {...stopLink(tripId, overview, stop.id, date)} aria-label={outingWords(outing)}>
+                      {outing.area.name}
+                    </Link>
+                  </span>
                 )),
               ]}
             />
@@ -359,7 +363,7 @@ export function StopPage({
       <IdeasInCity
         name={destination.name}
         ideas={openOwn}
-        filterable={visible.filter((i) => !day || !i.visits.length)}
+        filterable={openOwn.length ? visible.filter((i) => !day || !i.visits.length) : []}
         filter={filter}
         onFilter={setFilter}
         empty={
@@ -732,7 +736,6 @@ function DayInShort({
   );
 }
 
-/** This Stop's Stays, each with its dates, times and Booking Status, Edit, and "Add a Stay". */
 /** A Stop that isn't on the route (any more): deleted, or an old link. */
 export function MissingStop({ tripId }: { tripId: string }) {
   const gone = (

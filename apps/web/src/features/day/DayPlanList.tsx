@@ -435,11 +435,13 @@ export function DayPlanList({
   );
 }
 
-/** "3 Visits · ends 20:36". */
+/** "3 Visits · ends 20:36", or "Free". */
 export function dayInShort(plan: DayPlan): string {
   const visits = plan.items.filter((i) => i.kind === "visit").length;
+  const travels = plan.items.some((i) => i.kind === "segment" || i.kind === "ride");
+  if (!plan.items.some(isEntry) && !travels) return "Free";
   return separated([
-    plural(visits, "Visit"),
+    visits > 0 && plural(visits, "Visit"),
     plan.items.length > 0 && `ends\u00a0${plan.items.at(-1)!.leave}`,
   ]);
 }
