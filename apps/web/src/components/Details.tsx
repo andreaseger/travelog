@@ -9,11 +9,31 @@ import styles from "./Details.module.css";
 // What a detail pane and the phone's sheet of the same are made of: what it is, its name, its facts, and
 // what you can do, in parts with a hairline between them.
 
+/**
+ * For details that open beside a list and a map: closed while the focus is in them, they give it back
+ * to what opened them. `subject` is what they show, as another row can put its own in their place.
+ */
+export function useReturnFocus(subject: string) {
+  const opener = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    const from = document.activeElement as HTMLElement | null;
+    if (from && from !== document.body && !from.closest("[data-details]")) opener.current = from;
+  }, [subject]);
+  useEffect(
+    () => () =>
+      void requestAnimationFrame(() => {
+        if (opener.current?.isConnected && document.activeElement === document.body)
+          opener.current.focus({ preventScroll: true });
+      }),
+    [],
+  );
+}
+
 /** The column all of it stands in, up to the edges of the pane or sheet. */
 export function Details({ children }: { children: ReactNode }) {
   const [place, setPlace] = useState<HTMLElement | null>(null);
   return (
-    <div className={styles.details}>
+    <div className={styles.details} data-details="">
       <FormPlace value={place}>{children}</FormPlace>
       <div ref={setPlace} className={styles.formPlace} />
     </div>
@@ -81,6 +101,7 @@ export function DetailHead({
   local,
   meta,
   actions,
+  back,
   as: Title = "h2",
   onClose,
 }: {
@@ -93,6 +114,8 @@ export function DetailHead({
   meta?: ReactNode;
   /** Icon buttons, before the one to close. */
   actions?: ReactNode;
+  /** The way back to the details these took the place of: "Back to Osaka". */
+  back?: { label: string; onClick: () => void };
   /** `h1` when the page is about nothing else. */
   as?: "h1" | "h2";
   onClose?: () => void;
@@ -100,6 +123,11 @@ export function DetailHead({
   return (
     <header className={styles.head}>
       <div className={styles.kindLine}>
+        {back && (
+          <span className={styles.back}>
+            <IconButton icon="arrow_back" label={back.label} onClick={back.onClick} />
+          </span>
+        )}
         <span className={styles.kind}>
           {icon && <Icon name={icon} size={18} />}
           {kind}

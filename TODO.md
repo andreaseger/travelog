@@ -14,6 +14,7 @@ Working list while the MVP is cleaned up in PR #1 (`dev` → `main`). Andreas dr
 - [ ] **Out now, next steps** after trying it: the next ticket on a Travel Day, reordering the day there, today's opening hours in the list.
 - [ ] Ideas from OpenStreetMap open in Google Maps as a bare pin (Google's links take a spot or a name, not both); Apple Maps, Amap and `geo:` links carry the name.
 - [ ] Follow-up: **host the search data ourselves** in the cluster (Overture, only countries of interest; Japan and South Korea: 4.35M places, 260 MB before an index). One more source behind the same place search.
+- [ ] Later: **files on a Stay**, such as a booking PDF.
 - [ ] **UX pass with lessons from the TREK trial**: collect what annoyed and what to take over, then plan it.
 
 ## Open questions (Andreas)
@@ -91,6 +92,7 @@ From the logs, reviews and our own notes. "Idea" lines are a first thought, not 
 
 ## Done
 
+- **Details for a Stay** (decision 93): status, dates, booking reference and address to copy, price per night, contact and notes in the details pane, from the map, the lists, the Route and the phone's Today and Out now; Stay notes left the calendar feed (`feat/stay-panel`).
 - **Map layers, nights and the Stay** (decisions 90–92): a layers button with natural colours and public transport lines from OpenStreetMap, per device; nights without a Stay as light blocks; a larger Stay marker, filled when booked (`feat/map-layers`).
 - **Quiet, open questions settled** (decision 88): a checkbox marks a Visit done, "Make it a Stop" in the area's menu once there is a route, the logo in one colour inside the app; no current Stop next to Route in the top bar (decision 89) (`fix/quiet-decisions`).
 - **Quiet, last fixes**: names on the maps clear of groups and the route line, open Visits named first; an own value only where it differs; phone header of Trip settings; the Share link's Route in the planner's rows; 24-hour time fields; the account's email as text; a Leg's Rides on its own page (`fix/quiet-follow-ups`).

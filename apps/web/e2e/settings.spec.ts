@@ -171,7 +171,7 @@ test("a price starts in the Stop's currency and says about how much it is", asyn
   await stay.getByLabel("Price").fill("26400");
   await expect(stay).toContainText("≈ €165");
   await stay.getByRole("button", { name: "Add Stay" }).click();
-  await expect(page.getByRole("article", { name: "Harbour Rooms" })).toContainText("¥26,400 · ≈ €165");
+  await expect(page.getByText("¥26,400 · ≈ €165")).toBeVisible();
 
   // The same for one ride of a Leg with a Stopover: Kyoto → Nagoya.
   await set("Kyoto");

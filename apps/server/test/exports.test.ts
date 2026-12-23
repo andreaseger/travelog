@@ -110,6 +110,17 @@ test("the ICS feed holds the selected Segments and Stay check-ins/outs at the ri
   );
 });
 
+test("a Stay's notes stay out of the ICS feed", async () => {
+  const f = await routeFixture();
+  await f.call(OWNER, "PATCH", `${f.base}/stays/${f.seoulHotel.id}`, {
+    bookingRef: "HOTEL-REF-1",
+    notes: "Door code 4711",
+  });
+  const text = await (await f.app.request(await icsUrl(f))).text();
+  expect(text).toContain("HOTEL-REF-1");
+  expect(text).not.toContain("4711");
+});
+
 test("rotating the ICS token retires the old URL", async () => {
   const f = await routeFixture();
   const old = await icsUrl(f);

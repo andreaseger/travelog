@@ -74,3 +74,24 @@ test("a Leg's notes are written in its details and read on the Travel Day", asyn
   await page.goto(`/trips/${tripId}/stops/${kyoto.id}?day=${kyoto.arriveDate}`);
   await expect(page.getByRole("region", { name: "Notes for Osaka → Kyoto" })).toContainText("green machine");
 });
+
+test("desktop: a Stay's Conflict leads to its dates, in the same details as in its Stop", async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== "desktop", "desktop journey");
+  const { tripId } = await signInWithDemoTrip(page);
+  await page.goto(`/trips/${tripId}/route?tab=todos`);
+  await page.getByRole("button", { name: "Change the Stay's dates" }).click();
+  const details = page.getByRole("region", { name: "Details", exact: true });
+  const form = details.getByRole("form", { name: "Edit Gion Machiya Stay" });
+  await expect(form.getByRole("grid").first()).toBeVisible();
+  await form.getByRole("button", { name: "Cancel", exact: true }).click();
+
+  const conflict = details.getByRole("region", { name: "Conflict" });
+  await conflict.getByRole("button", { name: /^Start the Stop on/ }).click();
+  await expect(conflict).toBeHidden();
+  await details.getByRole("button", { name: "Back to Kyoto" }).click();
+  const row = details.getByRole("button", { name: "Gion Machiya Stay" });
+  await expect(row).toBeFocused();
+  await expect(details.getByRole("img", { name: "Booked" })).toBeVisible();
+});

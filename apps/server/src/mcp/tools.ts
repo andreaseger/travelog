@@ -275,7 +275,7 @@ export const TOOLS: Tool[] = [
   write(
     "update_stay",
     "Update a Stay",
-    "Changes a Stay, e.g. its Booking Status, times, price or booking reference.",
+    "Changes a Stay, e.g. its Booking Status, times, price, booking reference or notes (Markdown; replaces the whole text).",
     { tripId, stayId: id("Stay"), ...StayPatch.shape },
     (ctx, { tripId: t, stayId, ...patch }) => (member(ctx, t), route.updateStay(ctx, t, stayId, patch)),
   ),

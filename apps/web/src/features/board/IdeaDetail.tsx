@@ -72,10 +72,10 @@ export function usePlaceHours(idea: Pick<Idea, "placeRef">): ReactNode {
   );
 }
 
-const sourceCredit = (ref: string) =>
+export const sourceCredit = (ref: string) =>
   ref.startsWith("osm:") ? "© OpenStreetMap contributors" : "from Google";
 
-const bareLink = (url: string) => url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "");
+export const bareLink = (url: string) => url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "");
 
 /** Everything about one Idea, with "Put it on a day" and the way into the map app. */
 export function IdeaDetail({

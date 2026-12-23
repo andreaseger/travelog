@@ -45,6 +45,29 @@ const newStay = {
   checkOutTime: "10:00",
 };
 
+test("a Stay's notes are saved, move with the Trip, and come back with Undo", async () => {
+  const f = await setup();
+  const seoul = f.seoulHotel.stopId;
+  const stays = async () => (await f.call(OWNER, "GET", `${f.base}/stops/${seoul}`)).body.stays;
+  const notes = "## Way in\nThe key box is *beside* the lift";
+  await f.call(OWNER, "PATCH", `${f.base}/stays/${f.seoulHotel.id}`, { notes, bookingStatus: "planned" });
+  const [saved] = await stays();
+  expect(saved.notes).toBe(notes);
+  const history = (await f.call(OWNER, "GET", `${f.base}/changes`)).body;
+  expect(JSON.stringify(history)).toContain("beside* the lift");
+
+  // A new start for the Trip moves the Stay; its notes come along.
+  await f.call(OWNER, "PATCH", f.base, { startDate: "2027-04-03", moveEverything: true });
+  expect((await stays())[0]).toMatchObject({ checkInDate: "2027-04-03", notes });
+
+  // Undo of a deleted Stay creates it again from what the page had.
+  const { id, stopId: _s, createdAt: _c, updatedAt: _u, ...values } = (await stays())[0];
+  await f.call(OWNER, "DELETE", `${f.base}/stays/${id}`);
+  expect(await stays()).toEqual([]);
+  expect((await f.call(OWNER, "POST", `${f.base}/stops/${seoul}/stays`, { ...values, id })).status).toBe(201);
+  expect((await stays())[0]).toMatchObject({ id, notes });
+});
+
 describe("Stays from places", () => {
   test("the Stay search suggests only lodging, biased to the Destination", async () => {
     const f = await setup();

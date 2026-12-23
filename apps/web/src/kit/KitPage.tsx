@@ -3,6 +3,7 @@ import {
   Banner,
   Button,
   CategoryIcon,
+  CopyButton,
   Dialog,
   EmptyState,
   FilterChip,
@@ -289,6 +290,10 @@ function ControlSections() {
           <IconButton icon="tune" label="More filters" pressed />
           <IconButton icon="refresh" label="Refresh" disabledReason="offline" />
           <IconButton icon="refresh" label="Refresh" busy />
+        </Specimen>
+        <Specimen name="Copy a value, with a toast">
+          <strong>DEMO-OSA-3307</strong>
+          <CopyButton what="booking reference" value="DEMO-OSA-3307" />
         </Specimen>
         <Specimen name="Phone: 48 px, icons 44">
           <Button variant="primary" size="large">

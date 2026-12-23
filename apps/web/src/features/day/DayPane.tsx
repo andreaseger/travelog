@@ -52,6 +52,8 @@ export function DayPane({
   nextUpKey,
   selectedId,
   onSelect,
+  selectedStayId,
+  onSelectStay,
   onDragChange,
   onDropIdea,
 }: {
@@ -65,6 +67,9 @@ export function DayPane({
   selectedId: string | null;
   /** A Visit was picked, or its Hop, to change it. */
   onSelect: (key: string, hop?: boolean) => void;
+  /** The Stay whose details are open, and what its rows open. */
+  selectedStayId?: string | null;
+  onSelectStay?: (stayId: string) => void;
   onDragChange: (dragging: boolean) => void;
   onDropIdea?: (ideaId: string) => void;
 }) {
@@ -145,6 +150,8 @@ export function DayPane({
             nextUpKey={nextUpKey}
             selectedId={selectedId}
             onSelect={onSelect}
+            selectedStayId={selectedStayId}
+            onSelectStay={onSelectStay}
             onChangeHop={(key) => onSelect(key, true)}
             onDragChange={onDragChange}
             onDropOnDay={(item, point) => {
