@@ -31,7 +31,7 @@
   /* The tiles' own order stays below the controls. */
   isolation: isolate;
   /* MapLibre sets its own font on what lies in it. */
-  font-family:;
+  font-family: var(--font-ui);
   pointer-events: none;
 }
 .markers > * {
