@@ -333,7 +333,7 @@
   justify-content: space-between;
   min-height: var(--control);
 }
-.segmentsHead > :is(button, div):last-child {
+.segmentsHead > :is(button, div, .icons):last-child {
   margin-right: -8px;
 }
 .segmentsHead > h4,
@@ -360,4 +360,13 @@
 .linkButton:hover {
   text-decoration: underline;
   text-underline-offset: 3px;
+}
+/* A Leg Option under the ride it is for; its title is one step quieter than the ride's. */
+.rideOption {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.rideOption + .rideOption {
+  padding-top: var(--space-4);
 }
