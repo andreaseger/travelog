@@ -1,5 +1,7 @@
 # Transit: a design language borrowed from station signage
 
+> Superseded by [ADR 0007](0007-design-language-quiet.md) (Quiet).
+
 Travelog is designed like station signage in Seoul and Tokyo. Each Stop gets a metro line colour and a two-digit code. Times, codes and money are set in mono, like a departure board. Section labels sit on black tabs. Surfaces are flat and square with 2 px ink outlines and no shadows. One sign blue marks actions, and sign yellow marks only Now and Next up. Type is Overpass (drawn from highway signage) and Overpass Mono, with Noto Sans for Japanese, Korean and Chinese place names. Icons are Material Symbols Sharp. The full rules are in [docs/design/design-language.md](../design/design-language.md), and the tokens are in `apps/web/src/design/`.
 
 Transit fits the product. A long trip already reads like a metro map: Stops in order joined by Legs. On the trip the app is used outdoors, in bright sun, on the move, often to check a departure. High contrast, large mono times and colour-plus-number Stop codes serve exactly that. The line colours also give the three zoom levels (Route, Destination board, Day Plans) one visual thread, because a Visit's pictogram on a Day Plan has the same colour as its Stop on the Route.

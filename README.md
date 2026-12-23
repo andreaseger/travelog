@@ -76,7 +76,7 @@ Follow `docs/guides/connect-claude.md`. You add `BASE_URL/mcp` as a custom conne
 
 - `docs/spec/`: the product spec and the decisions log.
 - `docs/adr/`: architecture decision records.
-- `docs/design/design-language.md`: the Transit design language.
+- `docs/design/design-language.md`: the Quiet design language.
 - `docs/research/`: research notes.
 - `docs/mockups/`: mockups.
 
