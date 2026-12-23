@@ -7,7 +7,7 @@ export type LabelSide = "right" | "left";
 type Box = { left: number; right: number; top: number; bottom: number };
 
 /** Rough width of a character of Inter at 13 px, and of one of a CJK script. */
-const CHAR = 7;
+const CHAR = 7.4;
 const WIDE = 13;
 const HEIGHT = 16;
 /** Between a marker and its name. */

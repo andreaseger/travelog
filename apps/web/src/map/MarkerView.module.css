@@ -164,9 +164,13 @@
   font-weight: 400;
   white-space: nowrap;
   text-shadow:
+    1px 0 1px var(--land),
+    -1px 0 1px var(--land),
+    0 1px 1px var(--land),
+    0 -1px 1px var(--land),
     0 0 3px var(--land),
     0 0 3px var(--land),
-    0 0 3px var(--land);
+    0 0 4px var(--land);
   pointer-events: none;
 }
 .name[data-side="left"] {

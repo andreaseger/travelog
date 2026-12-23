@@ -47,7 +47,7 @@ const statusOf = (plan: DayPlan | undefined, name: string) =>
   plan?.items.find((i) => i.entry?.idea?.name === name)?.entry?.status;
 
 const syncPill = (page: Page) =>
-  page.getByRole("status").filter({ hasText: /Synced|Syncing|Offline|Sync failed/ });
+  page.getByRole("status").filter({ hasText: /Synced|Saving|waiting|Offline|not saved/ });
 
 test("a Trip opened once still shows after a reload without a network", async ({ page, context }, info) => {
   const { tripId } = await signInWithDemoTrip(page);
@@ -61,7 +61,7 @@ test("a Trip opened once still shows after a reload without a network", async ({
   await context.setOffline(true);
   await page.reload();
   await expect(page.getByText(shown).first()).toBeVisible();
-  await expect(syncPill(page)).toContainText(/Offline · \d{2}:\d{2}/);
+  await expect(syncPill(page)).toContainText(/Offline · synced \d{2}:\d{2}/);
 });
 
 test("offline, a day that was never loaded says so rather than that it isn't in the Trip", async ({

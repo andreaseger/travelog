@@ -140,7 +140,7 @@ export function OutNow({ ctx }: { ctx: DayContext }) {
       title={<PlaceName name={idea.name} local={ctx.localOf(idea)} />}
       meta={separated([
         meters !== null && formatDistance(meters),
-        idea.priority === "must" && "Must do",
+        idea.priority === "must" && "Must",
         visit && `on ${weekdayOf(visit.date)} ${+visit.date.slice(8, 10)}`,
         visit && waiting.has(visit.entryId) && "waiting",
       ])}

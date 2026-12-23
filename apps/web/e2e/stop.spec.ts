@@ -220,7 +220,7 @@ test("desktop: filter must-do Ideas, open one and add it to a day", async ({ pag
   const ideas = openIdeas(page, "Tokyo");
   await expect(ideas.getByRole("listitem")).toHaveCount(3);
   await page.getByRole("button", { name: "Filter" }).click();
-  await page.getByRole("button", { name: /^Must do/ }).click();
+  await page.getByRole("button", { name: /^Must/ }).click();
   await expect(ideas.getByRole("listitem")).toHaveCount(1);
 
   await ideas.getByRole("button", { name: /^Senso-ji/ }).click();
@@ -250,7 +250,7 @@ test("desktop: add an Idea by hand with a pin, and see it in the list and on the
   const form = page.getByRole("form", { name: "New Idea" });
   await form.getByLabel("Name", { exact: true }).fill("Tokyo Ramen Street");
   await form.getByLabel("Category").selectOption({ label: "Food" });
-  await form.getByLabel("Priority").selectOption({ label: "Must do" });
+  await form.getByLabel("Priority").selectOption({ label: "Must" });
   await form.getByRole("button", { name: "Drop a pin on the map" }).click();
   await page.getByRole("region", { name: "Map of Tokyo" }).click({ position: { x: 300, y: 300 } });
   await expect(form.getByText("No place yet")).toBeHidden();
@@ -275,7 +275,7 @@ test("desktop: a pasted Google Maps link goes where the place is, not into the c
   await form
     .getByLabel("Search places or paste a Google Maps link")
     .fill("https://www.google.com/maps/place/Kiyomizu-dera/@34.9948561,135.7850463,17z");
-  await form.getByLabel("Priority").selectOption({ label: "Must do" });
+  await form.getByLabel("Priority").selectOption({ label: "Must" });
   await form.getByRole("button", { name: "Add from this link" }).click();
 
   await expect(
@@ -284,7 +284,7 @@ test("desktop: a pasted Google Maps link goes where the place is, not into the c
   const detail = page.getByRole("region", { name: "Details" });
   await expect(detail.getByRole("heading", { name: "Kiyomizu-dera" })).toBeVisible();
   await expect(detail).toContainText("34.9949, 135.7850");
-  await expect(detail).toContainText("Must do");
+  await expect(detail).toContainText("Must");
 });
 
 test("phone: an Inbox item becomes an Idea kept with its Destination", async ({ page }, info) => {
@@ -350,7 +350,7 @@ test("add a Stay in the Stop view: the Stop's dates on one line, check-in 14:00,
 
   const added = stays.getByRole("article", { name: "Hotel Ukiyo" });
   await expect(added).toContainText(/14:00 → .*10:00/);
-  await expect(added).toContainText("Planned");
+  await expect(added.getByRole("img", { name: "Planned" })).toBeVisible();
 
   // Editing keeps its own dates and times; Change opens the calendar.
   await added.getByRole("button", { name: "Edit Hotel Ukiyo" }).click();

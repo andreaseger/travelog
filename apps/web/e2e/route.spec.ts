@@ -23,7 +23,7 @@ test.describe("desktop", () => {
     await expect(stopButtons(page)).toHaveText([/Seoul/, /Busan/, /Osaka/, /Kyoto/, /Tokyo/]);
     await expect(page.getByRole("alert").filter({ hasText: "1 Conflict" })).toBeVisible();
     const route = page.getByRole("list", { name: "Route" });
-    await expect(route.getByText("Conflict", { exact: true })).toBeVisible();
+    await expect(route.getByRole("img", { name: "Conflict" }).first()).toBeVisible();
     await expect(route.getByText(/Gion Machiya Stay is booked/)).toBeVisible();
 
     await page.getByRole("button", { name: "Leg Seoul to Busan: KTX 10:00" }).click();

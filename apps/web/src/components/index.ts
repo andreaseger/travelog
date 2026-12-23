@@ -23,6 +23,7 @@ export {
   type IdeaCategory,
   type Priority,
 } from "./Labels.tsx";
+export { Loading } from "./Loading.tsx";
 export { Menu, type MenuItem, type MenuProps } from "./Menu.tsx";
 export {
   HopRow,

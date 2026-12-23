@@ -184,9 +184,10 @@ export function VisitRow({
       leading={leading || undefined}
       media={
         <Icon
-          name={done ? "check" : ideaCategoryIcons[category]}
+          // With a tick button at the other end one tick is enough.
+          name={done && !tick ? "check" : ideaCategoryIcons[category]}
           className={styles.icon}
-          label={done ? "Done" : undefined}
+          label={done && !tick ? "Done" : undefined}
         />
       }
       title={title}

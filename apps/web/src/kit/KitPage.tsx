@@ -11,6 +11,7 @@ import {
   Icon,
   Kicker,
   ListRow,
+  Loading,
   MarkShape,
   Menu,
   PlaceName,
@@ -455,7 +456,6 @@ function OverlaySections() {
       <Sheet open={sheet} onClose={() => setSheet(false)} title="Sensō-ji">
         <div className={styles.detail}>
           <Kicker>Idea · Temple</Kicker>
-          <h2 className={styles.title}>Sensō-ji</h2>
           <p lang="ja" className={`${styles.plain} ${styles.muted}`}>
             浅草寺
           </p>
@@ -498,6 +498,11 @@ function StateSections() {
             <b>1 Conflict.</b> A booked Stay no longer matches the route.
           </Banner>
           <Banner action={<Button variant="text">Reload</Button>}>A new version of Travelog is ready.</Banner>
+        </div>
+      </Section>
+      <Section id="loading" title="Loading" note="Shown after 0.3 s. No shimmer.">
+        <div className={styles.list}>
+          <Loading />
         </div>
       </Section>
       <Section id="empty" title="Nothing here yet" note="What it’s for and the next step. No drawings.">
@@ -658,7 +663,7 @@ function MapSections() {
           <div key={m.id} className={styles.markerCell}>
             <span className={styles.markerSwatch}>
               <MarkerView
-                marker={m}
+                marker={{ ...m, label: m.id.endsWith("selected") ? "" : m.label }}
                 selected={m.id.endsWith("selected")}
                 label={undefined}
                 style={{ left: "50%", top: "50%" }}

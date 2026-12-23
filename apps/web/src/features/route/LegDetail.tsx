@@ -447,7 +447,7 @@ function OptionCard({
   const modes = legOptionModes(option);
   const [only] = option.segments;
   const single = option.segments.length === 1 ? only : undefined;
-  const chip = <StatusMark status={(conflict ? "conflict" : option.bookingStatus) as BookingStatus} />;
+  const chip = <StatusMark word status={(conflict ? "conflict" : option.bookingStatus) as BookingStatus} />;
   const flexible = option.bookingStatus === "noBooking";
   return (
     <article
