@@ -91,6 +91,7 @@ From the logs, reviews and our own notes. "Idea" lines are a first thought, not 
 
 ## Done
 
+- **Map layers, nights and the Stay** (decisions 90–92): a layers button with natural colours and public transport lines from OpenStreetMap, per device; nights without a Stay as light blocks; a larger Stay marker, filled when booked (`feat/map-layers`).
 - **Quiet, open questions settled** (decision 88): a checkbox marks a Visit done, "Make it a Stop" in the area's menu once there is a route, the logo in one colour inside the app; no current Stop next to Route in the top bar (decision 89) (`fix/quiet-decisions`).
 - **Quiet, last fixes**: names on the maps clear of groups and the route line, open Visits named first; an own value only where it differs; phone header of Trip settings; the Share link's Route in the planner's rows; 24-hour time fields; the account's email as text; a Leg's Rides on its own page (`fix/quiet-follow-ups`).
 - **Quiet restyle** (decisions 85–87, ADR 0007): the whole app in ink, hairlines and Inter; night bar in the top bar, forms in the details pane, Settings with theme and coloured Stops, Trips with their nights, Inbox with details (`feat/quiet-restyle`).

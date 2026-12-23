@@ -5,7 +5,7 @@ The interface stays out of the way, so what you look at is the trip: the places,
 Two rules decide most questions:
 
 1. **More ink means more certain.** A booked thing is solid, a planned one is an outline, an idea is dotted. What is behind you is grey.
-2. **Colour appears for two things only: now (blue) and a problem (red).** Stops may have colours too, if you turn that on in Settings.
+2. **Colour appears for two things only: now (blue) and a problem (red).** Stops may have colours too, if you turn that on in Settings, and the ground of the map, if you pick that as a map layer.
 
 - **Drawings:** the design canvas ([Quiet page](https://claude.ai/artifact/L1g2DYnkF8vZUyK2mnVSoU#page-quiet)) has a board for each section below and the key screens, light and dark. It is private to the owner. Where a board and this document disagree, this document wins; the boards don't show the Ideas view, Stopovers or settings that inherit.
 - **Tokens:** [`apps/web/src/design/tokens.css`](../../apps/web/src/design/tokens.css) (CSS variables, for components) and [`tokens.ts`](../../apps/web/src/design/tokens.ts) (raw values for the map, canvas drawing and tests). Change both together.
@@ -22,6 +22,7 @@ Two rules decide most questions:
 | `--line` | `#E2E2E2` | `#2C2C2C` | Hairlines between rows and panes |
 | `--rule` | `#858585` | `#7A7A7A` | The line under a field, the outline of a menu, an empty checkbox |
 | `--past` | `#8F8F8F` | `#6E6E6E` | Nights, markers and map lines behind you. Never text |
+| `--free` | `#DCDCDC` | `#3A3A3A` | A night without a Stay, a free day. Never a line or text |
 | `--now` | `#2B50FF` | `#8FA2FF` | Today, tonight, Next up, where you are. Nothing else |
 | `--on-now` | `#FFFFFF` | `#101010` | On a `--now` fill |
 | `--problem` | `#C4231A` | `#FF7D73` | Conflicts, errors, the step that confirms deleting |
@@ -48,6 +49,7 @@ When on, Stops take four colours in turn, by Stop number:
 | `--stop-3` ochre | `#8A6A00` | `#D9BC3F` | 3, 7, 11 … |
 | `--stop-4` teal | `#00717A` | `#3FCBC6` | 4, 8, 12 … |
 
+- A night without a Stay is a light tint of the colour (28 % on ground, `--stop-free`); behind you it is `--free`.
 - The colour replaces ink on the Stop's night blocks, its number tile on the map and its Hops. Nothing else changes: past stays grey, now stays blue, text stays ink.
 - All four are at least 5:1 on ground. Neighbours stay apart, also from `--now` and `--problem`. Teal and green look alike to some colour-blind people, so the Stop's number is always there too.
 - No Stop is ever blue or red.
@@ -83,7 +85,7 @@ Five shapes, 10 px, at the right edge of a row, in one column:
 | Idea | dotted circle | dotted | – |
 | Cancelled | circle, struck through | none | – |
 | **Conflict** | red triangle, instead of the mark | red | a triangle after the Stop's name |
-| No Stay yet | – | – | dotted line |
+| No Stay yet | – | – | light block (`--free`) |
 
 - In a list the mark stands alone. Its tooltip has the word and what helps ("Booked · DEMO-OSA-3307", "Planned, not booked yet"), and it is the mark's accessible name.
 - Pages about one thing, and the status picker, show mark and word, so the marks can be learned. A phone has no tooltips: a row opens the page that has the word.
@@ -139,7 +141,7 @@ One block per night, so a long Stop looks long. It takes the free width of the t
 
 - Each Stop has its number and name above the blocks, its first date below (plus the number of nights from ten on, plus "tonight" in blue).
 - **The name opens the Stop. A block opens that day.** The tooltip of a block says "Wed 22 Apr · Osaka"; the block grows from 8 to 12 px and gets a ring. The clickable area is larger than the block, across its gap and up and down.
-- Blocks are filled, outlined or dotted by the Stay's Booking Status, grey when past, blue for tonight (12 px high).
+- Blocks are filled or outlined by the Stay's Booking Status, grey when past, blue for tonight (12 px high). **A night without a Stay is a light block of the same size**, so the nights can be counted at a glance; it stays light when it is past, so grey means that there was a Stay. A free day inside a Stop is drawn the same way.
 - A Stop too narrow for its name shows only its number; the name is in the tooltip.
 - **Stopovers have no night and so no block.**
 - **Inside a Stop the bar zooms in and becomes the scope row:** ‹ 2 Busan · **All** (3 open) · one entry per day (weekday and date, a bar, and one line: "Travel Day", "2 Visits", "Nara", "Free") · 4 Kyoto ›. The chosen scope is underlined. Visits can be dropped on a day. There is no second row below the top bar.
@@ -200,7 +202,8 @@ Both have the section names at the left on desktop, sections separated by hairli
 | Done | grey fill with a tick |
 | No day yet | ground, dashed ink outline |
 | On another day | ground, `--rule` outline, muted icon |
-| Stay | round, ground, 2 px ink outline, `bed` |
+| Stay | round, 36 px, ink fill, `bed`, a 3 px halo in ground, its name in 600; grey when it is behind you |
+| Stay, not booked yet | the same with ground fill and a 2 px ink outline |
 | Several close together | round, where the first one is, with the count: dashed like an Idea without a day; ink only when one of them has a day |
 | Selected | 36 px, 2 px ink ring with a gap |
 | You | blue dot with a pale halo |
@@ -209,7 +212,17 @@ Both have the section names at the left on desktop, sections separated by hairli
 - **Hops:** ink; walking as dots, transit and car solid (3 px). The next one blue, those done grey.
 - **Reach:** a thin `--rule` ring, dashed, only while you change it.
 - Names beside markers are ink, 13 px, 600 for the selected one. They stay clear of each other, of Stops, groups, Hops, the route line and the zoom buttons; one without room is left out, the less important first. Only the name of a Stop or Stopover may cross the line, when no other side is free. A Visit still to come gets its name before done places, cut short if need be. Places done on other days show theirs only when selected.
-- The Stay stays where it is: Visits it would cover stand beside it. Every map has its list beside it (on the phone, one tap away).
+- The Stay stays where it is and lies above Visits and Ideas, below what is selected or pointed at: Visits it would cover stand beside it. Its name comes before theirs. Every map has its list beside it (on the phone, one tap away).
+
+### Map layers
+
+The first of the map's buttons (`layers`) opens a small popover: **Quiet** or **Natural colours**, and **Public transport**. The choice is kept on the device, holds for every map at once and is also in Settings under This device. Quiet without public transport is the default. **Only these layers bring colour to the ground**; the trip on it is drawn as everywhere else.
+
+- **Natural colours** (`naturalMap` in `tokens.ts`, light and dark): woods, grass, parks, sand and farmland, blue water with its names, an edge on major roads. What is behind you gets a stronger grey, so that it keeps 3:1 on green and blue, and the halo of names is the new land colour.
+- **Public transport:** subway, light rail, monorail and tram lines in the colours of their signs, 3.5 px with a thin casing, over the roads and under our own lines and markers. The line's sign (M, 2) stands on it on a patch of its colour. A colour that the ground would swallow is mixed with ink, a line without one is muted. Railways get stronger, stations a dot and their name, all muted.
+- The lines are those around a Stop's Destination, so a map of a Stop, a day or Out now has them. The Route map and a Share link show railways and stations only.
+- While lines load or can't be had, the popover says so quietly, and the map works on.
+- Small maps that only show follow the style but have no button. Google's map stays grey and shows its own transit layer. The schematic map has no layers.
 
 ## Motion and accessibility
 
