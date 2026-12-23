@@ -333,8 +333,8 @@ private fun SyncMark(app: Travelog) {
                 Quiet("$waiting waiting")
             }
 
-            refused.isNotEmpty() -> {
-                Problem("${refused.size} not saved")
+            refused.size + app.unreadable > 0 -> {
+                Problem("${refused.size + app.unreadable} not saved")
             }
 
             else -> {

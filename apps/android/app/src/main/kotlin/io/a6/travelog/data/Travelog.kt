@@ -165,7 +165,13 @@ class Travelog(
 
     /** Fetches the newest answer. False when there was none and it is worth trying again later. */
     suspend fun refresh(path: String): Boolean {
-        val session = session.value ?: return true
+        val session = session.value ?: return false
+        val fit = fitFor(session)
+        if (fit == null || fit == Fit.UPDATE_APP) {
+            // Too old for the server's answers: the copies are what this app can still read.
+            fail(path, if (fit == null) "No connection" else "This app is too old for the server")
+            return false
+        }
         val ticket = tickets.incrementAndGet()
         val answer =
             try {
@@ -176,13 +182,15 @@ class Travelog(
                 fail(path, "No connection")
                 return false
             } catch (e: HttpError) {
+                if (session != this.session.value) return false
                 answered(e.status)
                 if (e.status == 404) forget(path)
                 fail(path, e.message ?: "Error")
                 return !e.passes
             }
+        if (session != this.session.value) return false
         answered(200)
-        if (session != this.session.value || (stored[path] ?: 0) > ticket) return true
+        if ((stored[path] ?: 0) > ticket) return true
         stored[path] = ticket
         copiesLoaded.update { it + (path to Loaded(answer.body, pending = false)) }
         withContext(Dispatchers.IO) {
@@ -225,7 +233,9 @@ class Travelog(
     }
 
     private val keeping = Mutex()
-    private var keptTrip: String? = null
+
+    /** The Trip, and the session it was for: signing out deletes the copies. */
+    private var kept: Pair<Session?, String>? = null
     private var keptAt = 0L
 
     /**
@@ -236,10 +246,11 @@ class Travelog(
         tripId: String,
         all: Boolean = false,
     ) = keeping.withLock {
-        val recent = tripId == keptTrip && SystemClock.elapsedRealtime() - keptAt < KEEP_MS
+        val wanted = session.value to tripId
+        val recent = wanted == kept && SystemClock.elapsedRealtime() - keptAt < KEEP_MS
         if (recent && !all) return@withLock
-        if (fetchAll(tripId)) {
-            keptTrip = tripId
+        if (fetchAll(tripId) && wanted.first == session.value) {
+            kept = wanted
             keptAt = SystemClock.elapsedRealtime()
         }
     }
@@ -254,7 +265,14 @@ class Travelog(
             listOf(Paths.ideas(tripId), Paths.inbox(tripId), Paths.todos(tripId)) +
                 offlineDates(trip, today.date).map { Paths.day(tripId, it) } +
                 stops.map { Paths.stop(tripId, it.id) }
-        return paths.all { refresh(it) }
+        var complete = true
+        for (path in paths) {
+            if (refresh(path)) continue
+            // One answer the server fails at doesn't keep the others from the phone.
+            if (!_online.value || _signedOut.value) return false
+            complete = false
+        }
+        return complete
     }
 
     // Writing
@@ -282,8 +300,9 @@ class Travelog(
 
     private suspend fun saveOutbox() =
         saving.withLock {
+            val all = _refused.value + _writes.value.map { Kept(it) }
             try {
-                withContext(Dispatchers.IO) { outbox.write(_refused.value + _writes.value.map { Kept(it) }) }
+                withContext(Dispatchers.IO) { outbox.write(all) }
             } catch (e: IOException) {
                 Log.w(TAG, "Outbox", e)
                 say("The phone is full. Keep Travelog open until your changes are sent.")
@@ -297,17 +316,19 @@ class Travelog(
                 val session = session.value ?: return
                 val write = _writes.value.firstOrNull() ?: return
                 // A server that has moved on could refuse or misread it: then it waits for the update.
-                if (_fit.value == null) checkFit(session)
-                if (_fit.value != Fit.OK) return
+                if (fitFor(session) != Fit.OK) return
                 val (method, path, body) = write.request.run { Triple(method, path, body) }
                 try {
                     api.send(session.server, method, path, body, session.cookie, write.key)
+                    // Signed out meanwhile: nothing of it may reach whoever is next.
+                    if (session != this.session.value) return
                     answered(200)
                 } catch (e: IOException) {
                     Log.i(TAG, "Not sent, will try again: $e")
                     _online.value = false
                     return
                 } catch (e: HttpError) {
+                    if (session != this.session.value) return
                     answered(e.status)
                     if (e.passes) return
                     // What was to be removed is gone already: nothing to tell.
@@ -324,6 +345,8 @@ class Travelog(
         write: Write,
         reason: String,
     ) {
+        // Discarded while it was on its way.
+        if (write !in _writes.value) return
         _refused.update { it + Kept(write, reason) }
         _writes.update { it - write }
         saveOutbox()
@@ -336,6 +359,8 @@ class Travelog(
         checkFit(session)
         send()
         tripId.value?.let { keep(it, all) }
+        // A screen that is open and couldn't load, such as a day far from today.
+        if (all) for ((path, loaded) in copiesLoaded.value) if (loaded.problem != null && !refresh(path)) return
     }
 
     fun start() {
@@ -345,6 +370,14 @@ class Travelog(
     fun retry() {
         scope.launch { resume(all = true) }
         if (tripId.value == null) fetch(Paths.TRIPS)
+    }
+
+    private val fitting = Mutex()
+
+    /** Asks the server only as long as it hasn't said. */
+    private suspend fun fitFor(session: Session): Fit? {
+        fitting.withLock { if (_fit.value == null) checkFit(session) }
+        return _fit.value
     }
 
     private suspend fun checkFit(session: Session) {
@@ -357,6 +390,7 @@ class Travelog(
             } catch (_: HttpError) {
                 return
             }
+        if (session.server != this.session.value?.server) return
         _online.value = true
         fitOf(answer.body)?.let { _fit.value = it }
     }
