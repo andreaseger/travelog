@@ -257,3 +257,18 @@ test("nobody can list, rename or remove another person's passkeys", async () => 
   expect((await send(ana.cookie, "delete-passkey", { id: "pk" })).status).toBe(200);
   expect(stored()).toBeUndefined();
 });
+
+test("how the app looks belongs to the person: kept for them, not for others, and not an agent's to change", async () => {
+  const t = makeApp({ E2E: "1" }, { agent: { kind: "agent" } });
+  const [ana, ben] = [await signIn(t, "ana@example.com"), await signIn(t, "ben@example.com")];
+  const look = async (id: string) => (await t.call(id, "GET", "/me/look")).body;
+  expect(await look(ana.userId)).toEqual({ theme: "system", stopsLook: "monochrome" });
+  await t.call(ana.userId, "PATCH", "/me/look", { theme: "dark" });
+  const both = await t.call(ana.userId, "PATCH", "/me/look", { stopsLook: "coloured" });
+  expect(both.body).toEqual({ theme: "dark", stopsLook: "coloured" });
+  expect(await look(ana.userId)).toEqual(both.body);
+  expect(await look(ben.userId)).toEqual({ theme: "system", stopsLook: "monochrome" });
+  expect((await t.call(ana.userId, "PATCH", "/me/look", { theme: "pink" })).status).toBe(400);
+  expect((await t.call("agent", "PATCH", "/me/look", { theme: "dark" })).status).toBe(403);
+  expect((await t.app.request("/api/me/look")).status).toBe(401);
+});

@@ -16,6 +16,11 @@ const updatedAt = () =>
     .default(sql`(cast(unixepoch('subsecond') * 1000 as integer))`)
     .$onUpdate(() => new Date());
 
+/** Light, dark, or as the device says. */
+export const THEME = ["system", "light", "dark"] as const;
+/** How Stops look: in ink like everything else, or in four colours in turn. */
+export const STOPS_LOOK = ["monochrome", "coloured"] as const;
+
 /** A person who can sign in. `id` is the `userId` used in trip_member and the change history. */
 export const user = sqliteTable("user", {
   id: text("id").primaryKey(),
@@ -23,6 +28,9 @@ export const user = sqliteTable("user", {
   email: text("email").notNull().unique(),
   emailVerified: integer("email_verified", { mode: "boolean" }).notNull().default(false),
   image: text("image"),
+  /** How the app looks to this person, on every Trip; nobody else sees it. */
+  theme: text("theme", { enum: THEME }).notNull().default("system"),
+  stopsLook: text("stops_look", { enum: STOPS_LOOK }).notNull().default("monochrome"),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
