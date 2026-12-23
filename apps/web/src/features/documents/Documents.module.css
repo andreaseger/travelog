@@ -1,0 +1,186 @@
+/* Documents: the rows in the details, adding one, the preview, and new ones in the Inbox. */
+.quiet {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+}
+.problem {
+  margin: 0;
+  color: var(--problem);
+}
+.icon {
+  color: var(--muted);
+}
+.busy {
+  color: var(--muted);
+  animation: spin 900ms linear infinite;
+}
+@keyframes spin {
+  to {
+    rotate: 1turn;
+  }
+}
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* The heading above is line enough. */
+.rows > li:first-child > * {
+  border-top-color: transparent;
+}
+
+/* A file held over the section. */
+.drop[data-dropping] {
+  outline: var(--ring) solid var(--ink);
+  outline-offset: calc(-1 * var(--ring));
+}
+/* Under a Leg Option, which has the room at the sides. */
+.inside {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-top: var(--space-4);
+}
+.insideHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.insideHead > button {
+  margin: -4px -8px -4px 0;
+}
+
+.add {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-bottom: var(--space-3);
+}
+.found {
+  margin-bottom: var(--space-1);
+}
+
+/* The preview, over the map or the whole screen. */
+.overMap,
+.fullScreen {
+  display: flex;
+  flex-direction: column;
+  background: var(--ground);
+  color: var(--ink);
+}
+.overMap {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-sheet);
+}
+.fullScreen {
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: env(safe-area-inset-top) 0 0;
+  border: 0;
+}
+.fullScreen:not([open]) {
+  display: none;
+}
+.bar {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  min-height: var(--top-bar);
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--pane-pad);
+  border-bottom: var(--hairline) solid var(--line);
+}
+.barText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  margin-right: var(--space-2);
+}
+.barText > strong {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.message {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--pane-pad);
+}
+.message > p {
+  margin: 0;
+}
+.paper {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--space-4) var(--space-4) calc(var(--space-4) + env(safe-area-inset-bottom));
+  background: var(--panel);
+  overscroll-behavior: contain;
+}
+/* Paper is white, also in the dark. */
+.sheet {
+  display: block;
+  max-width: none;
+  margin: 0 auto;
+  border: var(--hairline) solid var(--line);
+  background: #ffffff;
+}
+.sheet + .sheet {
+  margin-top: var(--space-4);
+}
+@media (max-width: 599.98px) {
+  .paper {
+    padding: 0 0 env(safe-area-inset-bottom);
+  }
+  .sheet {
+    border-width: 0;
+  }
+}
+
+/* New in Paperless, in the Inbox: what to do with one stands below its words. */
+.newItem {
+  margin: 0 calc(-1 * var(--row-bleed, 0px));
+  padding: 0 var(--row-bleed, 0px) var(--space-3);
+}
+.newItem:last-child {
+  padding-bottom: 0;
+}
+.newItem + .newItem {
+  border-top: var(--hairline) solid var(--line);
+}
+.newItem > :first-child {
+  border-top-color: transparent;
+}
+.newActions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  /* Below the words, past the icon. */
+  padding-left: 32px;
+}
+/* A long name goes on in a second line. */
+.newActions > button {
+  max-width: 100%;
+  padding-block: var(--space-1);
+  text-align: start;
+  white-space: normal;
+}
+.newActions > div {
+  display: flex;
+  flex-wrap: wrap;
+  margin-left: calc(-1 * var(--space-2));
+}
+.picker {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}

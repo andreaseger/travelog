@@ -1,0 +1,103 @@
+.shell {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  background: var(--ground);
+  color: var(--ink);
+}
+.embedded {
+  height: 100%;
+}
+.topBar {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 52px;
+  padding: env(safe-area-inset-top) var(--pane-pad) 0;
+}
+/* The arrow lines up with the text below it, not its larger target. */
+.topBar > button:first-child {
+  margin-left: -10px;
+}
+.title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 600;
+  letter-spacing: var(--tight-h2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.title > h1 {
+  margin: 0;
+  overflow: hidden;
+  font: inherit;
+  text-overflow: ellipsis;
+}
+.end {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-1);
+}
+.end > button:last-child {
+  margin-right: -10px;
+}
+.content {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--space-4) var(--pane-pad);
+  overscroll-behavior: contain;
+}
+.fullBleed {
+  position: relative;
+  overflow: hidden;
+  padding: 0;
+}
+
+.tabBar {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  flex-shrink: 0;
+  padding-bottom: env(safe-area-inset-bottom);
+  border-top: var(--hairline) solid var(--line);
+  background: var(--ground);
+}
+.tab {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 60px;
+  padding: var(--space-2) 0 var(--space-1);
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  line-height: 16px;
+  cursor: pointer;
+}
+/* The current one: filled, in ink, with an ink line above. */
+.tab[aria-current="page"] {
+  color: var(--ink);
+  font-weight: 600;
+}
+.tab[aria-current="page"]::before {
+  content: "";
+  position: absolute;
+  top: -1px;
+  left: 0;
+  right: 0;
+  height: var(--ring);
+  background: var(--ink);
+}
+.tab:focus-visible {
+  outline-offset: -4px;
+}

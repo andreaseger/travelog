@@ -1,0 +1,16 @@
+/* Signing in. Tokens only: see docs/design/design-language.md. */
+.byEmail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+  padding-top: 28px;
+  border-top: var(--hairline) solid var(--line);
+}
+.error {
+  color: var(--problem);
+}
+/* The words line up with the text above, not the button's edge. */
+.quiet {
+  margin-left: calc(-1 * var(--space-2));
+}

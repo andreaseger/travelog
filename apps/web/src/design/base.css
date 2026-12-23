@@ -1,0 +1,105 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+html,
+body {
+  margin: 0;
+  background: var(--ground);
+  color: var(--ink);
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+  -webkit-font-smoothing: antialiased;
+}
+h1 {
+  margin: 0;
+  font-size: var(--text-h1);
+  line-height: var(--leading-h1);
+  font-weight: 600;
+  letter-spacing: var(--tight-h1);
+}
+b,
+strong {
+  font-weight: 600;
+}
+a {
+  color: inherit;
+  text-underline-offset: 3px;
+}
+.muted {
+  color: var(--muted);
+}
+:focus-visible {
+  outline: var(--ring) solid var(--ink);
+  outline-offset: var(--ring-offset);
+}
+
+/* Tick, choose, and on or off: native controls everywhere, drawn in ink. */
+input[type="checkbox"],
+input[type="radio"] {
+  position: relative;
+  flex-shrink: 0;
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  border: 1.5px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--ground);
+  cursor: pointer;
+}
+input[type="radio"] {
+  border-radius: 50%;
+}
+input[type="checkbox"]:hover,
+input[type="radio"]:hover {
+  border-color: var(--ink);
+}
+input[type="checkbox"]:checked {
+  border-color: var(--ink);
+  background: var(--ink);
+}
+input[type="checkbox"]:checked::after {
+  content: "";
+  position: absolute;
+  left: 5px;
+  top: 1px;
+  width: 7px;
+  height: 11px;
+  border: solid var(--ground);
+  border-width: 0 1.5px 1.5px 0;
+  rotate: 45deg;
+}
+input[type="radio"]:checked {
+  border: 6px solid var(--ink);
+}
+input[type="checkbox"]:disabled,
+input[type="radio"]:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+/* On or off, at once: a checkbox with role="switch". */
+input[role="switch"][type="checkbox"] {
+  width: 40px;
+  height: 24px;
+  border-radius: 12px;
+}
+input[role="switch"][type="checkbox"]::after {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 50%;
+  width: 16px;
+  height: 16px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--rule);
+  translate: 0 -50%;
+  rotate: 0deg;
+  transition: left var(--dur-press) var(--ease-enter);
+}
+input[role="switch"][type="checkbox"]:checked::after {
+  left: 19px;
+  background: var(--ground);
+}

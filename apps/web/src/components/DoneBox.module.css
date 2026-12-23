@@ -1,0 +1,16 @@
+/* 20 px to look at, more to hit: 44 px for fingers, 28 for a mouse, where the names need the room. */
+.box[type="checkbox"] {
+  --reach: calc(var(--control) - 32px);
+  margin: var(--reach);
+  padding: 0;
+}
+.box::before {
+  content: "";
+  position: absolute;
+  /* From inside the 1.5 px border. */
+  inset: calc(-1 * var(--reach) - 1.5px);
+}
+.box[data-past]:checked:not(:hover) {
+  border-color: var(--past);
+  background: var(--past);
+}

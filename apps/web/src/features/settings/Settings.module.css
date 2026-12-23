@@ -1,0 +1,368 @@
+/* Settings: yours, and a Trip's. Tokens only: see docs/design/design-language.md. */
+
+.layout {
+  display: flex;
+  gap: 64px;
+  padding: var(--space-8) var(--pane-pad) var(--space-12);
+}
+.nav {
+  position: sticky;
+  top: var(--space-8);
+  display: flex;
+  flex: 0 0 200px;
+  flex-direction: column;
+  align-self: flex-start;
+  gap: 2px;
+}
+.layout:not([data-in-trip]) > .nav {
+  top: calc(var(--top-bar) + var(--space-8));
+}
+.nav a {
+  display: flex;
+  align-items: center;
+  height: 36px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius);
+  color: var(--muted);
+  text-decoration: none;
+}
+.nav a:hover {
+  background: var(--row-hover);
+}
+.nav a[data-current] {
+  background: var(--panel);
+  color: var(--ink);
+  font-weight: 600;
+}
+.page {
+  flex: 1;
+  min-width: 0;
+  max-width: 760px;
+}
+.page p {
+  margin: 0;
+}
+.head {
+  padding-bottom: var(--space-6);
+}
+.head p {
+  padding-top: 2px;
+  color: var(--muted);
+}
+.section {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: var(--space-8);
+  padding: var(--space-6) 0;
+  border-top: var(--hairline) solid var(--line);
+  scroll-margin-top: var(--top-bar);
+}
+.section h2 {
+  margin: 0;
+  font-size: var(--text-h2);
+  line-height: var(--leading-h2);
+  font-weight: 600;
+  letter-spacing: var(--tight-h2);
+}
+.section > header p {
+  padding-top: 5px;
+  color: var(--muted);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+}
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+@media (max-width: 1023.98px) {
+  .layout {
+    justify-content: center;
+  }
+  .nav {
+    display: none;
+  }
+}
+@media (max-width: 599.98px) {
+  .layout {
+    padding: var(--space-5) var(--pane-pad) var(--space-12);
+  }
+  /* Inside a Trip the phone's shell brings the room at the sides. */
+  .layout[data-in-trip] {
+    padding: 0 0 var(--space-8);
+  }
+  /* Its bar has the title. */
+  .layout[data-in-trip] .head h1 {
+    display: none;
+  }
+  .section {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+  }
+}
+
+.part {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+}
+.part h3 {
+  margin: 0;
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 600;
+}
+.muted {
+  color: var(--muted);
+}
+.small {
+  color: var(--muted);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+}
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.fieldRow {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 14px var(--space-3);
+}
+/* A field with its button. */
+.inline {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+.inline > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+.inline > button {
+  height: var(--field);
+}
+/* A sentence with what can be done about it at the right. */
+.note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+.note > button {
+  flex-shrink: 0;
+  margin-right: -8px;
+}
+@media (max-width: 599.98px) {
+  .note {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+  }
+  .note > button {
+    margin: 0 0 0 -8px;
+  }
+}
+/* The icons at the end of a field line up with its padding. */
+.inField {
+  display: flex;
+  margin-right: -8px;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.list > :first-child > * {
+  border-top-color: transparent;
+}
+.role {
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+.error {
+  margin: 0;
+  color: var(--problem);
+}
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding-left: var(--space-5);
+}
+
+/* One setting that inherits: its field, and below it where the value comes from. */
+.settings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  align-items: start;
+  gap: 18px var(--space-3);
+}
+.setting {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.wide {
+  grid-column: 1 / -1;
+}
+.wide > .small {
+  padding-bottom: 14px;
+}
+.setting[data-inherited] :is(select, input) {
+  color: var(--muted);
+}
+.settingLabel {
+  color: var(--muted);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+}
+/* The words of the first one line up with the label. */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin: var(--space-1) 0 var(--space-1) -10px;
+}
+.setting[data-inherited] .chips [aria-pressed="true"] {
+  color: var(--muted);
+  font-weight: 400;
+}
+.source {
+  margin: 0;
+  padding-top: var(--space-1);
+  color: var(--muted);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+}
+.source a {
+  color: inherit;
+}
+.source button {
+  margin: -9px -8px;
+}
+.link {
+  color: inherit;
+}
+
+/* The two answers to a suggestion, side by side. */
+.answers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+}
+
+/* Appearance. */
+.look {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.look > legend {
+  margin-bottom: 6px;
+  padding: 0;
+}
+.themes button {
+  flex: 1 1 0;
+}
+.looks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--space-3);
+}
+.lookCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: 13px;
+  border: var(--hairline) solid var(--line);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+.lookCard:hover {
+  background: var(--row-hover);
+}
+.lookCard:has(:checked) {
+  border-color: transparent;
+  background: var(--panel);
+}
+.lookCard:has(:focus-visible) {
+  outline: var(--ring) solid var(--ink);
+  outline-offset: var(--ring-offset);
+}
+.lookName {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.lookName:has(:checked) {
+  font-weight: 600;
+}
+.lookName input {
+  outline: none;
+}
+.sample {
+  display: flex;
+  gap: 6px;
+  height: 12px;
+}
+.sampleStop {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  gap: 1px;
+}
+/* What can't be changed here: words where a field would stand. */
+.fact {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+}
+.fact dt {
+  color: var(--muted);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+}
+.fact dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+/* This device: the choices of a map's layers button. */
+.layers {
+  display: flex;
+  flex-direction: column;
+}
+
+/* A setting that is on or off, its switch at the end. */
+.switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  min-height: var(--target-min);
+  cursor: pointer;
+}
+.switch > span {
+  display: flex;
+  flex-direction: column;
+}

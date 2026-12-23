@@ -1,0 +1,21 @@
+{
+  "name": "@travelog/domain",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./schema": "./src/schema/index.ts",
+    "./rules": "./src/rules/index.ts",
+    "./db": "./src/db.ts"
+  },
+  "scripts": {
+    "db:generate": "drizzle-kit generate"
+  },
+  "dependencies": {
+    "drizzle-orm": "1.0.0-rc.6",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "drizzle-kit": "1.0.0-rc.6"
+  }
+}

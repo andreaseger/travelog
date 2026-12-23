@@ -1,0 +1,148 @@
+# TODO
+
+Working list. The first release is PR #1 (`dev` → `main`). Andreas drops issues under **Inbox**; they get sorted into the sections below. Done items move to **Done** with the commit or merge that fixed them.
+
+## Inbox
+
+<!-- New issues go here, one line each. -->
+
+## In progress
+
+## Next
+
+- [ ] **Wikivoyage as a source of Ideas**: "Suggest Ideas" on a Destination, from its see/do/eat/drink/sleep listings (coordinates, local names, often hours; Xi'an has 103, Nara 54). CC BY-SA: keep with credit. Big cities are split into district pages; the API rate-limits quick requests.
+- [ ] **Out now, next steps** after trying it: the next ticket on a Travel Day, reordering the day there, today's opening hours in the list.
+- [ ] Ideas from OpenStreetMap open in Google Maps as a bare pin (Google's links take a spot or a name, not both); Apple Maps, Amap and `geo:` links carry the name.
+- [ ] Follow-up: **host the search data ourselves** in the cluster (Overture, only countries of interest; Japan and South Korea: 4.35M places, 260 MB before an index). One more source behind the same place search.
+- [ ] **Try Documents with the real Paperless** (`docs/paperless.md`): so far only tried with an empty one in a container and made-up files.
+- [ ] Documents: **share a PDF or photo to Travelog** from the phone. The share target takes links and text only (GET); files need a POST that the service worker catches, keeps and hands to the app, where you pick what it belongs to.
+- [ ] Documents: a title changed in Paperless stays old in Travelog; refresh it when the file is opened. Thumbnails, if titles aren't enough.
+- [ ] **UX pass with lessons from the TREK trial**: collect what annoyed and what to take over, then plan it.
+
+- [ ] **From the release review (23 Dec)**, none of it urgent:
+  - Compress what the server sends (a large Trip's Ideas are 336 KB), here or in the proxy.
+  - The calendar feed and KML load the route again for every day: 0.5 s on a large Trip.
+  - A flight that lands on an earlier date (over the date line) gives a false "Stops overlap" To-do and no Travel Day.
+  - Limit how long a Trip can be (a mistyped year), and links to http and https.
+  - Delete the stored answers for repeated writes after about 30 days.
+  - "Today" on the server is the UTC date: To-dos can be a day off around midnight.
+  - Accessibility: no `<main>` on the Trip pages, no `<h1>` on the Route.
+  - The first visit stores 6.4 MB on the device.
+  - Refuse to start on a database from a newer version.
+  - A full content security policy (only framing is blocked so far).
+  - The MCP server always says it is version 1.0.0.
+  - Before the repository goes public: real trip details in `docs/research/`, and a licence.
+
+- [ ] **After the first release**: check the release run, the image, the git tag and the version in `/api/health`.
+- [ ] **Not tried yet**: the calendar feed in Google and Apple Calendar, Safari and Firefox, a deployment on Kubernetes.
+
+## Open questions (Andreas)
+
+- [ ] **Very long Trips in the night bar**: how they should look. Until then the blocks shrink and the bar scrolls sideways.
+- [ ] **Date fields in the Segment form** follow the browser's language (`01/03/2027` for 3 January in an English one), like the time fields did. Use our own?
+- [ ] **New Stop quick picks** open with the panel and cover the top of the calendar until you type or press Escape. Keep, or open only on click/typing?
+
+- [ ] **Share link shows Booking Status** per Leg (booked solid, planned dashed on the map). Not on the spec's hidden list; fine?
+
+## Known issues
+
+From the logs, reviews and our own notes. "Idea" lines are a first thought, not a decision.
+
+### Route and Day Plans
+
+- [ ] To-dos and Inbox hints linked to a deleted Destination keep pointing at it (Inbox shows "No Destination hint").
+- [ ] The delete Stop dialog says "The Stop's 0 Stays" when there are none.
+
+- [ ] Inserting a Stop between two others doesn't push the later Stops back (it fills the gap, if there is one).
+- [ ] A flight spanning two midnights marks the day in between as a Travel Day but shows nothing on it.
+- [ ] Moving a Leg to another pair with `update_leg` leaves the old pair without a Leg until the Route next changes.
+- [ ] If adding a Stop fails after the form extended the Trip, the Trip stays extended.
+- [ ] No warning when a Visit falls outside opening hours. The hours are on the server now (`place_cache`), as text lines; this needs a small design.
+- [ ] Opening hours "today" (`IdeaDetail`) uses the device clock, not the Trip's zone.
+
+### Web and offline
+
+- [ ] Leg pane: an option with several Segments lists each Segment's line; the phone booking form is tall.
+
+- [ ] New Stop preview pin can't be dragged to adjust the spot; Google suggestions show no pin until picked.
+
+- [ ] Legs from or to Home can't have a Stopover (a day in Helsinki on the flight out).
+- [ ] Stops can't be resized by dragging.
+- [ ] A queued day reorder dropped as stale after signing in again goes without a note.
+- [ ] Browsers without Web Locks share one queue key, so two tabs can overwrite each other there.
+- [ ] The hot-reload dev server has no service worker, so offline can't be tried there.
+
+### Look
+
+- [ ] Leg Option mode chips wrap to two rows (four, then Car) in the desktop Leg detail.
+- [ ] A Leg Option's mode tag wins over its Segments' modes (tagged flight + ferry Segments shows a plane). Should Segments win once they exist?
+
+- [ ] Long Visit names wrap to three lines on desktop.
+- [ ] Some local names keep a suffix (경주시, 重庆市); Bangkok gets its full official Thai name.
+
+- [ ] Public transport on the map: some lines have no colour in OpenStreetMap and stay grey (Osaka Loop Line); lines overlap in Hong Kong (trams) and Tokyo.
+
+### Agents (MCP)
+
+- [ ] No tools to create Stops or Destinations, and no city lookup.
+- [ ] Not tried with claude.ai (needs Tailscale Funnel) or Claude Code (`claude mcp add`, then `/mcp` to sign in).
+
+### Tests
+
+- [ ] E2E "a new Trip from the list gets its first Stop" (phone) failed about 1 in 32 runs before the calendar change: the open Home list could cover "Create Trip". Watch whether it still happens.
+- [ ] Still flaky under load: the same phone test timed out (33 s) once in two agents' full runs; the phone sign-out test in `offline.spec.ts` failed once. Both pass alone.
+
+### Google (on hold)
+
+The Google project is closed since 23 Dec; the app runs on open data. Only if there are keys again:
+
+- [ ] Try the Stay hotel search, the Google map's opening view and city picks with real keys. A picked city's local name can keep a suffix (平遥县).
+- [ ] The first load of a long Trip can use up the day's Routes quota (~250–300 elements when every day was loaded; the app now loads only the days around today ahead).
+
+### Operations
+
+- [ ] Schema changes get their own migration from now on (the tailnet dev database has real data). Don't regenerate `init`.
+
+- [ ] Remove merged agent worktrees and branches (ask first).
+
+## Done
+
+- **Before the first release**: the offline copy survives several starts without a connection; someone else signing in, or a Trip that is gone, clears it; headers against framing; an empty Today says what to do; running a release again keeps its version; the README on mail, volumes, backups and going back.
+- **The Stop's name on a day, Visits in the calendar, clocks on a Leg** (decisions 95, 96); ticked Visits on past days are grey.
+- **Documents from Paperless** (decision 94, ADR 0008): link, upload and read booking confirmations and tickets on a Stay, a Leg Option, an Idea and the Trip; new ones in the Inbox with where they belong; kept on the phone for the next 7 days; "Show ticket" on a Travel Day (`feat/paperless-documents`).
+- **Details for a Stay** (decision 93): status, dates, booking reference and address to copy, price per night, contact and notes in the details pane, from the map, the lists, the Route and the phone's Today and Out now; Stay notes left the calendar feed (`feat/stay-panel`).
+- **Map layers, nights and the Stay** (decisions 90–92): a layers button with natural colours and public transport lines from OpenStreetMap, per device; nights without a Stay as light blocks; a larger Stay marker, filled when booked (`feat/map-layers`).
+- **Quiet, open questions settled** (decision 88): a checkbox marks a Visit done, "Make it a Stop" in the area's menu once there is a route, the logo in one colour inside the app; no current Stop next to Route in the top bar (decision 89) (`fix/quiet-decisions`).
+- **Quiet, last fixes**: names on the maps clear of groups and the route line, open Visits named first; an own value only where it differs; phone header of Trip settings; the Share link's Route in the planner's rows; 24-hour time fields; the account's email as text; a Leg's Rides on its own page (`fix/quiet-follow-ups`).
+- **Quiet restyle** (decisions 85–87, ADR 0007): the whole app in ink, hairlines and Inter; night bar in the top bar, forms in the details pane, Settings with theme and coloured Stops, Trips with their nights, Inbox with details (`feat/quiet-restyle`).
+- Settings that inherit, and your own (decision 84): defaults for all Trips → Trip → Stop with where each value comes from; local names per language; totals in any currency and "≈ €" next to other prices; passkeys and signed-in devices under Settings (`feat/inherited-and-user-settings`)
+- Stopovers on the Route (decision 83): stations and Rides in the list, the map line bends through them, "Go via …" / "Go direct instead", a way to travel and To-dos per Ride; a Travel Day in the order it is travelled; a lone Idea names its own area (`feat/route-stopovers`)
+- Ideas live on the map (decision 82, ADR 0006): one list per Trip; a Stop shows the city, what is near it (adjustable reach) and what is on the way; Day Trips and Stopovers follow from the Visits; the Ideas view next to the Route is where a Trip without Stops starts.
+- Stop view (decision 80): Board and Days are one view per Stop, with search and add on every day; a second click on the Route opens it.
+- Conflicts you can fix from the list (decision 81): grouped by day and reason, each with its likely fix, others, a link to the day, and Undo.
+- Legs without a booking: "No booking needed" on a Leg Option, the mode straight from the To-do, and the Leg's notes in its details and on the Travel Day.
+- "Out now" on the phone (decision 78): the current Destination by distance, one tap to plan or move, New find, hand-off to the map app picked under More (decision 79). Adding and removing Visits works offline.
+- Works without Google: open map (OpenFreeMap, MapLibre), walking and driving times from Valhalla; a refused key falls back by itself. Transit times are estimates without Google.
+- Place search asks OpenStreetMap first and Google for the gaps ("Search Google instead" asks it directly); the server keeps every fetched detail, the phone too (ADR 0005, decision 77). Travel times kept for a year; an hour's pause after a Google quota error.
+- `apps/server/scripts/seed-trek.ts` loads the two real Trips from TREK exports.
+- Leg pane simplified: one card per Leg Option with a mode tile; the title follows the mode until you set one (`title_custom`); "Add booking" (times, reference, seat, carrier) saves in one call (`PUT /leg-options/:id/booking`); everything else on the Leg's "All details" page. Bug fixed: "Train" with a ferry icon.
+- The Trip's dates are fixed (decision 76): resizing and adding Stops never move them; the dates open from the Route header, and moving the start can move everything with it (booked items stay and become Conflicts).
+- Destination board: day chips to each Day Plan, Stays with Add and Edit (also on the phone). Stay form: dates folded, 14:00/10:00 defaults, hotel search near the Destination.
+- Route strip names its stations (labels alternate above and below, three-letter codes when crowded; today's Stop marked Now; stations open the Stop). Maps open on their content, the Board map on its Destination, never on 0,0. The Google map path is only tested without a key (schematic map); check it in a browser.
+- Reviews (server, web/offline, domain) and their 28 fixes: merges `Merge the … fixes` on `dev`.
+- Versioning `YYYY.M.PATCH`, release from `main` only, image tags and labels.
+- City suggestions from GeoNames for New Stop and Home, with Google as a fallback (only when the list has no good match).
+- One focus ring around text fields.
+- No demo-trip examples in form placeholders.
+- Range calendar for date pairs (New Stop, Stay, New Trip, Trip settings).
+- Legs created automatically between neighbouring Stops and Home.
+- New Stops default to 2 nights.
+- Delete a Destination (board page, with its last Stop, MCP `delete_destination`).
+- Google city suggestions find Chinese counties (Pingyao) and named areas (Cinque Terre).
+- Route crash after the Leg modes change: offline cache version bumped; CLAUDE.md says when to bump it.
+- Lighter borders: 1 px grey for fields, secondary buttons and cards; 2 px ink for primary, selected, focus and the metro line.
+- New Stop: one Destination field (this Trip's Destinations first, then cities, then Google) with a preview pin.
+- One tap on a mode adds a Leg Option (Leg detail).
+- Mode of transport on Leg Options (flight, train, bus, ferry, car), shown on the Route, Share link and maps.
+- Google keys guide; e2e never uses Google keys.
+- Dev server on Tailscale with hot reload (`travelog-dev`, `travelog-dev-web` user services).

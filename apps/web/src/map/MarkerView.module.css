@@ -1,0 +1,251 @@
+/* Shape and fill say what a marker is; blue is only now. Tiles have 4 px corners; round are the Stay,
+   several close together, and you. */
+.marker {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  translate: -50% -50%;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--ink);
+  color: var(--ground);
+  font: inherit;
+  font-size: 13px;
+  line-height: 16px;
+  font-weight: 600;
+  cursor: pointer;
+}
+/* Small to look at, 44 px to hit. */
+.marker::after {
+  content: "";
+  position: absolute;
+  inset: -8px;
+}
+/* Another Stop is close: no space around the tile, or it would take the other one's clicks. */
+.marker[data-crowded]::after {
+  inset: 0;
+}
+.hovered {
+  z-index: 100;
+  outline: var(--ring) solid var(--ink);
+  outline-offset: 1px;
+}
+.hovered.stay {
+  outline-offset: 3px;
+}
+
+/* Stops lie by importance (stackStops.ts); what is not a Stop stays below them or above all. */
+.stop {
+  width: 24px;
+  height: 24px;
+  background: var(--stop, var(--ink));
+}
+.stop::after {
+  inset: -10px;
+}
+.stop.past {
+  background: var(--ground);
+  box-shadow: inset 0 0 0 1.5px var(--rule);
+  color: var(--muted);
+}
+.stop.now {
+  background: var(--now);
+  color: var(--on-now);
+}
+/* A place without a night, on the line between two Stops: smaller, and without a number. */
+.stopover {
+  width: 10px;
+  height: 10px;
+  border-radius: 0;
+}
+.stopover::after {
+  inset: -17px;
+}
+.stopover.past {
+  background: var(--past);
+}
+/* Where you sleep: found at a glance, so it lies over the places around it. The halo keeps it clear of
+   them and tells it from a group's count. */
+.stay {
+  z-index: 50;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--stay);
+  box-shadow: 0 0 0 3px var(--ground);
+  --stay: var(--ink);
+}
+.stay::after {
+  inset: -4px;
+}
+.stay.past {
+  --stay: var(--past);
+}
+/* Not booked yet. */
+.stay.open {
+  background: var(--ground);
+  box-shadow:
+    inset 0 0 0 2px var(--stay),
+    0 0 0 3px var(--ground);
+  color: var(--stay);
+}
+/* Not saved yet: a dashed ring over the other markers. */
+.preview {
+  z-index: 100;
+  width: 24px;
+  height: 24px;
+  border: 1.5px dashed var(--ink);
+  background: var(--ground);
+}
+.preview::after {
+  inset: -10px;
+}
+.nextUp {
+  z-index: 1;
+  width: 36px;
+  height: 36px;
+  background: var(--now);
+  color: var(--on-now);
+  font-size: 16px;
+}
+.done,
+.visit.past,
+.cluster.past {
+  background: var(--past);
+}
+/* No day yet: one Idea, or a group of which none has one. */
+.idea,
+.cluster.open {
+  border: 1.5px dashed var(--ink);
+  background: var(--ground);
+  color: var(--ink);
+}
+/* On another day, or on another Stop. */
+.marker.faded {
+  border: 0;
+  background: var(--ground);
+  box-shadow: inset 0 0 0 1px var(--rule);
+  color: var(--muted);
+}
+/* In the background: seen, but quieter than anything else. */
+.ideaDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--past);
+}
+.ideaDot::after {
+  inset: -9px;
+}
+.cluster {
+  border-radius: 50%;
+}
+.you {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--now);
+  box-shadow:
+    0 0 0 3px var(--ground),
+    0 0 0 14px color-mix(in srgb, var(--now) 20%, transparent);
+}
+
+/* Selected: bigger, with an ink ring and a gap. */
+.selected {
+  z-index: 100;
+  width: 36px;
+  height: 36px;
+  outline: var(--ring) solid var(--ink);
+  outline-offset: 2px;
+}
+.selected.stop {
+  width: 28px;
+  height: 28px;
+}
+.selected.stopover {
+  width: 14px;
+  height: 14px;
+}
+.selected.stay {
+  width: 40px;
+  height: 40px;
+  outline-offset: 3px;
+}
+.selected.idea,
+.selected.marker.faded {
+  border: 0;
+  background: var(--ink);
+  box-shadow: none;
+  color: var(--ground);
+}
+
+/* The name beside it, in ink on the map itself. */
+.name {
+  position: absolute;
+  top: 50%;
+  left: calc(100% + 8px);
+  translate: 0 -50%;
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 16px;
+  font-weight: 400;
+  white-space: nowrap;
+  text-shadow:
+    1px 0 1px var(--land),
+    -1px 0 1px var(--land),
+    0 1px 1px var(--land),
+    0 -1px 1px var(--land),
+    0 0 3px var(--land),
+    0 0 3px var(--land),
+    0 0 4px var(--land);
+  pointer-events: none;
+}
+/* Only as much of it as there is room for. */
+.name[data-cut] {
+  overflow: clip;
+  text-overflow: ellipsis;
+}
+.name[data-side="left"] {
+  right: calc(100% + 8px);
+  left: auto;
+}
+.name[data-side="above"],
+.name[data-side="below"] {
+  left: 50%;
+  translate: -50% 0;
+}
+.name[data-side="above"] {
+  top: auto;
+  bottom: calc(100% + 4px);
+}
+.name[data-side="below"] {
+  top: calc(100% + 4px);
+}
+.idea .name {
+  /* The dashed border isn't part of the box the name is placed from. */
+  margin: 0 1.5px;
+}
+/* Clear of the halo as well. */
+.stay .name {
+  margin: 3px;
+}
+.selected .name,
+.nextUp .name,
+.stay .name,
+.stop .name {
+  font-weight: 600;
+}
+.done .name,
+.stay.past .name,
+.visit.past .name {
+  color: var(--muted);
+}
+.name [lang],
+.name time {
+  color: var(--muted);
+  font-weight: 400;
+}

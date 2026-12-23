@@ -1,5 +1,101 @@
 <img src="assets/icon.svg" width="64" height="64" alt="">
 
-# travelog
+# Travelog
 
-Created in [T3 Code](https://t3.codes).
+A self-hosted planner for long trips through many cities. "Travelog" is a working title.
+
+You plan at two levels:
+
+- **Route:** the Stops in order, with the Legs between them and the Options for each Leg.
+- **Stop:** the Ideas for the place and the Day Plan of each day there, with travel times between the Visits.
+
+On the trip, the phone shows Today, with Next up, Navigate and Show driver. It works offline, and changes made offline are sent once you are back online. Claude and other agents can read and edit a Trip through MCP.
+
+Start with `docs/spec/product-spec.md`. The domain words are defined in `GLOSSARY.md`.
+
+## Run it locally
+
+```sh
+mise install          # Bun and Node as pinned in mise.toml
+bun install
+bun run dev           # API on :3000, web on http://localhost:5173
+```
+
+1. Open http://localhost:5173/login and enter any email. Without `SMTP_URL`, the sign-in link is printed in the server console.
+2. To get a filled-in example Trip, run `bun apps/server/src/seed.ts --user <your email>`. It creates "Korea → Japan" with the Trip already under way.
+
+The development commands are listed in `CLAUDE.md`.
+
+## Configuration
+
+Set these as environment variables. The full list, with notes, is in `apps/server/src/config.ts`.
+
+| Variable                                             | What it does                                                                                                                                                                                |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BASE_URL`                                           | The address people use to open the app, e.g. `https://travelog.<tailnet>.ts.net`. Passkeys, cookies, OAuth and the MCP address all depend on it. MCP needs https.                           |
+| `AUTH_SECRET`                                        | Required with https. Make one with `openssl rand -base64 32`.                                                                                                                               |
+| `ALLOWED_EMAILS`                                     | Comma-separated emails that may sign in. Invited Co-editors are allowed too.                                                                                                                |
+| `SMTP_URL`, `MAIL_FROM`                              | Sends sign-in links by email, e.g. `smtps://user:pass@smtp.example.com:465`.                                                                                                                |
+| `GOOGLE_MAPS_API_KEY`                                | Browser key for the Google map. Restrict it to your site's address. Without it, the map is OpenStreetMap.                                                                                   |
+| `GOOGLE_SERVER_API_KEY`                              | Server key for Places API (New) and Routes API: fills the gaps in place search, ratings and transit times. Without it, places come from OpenStreetMap only and transit times are estimates. |
+| `OPEN_DATA=0`                                        | Turns off the open map sources, which are on by default and need no key: place search (Photon, Nominatim), walking and driving times (Valhalla) and the map (OpenFreeMap).                  |
+| `DEV_LOGIN`                                          | Dev servers only: an email the sign-in page offers a one-click sign-in for. Anyone who can open the page can use it, so the server refuses it on https or with `NODE_ENV=production`.       |
+| `TRUST_PROXY=1`                                      | Set this behind a reverse proxy (an ingress or Tailscale serve), so sign-in rate limits apply per person.                                                                                   |
+| `DATABASE_PATH`                                      | Where the SQLite database lives. The container default is `/data/travelog.sqlite`.                                                                                                          |
+| `PAPERLESS_URL`, `PAPERLESS_TOKEN`, `PAPERLESS_USER` | Booking confirmations and tickets from your Paperless-ngx. Setup and the other variables: [docs/paperless.md](docs/paperless.md).                                                           |
+
+How to get both Google keys, restricted and capped: [docs/guides/google-maps-keys.md](docs/guides/google-maps-keys.md).
+
+## Deploy
+
+```sh
+podman build -t travelog -f Containerfile .
+podman run -p 3000:3000 -v travelog-data:/data \
+  -e BASE_URL=https://travelog.example.ts.net -e AUTH_SECRET=… -e ALLOWED_EMAILS=you@example.com \
+  -e SMTP_URL=smtps://user:pass@smtp.example.com:465 -e MAIL_FROM=travelog@example.com \
+  -e TRUST_PROXY=1 travelog
+```
+
+Instead of building it, you can use the released image `ghcr.io/andreaseger/travelog`. It is private, so sign in first: `podman login ghcr.io` with a GitHub token that may read packages.
+
+- Without `SMTP_URL` nobody gets a sign-in email: the link is only printed in the container's log. Without `ALLOWED_EMAILS` anyone with an email address can sign in. With it, keep every Trip's owner on the list: an owner taken off it can't open their own Trips any more.
+- The app runs as uid 1000. A named volume just works. A folder of the host (`-v /srv/travelog:/data`) has to belong to that user (with rootless podman: add `:U` to the volume), and a Kubernetes volume needs `fsGroup: 1000`.
+
+- The image runs a single process, keeps everything under the `/data` volume, and applies database migrations at startup.
+- `GET /api/health` is the health check and reports the running version and commit. On SIGTERM the server finishes open requests and stops.
+- Run one replica only, because the database is SQLite.
+
+### Back up, upgrade, go back
+
+Everything is in one SQLite database (Documents stay in Paperless). Stop the container and copy the files `travelog.sqlite*` from the data volume, for example with `podman volume export travelog-data -o travelog-backup.tar`.
+
+- **Upgrade:** make that copy first, then start the new image. It changes the database at startup if needed; if that fails, nothing is changed and the server doesn't start.
+- **Go back:** restore the copy together with the older image. An older version doesn't notice that a newer one has changed the database, and may then fail in confusing ways.
+
+CI is in `.github/workflows/ci.yml`. It runs the checks, unit and integration tests and end-to-end tests, then builds the image on every branch and pull request.
+
+Only a push to `main` publishes the image to `ghcr.io/andreaseger/travelog`, and every one is a release. When several come within minutes, GitHub may skip the ones in between; their changes are in the next. Running a release again keeps its version.
+
+- **Version:** `YEAR.MONTH.PATCH`, for example `2026.12.0`. PATCH starts at 0 each month and counts up with each release. The commit gets the git tag `v2026.12.0`.
+- **Image tags:** `2026.12.0`, `2026.12` (the newest release of the month), `latest`, `main` and `sha-<short commit>`.
+- **Image labels:** the OCI version, revision (the full commit), source and created labels, plus `travelog.branch` and `travelog.commit` (the short commit).
+
+The app shows its version at the bottom of Settings. Run from a checkout, or built locally without `--build-arg VERSION=…`, it says `dev`.
+
+## Connect Claude
+
+Follow `docs/guides/connect-claude.md`. You add `BASE_URL/mcp` as a custom connector in Claude, then choose on Travelog's consent page what Claude may do: read only, or read and change. Deleting is off unless you allow it.
+
+## Docs
+
+- `docs/spec/`: the product spec and the decisions log.
+- `docs/adr/`: architecture decision records.
+- `docs/design/design-language.md`: the Quiet design language.
+- `docs/research/`: research notes.
+- `docs/mockups/`: mockups.
+
+## Data and credits
+
+City suggestions (name, local name, time zone, coordinates) come from [GeoNames](https://www.geonames.org), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The compact list in `apps/server/data/cities.json` is built from it by `bun apps/server/scripts/build-cities.ts`, which downloads the GeoNames files into `.data/geonames`.
+
+Maps, places and transit lines are © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors (ODbL), drawn by [OpenFreeMap](https://openfreemap.org). The fonts Inter, Noto Sans and Material Symbols Sharp (the icons) come from [Fontsource](https://fontsource.org) under the SIL Open Font License 1.1.

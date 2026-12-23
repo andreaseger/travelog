@@ -1,0 +1,137 @@
+import type { IdeaCategory, Priority } from "../../components/index.ts";
+
+/** The fields of an Idea that searching, filtering and links look at. */
+export type BoardIdea = {
+  id: string;
+  name: string;
+  localName: string | null;
+  notes: string;
+  category: IdeaCategory;
+  priority: Priority;
+  lat: number | null;
+  lng: number | null;
+  placeRef: string | null;
+  visits: readonly { date: string }[];
+};
+
+export type IdeaFilter = {
+  categories: readonly IdeaCategory[];
+  priorities: readonly Priority[];
+  /** Only Ideas without a place ("try sannakji"). */
+  noPlace: boolean;
+};
+
+export const noFilter: IdeaFilter = {
+  categories: [],
+  priorities: [],
+  noPlace: false,
+};
+
+/** Lower case without accents, so "senso" finds "Sensō-ji". */
+function fold(text: string) {
+  return text.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();
+}
+
+export const hasPlace = (idea: Pick<BoardIdea, "lat" | "lng" | "placeRef">) =>
+  (idea.lat !== null && idea.lng !== null) || !!idea.placeRef;
+
+/** Ideas whose name, local name or notes have every word of `query`. */
+export function searchIdeas<T extends Pick<BoardIdea, "name" | "localName" | "notes">>(
+  ideas: readonly T[],
+  query: string,
+): T[] {
+  const words = fold(query.trim()).split(/\s+/);
+  return ideas.filter((idea) => {
+    const haystack = fold(`${idea.name} ${idea.localName ?? ""} ${idea.notes}`);
+    return words.every((word) => haystack.includes(word));
+  });
+}
+
+const priorityOrder: Record<Priority, number> = { must: 0, want: 1, maybe: 2 };
+
+/** Must first, then Want, then Maybe; otherwise as they were. */
+export const byPriority = <T extends Pick<BoardIdea, "priority">>(ideas: readonly T[]): T[] =>
+  ideas.toSorted((a, b) => priorityOrder[a.priority] - priorityOrder[b.priority]);
+
+type Facet = "categories" | "priorities" | "noPlace";
+
+/** Whether an Idea passes every active filter, leaving out the facet `skip` (for its counts). */
+function passes(idea: BoardIdea, filter: IdeaFilter, skip?: Facet) {
+  if (skip !== "categories" && filter.categories.length && !filter.categories.includes(idea.category))
+    return false;
+  if (skip !== "priorities" && filter.priorities.length && !filter.priorities.includes(idea.priority))
+    return false;
+  if (skip !== "noPlace" && filter.noPlace && hasPlace(idea)) return false;
+  return true;
+}
+
+export function filterIdeas<T extends BoardIdea>(ideas: readonly T[], filter: IdeaFilter): T[] {
+  return ideas.filter((idea) => passes(idea, filter));
+}
+
+export type FilterCounts = {
+  categories: Partial<Record<IdeaCategory, number>>;
+  priorities: Record<Priority, number>;
+  noPlace: number;
+};
+
+/**
+ * How many Ideas each filter chip would show: every other active filter applies, and choices in
+ * the same group add up (a second category widens the list rather than narrowing it).
+ */
+export function filterCounts(ideas: readonly BoardIdea[], filter: IdeaFilter): FilterCounts {
+  const counts: FilterCounts = {
+    categories: {},
+    priorities: { must: 0, want: 0, maybe: 0 },
+    noPlace: 0,
+  };
+  for (const idea of ideas) {
+    if (passes(idea, filter, "categories"))
+      counts.categories[idea.category] = (counts.categories[idea.category] ?? 0) + 1;
+    if (passes(idea, filter, "priorities")) counts.priorities[idea.priority] += 1;
+    if (passes(idea, filter, "noPlace") && !hasPlace(idea)) counts.noPlace += 1;
+  }
+  return counts;
+}
+
+/** How many choices are on, for the button that folds them away. */
+export const activeFilters = (filter: IdeaFilter) =>
+  filter.categories.length + filter.priorities.length + (filter.noPlace ? 1 : 0);
+
+/** Adds the value when missing, removes it when there. */
+export function toggle<T>(list: readonly T[], value: T): T[] {
+  return list.includes(value) ? list.filter((v) => v !== value) : [...list, value];
+}
+
+/** A day an Idea can go on. */
+export type { ChoiceDay as BoardDay } from "../day/DayChoice.tsx";
+
+const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
+const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] as const;
+
+/** "Tue 21 Apr". */
+export function shortDate(date: string) {
+  const weekday = weekdays[new Date(`${date}T00:00:00Z`).getUTCDay()]!;
+  return `${weekday} ${Number(date.slice(8, 10))} ${months[Number(date.slice(5, 7)) - 1]}`;
+}
+
+export { formatDuration } from "../route/format.ts";
+
+export const categoryLabels: Record<IdeaCategory, string> = {
+  food: "Food",
+  cafe: "Café",
+  bar: "Bar",
+  temple: "Temple",
+  museum: "Museum",
+  park: "Park",
+  hike: "Hike",
+  diving: "Diving",
+  beach: "Beach",
+  viewpoint: "Viewpoint",
+  shopping: "Shopping",
+  activity: "Activity",
+  photoSpot: "Photo spot",
+  stay: "Stay",
+};
+
+export const priorityLabels: Record<Priority, string> = { must: "Must", want: "Want", maybe: "Maybe" };

@@ -1,0 +1,71 @@
+# Travelog: working in this repo
+
+Self-hosted planner for long multi-city trips. Read first: `GLOSSARY.md` (domain words, use them exactly), `docs/spec/product-spec.md`, `docs/adr/`, `docs/design/design-language.md`.
+
+## Tools
+
+mise pins Bun and Node (`mise.toml`); run `mise install` once. Use `mise exec -- <cmd>` if a tool is not on PATH. Use `podman`, never `docker`.
+
+| Task                                                                         | Command                                                                                                                                                                                  |
+| ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Install                                                                      | `bun install`                                                                                                                                                                            |
+| Dev (server :3000 + web :5173 with /api proxy)                               | `bun run dev`                                                                                                                                                                            |
+| Dev behind an https proxy (Tailscale serve) with hot reload                  | `API_URL=http://localhost:<server port> DEV_PUBLIC_URL=https://<host>:<port> WEB_PORT=<port> vp dev` in `apps/web` (the server needs the same `BASE_URL`)                                |
+| Format, lint, type check                                                     | `bun run check` (`bun run fix` to autofix)                                                                                                                                               |
+| Server and domain tests                                                      | `bun run test:server` (single file: `bun test apps/server/test/x.test.ts`)                                                                                                               |
+| Web unit tests                                                               | `bun run test:web`                                                                                                                                                                       |
+| End-to-end (builds web, real server on a fresh DB, Chromium desktop + phone) | `bun run e2e` (`E2E_PORT=31xx` when another checkout's e2e server holds 3100)                                                                                                            |
+| Screenshots for a visual check                                               | `bun apps/web/scripts/shot.ts /path [/path…]` → `.data/shots/*.png` (`BASE_URL=http://localhost:3100` for the e2e server, `DARK=1`, `FULL=1`)                                            |
+| Signed-in screenshots of the demo Trip                                       | `BASE_URL=http://localhost:3100 E2E_LOGIN=1 bun apps/web/scripts/shot.ts /trips/:trip/route` (server with `E2E=1`; `:trip` becomes the seeded Trip's id; `WIDTH=800` adds a tablet shot) |
+| Real-size Trips exported from TREK (personal, `.data/trek`, gitignored)      | `bun apps/server/scripts/seed-trek.ts --user <email> [--db path]`; running it again replaces them                                                                                        |
+| Container                                                                    | `podman build -t travelog -f Containerfile .`                                                                                                                                            |
+| New migration after a schema change                                          | `cd packages/domain && bunx drizzle-kit generate --name <what>`                                                                                                                          |
+
+## Layout
+
+```
+packages/domain   Drizzle schema (src/schema), relations, openDb(), pure domain rules shared by server and web
+apps/server       Hono app. createApp({ db, config }) in src/app.ts; main.ts wires Bun.serve
+apps/web          React SPA: TanStack Router (file routes in src/routes), TanStack Query, design tokens in src/design
+```
+
+- The web app calls the API through the typed Hono client (`src/lib/api.ts`, `hc<AppType>`). Keep route definitions chained so `AppType` stays inferable.
+- Ideas belong to the Trip and their spot (ADR 0006): one list per Trip (`GET /trips/:id/ideas`). What is near a Stop, areas, Day Trips and Stopovers come from `packages/domain/src/rules/nearness.ts`; the web app reads them through `apps/web/src/features/nearness.ts`. Never store them; the one exception is a Stopover set on a Leg (`leg_stopover`, decision 83). Read a Leg's Stopovers and Rides from `legs[].stopovers` / `legs[].rides` (`packages/domain/src/rules/rides.ts`), not from `selectedOptionId`.
+- Settings inherit: all Trips → Trip → Stop (stored on the Destination), null = inherited. Resolve them only with `packages/domain/src/rules/settings.ts` (web: `apps/web/src/data/settings.ts`), never by reading the columns or writing a default into code. Show a local name only through `apps/web/src/features/localName.ts`; what is meant for showing to locals always uses it.
+- Documents are links to files in the user's Paperless (ADR 0008, set up in `docs/paperless.md`): `services/documents.ts` on the server, `features/documents/` in the web app. Serve a file only through a link row of a Trip (`linkOf`); anything that tells what else is in Paperless goes through `mustChoose` (only `PAPERLESS_USER`). Never log titles or the token, and keep Documents out of Share links, the ICS feed and exports. The adapter is `integrations/paperless.ts`; tests and e2e use `fakePaperless` (`fakes.ts`).
+- A price is typed in `PriceField` and shown with `PriceText` (`apps/web/src/features/PriceField.tsx`), which add "≈ €165" by themselves.
+- A time is typed in `TimeField` (`apps/web/src/components/TimeField.tsx`: 24-hour in every browser), never in a native time input.
+- Dates are `YYYY-MM-DD`, times `HH:MM` local plus an IANA zone, money integer minor units plus currency.
+- Places: routes and services use only `PlaceProvider` (`apps/server/src/integrations/types.ts`); `RoutesProvider` works the same for travel times, `TransitLinesProvider` for subway and tram lines (`services/transit-cache.ts`), `MapView` for the map; which source answers is decided in `place-stack.ts`, storage in `services/place-cache.ts` (ADR 0005). Tests and e2e never reach real sources (`OPEN_DATA=0`); e2e searches find `E2E_PLACES` and e2e exchange rates are `E2E_RATES`, every city's lines `E2E_TRANSIT_LINES` (`fakes.ts`).
+- Pages share frames: inside a Trip `TripFrame` (top bar with the night bar, or the phone's tabs), outside it `PageShell`, both settings pages `SettingsLayout`. The state of a Stay or Leg Option is a `StatusMark`, never a chip with words. A Stop's colour comes only from `useLook()` / `--stop` (a personal setting, off by default); maps get theirs from `lineStyle.ts`. The map's own ground is `openStyle.ts`: greys, or natural colours and public transport when picked on this device (`src/lib/mapLayers.ts`); draw map colours with `mapColour(look)`, not `colour[mode]`.
+- Ids are text and may be created by the client (`crypto.randomUUID()`).
+- Style only with the CSS variables from `apps/web/src/design/tokens.css`; follow `docs/design/design-language.md` (Quiet: more ink means more certain; blue only for now, red only for a problem; hairlines and space instead of boxes, no shadows; 2 px ink only for focus, selection and dragging; at most one black button per screen; icons alone need a tooltip and an accessible name). `/kit` shows every component; use those before writing new ones.
+
+## Signing in
+
+- Dev: open http://localhost:5173/login, enter any email; without `SMTP_URL` the sign-in link is printed in the server console. `DEV_LOGIN=<email>` adds a one-click button for that email to the sign-in page (refused on https or in production). Passkeys work on `localhost`.
+- Env (see `apps/server/src/config.ts`): `BASE_URL` (passkey rpID and origin; https means Secure cookies and a required `AUTH_SECRET`), `AUTH_SECRET`, `SMTP_URL`, `MAIL_FROM`, `ALLOWED_EMAILS`, `TRUST_PROXY=1` behind a reverse proxy (client IPs for sign-in rate limits from X-Forwarded-For).
+- Tests: `makeApp()` captures mail in `outbox`; the `x-test-user` header stands in for a session. E2E (`E2E=1`): `POST /api/test/login { email, name? }` sets a session cookie. Sign in as `paperless@example.com` to search the made-up Paperless; `POST /api/test/paperless { title, text }` puts a document into it.
+- Protect a route with `beforeLoad: requireSession` from `apps/web/src/lib/auth.ts`.
+
+## Offline (installable PWA)
+
+- `vite-plugin-pwa` (config in `apps/web/vite.config.ts`): manifest, share target (`/share-target`), Workbox service worker precaching the app shell and fonts. Production builds only; `bun run dev` has no service worker.
+- The TanStack Query cache is persisted to IndexedDB (`src/data/queryClient.ts`) and restored before the first render. Every query is kept unless excluded there (`shouldDehydrateQuery`): exclude secrets and live searches; place details are kept (ADR 0005). Opening a Trip prefetches what the phone needs offline (`src/data/prefetch.ts`).
+- Writes that must work offline (decision 35) use `defineOfflineMutation` + `useOfflineMutation` from `src/data/offline.ts` (pattern in its header): the request gets its inputs from the variables and passes `init` (the `Idempotency-Key` header) to the Hono client. Import a new defining module from `src/data/offlineWrites.ts`. Give it `touches` (the entry ids it changes) so rows show "waiting" through `useWaitingIds()` while it is queued. Everything else stays a plain `useMutation`.
+- **Changing what a cached query returns** (a field the screens read is added, renamed or reshaped) needs `CACHE_SCHEMA` in `src/data/queryClient.ts` bumped in the same change. Otherwise phones and browsers restore the old shape and the screen crashes before it refetches.
+- Files of Documents aren't in the query cache: `src/data/documentFiles.ts` keeps them in a Cache Storage of their own (`travelog-documents`), and signing out deletes it.
+- Online state is `onlineManager` (`src/data/connectivity.ts`: browser events plus requests that get no answer); the pill is `SyncStatus` in `src/features/SyncStatus.tsx`.
+
+## Tests
+
+Tests exist to prove the app works, not to raise a number.
+
+- **Integration first.** Server tests call `createApp()` on an in-memory SQLite (`test/helpers.ts`) through `app.request()`: real routes, real SQL, no mocks of our own code. One test per behaviour a user or agent relies on.
+- **Unit tests only for real logic** with edge cases: date/day derivation, Day Plan timing, To-do and Conflict rules, merge rules. No tests of getters, trivial mapping or framework behaviour.
+- **E2E for the key journeys** on desktop and phone viewports; keep them few and fast.
+- Every test must run in milliseconds to a few seconds; no sleeps, no network (fake Google with an injected provider).
+
+## Commits
+
+Small, self-contained commits with a clear message; `bun run check` and the relevant tests pass before each commit.

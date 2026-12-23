@@ -1,0 +1,278 @@
+.page {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: var(--space-12);
+}
+@media (max-width: 599.98px) {
+  .page {
+    padding: var(--space-6) var(--pane-pad) var(--space-12);
+  }
+}
+.intro {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin-bottom: 28px;
+}
+.lead {
+  max-width: 72ch;
+  margin: 0 0 var(--space-3);
+  color: var(--muted);
+}
+.section {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  gap: var(--space-5) 0;
+  padding: var(--space-6) 0;
+  border-top: var(--hairline) solid var(--line);
+}
+.wide {
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (max-width: 899.98px) {
+  .section {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-width: 200px;
+}
+.wide .head,
+.head:only-child {
+  max-width: 60ch;
+}
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-width: 0;
+}
+.title {
+  margin: 0;
+  font-size: var(--text-h2);
+  line-height: var(--leading-h2);
+  font-weight: 600;
+  letter-spacing: var(--tight-h2);
+}
+.caption {
+  margin: 0;
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  font-weight: 400;
+  color: var(--muted);
+}
+.small {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+}
+.plain {
+  margin: 0;
+}
+.muted {
+  color: var(--muted);
+}
+.problem {
+  color: var(--problem);
+}
+.time {
+  margin: 0;
+  font-size: var(--text-time);
+  line-height: var(--leading-time);
+  font-weight: 600;
+  letter-spacing: var(--tight-h1);
+  font-variant-numeric: tabular-nums;
+}
+
+.swatches {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.swatches li {
+  display: flex;
+  flex-direction: column;
+}
+.swatch {
+  height: 48px;
+  margin-bottom: var(--space-2);
+  border: var(--hairline) solid var(--line);
+  border-radius: var(--radius);
+}
+
+.specimen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+label.row {
+  gap: 10px;
+}
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-width: 760px;
+}
+.grid3 {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+  gap: var(--space-5);
+}
+.columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
+  gap: var(--space-8);
+  align-items: start;
+}
+.list {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 480px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.columns .list {
+  --row-bleed: var(--space-3);
+  padding: 0 var(--space-3);
+}
+ul.list {
+  max-width: none;
+}
+.syncRow {
+  display: grid;
+  grid-template-columns: 270px minmax(0, 1fr);
+  align-items: center;
+  min-height: 44px;
+  border-top: var(--hairline) solid var(--line);
+}
+@media (max-width: 599.98px) {
+  .syncRow {
+    grid-template-columns: minmax(0, 1fr);
+    padding: var(--space-2) 0;
+  }
+}
+.detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+/* Map with its list. */
+.mapPair {
+  display: grid;
+  grid-template-columns: minmax(0, 360px) minmax(0, 1fr);
+  border: var(--hairline) solid var(--line);
+}
+@media (max-width: 799.98px) {
+  .mapPair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.mapList {
+  --row-bleed: var(--pane-pad);
+  margin: 0;
+  padding: 0 var(--pane-pad);
+  list-style: none;
+}
+.mapBox {
+  min-height: 420px;
+}
+.markerStates {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: var(--space-3);
+}
+.markerCell {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.markerSwatch {
+  position: relative;
+  flex-shrink: 0;
+  width: 48px;
+  height: 48px;
+}
+
+/* Shell frames: a fixed size, scrolled sideways on smaller screens. */
+.shells {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+.figure {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+}
+.frameScroll {
+  max-width: 100%;
+  overflow: auto;
+}
+.frame {
+  overflow: hidden;
+  border: var(--hairline) solid var(--line);
+}
+.phones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+}
+.pane {
+  --row-bleed: var(--pane-pad);
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-4) var(--pane-pad);
+}
+.paneHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-right: -8px;
+}
+.gap {
+  height: var(--space-3);
+}
+
+/* Phone Today. */
+.today {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+.nextActions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+/* Room for the popover, which opens to the left. */
+.layers {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: 210px;
+  padding-left: 248px;
+}
+.layers > :first-child {
+  align-self: flex-start;
+}

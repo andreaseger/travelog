@@ -1,0 +1,24 @@
+/* In the top layer (a popover), so neither a scrolling pane nor a dialog cuts it off. */
+.tip {
+  position: fixed;
+  inset: auto;
+  max-width: min(320px, calc(100vw - 16px));
+  margin: 0;
+  padding: 5px 9px;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--ink);
+  color: var(--ground);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+.tip:popover-open {
+  animation: enter var(--dur-fade) var(--ease-enter);
+}
+@keyframes enter {
+  from {
+    opacity: 0;
+  }
+}

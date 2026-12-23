@@ -1,0 +1,26 @@
+{
+  "name": "travelog",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "type": "module",
+  "scripts": {
+    "dev": "bun run --filter '@travelog/server' dev & bun run --filter '@travelog/web' dev; wait",
+    "check": "vp check",
+    "fix": "vp check --fix",
+    "test": "bun run test:server && bun run test:web",
+    "test:server": "bun test --cwd packages/domain && bun test --cwd apps/server",
+    "test:web": "cd apps/web && vp test run --passWithNoTests",
+    "e2e": "cd apps/web && ./node_modules/.bin/playwright test",
+    "build": "cd apps/web && vp build",
+    "start": "bun apps/server/src/main.ts"
+  },
+  "devDependencies": {
+    "@types/bun": "1.4.5",
+    "typescript": "7.1.2",
+    "vite-plus": "1.11.0"
+  },
+  "packageManager": "bun@1.4.5"
+}

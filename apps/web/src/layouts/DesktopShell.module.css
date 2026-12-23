@@ -1,0 +1,180 @@
+/* Breakpoints mirror `breakpoints` in tokens.ts: tablet 600, desktop 1024, wide 1440. */
+.shell {
+  container: shell / inline-size;
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  background: var(--ground);
+  color: var(--ink);
+}
+.embedded {
+  height: 100%;
+}
+
+.topBar {
+  position: relative;
+  z-index: var(--z-map-controls);
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-5);
+  height: var(--top-bar);
+  padding: 0 var(--pane-pad);
+  border-bottom: var(--hairline) solid var(--line);
+  background: var(--ground);
+}
+.title {
+  flex-shrink: 0;
+  max-width: 205px;
+  overflow: hidden;
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.title:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.route {
+  flex-shrink: 0;
+  margin: 0 var(--space-3) 0 var(--space-1);
+  color: var(--muted);
+  line-height: calc(var(--top-bar) - var(--hairline));
+  text-decoration: none;
+}
+.route:hover {
+  color: var(--ink);
+}
+.route[aria-current="page"] {
+  color: var(--ink);
+  font-weight: 600;
+  box-shadow: inset 0 calc(-1 * var(--ring)) 0 var(--ink);
+}
+.route:focus-visible {
+  outline-offset: calc(-1 * var(--ring));
+}
+.bar {
+  display: flex;
+  flex: 1;
+  align-self: stretch;
+  min-width: 0;
+}
+.end {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 calc(-1 * var(--space-2)) 0 var(--space-1);
+}
+
+/* Tablet: list 360 | map; details slide over the map from the right. */
+.panes {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: var(--pane-list) minmax(0, 1fr);
+}
+.panes:not([data-map]) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.list,
+.detail {
+  min-height: 0;
+  overflow: auto;
+  background: var(--ground);
+}
+.map {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  border-left: var(--hairline) solid var(--line);
+}
+.detail {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: var(--z-sheet);
+  width: var(--pane-detail);
+  border-left: var(--hairline) solid var(--line);
+  animation: slide var(--dur-panel) var(--ease-enter);
+}
+
+/* Tablet: closer together, so that the night bar keeps some room. */
+@container shell (max-width: 1023.98px) {
+  .topBar {
+    gap: var(--space-4);
+  }
+  .title {
+    max-width: 110px;
+  }
+  .route {
+    margin: 0;
+  }
+}
+
+/* A list and what is picked in it, side by side at any width. */
+.panes[data-wide-detail] {
+  grid-template-columns: var(--pane-list) minmax(0, 1fr);
+}
+.panes[data-wide-detail] > .detail {
+  position: static;
+  width: auto;
+  animation: none;
+}
+
+/* Desktop: three panes; without a selection the detail pane closes and the map grows. */
+@container shell (min-width: 1024px) {
+  .panes[data-map][data-detail] {
+    grid-template-columns: var(--pane-list) minmax(var(--pane-map-min), 1fr) var(--pane-detail);
+  }
+  .panes[data-detail]:not([data-map], [data-wide-detail]) {
+    grid-template-columns: minmax(0, 1fr) var(--pane-detail);
+  }
+  .detail {
+    position: static;
+    width: auto;
+    animation: none;
+  }
+}
+
+/* Just above 1024 there is no room for 360 | 400 | 360: the map and the details give way to the list. */
+@container shell (min-width: 1024px) and (max-width: 1119.98px) {
+  .panes {
+    --pane-detail: 320px;
+    --pane-map-min: 344px;
+  }
+}
+
+/* Wide: the same three panes at 400 | flexible | 400. */
+@container shell (min-width: 1440px) {
+  .panes {
+    --pane-list: 400px;
+    --pane-detail: 400px;
+  }
+}
+
+/* Foldables: with two screen segments side by side, the list | map split sits on the fold. */
+@media (horizontal-viewport-segments: 2) {
+  .panes[data-map] {
+    grid-template-columns: env(viewport-segment-width 0 0) minmax(0, 1fr);
+    column-gap: calc(env(viewport-segment-left 1 0) - env(viewport-segment-right 0 0));
+  }
+  .panes[data-map] .map {
+    border-left: 0;
+  }
+  .detail {
+    position: absolute;
+    width: env(viewport-segment-width 1 0);
+  }
+}
+
+@keyframes slide {
+  from {
+    translate: 24px 0;
+    opacity: 0;
+  }
+}

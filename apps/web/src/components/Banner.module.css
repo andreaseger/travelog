@@ -1,0 +1,31 @@
+.banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: var(--space-1) var(--pane-pad);
+  background: var(--panel);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+}
+.text {
+  flex: 1;
+  min-width: 0;
+}
+.problem {
+  background: var(--problem-tint);
+}
+.problem > :first-child,
+.problem b {
+  color: var(--problem);
+}
+/* What to do about it: a word, underlined. */
+.banner button {
+  margin: -4px -8px -4px 0;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.banner button[aria-label] {
+  margin: 0;
+  text-decoration: none;
+}

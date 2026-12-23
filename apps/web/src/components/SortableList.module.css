@@ -1,0 +1,86 @@
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.item {
+  position: relative;
+}
+/* While a row is dragged its old slot stays, faint. */
+.item[data-gap] > * {
+  opacity: 0.35;
+}
+/* Keyboard moves keep the row in place, lifted, and show the drop line. */
+.item[data-lifted]::before {
+  content: "";
+  position: absolute;
+  inset: 0 calc(-1 * var(--row-bleed, 0px));
+  z-index: 2;
+  border: var(--ring) solid var(--ink);
+  border-radius: var(--radius);
+  pointer-events: none;
+}
+/* Where it lands: a 2 px ink line with a dot at its start. */
+.item[data-line]::after {
+  content: "";
+  position: absolute;
+  left: calc(-1 * var(--row-bleed, 0px) + 6px);
+  right: calc(-1 * var(--row-bleed, 0px));
+  z-index: 2;
+  height: 8px;
+  background:
+    radial-gradient(circle at 4px 4px, var(--ink) 3.5px, transparent 4px),
+    linear-gradient(var(--ink), var(--ink)) 0 50% / 100% 2px no-repeat;
+  pointer-events: none;
+}
+.item[data-line="before"]::after {
+  top: -4px;
+}
+.item[data-line="after"]::after {
+  bottom: -4px;
+}
+
+.handle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: var(--control);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--muted);
+  cursor: grab;
+  touch-action: none;
+}
+.handle:hover {
+  background: var(--panel-hover);
+  color: var(--ink);
+}
+.handle[aria-pressed="true"] {
+  color: var(--ink);
+}
+
+/* The row under the finger or cursor: an ink outline, no shadow. */
+.overlay {
+  --row-bleed: 0px;
+  padding: 0 var(--space-3);
+  border: var(--ring) solid var(--ink);
+  border-radius: var(--radius);
+  background: var(--ground);
+  color: var(--ink);
+  cursor: grabbing;
+}
+.overlay > * {
+  border-top: 0;
+}
+
+.live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

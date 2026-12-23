@@ -1,0 +1,17 @@
+/*
+ * Self-hosted fonts (no Google Fonts requests, so they work offline). Inter is a variable font with
+ * optical sizes, split by unicode-range; the service worker precaches it and the icons.
+ * The Noto CJK families load on demand from fonts.ts.
+ */
+@import "@fontsource-variable/inter/opsz.css";
+
+/* The FILL + wght cut of Material Symbols Sharp (opsz is left out: 1 MB instead of 3.4 MB).
+   `block` keeps ligature names like "train" from flashing as text before the font is there. */
+@font-face {
+  font-family: "Material Symbols Sharp";
+  font-style: normal;
+  font-weight: 100 700;
+  font-display: block;
+  src: url("@fontsource-variable/material-symbols-sharp/files/material-symbols-sharp-latin-fill-normal.woff2")
+    format("woff2");
+}

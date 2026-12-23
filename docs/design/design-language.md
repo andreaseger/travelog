@@ -1,188 +1,239 @@
-# Design language: Transit
+# Design language: Quiet
 
-Travelog looks like station signage: flat surfaces, square corners, 2 px ink outlines, one blue for actions and one yellow for "now". Each Stop on the trip has its own line colour, the way a metro line does, so a colour or a two-digit code tells you where something belongs without reading.
+The interface stays out of the way, so what you look at is the trip: the places, the days, the map. Everything the app adds (bars, borders, buttons, labels) is there only when it carries information or you are about to use it.
 
-- **Drawings:** the design canvas ([Transit page](https://claude.ai/artifact/L1g2DYnkF8vZUyK2mnVSoU)) has a board for each section below, plus key screens. It is private to the owner.
-- **Tokens:** [`apps/web/src/design/tokens.css`](../../apps/web/src/design/tokens.css) (CSS variables, for components) and [`tokens.ts`](../../apps/web/src/design/tokens.ts) (raw values for the map style, canvas drawing and tests). Change both together.
-- **Why Transit:** [ADR 0004](../adr/0004-design-language-transit.md). Decisions 60–72 in the [decisions log](../spec/decisions-log.md) record each step.
+Two rules decide most questions:
 
-"Travelog" is a working title. The name comes later and won't change anything here; the logo (below) has no letters in it, so it doesn't depend on the name.
+1. **More ink means more certain.** A booked thing is solid, a planned one is an outline, an idea is dotted. What is behind you is grey.
+2. **Colour appears for two things only: now (blue) and a problem (red).** Stops may have colours too, if you turn that on in Settings, and the ground of the map, if you pick that as a map layer.
 
-## Logo
-
-A white luggage tag on its string, with a band in a Stop line colour (Magenta `#D000CA`), on an ink tile. It says travel first, and the labelled tag says everything is in order. There are no letters in it, so it survives a rename; until there is a name, the wordmark is plain Overpass 800 next to the mark.
-
-| File | Use |
-|---|---|
-| [`assets/logo/logo.svg`](../../assets/logo/logo.svg) | Master: full-bleed ink square. The OS applies its own rounded or round mask. |
-| [`assets/logo/logo-maskable.svg`](../../assets/logo/logo-maskable.svg) | Android adaptive icon: the art sits inside the central 80 % circle, so any mask keeps it whole. |
-| [`assets/logo/logo-mono.svg`](../../assets/logo/logo-mono.svg) | One colour on transparent: themed icons, notification badges, pinned tabs. Hole, band and text lines are cut out. |
-| `apps/web/public/favicon.svg`, `favicon.ico` (16, 32, 48) | Browser tab. Simplified: no string and no text lines, the tag fills the tile. |
-| `apps/web/public/apple-touch-icon.png` (180), `pwa-192.png`, `pwa-512.png`, `pwa-maskable-512.png`, `pwa-monochrome-512.png` | PWA manifest and iOS home screen, rendered from the SVGs above. |
-
-Rules:
-- The tile is always ink, in light and dark mode alike.
-- The tag stays white with the magenta band. Don't recolour it per trip.
-- In the top bar, the mark is a 30 px square tile, with no rounding.
-- Keep the 38° tilt and the string; only the favicon drops the string.
+- **Drawings:** the design canvas ([Quiet page](https://claude.ai/artifact/L1g2DYnkF8vZUyK2mnVSoU#page-quiet)) has a board for each section below and the key screens, light and dark. It is private to the owner. Where a board and this document disagree, this document wins; the boards don't show the Ideas view, Stopovers or settings that inherit.
+- **Tokens:** [`apps/web/src/design/tokens.css`](../../apps/web/src/design/tokens.css) (CSS variables, for components) and [`tokens.ts`](../../apps/web/src/design/tokens.ts) (raw values for the map, canvas drawing and tests). Change both together.
+- **Why Quiet:** [ADR 0007](../adr/0007-design-language-quiet.md). It replaces Transit; decisions 60–75 in the [decisions log](../spec/decisions-log.md) describe Transit and hold only where this document repeats them.
 
 ## Colour
 
-Colours have roles, and a role is only used for its job.
-
-| Role | Light | Dark | Job |
+| Token | Light | Dark | Job |
 |---|---|---|---|
-| ground | `#FFFFFF` | `#0B0D10` | Page background |
-| panel | `#F2F4F6` | `#171B21` | Cards, sheets, side panels |
-| ink | `#0F1216` | `#F2F4F7` | Text, 2 px outlines, label tabs |
-| muted | `#4E5662` | `#A3ACB8` | Secondary text, durations, hints |
-| line | `#D8DDE3` | `#2A3039` | Hairlines between rows |
-| sign blue | `#0050AA` | `#62A8FF` | Actions and links: primary buttons, selection |
-| sign yellow | `#FFC20E` | `#FFC20E` | **Only** Now and Next up: the current Visit, the next Segment |
-| focus | `#0050AA` | `#FFC20E` | 3 px focus ring, 2 px away from the element |
+| `--ground` | `#FFFFFF` | `#101010` | The page, panes, menus, dialogs |
+| `--panel` | `#F4F4F4` | `#212121` | Fields, secondary buttons, the selected row, filter or day |
+| `--ink` | `#111111` | `#EDEDED` | Text, icons, the primary button, anything arranged |
+| `--muted` | `#5A5A5A` | `#A8A8A8` | Second-line text, local script, things that are done |
+| `--line` | `#E2E2E2` | `#2C2C2C` | Hairlines between rows and panes |
+| `--rule` | `#858585` | `#7A7A7A` | The line under a field, the outline of a menu, an empty checkbox |
+| `--past` | `#8F8F8F` | `#6E6E6E` | Nights, markers and map lines behind you. Never text |
+| `--free` | `#DCDCDC` | `#3A3A3A` | A night without a Stay, a free day. Never a line or text |
+| `--now` | `#2B50FF` | `#8FA2FF` | Today, tonight, Next up, where you are. Nothing else |
+| `--on-now` | `#FFFFFF` | `#101010` | On a `--now` fill |
+| `--problem` | `#C4231A` | `#FF7D73` | Conflicts, errors, the step that confirms deleting |
+| `--on-problem` | `#FFFFFF` | `#101010` | On a `--problem` fill |
+| `--problem-tint` | `#FCEBE9` | `#2E1614` | The Conflict banner |
+| `--land`, `--sea`, `--road` | `#EDEDED`, `#FAFAFA`, `#FFFFFF` | `#1F1F1F`, `#141414`, `#2C2C2C` | The map |
 
-**Booking Status** always pairs a word with a fill, outline or dash, never colour alone:
+Text pairs pass WCAG AA in both modes, on ground and on panel. `--rule` is at least 3.3:1 on both.
 
-| Status | Light | Dark | Drawn as |
+Links and actions are ink, not blue: a text button is weight 600, a link in running text is underlined.
+
+**Hover and press** are mixed, not separate colours: a panel fill mixes in 8 % ink on hover and 16 % when pressed; the primary button mixes in 18 % and 32 % ground. A hovered row is half panel, half ground.
+
+### Coloured Stops
+
+A personal setting (Settings › Appearance › Stops), **Monochrome** by default. It belongs to the person, not to the Trip, so two people on one Trip can differ. Share links are always monochrome.
+
+When on, Stops take four colours in turn, by Stop number:
+
+| Token | Light | Dark | Stops |
 |---|---|---|---|
-| Idea | ink | ink | dashed outline |
-| Planned | `#9A4F00` | `#FFB547` | solid outline |
-| Booked | `#00703A` | `#3DDC84` | fill, with a tick |
-| Cancelled | muted | muted | outline, struck through |
-| Conflict | `#C8102E` | `#FF5C6C` | fill, with a warning sign |
+| `--stop-1` green | `#1B7F3B` | `#57C27A` | 1, 5, 9 … |
+| `--stop-2` magenta | `#B0189B` | `#F58BD6` | 2, 6, 10 … |
+| `--stop-3` ochre | `#8A6A00` | `#D9BC3F` | 3, 7, 11 … |
+| `--stop-4` teal | `#00717A` | `#3FCBC6` | 4, 8, 12 … |
 
-Banner tints: info `#E5EEF8` / `#0E2238`, Conflict `#FDE4E7` / `#3A1418`. The dark tints were added at handover and pass AA with their text colour.
-
-**Stop line colours.** Twelve colours spaced evenly in OKLCH, assigned in this order and repeated after Stop 12. Each passes 4.6:1 with white text and 4.2:1 against the dark ground. A Stop shows its colour as a two-digit code (`04`) with white text, so two similar colours are still told apart by number.
-
-| # | Name | Hex | # | Name | Hex |
-|---|---|---|---|---|---|
-| 01 | Green | `#018823` | 07 | Indigo | `#5A60FF` |
-| 02 | Violet | `#9B40FF` | 08 | Vermilion | `#CF4802` |
-| 03 | Amber | `#A96503` | 09 | Teal | `#048474` |
-| 04 | Cyan | `#058196` | 10 | Rose | `#E5016B` |
-| 05 | Magenta | `#D000CA` | 11 | Blue | `#0178CE` |
-| 06 | Olive | `#727B01` | 12 | Red | `#EB0027` |
-
-Rules: one primary (blue) button per view. Yellow is never decoration. Stop colours appear only on things that belong to that Stop: its code, its Visit pictograms, its Hops on the map.
+- A night without a Stay is a light tint of the colour (28 % on ground, `--stop-free`); behind you it is `--free`.
+- The colour replaces ink on the Stop's night blocks, its number tile on the map and its Hops. Nothing else changes: past stays grey, now stays blue, text stays ink.
+- All four are at least 5:1 on ground. Neighbours stay apart, also from `--now` and `--problem`. Teal and green look alike to some colour-blind people, so the Stop's number is always there too.
+- No Stop is ever blue or red.
 
 ## Type
 
-- **Overpass** (400–900) for everything. It descends from the US highway sign typeface.
-- **Overpass Mono** (400–700) for anything you compare down a column: times, codes, money.
-- **Noto Sans JP / KR / SC** (400, 700) for place names in local script, chosen by the `lang` attribute on the element. Every local name must carry its `lang` tag. Traditional Chinese and other scripts are added when a trip needs them.
+**Inter** for everything, **Noto Sans JP / KR / SC** for local script, chosen by the `lang` attribute. Every local name carries its `lang`. Weights are 400 and 600 only. No capitals for labels, no mono.
 
 | Style | Desktop | Phone | Weight | Use |
 |---|---|---|---|---|
-| Display | 56 / 60 | 40 / 44 | 900 | Trip title, empty states |
-| Heading 1 | 32 / 36 | 26 / 32 | 800 | Stop and Day titles |
-| Heading 2 | 22 / 28 | 20 / 26 | 800 | Sections, the Next up place |
-| Heading 3 | 17 / 24 | 17 / 24 | 700 | Card and row titles |
-| Body | 15 / 22 | 16 / 24 | 400 | Notes and descriptions |
-| Small | 13 / 18 | 14 / 20 | 400–600 | Meta, durations, hints |
-| Label tab | 12 / 16 | 12 / 16 | 800 caps | Section labels, Next up |
-| Mono large | 24 / 28 | 28 / 32 | Mono 700 | Next up time, departure |
-| Mono | 14 / 20 | 15 / 20 | Mono 400–600 | Times, codes, money in lists |
+| Time | 64 / 68 | 64 / 68 | 600, −0.02 em | The Next up time on the phone |
+| Heading 1 | 28 / 34 | 28 / 34 | 600, −0.02 em | The page, day, or thing in the detail pane |
+| Heading 2 | 18 / 24 | 20 / 26 | 600, −0.01 em | A Stop in the Route list, a section |
+| Row title | 14 / 20 | 16 / 24 | 600 | Places, Visits, Stays |
+| Body | 14 / 20 | 16 / 24 | 400 | Everything else; 15 px in fields on desktop |
+| Small | 13 / 18 | 14 / 20 | 400 | Second lines, durations, field labels |
+| Tiny | 11 / 14 | – | 400 | Only the dates under the night bar, and map credits |
 
-Body text is larger on the phone because it is read while walking.
+- **Place names:** the name in 600, then the local script on the same line in 400 and muted (`Shitenno-ji 四天王寺`). In the detail pane and in Next up it goes on its own line. When a row is too narrow, the local script is cut before the name.
+- **Local names** follow the Trip's setting for local names; a Trip without one shows none, and nothing reserves space for it.
+- **Figures** are tabular (`tnum`) only where they stand in a column or change in place: times in a day, the day bar, the calendar, Next up. Elsewhere it widens hyphens and dates.
+- **Numbers:** 24-hour clock (`07:30`), also in the fields where a time is typed and in every browser: `9`, `930` and `09:30` all work. `2 h 35`, `35 min`, `Tue 21 Apr`, `19 – 26 Apr`. A price in another currency has the converted one after it, muted: `¥1,280 · ≈ €165`.
 
-- **Place names:** English name, then the local script on the same line one weight lighter (`Sensō-ji 浅草寺`). When space is tight, put the local script and romanisation on a second line.
-- **Numbers:** 24-hour clock with two digits (`07:30`). Durations as `2 h 35`, or `35 min` under an hour. Local currency first, then EUR (`₩59,800 · €41`). Days as `Day 21 · Tue 21 Apr`.
+## Status
 
-## Icons and pictograms
+Five shapes, 10 px, at the right edge of a row, in one column:
 
-Material Symbols Sharp, weight 500. Pictograms (an Idea or Visit's category on a coloured tile) use the filled style. Names are in `ideaCategoryIcons` and `transportIcons` in `tokens.ts`.
+| Status | Mark | Leg on the map | Night |
+|---|---|---|---|
+| Booked | filled circle | solid | filled block |
+| No booking needed (Legs) | circle with a tick | solid | – |
+| Planned | outlined circle | dashed | outlined block |
+| Idea | dotted circle | dotted | – |
+| Cancelled | circle, struck through | none | – |
+| **Conflict** | red triangle, instead of the mark | red | a triangle after the Stop's name |
+| No Stay yet | – | – | light block (`--free`) |
 
-Idea categories: Food, Café, Bar, Temple, Museum, Park, Hike, Diving (scuba and freediving), Beach, Viewpoint, Shopping, Activity, Photo spot, Stay. Users can add more later; a new category needs a name and a Material Symbol.
+- In a list the mark stands alone. Its tooltip has the word and what helps ("Booked · DEMO-OSA-3307", "Planned, not booked yet"), and it is the mark's accessible name.
+- Pages about one thing, and the status picker, show mark and word, so the marks can be learned. A phone has no tooltips: a row opens the page that has the word.
+- Marks of things behind you are grey.
+- **A Conflict always says why in words**, beside the triangle, or in its tooltip where there is no room (the night bar).
+
+## Icons and words
+
+Material Symbols Sharp, weight 300 (400 when filled), 20 px (18 beside small text, 24 on the phone), in ink or muted and **never on a tile**. Filled only on map markers and in the selected phone tab.
+
+An icon stands alone when it repeats down a list or everyone knows it, and then always has a tooltip (hover after 0.4 s, at once on keyboard focus) and an accessible name:
+
+- `add`, beside the heading of the list it adds to · `edit` · `delete` · `more_horiz` · `close` · `tune` for filters
+- `cloud_done` synced · `lock` a fixed time · `bedtime` nights (after the number)
+- a checkbox at the end of a Visit's row: empty is not done, ink with a tick is done, grey on a past day like its nights; pressed again it takes that back
+- the way of travel between two Visits, with a small arrow that opens the choices
+
+Words stay for:
+
+- what changes the Trip: Save, Cancel, Select, Remove
+- what you press outdoors: Navigate, Show driver
+- where you are: Route, the names in the night bar, the phone's tabs
+- Must, Want, Maybe: plain text in the second line, Must in 600
+- Next up, Today, tonight, and what a Conflict is
+
+Skip and "Move to another day" are the exception in a day, so they live in the row's ··· menu.
+
+Idea categories and their symbols are `ideaCategoryIcons` in `tokens.ts`; ways of travel are `transportIcons`.
 
 ## Layout
 
-- **Spacing:** a 4 px scale: 2, 4, 8, 12, 16, 24, 32, 48, 64.
-- **Strokes:** 1 px hairlines between rows. 2 px ink outlines on anything you can press, on pane edges and on things floating over the map. No shadows anywhere; separation comes from outlines and a scrim.
-- **Corners:** 2 px for chips, tabs and codes; 4 px for buttons, inputs and markers; 6 px for panels and sheets. Round only for station dots.
-- **Touch targets:** 44 px minimum everywhere. Rows are 56 px on the phone and 40 px on the desktop.
-- **Layers:** page, sticky bars, map controls, sheets (over a 40 % ink scrim on the phone), dialogs, toasts.
+- **Spacing:** 4 px scale: 2, 4, 8, 12, 16, 20, 24, 32, 48. Panes have 20 px at the sides, on the phone too.
+- **Separation:** first space, then a hairline. No cards in lists, no boxes in boxes, no shadows.
+- **Outlines:** 1 px `--rule` around what floats (menu, popover, dialog, sheet), 1 px `--line` around map controls. **2 px ink is only the focus ring, a selected marker, a dragged row and the underline of the current tab or day.**
+- **Corners:** 4 px everywhere; round for the Stay marker, clusters, you, switches and radio buttons.
+- **Heights:** top bar 56, buttons 36, fields 44, rows by content with 8–12 px above and below. On the phone: main buttons 48, icon buttons and everything else you tap at least 44.
+- **Panes:** list 400, map, details 400. Below 1440 px the panes are 360, below 1024 the details slide over the map. Closing the details gives the map the space. Breakpoints and foldables as before (decisions 63, 64).
 
-| Width (CSS px) | Layout |
-|---|---|
-| < 600, phone | One pane and a bottom tab bar (Today, Route, Map, Inbox, More). The map is its own tab with a bottom sheet over it, and details open as a full-height sheet. A day pager under the top bar offers Today, Tomorrow, the day after and all days, and swiping also changes the day. |
-| 600–1023, tablet | List (360) and map side by side. Details slide over the map from the right. |
-| 1024–1439, desktop | List 360, map (at least 400), detail 360. With nothing selected the detail pane closes and the map takes the space. |
-| ≥ 1440, wide | The same three panes at 400, flexible, 400. |
+### The top bar (desktop)
 
-The desktop top bar has: the app mark, a breadcrumb (Trip › Destination), a switch between **Route**, **Board** and **Days** (the three zoom levels), a strip showing the route, the sync pill, search and share.
+From left to right: **Trip name** (opens All Trips) · **Route** · **night bar** · **sync** · **menu**.
 
-**Foldables** (designed for book-style phones such as the Galaxy Z Fold 8): the cover screen (about 416 × 660) gets the phone layout. The inner screen (about 880 × 660) gets the tablet layout. When the browser reports two screen segments, the split between panes follows the fold, using the CSS viewport-segment variables. Folding or unfolding keeps the same day, selection and scroll position. These sizes are estimates; check them on a real device.
+- No logo here. It is on the Trips page, on sign-in and on the app's icon.
+- The night bar is the way to a Stop and from one to the next. Which Stop you are in stands at the top of the list pane: as its heading when all of it is shown, above the date on a day (a link to all of it).
+- Route has a 2 px ink underline on the Route itself only. From inside a Stop it is the way back.
+- The Route page's own tabs (Route, Ideas, To-dos, Notes) sit at the top of its list pane, in the same tab style.
+- **Sync is always there, in the same place.** Synced is only a muted cloud with the time in its tooltip. Saving is an icon. Anything that needs you gets words: "2 waiting", "Offline · synced 08:12", "Sign in again to send 2 changes", and in red "1 change not saved".
+- **Menu** (`menu`): Inbox with its count, Share this Trip, Trip settings / All Trips, Settings / Sign out. Outside a Trip only the last three.
+
+### The night bar
+
+One block per night, so a long Stop looks long. It takes the free width of the top bar.
+
+- Each Stop has its number and name above the blocks, its first date below (plus the number of nights from ten on, plus "tonight" in blue).
+- **The name opens the Stop. A block opens that day.** The tooltip of a block says "Wed 22 Apr · Osaka"; the block grows from 8 to 12 px and gets a ring. The clickable area is larger than the block, across its gap and up and down.
+- Blocks are filled or outlined by the Stay's Booking Status, grey when past, blue for tonight (12 px high). **A night without a Stay is a light block of the same size**, so the nights can be counted at a glance; it stays light when it is past, so grey means that there was a Stay. A free day inside a Stop is drawn the same way.
+- A Stop too narrow for its name shows only its number; the name is in the tooltip.
+- **Stopovers have no night and so no block.**
+- **Inside a Stop the bar zooms in and becomes the scope row:** ‹ 2 Busan · **3 Osaka** (all of it, with its nights and "3 open") · one entry per day (weekday and date, a bar, and one line: "Travel Day", "2 Visits", "Nara", "Free") · 4 Kyoto ›. The chosen scope is underlined. Visits can be dropped on a day. There is no second row below the top bar.
+- **Names come first:** a Stop with few nights gets as much room as its name needs and wider blocks with it, the longest Stops first while there is room.
+- **Not decided:** very long Trips. Until then, blocks shrink to 6 px, and then the bar scrolls sideways by itself, with the current Stop in view.
+
+### The phone
+
+No night bar. Tabs: Today, Route, Out now, Inbox, More, each an icon with its word, the current one filled with an ink line above. Sync is at the top right of every screen. A Stop in the Route list has its blocks, the number of nights and the moon. In a Stop, All and the days are a row that scrolls sideways. **More** has what the desktop menu has, plus To-dos, Trip notes and Ideas.
 
 ## Components
 
-- **Buttons:**
-  - Primary: sign blue fill, at most one per view.
-  - Secondary: ink outline.
-  - Quiet: blue text.
-  - Danger: red outline.
-  - Disabled buttons say why, and offer an alternative when there is one.
-- **Inputs:** 44 px high, with the label above.
-- **Chips:**
-  - Two sizes. 28 px (12 px caps, 16 px icon) next to headings and in detail panes; 22 px (11 px caps, 14 px icon) inside rows, lists and tables, on desktop and phone.
-  - In a row, the status chip is the last item and its right edge lines up with the row's content edge, so the chips in a list form one column. A highlighted row stretches its background outwards instead of moving its content inwards.
-  - Status chips: see the colour section.
-  - Filter chips can show a count.
-  - Priority chips: Must do is filled ink, Want has an ink outline, Maybe has a dashed muted outline.
-- **Rows:**
-  - Time in mono.
-  - Pictogram tile in the Stop's colour.
-  - Title and a muted meta line.
-  - A trailing action or badge.
-  - Done rows go muted and get an ink tick.
-- **Overlays:**
-  - Menus for most choices. Dialogs only for choices with consequences.
-  - Toasts say what just happened and offer Undo.
-  - Banners stay up while something is still true: offline, syncing, Conflicts.
-- **Moving a Visit to another day:**
-  - Desktop: drag it onto the day pager or into another day's column.
-  - Phone: the row menu, or long-press then let go without dragging.
-- **Reordering a day:**
-  - Drag any Visit row (by its handle, or long-press on the phone). The old slot stays as a dashed gap, and a 4 px sign-blue line marks where it will land.
-  - Arrival times update while you drag, and changed times stay marked for 3 s after the drop. Anchors never move.
-  - Keyboard: Space lifts and drops, arrows move, Esc cancels. The row menu also has Move up and Move down.
-- **Next up card:**
-  - Yellow top edge and a "Next up" label tab, with times in mono large.
-  - For a Segment: ticket details (car, seat, platform) in mono, plus Show ticket and a button for directions to the station.
-- **Show driver:**
-  - Full ink screen. The local-script name very large, the address below it, and a polite line for the driver.
-  - The English name stays small at the bottom.
+- **Buttons:** *primary*, ink fill, at most one per screen and none if nothing stands out; *secondary*, panel fill; *text*, weight 600; *icon*. Deleting is a text button or icon in ink; red (text, or a red fill in the dialog) only in the step that confirms. Busy keeps the width and says "Saving…". A disabled button says why.
+- **Fields:** panel fill with a 1 px `--rule` under it, 13 px label above. Focus: ground fill and one 2 px ink ring, no second ring. Wrong: 2 px red line, triangle and a sentence that says what to enter. Disabled: dashed line.
+- **Choices:** segments (2–4 options; the chosen one in ink fill; four that don't fit in one row stand two by two), filters (text; pressed ones on panel, with counts), checkbox, radio, switch.
+- **Rows:** a hairline between them, icon or time on the left, title and one second line, one action on the right. Selected is panel fill, across the full width. A Visit has its done box before the ··· menu (not when skipped; a Stay has none), and done its words are muted. Where nothing can be ticked (All, a Share link) a tick stands in for the category. Waiting to sync says "waiting" with `cloud_upload`.
+- **Label and value** in details: two columns with hairlines, muted label, 600 for what matters. Empty values are left out, not shown as "–". A value you need elsewhere (booking reference, address) has a copy button (`CopyButton`), and a toast says that it was copied. What comes from a place's source is credited once, muted, below the last such value.
+- **Details** open beside the list and the map (a sheet on the phone), one at a time. A second click on the row or marker, the close button and Escape close them, and the focus goes back to where they were opened. Inside the details of something larger (a Stay in its Stop on the Route) an arrow leads back. Editing replaces the content below the head; Save and Cancel lead back to it. Escape never throws away a form.
+- **A Document** opens over the map with the details still beside it, below 1024 px and on the phone over the whole screen. A bar with its title, zoom and close; the pages on panel, white also in the dark, because paper is. A file that is kept on the phone has a muted `download_done` before its ··· menu.
+- **Menus** for actions on one thing, **sheets** for the same on the phone, **dialogs** only for what Undo can't bring back. A dialog dims the page, a menu doesn't.
+- **Toasts:** ink fill, bottom centre, 6 s, with Undo. **Banners** stay while something is true, one at a time, a Conflict first.
+- **Empty:** what the place is for and the next step, in two lines of text. **Loading:** panel-coloured bars after 0.3 s, no shimmer.
+- **Dragging:** the row gets a 2 px ink outline, a 2 px ink line with a dot shows where it lands, times update meanwhile. The ··· menu does the same without dragging, and so does the keyboard (decision 67).
+- **Next up (phone):** "Next up" and the time in blue, the name in Heading 1, the local script below, how to get there, then Navigate (primary), Show driver, ···, the done box.
+- **Show driver:** ink on ground, no colour, the local name as large as it fits.
+
+### The Route list
+
+- A Stop: its number (18 px, muted), name, dates at the right; below, its night blocks and the number of nights with a moon; then its Stay with its mark.
+- A Leg: icon of travel, times, a muted "2 h 40 · +1 option", its mark.
+- A **Stopover** sits inside its Leg, between the two rides: a 10 px square at the place of the number, filled ink when it has Visits, outlined when it is only set, grey when past, then its name in 400. It never has a number.
+
+### Settings
+
+Two pages, named by who they are for:
+
+- **Trip settings** (menu, and More): this Trip, shared by everyone on it. Trip, Defaults, People, Share link, Calendar, Export.
+- **Settings** (menu, and More): yours, on every Trip. Appearance (theme, Stops), This device (map app, offline), Defaults for all Trips, Account (passkeys), Agents, About.
+
+What the operator of the server sets (allowed emails, mail) stays in environment variables.
+
+Both have the section names at the left on desktop, sections separated by hairlines with their name and one sentence in a first column, fields in the second. The black button stays unused: changes save by themselves, with a toast that says for whom. Only the Trip's dates have a (secondary) "Save dates": a new start can move everything with it.
+
+**A setting that inherits** (All Trips → Trip → Stop) shows the value it has, never an empty field:
+
+- *Inherited:* the value in muted 400, and below it "From Settings" or "From Trip settings" (a link there).
+- *Its own:* a value that differs from the inherited one (the same value stored again counts as inherited, but stays stored): in ink, and below it a text button that names the result: "Back to 130 km".
 
 ## Map
 
-- **Base map:** a Google cloud map style in greys, with pale water and parks, in light and dark (`mapStyle` in `tokens.ts`). Only Travelog's own lines and markers carry colour.
-- **Day map:** Hops are drawn in the Stop's line colour: walking as dots, transit as a 6 px solid line, taxi or car as a 4 px solid line.
-- **Route map:** Legs are drawn in ink. Booked Legs are solid, planned ones dashed and ideas dotted; flights are arcs. A selected Leg turns sign blue.
-- **Markers:**
-  - Stay; Visit (Stop-colour tile with its order number); Next up (the only yellow one); done (grey).
-  - Selected (double ring); Idea (dashed outline); cluster (ink square with a count); you-are-here.
-- **Places and attribution:** Google's own place icons are hidden by default. A layer switch makes them tappable so they can be added as Ideas. Google's attribution is always visible.
-- **List view:** every map has a list next to it that holds the same information.
+- **The ground is grey** and without labels that compete, so the trip is the darkest thing on it: land, sea and road tokens above, for the open map and any other source. The source's credit is always visible, at the bottom left; on the phone right above the sheet. Railway lines are clearly lighter than Hops behind you.
+- **Stops:** 24 px tiles with the number, ink; where you are blue; behind you ground with a `--rule` outline. A Stopover is a 10 px square on the line.
+- **Legs:** 1.5 px ink, solid, dashed or dotted by status, flights as arcs, bent through Stopovers. Behind you grey. Selected 4 px, still ink.
+- **Ideas and Visits:** 28 px tiles.
 
-## Sync, offline and Conflicts
+| Marker | Drawn as |
+|---|---|
+| On a day (All), later that day (one day) | ink fill, with its category or its order number |
+| Next up | blue, 36 px, with its number |
+| Done | grey fill with a tick |
+| No day yet | ground, dashed ink outline |
+| On another day | ground, `--rule` outline, muted icon |
+| Stay | round, 36 px, ink fill, `bed`, a 3 px halo in ground, its name in 600; grey when it is behind you |
+| Stay, not booked yet | the same with ground fill and a 2 px ink outline |
+| Several close together | round, where the first one is, with the count: dashed like an Idea without a day; ink only when one of them has a day |
+| Selected | 36 px, 2 px ink ring with a gap |
+| You | blue dot with a pale halo |
+| As background on the Route | 6 px dot in `--past` |
 
-- **Sync pill in the top bar:** synced (with a time), syncing, offline with waiting edits, or failed with a Retry.
-- **Offline edits:** they work, and are marked "waiting" until the server has them.
-- **Actions that need a connection:** disabled, with the reason given.
-- **The same field changed on two devices:** the newer version wins and the other stays in History, with a visible note.
-- **Conflicts:** a review list with a Fix action for each.
-- **Travel times:** show where they came from, and `≈` marks an estimate.
+- **Hops:** ink; walking as dots, transit and car solid (3 px). The next one blue, those done grey.
+- **Reach:** a thin `--rule` ring, dashed, only while you change it.
+- Names beside markers are ink, 13 px, 600 for the selected one. They stay clear of each other, of Stops, groups, Hops, the route line and the zoom buttons; one without room is left out, the less important first. Only the name of a Stop or Stopover may cross the line, when no other side is free. A Visit still to come gets its name before done places, cut short if need be. Places done on other days show theirs only when selected.
+- The Stay stays where it is and lies above Visits and Ideas, below what is selected or pointed at: Visits it would cover stand beside it. Its name comes before theirs. Every map has its list beside it (on the phone, one tap away).
+
+### Map layers
+
+The first of the map's buttons (`layers`) opens a small popover: **Quiet** or **Natural colours**, and **Public transport**. The choice is kept on the device, holds for every map at once and is also in Settings under This device. Quiet without public transport is the default. **Only these layers bring colour to the ground**; the trip on it is drawn as everywhere else.
+
+- **Natural colours** (`naturalMap` in `tokens.ts`, light and dark): woods, grass, parks, sand and farmland, blue water with its names, an edge on major roads. What is behind you gets a stronger grey, so that it keeps 3:1 on green and blue, and the halo of names is the new land colour.
+- **Public transport:** subway, light rail, monorail and tram lines in the colours of their signs, 3.5 px with a thin casing, over the roads and under our own lines and markers. The line's sign (M, 2) stands on it on a patch of its colour. A colour that the ground would swallow is mixed with ink, a line without one is muted. Railways get stronger, stations a dot and their name, all muted.
+- The lines are those around a Stop's Destination, so a map of a Stop, a day or Out now has them. The Route map and a Share link show railways and stations only.
+- While lines load or can't be had, the popover says so quietly, and the map works on.
+- Small maps that only show follow the style but have no button. Google's map stays grey and shows its own transit layer. The schematic map has no layers.
 
 ## Motion and accessibility
 
-- **Durations:** 100 ms for a press, 150 ms for a fade, 200 ms for a panel, 250 ms for a dropped row settling into place.
-- **Easing:** enter uses `cubic-bezier(0.2, 0, 0, 1)` and exit uses `cubic-bezier(0.3, 0, 1, 1)`. No bounce or overshoot.
-- **What moves:** only the thing you moved, along the path your finger or cursor took.
-- **Reduce Motion:** slides become instant, fades stay under 100 ms, the map jumps instead of flying, and skeletons stop pulsing.
-- **Accessibility:**
-  - Every text pair passes WCAG AA.
-  - Colour is never the only signal.
-  - 44 px targets and a visible focus ring.
-  - Screen-reader names for rows and markers, and `lang` tags on local script.
-  - Layouts reflow up to 200 % text size.
-  - Everything can be reached by keyboard.
+- 100 ms for a press, 150 ms for a fade, 200 ms for a panel, 250 ms for a dropped row. No bounce. With Reduce Motion, slides are instant.
+- **Focus:** one 2 px ink ring, 2 px away (inside the edge for rows), only for the keyboard (`:focus-visible`) and in fields.
+- Status and now are never told by colour alone: shapes for status, words ("Today", "tonight", "Next up") or a larger size for now.
+- Every mark and icon has an accessible name; every block of the night bar has its day and Stop.
+- Text can grow to 200 %. Everything works by keyboard. In bright sun, light mode is the better one; Next up is large for that reason.
+
+## Logo
+
+The luggage tag (decision 74), without letters. In the app it is one colour, an ink tile with a tag in ground, so it follows light and dark (`Logo` in `apps/web/src/components/`). The files in `assets/logo/`, the browser tab and the home screen icons keep the magenta band.

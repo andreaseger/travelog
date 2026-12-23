@@ -1,0 +1,199 @@
+/* Modal: the dialog fills the screen; the panel inside is the visible sheet. */
+.dialog {
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  overflow: hidden;
+}
+.dialog::backdrop {
+  background: var(--scrim);
+}
+.dialogBottom .panel {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+}
+.dialogSide .panel {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+}
+
+/* Non-modal: sits at the bottom of its positioned container, e.g. over the phone map. */
+.inline {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-sheet);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  pointer-events: none;
+}
+.inlineSide {
+  flex-direction: row;
+  justify-content: flex-end;
+}
+.inline .panel {
+  pointer-events: auto;
+}
+
+.panel {
+  --row-bleed: var(--pane-pad);
+  display: flex;
+  flex-direction: column;
+  background: var(--ground);
+  border: var(--hairline) solid var(--rule);
+}
+.bottom {
+  width: 100%;
+  border-width: var(--hairline) 0 0;
+  border-radius: var(--radius) var(--radius) 0 0;
+  padding-bottom: env(safe-area-inset-bottom);
+  transition: height var(--dur-panel) var(--ease-enter);
+  animation: rise var(--dur-panel) var(--ease-enter);
+}
+/* SHEET_PEEK_HEIGHT in Sheet.tsx: the phone map fits its markers above it. */
+.peek {
+  height: 112px;
+}
+.half {
+  height: 50%;
+}
+.full {
+  height: calc(100% - var(--space-12));
+}
+.fit {
+  height: auto;
+  max-height: calc(100% - var(--space-12));
+}
+.side {
+  width: min(400px, 100%);
+  height: 100%;
+  border-top: 0;
+  border-right: 0;
+  border-bottom: 0;
+  animation: slide var(--dur-panel) var(--ease-enter);
+}
+
+.grabber {
+  position: relative;
+  flex-shrink: 0;
+  align-self: center;
+  width: 100%;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: grab;
+  touch-action: none;
+}
+.grabber::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 8px;
+  width: 36px;
+  height: 4px;
+  translate: -50% 0;
+  border-radius: 2px;
+  background: var(--rule);
+}
+/* 20 px to look at, 44 px to hit. */
+.grabber::after {
+  content: "";
+  position: absolute;
+  inset: -12px 0;
+}
+.grabber:focus-visible {
+  outline-offset: calc(-1 * var(--ring));
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 56px;
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--pane-pad);
+  border-bottom: var(--hairline) solid var(--line);
+}
+.side .header {
+  padding-top: var(--space-2);
+}
+.heading {
+  flex: 1;
+  min-width: 0;
+}
+.plainHeader {
+  min-height: 0;
+  padding: 0 var(--pane-pad) var(--space-3);
+  border-bottom: 0;
+}
+/* The tabs' line lies on the header's. */
+.withTabs {
+  align-items: flex-end;
+  min-height: 48px;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+.withTabs > fieldset {
+  flex: 1;
+  margin-bottom: calc(-1 * var(--hairline));
+}
+.subtitle {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+}
+.title {
+  margin: 0;
+  font-size: var(--text-h2);
+  line-height: var(--leading-h2);
+  font-weight: 600;
+  letter-spacing: var(--tight-h2);
+}
+.content {
+  flex: 1;
+  min-height: 0;
+  /* Never sideways. */
+  overflow: hidden auto;
+  /* What sticks to the bottom in here goes down to the edge, past this room. */
+  --sheet-end: var(--space-5);
+  padding: var(--space-3) var(--pane-pad) var(--sheet-end);
+  overscroll-behavior: contain;
+}
+.plainHeader + .content {
+  padding-top: 0;
+}
+/* Up to the edges: what is in it brings its own room. */
+.bare {
+  padding: 0 0 var(--sheet-end);
+}
+
+@keyframes rise {
+  from {
+    translate: 0 40px;
+    opacity: 0;
+  }
+}
+@keyframes slide {
+  from {
+    translate: 40px 0;
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bottom,
+  .side {
+    animation: none;
+    transition: none;
+  }
+}

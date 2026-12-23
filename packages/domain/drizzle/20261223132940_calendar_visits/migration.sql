@@ -1,0 +1,1 @@
+ALTER TABLE `trip` ADD `ics_visits` integer DEFAULT true NOT NULL;

@@ -1,76 +1,65 @@
 /*
- * Transit design tokens: see docs/design/design-language.md.
+ * Quiet design tokens: see docs/design/design-language.md.
  * Values mirror tokens.ts; change both together.
- * Fonts load from Google Fonts: Overpass 400-900, Overpass Mono 400-700,
- * Noto Sans JP/KR/SC 400 and 700, Material Symbols Sharp.
+ * Fonts are self-hosted (fonts.css, fonts.ts): Inter variable, Noto Sans JP/KR/SC variable on
+ * demand, Material Symbols Sharp.
  */
 
 :root {
   color-scheme: light;
 
-  /* Colour roles (light) */
+  /* Colour (light) */
   --ground: #ffffff;
-  --panel: #f2f4f6;
-  --ink: #0f1216;
-  --muted: #4e5662;
-  --line: #d8dde3;
-  --sign-blue: #0050aa;
-  --sign-blue-hover: #003a7d;
-  --on-sign-blue: #ffffff;
-  --sign-yellow: #ffc20e;
-  --on-sign-yellow: #0f1216;
-  --focus: #0050aa;
-  --scrim: rgb(15 18 22 / 0.4);
+  --panel: #f4f4f4; /* fields, secondary buttons, what is selected */
+  --ink: #111111;
+  --muted: #5a5a5a;
+  --line: #e2e2e2;
+  --rule: #858585; /* the line under a field, the outline of what floats */
+  --past: #8f8f8f; /* nights, markers and lines behind you; never text */
+  --free: #dcdcdc; /* a night without a Stay, a day with nothing on it */
+  --now: #2b50ff; /* today, tonight, Next up, where you are; nothing else */
+  --on-now: #ffffff;
+  --problem: #c4231a; /* Conflicts, errors, the step that confirms deleting */
+  --on-problem: #ffffff;
+  --problem-tint: #fcebe9;
+  --land: #ededed;
+  --sea: #fafafa;
+  --road: #ffffff;
+  --stop-1: #1b7f3b; /* coloured Stops, in turn; see --stop below */
+  --stop-2: #b0189b;
+  --stop-3: #8a6a00;
+  --stop-4: #00717a;
+  --scrim: rgb(17 17 17 / 0.4);
 
-  /* Status */
-  --booked: #00703a;
-  --on-booked: #ffffff;
-  --planned: #9a4f00;
-  --conflict: #c8102e;
-  --on-conflict: #ffffff;
-  --cancelled: #4e5662;
-  --info-tint: #e5eef8; /* syncing banner, selected row */
-  --conflict-tint: #fde4e7; /* Conflict banner */
-
-  /* Stop line colours, assigned in this order; the same in both modes */
-  --stop-1: #018823; /* Green */
-  --stop-2: #9b40ff; /* Violet */
-  --stop-3: #a96503; /* Amber */
-  --stop-4: #058196; /* Cyan */
-  --stop-5: #d000ca; /* Magenta */
-  --stop-6: #727b01; /* Olive */
-  --stop-7: #5a60ff; /* Indigo */
-  --stop-8: #cf4802; /* Vermilion */
-  --stop-9: #048474; /* Teal */
-  --stop-10: #e5016b; /* Rose */
-  --stop-11: #0178ce; /* Blue */
-  --stop-12: #eb0027; /* Red */
-  --on-stop: #ffffff;
+  /* Hover and press are mixed, not separate colours. */
+  --panel-hover: color-mix(in srgb, var(--ink) 8%, var(--panel));
+  --panel-press: color-mix(in srgb, var(--ink) 16%, var(--panel));
+  --ink-hover: color-mix(in srgb, var(--ground) 18%, var(--ink));
+  --ink-press: color-mix(in srgb, var(--ground) 32%, var(--ink));
+  --problem-hover: color-mix(in srgb, var(--ground) 18%, var(--problem));
+  --problem-press: color-mix(in srgb, var(--ground) 32%, var(--problem));
+  --row-hover: color-mix(in srgb, var(--panel) 50%, var(--ground));
 
   /* Type: families. Local script is picked by lang attributes below. */
-  --font-ui: "Overpass";
-  --font-mono: "Overpass Mono";
+  --font-ui: "Inter Variable";
   --font-icons: "Material Symbols Sharp";
 
-  /* Type scale: size / line height. Desktop values; phone overrides below. */
-  --text-display: 56px;
-  --leading-display: 60px;
-  --text-h1: 32px;
-  --leading-h1: 36px;
-  --text-h2: 22px;
-  --leading-h2: 28px;
-  --text-h3: 17px;
-  --leading-h3: 24px;
-  --text-body: 15px;
-  --leading-body: 22px;
+  /* Type scale: size / line height, at weight 400 or 600. Desktop values; phone overrides below. */
+  --text-time: 64px;
+  --leading-time: 68px;
+  --text-h1: 28px;
+  --leading-h1: 34px;
+  --text-h2: 18px;
+  --leading-h2: 24px;
+  --text-body: 14px;
+  --leading-body: 20px;
+  --text-field: 15px;
   --text-small: 13px;
   --leading-small: 18px;
-  --text-label: 12px;
-  --leading-label: 16px;
-  --text-mono-large: 24px;
-  --leading-mono-large: 28px;
-  --text-mono: 14px;
-  --leading-mono: 20px;
+  --text-tiny: 11px;
+  --leading-tiny: 14px;
+  --tight-h1: -0.02em;
+  --tight-h2: -0.01em;
 
   /* Spacing: 4 px base */
   --space-0-5: 2px;
@@ -78,29 +67,27 @@
   --space-2: 8px;
   --space-3: 12px;
   --space-4: 16px;
+  --space-5: 20px;
   --space-6: 24px;
   --space-8: 32px;
   --space-12: 48px;
-  --space-16: 64px;
 
-  /* Strokes and corners. No shadows anywhere. */
+  /* A hairline in --line between rows and panes, in --rule around what floats. The 2 px ink ring is
+   * only for focus, a selected marker, a dragged row and the current tab or day. No shadows. */
   --hairline: 1px;
-  --outline: 2px;
-  --focus-ring: 3px;
-  --focus-offset: 2px;
-  --radius-s: 2px; /* chips, tabs, line codes */
-  --radius-m: 4px; /* buttons, inputs, markers */
-  --radius-l: 6px; /* panels, sheets */
+  --ring: 2px;
+  --ring-offset: 2px;
+  --radius: 4px;
 
   /* Sizes */
   --target-min: 44px;
-  --row-phone: 56px;
-  --row-desktop: 40px;
-  --chip-m: 28px; /* beside headings, detail panes */
-  --chip-s: 22px; /* in rows, lists, tables */
+  --control: 36px; /* buttons and icon buttons; 44 for fingers, below */
+  --field: 44px;
+  --top-bar: 56px;
   --pane-list: 360px;
   --pane-detail: 360px;
   --pane-map-min: 400px;
+  --pane-pad: 20px; /* at the sides of every pane; rows reach out to its edges */
 
   /* Layers */
   --z-page: 0;
@@ -119,85 +106,117 @@
   --ease-exit: cubic-bezier(0.3, 0, 1, 1);
 }
 
-/* Dark: follows the system unless the user picked a mode in settings. */
+/* Dark: follows the system unless the user picked a theme in Settings. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --ground: #0b0d10;
-    --panel: #171b21;
-    --ink: #f2f4f7;
-    --muted: #a3acb8;
-    --line: #2a3039;
-    --sign-blue: #62a8ff;
-    --sign-blue-hover: #8cc0ff;
-    --on-sign-blue: #03101f;
-    --focus: #ffc20e;
+    --ground: #101010;
+    --panel: #212121;
+    --ink: #ededed;
+    --muted: #a8a8a8;
+    --line: #2c2c2c;
+    --rule: #7a7a7a;
+    --past: #6e6e6e;
+    --free: #3a3a3a;
+    --now: #8fa2ff;
+    --on-now: #101010;
+    --problem: #ff7d73;
+    --on-problem: #101010;
+    --problem-tint: #2e1614;
+    --land: #1f1f1f;
+    --sea: #141414;
+    --road: #2c2c2c;
+    --stop-1: #57c27a;
+    --stop-2: #f58bd6;
+    --stop-3: #d9bc3f;
+    --stop-4: #3fcbc6;
     --scrim: rgb(0 0 0 / 0.6);
-    --booked: #3ddc84;
-    --on-booked: #0b0d10;
-    --planned: #ffb547;
-    --conflict: #ff5c6c;
-    --on-conflict: #0b0d10;
-    --cancelled: #a3acb8;
-    --info-tint: #0e2238;
-    --conflict-tint: #3a1418;
   }
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --ground: #0b0d10;
-  --panel: #171b21;
-  --ink: #f2f4f7;
-  --muted: #a3acb8;
-  --line: #2a3039;
-  --sign-blue: #62a8ff;
-  --sign-blue-hover: #8cc0ff;
-  --on-sign-blue: #03101f;
-  --focus: #ffc20e;
+  --ground: #101010;
+  --panel: #212121;
+  --ink: #ededed;
+  --muted: #a8a8a8;
+  --line: #2c2c2c;
+  --rule: #7a7a7a;
+  --past: #6e6e6e;
+  --free: #3a3a3a;
+  --now: #8fa2ff;
+  --on-now: #101010;
+  --problem: #ff7d73;
+  --on-problem: #101010;
+  --problem-tint: #2e1614;
+  --land: #1f1f1f;
+  --sea: #141414;
+  --road: #2c2c2c;
+  --stop-1: #57c27a;
+  --stop-2: #f58bd6;
+  --stop-3: #d9bc3f;
+  --stop-4: #3fcbc6;
   --scrim: rgb(0 0 0 / 0.6);
-  --booked: #3ddc84;
-  --on-booked: #0b0d10;
-  --planned: #ffb547;
-  --conflict: #ff5c6c;
-  --on-conflict: #0b0d10;
-  --cancelled: #a3acb8;
-  --info-tint: #0e2238;
-  --conflict-tint: #3a1418;
 }
 
-/* Phone (< 600 px): larger body text, smaller headings. */
+/*
+ * Coloured Stops, a personal setting: `data-stops` on <html>. What belongs to a Stop carries
+ * `data-stop` (stopTone() in tokens.ts) and is drawn in var(--stop, var(--ink)).
+ */
+[data-stops="coloured"] [data-stop="1"] {
+  --stop: var(--stop-1);
+}
+[data-stops="coloured"] [data-stop="2"] {
+  --stop: var(--stop-2);
+}
+[data-stops="coloured"] [data-stop="3"] {
+  --stop: var(--stop-3);
+}
+[data-stops="coloured"] [data-stop="4"] {
+  --stop: var(--stop-4);
+}
+[data-stops="coloured"] [data-stop] {
+  --stop-free: color-mix(in srgb, var(--stop) 28%, var(--ground)); /* instead of --free */
+}
+/* The samples in Settings show both, whatever the page has. */
+[data-stops="monochrome"] [data-stop] {
+  --stop: initial;
+  --stop-free: initial;
+}
+
+/* Phone (< 600 px): larger body text. */
 @media (max-width: 599.98px) {
   :root {
-    --text-display: 40px;
-    --leading-display: 44px;
-    --text-h1: 26px;
-    --leading-h1: 32px;
     --text-h2: 20px;
     --leading-h2: 26px;
     --text-body: 16px;
     --leading-body: 24px;
+    --text-field: 16px;
     --text-small: 14px;
     --leading-small: 20px;
-    --text-mono-large: 28px;
-    --leading-mono-large: 32px;
-    --text-mono: 15px;
-    --leading-mono: 20px;
+    --control: 44px;
+  }
+}
+/* Fingers on a bigger screen: a tablet, a foldable's inner screen. */
+@media (pointer: coarse) {
+  :root {
+    --control: 44px;
   }
 }
 
-/* Local script: Noto for the place's language, Overpass for Latin. */
+/* Local script: Noto for the place's language, Inter for Latin. */
 body {
-  font-family: var(--font-ui), "Noto Sans JP", "Noto Sans KR", "Noto Sans SC", sans-serif;
+  font-family:
+    var(--font-ui), "Noto Sans JP Variable", "Noto Sans KR Variable", "Noto Sans SC Variable", sans-serif;
 }
 :lang(ja) {
-  font-family: var(--font-ui), "Noto Sans JP", sans-serif;
+  font-family: var(--font-ui), "Noto Sans JP Variable", "Hiragino Sans", "Yu Gothic", sans-serif;
 }
 :lang(ko) {
-  font-family: var(--font-ui), "Noto Sans KR", sans-serif;
+  font-family: var(--font-ui), "Noto Sans KR Variable", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
 }
 :lang(zh-Hans) {
-  font-family: var(--font-ui), "Noto Sans SC", sans-serif;
+  font-family: var(--font-ui), "Noto Sans SC Variable", "PingFang SC", "Microsoft YaHei", sans-serif;
 }
 
 @media (prefers-reduced-motion: reduce) {

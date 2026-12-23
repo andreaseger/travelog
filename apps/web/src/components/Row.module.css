@@ -1,0 +1,201 @@
+/* A row reaches the edges of its pane (--row-bleed is the pane's padding), so that its hairline, its
+   hover and its selection do too. The whole row is the target. */
+.row {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: max(40px, var(--control));
+  margin: 0 calc(-1 * var(--row-bleed, 0px));
+  padding: var(--space-2) var(--row-bleed, 0px);
+  border-top: var(--hairline) solid var(--line);
+}
+/* A list that starts right under a line (a sheet's header, a frame) needs no second one. */
+[data-under-line] > .row:first-child,
+[data-under-line] > :first-child > .row:first-child,
+[data-under-line] > :first-child > :first-child > .row:first-child {
+  border-top-color: transparent;
+}
+/* Each row is its own stacking context, so a row's open menu would sit under the rows after it. */
+.row:has([aria-haspopup="menu"][aria-expanded="true"]) {
+  z-index: var(--z-dialog);
+}
+.row:has(.rowButton:hover) {
+  background: var(--row-hover);
+}
+.row.selected {
+  background: var(--panel);
+}
+
+.leading {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  flex-shrink: 0;
+  min-width: 46px;
+}
+.icon {
+  color: var(--muted);
+}
+.time {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+/* Now: the time, the icon and the words. */
+.nextUp .time,
+.nextUp .icon,
+.now {
+  color: var(--now);
+}
+.now {
+  font-weight: 600;
+}
+/* A time a reorder just changed stays marked for 3 s. */
+.timeChanged {
+  text-decoration: underline 2px;
+  text-underline-offset: 3px;
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+.title {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+.rowButton {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+/* The title button covers the whole row; trailing buttons sit above it. */
+.rowButton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.rowButton:focus-visible {
+  outline: none;
+}
+.rowButton:focus-visible::after {
+  border-radius: var(--radius);
+  outline: var(--ring) solid var(--ink);
+  outline-offset: calc(-1 * var(--ring));
+}
+/* Inline text, not flex: a flex line drops the spaces around separators. */
+.meta {
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  color: var(--muted);
+}
+.local {
+  /* On the next line as a whole rather than broken apart. */
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  color: var(--muted);
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.mutedRow .title,
+.mutedRow .time {
+  color: var(--muted);
+  font-weight: 400;
+}
+.struck {
+  text-decoration: line-through;
+}
+.warning {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  color: var(--problem);
+}
+.waiting {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  white-space: nowrap;
+  vertical-align: bottom;
+}
+
+.trailing,
+.handle {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+/* The icon of a last button lines up with the marks, not its larger target. */
+.trailing:last-child > button:last-child:not([data-words], [data-filled]),
+.trailing:last-child > div:last-child {
+  margin-right: -8px;
+}
+.trailing:last-child > input:last-child {
+  margin-right: 0;
+}
+.trailing {
+  gap: var(--space-1);
+}
+.handle {
+  margin-left: calc(-1 * var(--space-2));
+  margin-right: calc(-1 * var(--space-2));
+}
+
+/* The travel to the next place belongs to the row above it: no hairline between them. */
+.hop {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 34px;
+  padding: 0 0 var(--space-2) 58px;
+  color: var(--muted);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+}
+.hopButton {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+/* The line is small, what you hit is not. */
+.hopButton::after {
+  content: "";
+  position: absolute;
+  inset: -9px -12px;
+}
+.hopButton:hover {
+  color: var(--ink);
+}
+@media (pointer: coarse) {
+  .hopButton::after {
+    inset: -13px -12px;
+  }
+}
+.hopIcon {
+  margin: 0 1px;
+}
+.plainHop {
+  min-height: 0;
+  padding: 0;
+  font-size: inherit;
+  line-height: inherit;
+}

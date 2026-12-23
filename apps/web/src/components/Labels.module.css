@@ -1,0 +1,81 @@
+.priority {
+  font-weight: 400;
+}
+.must {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.filter {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-small);
+  white-space: nowrap;
+  cursor: pointer;
+}
+/* 32 px to look at, 44 px to hit. */
+.filter::after {
+  content: "";
+  position: absolute;
+  inset: -6px 0;
+}
+.filter:hover {
+  background: var(--row-hover);
+}
+.filter[aria-pressed="true"] {
+  background: var(--panel);
+  font-weight: 600;
+}
+.count {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.section {
+  margin: 0;
+  font-size: var(--text-h2);
+  line-height: var(--leading-h2);
+  font-weight: 600;
+  letter-spacing: var(--tight-h2);
+}
+/* A heading inside a pane, over a list or a part of the details. */
+.small {
+  font-size: 15px;
+  line-height: 20px;
+  letter-spacing: 0;
+}
+@media (max-width: 599.98px) {
+  .small {
+    font-size: 16px;
+    line-height: 24px;
+  }
+}
+.kicker {
+  margin: 0;
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  color: var(--muted);
+}
+.now {
+  color: var(--now);
+  font-weight: 600;
+}
+.number {
+  flex-shrink: 0;
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.category {
+  flex-shrink: 0;
+  color: var(--muted);
+}

@@ -1,0 +1,372 @@
+/* The Route screens around the list: its head, the Stop and Leg details, the forms. Tokens only. */
+
+.listHead {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-sticky);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: 0 var(--pane-pad);
+  border-bottom: var(--hairline) solid var(--line);
+  background: var(--ground);
+}
+/* The phone's Route and Ideas. */
+.phoneTabs {
+  margin: calc(-1 * var(--space-4)) calc(-1 * var(--pane-pad)) var(--space-3);
+  padding: 0 var(--pane-pad);
+  border-bottom: var(--hairline) solid var(--line);
+}
+/* On the phone the lists reach the edges of the page. */
+.flush {
+  margin: 0 calc(-1 * var(--pane-pad));
+}
+/* The Trip's dates and what it adds up to, with what changes the route at the right. */
+.routeHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-3) var(--space-3) var(--pane-pad);
+  border-bottom: var(--hairline) solid var(--line);
+}
+.flush .routeHead {
+  padding-top: 0;
+}
+.routeHead > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+.routeHead > button[data-filled] {
+  margin-right: var(--space-2);
+}
+.routeHead strong {
+  font-weight: 600;
+}
+.datesButton {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.datesButton::after {
+  content: "";
+  position: absolute;
+  inset: -8px;
+}
+.datesButton:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.reorder {
+  --row-bleed: var(--pane-pad);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: 0 var(--pane-pad) var(--space-4);
+}
+.reorderNumber {
+  width: 26px;
+}
+.total {
+  padding: var(--space-4) var(--pane-pad) var(--space-6);
+}
+.total > div {
+  display: flex;
+  justify-content: space-between;
+}
+.total strong {
+  font-weight: 600;
+}
+.quiet {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.muted {
+  color: var(--muted);
+}
+
+/* The details of a Stop and a Leg */
+.stepper {
+  display: inline-flex;
+  align-items: center;
+  margin: -8px 0 -8px -8px;
+}
+/* On the phone the number stands alone. */
+.stepper > strong:only-child {
+  margin-left: 8px;
+}
+.stepper > strong {
+  min-width: 3ch;
+  font-weight: 600;
+  text-align: center;
+}
+.stepper > strong:only-child {
+  min-width: 0;
+}
+.lead {
+  padding: 0 var(--pane-pad) var(--space-5);
+}
+.choice {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-4) var(--pane-pad);
+  border: 0;
+  border-top: var(--hairline) solid var(--line);
+}
+.choice p {
+  margin: 0;
+}
+.legFoot {
+  display: flex;
+  justify-content: flex-end;
+  padding: var(--space-3) var(--pane-pad);
+  border-top: var(--hairline) solid var(--line);
+}
+.allDetails {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control);
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+}
+.allDetails:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+/* The square of a Stopover, as on the route. */
+.stopoverHead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 600;
+}
+.stopoverHead::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border: 1.5px solid var(--ink);
+}
+.stopoverHead[data-planned]::before {
+  background: var(--ink);
+}
+.offers > :first-child > * {
+  border-top-color: transparent;
+}
+.offers {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* The words of a text button line up with the text above. */
+.more {
+  align-self: flex-start;
+  margin-left: calc(-1 * var(--space-2));
+}
+
+/* Forms */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+/* A form that is all there is in a pane. */
+.formPane {
+  padding: 0 var(--pane-pad);
+}
+.statusField {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--ink);
+}
+.statusField > span {
+  color: var(--muted);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+}
+.fieldRow {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2) var(--space-3);
+}
+.fieldRow3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2) var(--space-3);
+}
+.fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+/* The New Destination's name, with Change to search again beside it. */
+.nameRow {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+.nameRow > :first-child {
+  flex: 1;
+}
+/* The phone's still map of the New Stop, under its Destination. */
+.formMap {
+  height: 160px;
+  min-height: 0;
+}
+.fieldset legend {
+  margin-bottom: var(--space-3);
+  padding: 0;
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 600;
+}
+.formActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+/* What ends a form stays in reach at the bottom of its pane. */
+.formFoot {
+  position: sticky;
+  bottom: calc(-1 * var(--sheet-end, 0px));
+  z-index: var(--z-sticky);
+  display: flex;
+  gap: var(--space-2);
+  margin: var(--space-2) calc(-1 * var(--pane-pad)) 0;
+  padding: var(--space-3) var(--pane-pad);
+  border-top: var(--hairline) solid var(--line);
+  background: var(--ground);
+}
+.formFoot > :first-child {
+  flex: 1;
+}
+.error {
+  margin: 0;
+  color: var(--problem);
+}
+/* A checkbox with its consequence below: "Also delete Pingyao". */
+.check {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  cursor: pointer;
+}
+.check input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--ink);
+}
+.check small {
+  display: block;
+  color: var(--muted);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+}
+
+/* A Leg's All details page: one column, every Leg Option and Segment in full. */
+.legPage {
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+  padding-bottom: var(--space-12);
+}
+@media (max-width: 599.98px) {
+  /* The phone's page has its own padding. */
+  .legPage {
+    width: auto;
+    margin: calc(-1 * var(--space-4)) calc(-1 * var(--pane-pad)) 0;
+  }
+}
+.back {
+  padding: var(--space-3) var(--pane-pad) 0;
+}
+.icons {
+  display: inline-flex;
+}
+.statusLine {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--muted);
+}
+/* Facts bring the padding of a pane; here they stand in a part that has it. */
+.facts > dl {
+  margin: 0 calc(-1 * var(--pane-pad));
+  padding-bottom: 0;
+}
+.preLine {
+  white-space: pre-line;
+}
+.segmentsHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--control);
+}
+.segmentsHead > :is(button, div, .icons):last-child {
+  margin-right: -8px;
+}
+.segmentsHead > h4,
+.segmentsHead > h5 {
+  margin: 0;
+  font-size: inherit;
+  font-weight: 600;
+}
+.segmentsHead > h5 {
+  flex: 1;
+  margin-left: 10px;
+}
+
+.linkButton {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.linkButton:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+/* A Leg Option under the ride it is for; its title is one step quieter than the ride's. */
+.rideOption {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.rideOption + .rideOption {
+  padding-top: var(--space-4);
+}

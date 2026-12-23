@@ -1,0 +1,329 @@
+/* Ideas, a Destination's sections and the Inbox. Tokens only: see docs/design/design-language.md. */
+
+.pane {
+  --row-bleed: var(--pane-pad);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--pane-pad);
+}
+@media (max-width: 599.98px) {
+  .pane {
+    margin: 0 calc(-1 * var(--pane-pad));
+    padding: 0 var(--pane-pad) var(--space-8);
+  }
+}
+.quiet {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+}
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.sectionHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: 44px;
+}
+/* The icon lines up with the edge, not its larger target. */
+.sectionHead > button:last-child {
+  margin-right: -8px;
+}
+.muted {
+  color: var(--muted);
+}
+.small {
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+}
+.mono {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Search and filters */
+.tools {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.chips {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-1);
+  /* The words of the first one line up with the heading. */
+  margin-left: -10px;
+}
+.filters {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding-bottom: var(--space-3);
+}
+.filters > button {
+  margin-left: -8px;
+}
+.count {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+/* Idea rows. The hovered row (from the map) gets the same tint as a hovered row. */
+.rows {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.hovered {
+  background: var(--row-hover);
+}
+.showAll {
+  margin-left: -8px;
+}
+
+/* Notes */
+.markdown {
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+}
+.markdown > * {
+  margin: 0 0 var(--space-2);
+}
+.markdown > :last-child {
+  margin-bottom: 0;
+}
+/* A heading after text starts a new part of the notes. */
+.markdown > * + :is(h3, h4) {
+  margin-top: var(--space-4);
+}
+.markdown h3,
+.markdown h4 {
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+  font-weight: 600;
+}
+.markdown ul {
+  padding-left: var(--space-6);
+}
+.markdown a {
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+/* To-dos */
+/* A line to write in, with what saves it. */
+.addLine {
+  display: flex;
+  align-items: center;
+  min-height: var(--field);
+  padding-right: var(--space-1);
+  border-bottom: var(--hairline) solid var(--rule);
+  border-radius: var(--radius) var(--radius) 0 0;
+  background: var(--panel);
+}
+.addLine:has(input:focus-visible) {
+  border-bottom-color: transparent;
+  border-radius: var(--radius);
+  background: var(--ground);
+  outline: var(--ring) solid var(--ink);
+  outline-offset: calc(-1 * var(--ring));
+}
+.addLine > input {
+  flex: 1;
+  min-width: 0;
+  align-self: stretch;
+  padding: 0 0 0 var(--space-3);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: var(--text-field);
+  outline: none;
+}
+.addLine > input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+/* Map pane */
+.mapPane {
+  position: relative;
+  height: 100%;
+}
+.mapTools {
+  position: absolute;
+  top: var(--space-4);
+  left: var(--space-4);
+  z-index: var(--z-map-controls);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+/* Like the zoom control: what floats on the map stands on ground. */
+.mapTools > button {
+  border: var(--hairline) solid var(--line);
+  background: var(--ground);
+}
+.mapTools > button:hover {
+  background: var(--panel);
+}
+.mapTools > button[aria-pressed="true"] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--ground);
+}
+.mapHint {
+  padding: var(--space-2) var(--space-3);
+  border: var(--hairline) solid var(--line);
+  border-radius: var(--radius);
+  background: var(--ground);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+}
+.notes {
+  white-space: pre-wrap;
+}
+.detailForm {
+  padding: 0 var(--pane-pad) var(--space-5);
+}
+
+/* Idea form */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.more[open] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.more summary {
+  min-height: var(--target-min);
+  align-content: center;
+  font-weight: 600;
+  cursor: pointer;
+}
+.fieldRow {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+}
+.slot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.suggestions {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: var(--hairline) solid var(--line);
+}
+.suggestion {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--target-min);
+  padding: var(--space-2) 0;
+  border: 0;
+  border-bottom: var(--hairline) solid var(--line);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.suggestion:hover {
+  background: var(--panel);
+}
+.suggestion:focus-visible {
+  outline: var(--ring) solid var(--ink);
+  outline-offset: var(--ring-offset);
+}
+.suggestion[aria-busy] svg,
+.suggestion[aria-busy] > :first-child {
+  animation: spin 900ms linear infinite;
+}
+@keyframes spin {
+  to {
+    rotate: 1turn;
+  }
+}
+.pinLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.formActions {
+  display: flex;
+  gap: var(--space-2);
+}
+.formActions > :first-child {
+  flex: 1;
+}
+.formError {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 0;
+  color: var(--problem);
+}
+
+/* Inbox: the details of an item, beside the list. */
+.itemDetail {
+  max-width: 656px;
+  padding: var(--space-8) 48px var(--space-12);
+}
+.itemDetail > h2 {
+  margin: 2px 0 var(--space-4);
+  font-size: var(--text-h1);
+  line-height: var(--leading-h1);
+  font-weight: 600;
+  letter-spacing: var(--tight-h1);
+  overflow-wrap: anywhere;
+}
+.itemActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding-top: var(--space-2);
+}
+.itemActions > :last-child {
+  margin-left: auto;
+}
+.problem {
+  margin: 0;
+  color: var(--problem);
+}
+.doneTitle {
+  padding: var(--space-4) 0 var(--space-2);
+}
+
+/* Opening hours from Google, today's line in bold. */
+.hours {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.hours li[aria-current] {
+  font-weight: 600;
+}
+.draggable {
+  cursor: grab;
+}

@@ -1,0 +1,200 @@
+.root {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.label {
+  padding: 0;
+  color: var(--muted);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+}
+.box {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.box[data-invalid] {
+  border-bottom: 2px solid var(--problem);
+}
+.months {
+  display: grid;
+  gap: var(--space-6);
+}
+.month {
+  min-width: 0;
+}
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-1);
+}
+.navSpace {
+  width: var(--target-min);
+  flex-shrink: 0;
+}
+.title {
+  flex: 1;
+  margin: 0;
+  text-align: center;
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+  font-weight: 600;
+}
+.week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+.weekday {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--space-6);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  color: var(--muted);
+}
+.day {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--target-min);
+  font-size: var(--text-body);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.day:hover {
+  background: var(--panel);
+}
+.day:focus-visible {
+  z-index: 1;
+  outline: var(--ring) solid var(--ink);
+  outline-offset: var(--ring-offset);
+}
+
+/* Outside the Trip: hatched, so picking it visibly reaches past the Trip's dates. */
+.day[data-outside] {
+  color: var(--muted);
+  background: repeating-linear-gradient(135deg, transparent 0 5px, var(--line) 5px 7px);
+}
+
+.day[data-range] {
+  color: var(--ink);
+  background: var(--panel);
+}
+.day[data-range][data-outside] {
+  background: repeating-linear-gradient(135deg, transparent 0 5px, var(--line) 5px 7px), var(--panel);
+}
+/* The picked days: ink, over the range tint and the hatching alike. */
+.day[data-start][data-start],
+.day[data-end][data-end]:not([data-preview]) {
+  color: var(--ground);
+  background: var(--ink);
+  font-weight: 600;
+}
+/* While picking: the day under the pointer or focus would end the range. */
+.day[data-end][data-preview]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: var(--ring) dashed var(--ink);
+}
+/* Today is blue, as everywhere, until it is picked. */
+.day[data-today]:not([data-start], [data-end]) {
+  color: var(--now);
+}
+.day[data-today]::before {
+  content: "";
+  position: absolute;
+  bottom: 8px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.day[aria-disabled] {
+  color: var(--line);
+  background: none;
+  cursor: not-allowed;
+}
+/* Outside the Trip and not to be picked: still hatched, as the key says. */
+.day[aria-disabled][data-outside] {
+  background: repeating-linear-gradient(135deg, transparent 0 5px, var(--line) 5px 7px);
+}
+
+.number {
+  position: relative;
+}
+/* Other Stops' nights: a bar, in the Stop's colour if Stops have one, side by side where they overlap. */
+.bands {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  gap: 1px;
+  height: var(--space-1);
+}
+.bands > span,
+.bandKey > span {
+  flex: 1;
+  background: var(--stop, var(--past));
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+  padding: var(--space-2) 0 0;
+  list-style: none;
+  border-top: var(--hairline) solid var(--line);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  color: var(--muted);
+}
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.bandKey {
+  display: flex;
+  gap: 1px;
+  width: var(--space-6);
+  height: var(--space-1);
+}
+.outsideKey {
+  width: var(--space-4);
+  height: var(--space-4);
+  border: var(--hairline) solid var(--line);
+  background: repeating-linear-gradient(135deg, transparent 0 5px, var(--line) 5px 7px);
+}
+
+.summary {
+  margin: var(--space-1) 0 0;
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+  font-weight: 600;
+}
+.note {
+  margin: 0;
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  color: var(--muted);
+}
+.error {
+  margin: 0;
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  font-weight: 600;
+  color: var(--problem);
+}

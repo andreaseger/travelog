@@ -1,0 +1,104 @@
+.wrap {
+  position: relative;
+  min-width: 0;
+}
+/* Floats under the field, over the rest of the form: flat, with an ink outline and no shadow. */
+.list {
+  position: absolute;
+  z-index: var(--z-sticky);
+  top: 100%;
+  left: 0;
+  width: max(100%, min(20rem, calc(100vw - 2 * var(--space-4))));
+  margin-top: var(--space-1);
+  background: var(--ground);
+  border: var(--hairline) solid var(--rule);
+  border-radius: var(--radius);
+  /* The Trip's Destinations and the cities together can be taller than the screen. */
+  max-height: min(26rem, 60dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.list[hidden] {
+  display: none;
+}
+.option {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: var(--target-min);
+  padding: var(--space-1) var(--space-3);
+  border-top: var(--hairline) solid var(--line);
+  cursor: pointer;
+}
+.option:first-child,
+[role="listbox"] > :first-child > .heading {
+  border-top: 0;
+}
+/* "In this Trip", "Cities": a small label over its options. */
+.heading {
+  padding: var(--space-2) var(--space-3) var(--space-1);
+  border-top: var(--hairline) solid var(--line);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  font-weight: 600;
+  color: var(--muted);
+}
+.option:hover {
+  background: var(--panel);
+}
+/* The keyboard's current option: the selection colour, like other picked rows. */
+.option[aria-selected="true"] {
+  background: var(--ink);
+  color: var(--ground);
+}
+.option[aria-selected="true"] .meta {
+  color: inherit;
+}
+.name {
+  font-weight: 600;
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+}
+.local {
+  font-weight: 400;
+}
+.meta {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  color: var(--muted);
+}
+/* Google's suggestions name their source, as Google's attribution rules ask. */
+.source {
+  flex-shrink: 0;
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  white-space: nowrap;
+}
+/* Why Google's suggestions are missing (its quota, the network): quiet, under the options. */
+.note {
+  margin: 0;
+  padding: var(--space-1) var(--space-3);
+  border-top: var(--hairline) solid var(--line);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  color: var(--muted);
+}
+.population {
+  font-variant-numeric: tabular-nums;
+}
+.status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+@media (min-width: 600px) {
+  .option {
+    min-height: var(--target-min);
+  }
+}

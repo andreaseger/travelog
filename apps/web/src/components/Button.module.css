@@ -1,0 +1,145 @@
+.button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--control);
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--dur-press) var(--ease-enter);
+}
+a.button {
+  text-decoration: none;
+}
+@media (hover: hover) {
+  .button:hover {
+    background: var(--panel-hover);
+  }
+}
+.button:active {
+  background: var(--panel-press);
+}
+.large {
+  min-height: 48px;
+  padding: 0 var(--space-4);
+  font-size: 16px;
+}
+.full {
+  display: flex;
+  width: 100%;
+}
+
+.primary {
+  background: var(--ink);
+  color: var(--ground);
+}
+@media (hover: hover) {
+  .primary:hover {
+    background: var(--ink-hover);
+  }
+}
+.primary:active {
+  background: var(--ink-press);
+}
+
+.text {
+  background: transparent;
+  padding: 0 var(--space-2);
+}
+
+/* Only in the step that confirms deleting. */
+.danger {
+  background: var(--problem);
+  color: var(--on-problem);
+}
+@media (hover: hover) {
+  .danger:hover {
+    background: var(--problem-hover);
+  }
+}
+.danger:active {
+  background: var(--problem-press);
+}
+
+/* Disabled and busy: aria-disabled keeps the button focusable so its reason can be read. */
+.button[aria-disabled="true"],
+.iconButton[aria-disabled="true"] {
+  cursor: not-allowed;
+}
+.button[aria-disabled="true"]:not([aria-busy]) {
+  background: var(--panel);
+  color: var(--rule);
+}
+.text[aria-disabled="true"]:not([aria-busy]) {
+  background: transparent;
+}
+.button[aria-busy] {
+  cursor: progress;
+}
+
+.withReason {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+}
+.reason {
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  color: var(--muted);
+}
+
+.iconButton {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: var(--control);
+  height: var(--control);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+  transition: background-color var(--dur-press) var(--ease-enter);
+}
+@media (hover: hover) {
+  .iconButton:hover {
+    background: var(--panel-hover);
+  }
+}
+.iconButton:active {
+  background: var(--panel-press);
+}
+.iconButton[aria-pressed="true"],
+.iconButton[aria-expanded="true"] {
+  background: var(--panel);
+}
+.iconButton[aria-disabled="true"] {
+  background: transparent;
+  color: var(--rule);
+}
+
+.spinner {
+  animation: spin 900ms linear infinite;
+}
+@keyframes spin {
+  to {
+    rotate: 1turn;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation-duration: 3s;
+  }
+}

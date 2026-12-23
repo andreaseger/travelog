@@ -1,0 +1,107 @@
+/* The Leg Options in a Leg's details. */
+.chosen {
+  padding: 0 var(--pane-pad) var(--space-5);
+}
+.option {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.option + .option {
+  margin-top: var(--space-2);
+}
+.option p {
+  margin: 0;
+}
+.head {
+  display: flex;
+  align-items: center;
+}
+.head > :last-child {
+  margin-right: -8px;
+}
+.modes {
+  display: inline-flex;
+  gap: 2px;
+  color: var(--muted);
+}
+.head > .modes {
+  margin-right: var(--space-2);
+}
+.title,
+.shortTitle {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.title {
+  font-size: var(--text-h2);
+  line-height: var(--leading-h2);
+  letter-spacing: var(--tight-h2);
+}
+.shortTitle {
+  font-size: 15px;
+  line-height: 20px;
+}
+.status {
+  color: var(--muted);
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+/* A text button that stands first starts where the text does. */
+.actions > button:first-child:not([data-filled]) {
+  margin-left: calc(-1 * var(--space-2));
+}
+.actions:empty {
+  display: none;
+}
+.segment {
+  display: grid;
+  grid-template-columns: minmax(52px, max-content) minmax(0, 1fr);
+  gap: var(--space-2) var(--space-3);
+  margin-top: var(--space-4);
+}
+.segment + .segment {
+  padding-top: var(--space-5);
+  border-top: var(--hairline) solid var(--line);
+}
+.time {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.time small {
+  color: var(--muted);
+  font-size: var(--text-small);
+  font-weight: 400;
+}
+.place {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.muted {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+}
+.ticket {
+  display: flex;
+  gap: var(--space-2);
+}
+.restHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 20px;
+}
+.restHead > button {
+  margin: -8px -8px -8px 0;
+}
