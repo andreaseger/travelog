@@ -8,7 +8,15 @@ Working list while the MVP is cleaned up in PR #1 (`dev` → `main`). Andreas dr
 
 ## In progress
 
-Nothing.
+- [ ] **Quiet, last fixes** (from the design review):
+  - Ideas map: names avoid the route line and groups there too.
+  - A value equal to the default doesn't count as the Trip's own ("Back to Vienna" under Vienna).
+  - Phone, Trip settings: back arrow and its own title.
+  - Share link: the Route list uses the app's rows with night blocks, without what the link hides.
+  - Time fields always 24-hour, also in an English browser.
+  - Account: the email as plain text, not as a field.
+  - Out now: open Visits get their names on the map before done places.
+  - Leg page: shows a Stopover's Rides like the side pane does.
 
 ## Next
 
@@ -92,7 +100,7 @@ From the logs, reviews and our own notes. "Idea" lines are a first thought, not 
 
 ## Done
 
-- **Quiet restyle** (decisions 85–87, ADR 0007): the whole app in ink, hairlines and Inter; night bar in the top bar, forms in the details pane, Settings with theme and coloured Stops, Trips with their nights, Inbox with details (`feat/quiet-restyle`). After the merge: remove `docs/design/quiet-rollout.md` and its mention in `design-language.md`.
+- **Quiet restyle** (decisions 85–87, ADR 0007): the whole app in ink, hairlines and Inter; night bar in the top bar, forms in the details pane, Settings with theme and coloured Stops, Trips with their nights, Inbox with details (`feat/quiet-restyle`).
 - Settings that inherit, and your own (decision 84): defaults for all Trips → Trip → Stop with where each value comes from; local names per language; totals in any currency and "≈ €" next to other prices; passkeys and signed-in devices under Settings (`feat/inherited-and-user-settings`)
 - Stopovers on the Route (decision 83): stations and Rides in the list, the map line bends through them, "Go via …" / "Go direct instead", a way to travel and To-dos per Ride; a Travel Day in the order it is travelled; a lone Idea names its own area (`feat/route-stopovers`)
 - Ideas live on the map (decision 82, ADR 0006): one list per Trip; a Stop shows the city, what is near it (adjustable reach) and what is on the way; Day Trips and Stopovers follow from the Visits; the Ideas view next to the Route is where a Trip without Stops starts.

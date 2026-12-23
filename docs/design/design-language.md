@@ -10,7 +10,6 @@ Two rules decide most questions:
 - **Drawings:** the design canvas ([Quiet page](https://claude.ai/artifact/L1g2DYnkF8vZUyK2mnVSoU#page-quiet)) has a board for each section below and the key screens, light and dark. It is private to the owner. Where a board and this document disagree, this document wins; the boards don't show the Ideas view, Stopovers or settings that inherit.
 - **Tokens:** [`apps/web/src/design/tokens.css`](../../apps/web/src/design/tokens.css) (CSS variables, for components) and [`tokens.ts`](../../apps/web/src/design/tokens.ts) (raw values for the map, canvas drawing and tests). Change both together.
 - **Why Quiet:** [ADR 0007](../adr/0007-design-language-quiet.md). It replaces Transit; decisions 60–75 in the [decisions log](../spec/decisions-log.md) describe Transit and hold only where this document repeats them.
-- **Getting the app there:** [quiet-rollout.md](quiet-rollout.md), until the restyle is done.
 
 ## Colour
 
