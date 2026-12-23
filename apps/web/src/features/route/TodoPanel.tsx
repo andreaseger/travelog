@@ -1,20 +1,25 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Button } from "../../components/Button.tsx";
-import { SectionTitle } from "../../components/Labels.tsx";
-import { Select, TextField } from "../../components/Field.tsx";
-import { Icon } from "../../components/Icon.tsx";
-import { Menu } from "../../components/Menu.tsx";
-import { Segmented } from "../../components/Segmented.tsx";
-import { useToast } from "../../components/Toast.tsx";
+import {
+  Button,
+  DetailSection,
+  IconButton,
+  Menu,
+  Segmented,
+  Select,
+  TextField,
+  useToast,
+} from "../../components/index.ts";
 import { todosQuery, type ManualTodo, type RouteMutations, type TodoInput } from "../../data/route.ts";
 import type { Overview } from "../../data/trip.ts";
+import { TodoRow } from "../TodoRow.tsx";
 import { todayIso } from "../TripFrame.tsx";
 import { formatDate } from "./format.ts";
 import { formText } from "./forms.tsx";
 import { GeneratedTodo, type OpenRoute } from "./GeneratedTodo.tsx";
 import type { OverviewTodo } from "./timeline.ts";
 import styles from "./Route.module.css";
+import todoStyles from "../TodoRow.module.css";
 
 /** The phone's Route page scrolls here from its Conflict banner. */
 export const TODOS_ID = "todos";
@@ -39,53 +44,42 @@ function ManualRow({
   const toast = useToast();
   const overdue = !todo.done && todo.due !== null && todo.due < today;
   return (
-    <li className={styles.todo}>
-      <button
-        type="button"
-        className={styles.tick}
-        aria-pressed={todo.done}
-        aria-label={`${todo.title} done`}
-        onClick={() => mutations.updateTodo.mutate({ id: todo.id, done: !todo.done })}
-      >
-        <span>{todo.done && <Icon name="check" size={18} />}</span>
-      </button>
-      <span className={styles.todoText}>
-        <span className={todo.done ? styles.done : undefined}>{todo.title}</span>
-        {todo.due && (
-          <span className={`${styles.small} ${overdue ? styles.overdue : styles.muted}`}>
-            {overdue ? "Overdue · " : "Due "}
-            <span className={styles.mono}>{formatDate(todo.due)}</span>
-          </span>
-        )}
-      </span>
-      {!compact && (
-        <Menu
-          label={`Actions for ${todo.title}`}
-          items={[
-            {
-              id: "delete",
-              label: "Delete To-do",
-              icon: "delete",
-              onSelect: () =>
-                mutations.deleteTodo.mutate(todo.id, {
-                  onSuccess: () =>
-                    toast.undoable(`"${todo.title}" deleted`, () =>
-                      mutations.createTodo.mutate({
-                        id: todo.id,
-                        title: todo.title,
-                        notes: todo.notes,
-                        linkType: todo.linkType as TodoInput["linkType"],
-                        linkId: todo.linkId,
-                        dueDate: todo.dueDate,
-                        dueRelative: todo.dueRelative,
-                      }),
-                    ),
-                }),
-            },
-          ]}
-        />
-      )}
-    </li>
+    <TodoRow
+      title={todo.title}
+      done={todo.done}
+      overdue={overdue}
+      meta={todo.due && `${overdue ? "Overdue · " : "Due "}${formatDate(todo.due)}`}
+      onToggle={() => mutations.updateTodo.mutate({ id: todo.id, done: !todo.done })}
+      trailing={
+        !compact && (
+          <Menu
+            label={`Actions for ${todo.title}`}
+            items={[
+              {
+                id: "delete",
+                label: "Delete To-do",
+                icon: "delete",
+                onSelect: () =>
+                  mutations.deleteTodo.mutate(todo.id, {
+                    onSuccess: () =>
+                      toast.undoable(`"${todo.title}" deleted`, () =>
+                        mutations.createTodo.mutate({
+                          id: todo.id,
+                          title: todo.title,
+                          notes: todo.notes,
+                          linkType: todo.linkType as TodoInput["linkType"],
+                          linkId: todo.linkId,
+                          dueDate: todo.dueDate,
+                          dueRelative: todo.dueRelative,
+                        }),
+                      ),
+                  }),
+              },
+            ]}
+          />
+        )
+      }
+    />
   );
 }
 
@@ -95,10 +89,12 @@ export function LinkedTodos({
   overview,
   generated,
   linkIds,
+  mutations,
   onOpen,
 }: {
   tripId: string;
   overview: Overview;
+  mutations: RouteMutations;
   generated: OverviewTodo[];
   linkIds: string[];
   onOpen: OpenRoute;
@@ -107,27 +103,23 @@ export function LinkedTodos({
   const manual = (todos.data?.manual ?? []).filter((t) => !t.done && t.linkId && linkIds.includes(t.linkId));
   if (generated.length === 0 && manual.length === 0) return null;
   return (
-    <section className={styles.section} aria-label="To-dos">
-      <SectionTitle as="h3">To-dos</SectionTitle>
-      <ul className={styles.todoList}>
+    <DetailSection title="To-dos">
+      <ul className={todoStyles.list}>
         {ofKind(generated, "conflict")
           .concat(ofKind(generated, "gap"))
           .map((t) => (
             <GeneratedTodo key={t.key} tripId={tripId} overview={overview} todo={t} onOpen={onOpen} here />
           ))}
         {manual.map((t) => (
-          <li key={t.id} className={styles.todo}>
-            <span className={styles.todoIcon}>
-              <Icon name="check_box_outline_blank" size={20} />
-            </span>
-            <span className={styles.todoText}>
-              <span>{t.title}</span>
-              {t.due && <span className={`${styles.small} ${styles.muted}`}>Due {formatDate(t.due)}</span>}
-            </span>
-          </li>
+          <TodoRow
+            key={t.id}
+            title={t.title}
+            meta={t.due && `Due ${formatDate(t.due)}`}
+            onToggle={() => mutations.updateTodo.mutate({ id: t.id, done: true })}
+          />
         ))}
       </ul>
-    </section>
+    </DetailSection>
   );
 }
 
@@ -200,12 +192,10 @@ function TodoForm({
         </p>
       )}
       <div className={styles.formActions}>
-        <Button variant="text" onClick={onDone}>
-          Cancel
-        </Button>
         <Button type="submit" variant="primary" busy={mutations.createTodo.isPending}>
           Add To-do
         </Button>
+        <Button onClick={onDone}>Cancel</Button>
       </div>
     </form>
   );
@@ -243,60 +233,49 @@ export function TodoPanel({
   const generated = (kind: OverviewTodo["kind"], label: string, empty: string) => {
     const list = ofKind(overview.todos, kind);
     return (
-      <section className={styles.section} aria-label={label}>
-        <SectionTitle as="h3">
-          {label} {list.length > 0 && list.length}
-        </SectionTitle>
-        {list.length === 0 && <p className={styles.muted}>{empty}</p>}
-        <ul className={styles.todoList}>
-          {list.map((t) => (
-            <GeneratedTodo key={t.key} tripId={tripId} overview={overview} todo={t} onOpen={onOpen} />
-          ))}
-        </ul>
-      </section>
+      <DetailSection title={label} count={list.length || undefined}>
+        {list.length === 0 && <p className={styles.quiet}>{empty}</p>}
+        {list.length > 0 && (
+          <ul className={todoStyles.list}>
+            {list.map((t) => (
+              <GeneratedTodo key={t.key} tripId={tripId} overview={overview} todo={t} onOpen={onOpen} />
+            ))}
+          </ul>
+        )}
+      </DetailSection>
     );
   };
+  const rows = (list: readonly ManualTodo[]) => (
+    <ul className={todoStyles.list}>
+      {list.map((t) => (
+        <ManualRow key={t.id} todo={t} today={today} mutations={mutations} compact={compact} />
+      ))}
+    </ul>
+  );
 
   return (
-    <div className={styles.pane} id={TODOS_ID}>
-      {adding ? (
-        <TodoForm overview={overview} mutations={mutations} onDone={() => setAdding(false)} />
-      ) : (
-        <div className={styles.actions}>
-          <Button icon="add" onClick={() => setAdding(true)}>
-            Add a To-do
-          </Button>
-        </div>
-      )}
+    <div id={TODOS_ID}>
       {generated("conflict", "Conflicts", "No Conflicts.")}
       {generated("gap", "Still to arrange", "Everything is arranged.")}
-      <section className={styles.section} aria-label="Written by hand">
-        <SectionTitle as="h3">Written by hand {open.length > 0 && open.length}</SectionTitle>
-        {open.length === 0 && <p className={styles.muted}>Nothing written down.</p>}
-        <ul className={styles.todoList}>
-          {open.map((t) => (
-            <ManualRow key={t.id} todo={t} today={today} mutations={mutations} compact={compact} />
-          ))}
-        </ul>
+      <DetailSection
+        title="Written by hand"
+        count={open.length || undefined}
+        action={!adding && <IconButton icon="add" label="Add a To-do" onClick={() => setAdding(true)} />}
+      >
+        {adding && <TodoForm overview={overview} mutations={mutations} onDone={() => setAdding(false)} />}
+        {open.length > 0 ? rows(open) : <p className={styles.quiet}>Nothing written down.</p>}
         {done.length > 0 && (
-          <>
-            <Button
-              variant="text"
-              icon={showDone ? "expand_less" : "expand_more"}
-              onClick={() => setShowDone(!showDone)}
-            >
-              Done ({done.length})
-            </Button>
-            {showDone && (
-              <ul className={styles.todoList}>
-                {done.map((t) => (
-                  <ManualRow key={t.id} todo={t} today={today} mutations={mutations} compact={compact} />
-                ))}
-              </ul>
-            )}
-          </>
+          <Button
+            variant="text"
+            className={styles.more}
+            aria-expanded={showDone}
+            onClick={() => setShowDone(!showDone)}
+          >
+            {showDone ? "Hide done" : `Done (${done.length})`}
+          </Button>
         )}
-      </section>
+        {showDone && rows(done)}
+      </DetailSection>
     </div>
   );
 }

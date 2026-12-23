@@ -5,7 +5,7 @@
   flex-direction: column;
   gap: var(--space-1);
 }
-/* The linked Google place under the name: quiet, with Unlink at the end. */
+/* The linked place under the name: quiet, with Unlink at the end. */
 .linked {
   display: flex;
   align-items: center;
@@ -17,53 +17,72 @@
   color: var(--muted);
 }
 
-/* The dates folded into one line under their label, with Change beside the label. */
+/* The dates folded into one box like a field; the whole of it opens the calendar. */
 .dates {
   display: flex;
   flex-direction: column;
+  gap: 6px;
   min-width: 0;
 }
-.datesHead {
+.datesLabel {
+  color: var(--muted);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+}
+.datesBox {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
+  min-height: var(--field);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-bottom: var(--hairline) solid var(--rule);
+  border-radius: var(--radius) var(--radius) 0 0;
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-field);
+  text-align: left;
+  cursor: pointer;
 }
-.datesLabel {
-  font-size: var(--text-small);
-  line-height: var(--leading-small);
-  font-weight: 600;
-}
-.datesValue {
-  font-size: var(--text-body);
-  line-height: var(--leading-body);
-  font-weight: 600;
+.datesBox:hover {
+  background: var(--panel-hover);
 }
 
-/* A Stay in the Stop view: name and Booking Status, then dates and Edit, under a bed icon. */
+/* A Stay in its list. */
 .row {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  column-gap: var(--space-2);
-  padding: var(--space-1) 0;
-  border-bottom: var(--hairline) solid var(--line);
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
 }
-.rowIcon {
-  grid-row: 1 / span 2;
-  align-self: start;
-  margin-top: 2px;
+.icon {
+  color: var(--muted);
 }
-.rowName {
+.text {
+  flex: 1;
+  min-width: 0;
+}
+.text p {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.name {
   margin: 0;
   font-size: var(--text-body);
   line-height: var(--leading-body);
   font-weight: 600;
   overflow-wrap: anywhere;
 }
-.rowDates {
-  font-variant-numeric: tabular-nums;
-  font-size: var(--text-small);
-  line-height: var(--leading-small);
-  color: var(--muted);
+.actions {
+  display: flex;
+  align-items: center;
+  margin: -8px 0;
+}
+.actions > :last-child {
+  margin-left: var(--space-1);
 }

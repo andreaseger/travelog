@@ -70,12 +70,9 @@
 .head + .section {
   border-top-color: transparent;
 }
-.padded {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  padding-top: var(--space-3);
-  padding-bottom: var(--space-4);
+/* Below the days: the Stays and what else is kept about the place. Its parts pad themselves. */
+.about {
+  margin: 0 calc(-1 * var(--pane-pad));
 }
 .sectionHead {
   display: flex;

@@ -1,14 +1,6 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
-import {
-  Button,
-  Dialog,
-  SectionTitle,
-  ListRow,
-  TextArea,
-  TextField,
-  useToast,
-} from "../../components/index.ts";
+import { Button, DetailSection, Dialog, separated, TextField, useToast } from "../../components/index.ts";
 import {
   useCreateTodo,
   useSaveDestinationNotes,
@@ -19,10 +11,11 @@ import {
 } from "../../data/board.ts";
 import { useDeleteDestination } from "../../data/route.ts";
 import type { Overview } from "../../data/trip.ts";
-import { Markdown } from "./Markdown.tsx";
+import { NotesEditor } from "../NotesEditor.tsx";
+import { TodoRow } from "../TodoRow.tsx";
+import todoStyles from "../TodoRow.module.css";
 import { shortDate } from "./logic.ts";
 import styles from "./Board.module.css";
-import { separated } from "../../components/Separated.tsx";
 
 /** The Destination's notes: Markdown, shown rendered, edited as text. */
 export function DestinationNotes({
@@ -32,54 +25,23 @@ export function DestinationNotes({
   tripId: string;
   destination: DestinationDetail;
 }) {
-  const [draft, setDraft] = useState<string | null>(null);
   const save = useSaveDestinationNotes(tripId, destination.id);
   const toast = useToast();
+  const { name } = destination;
   return (
-    <section className={styles.section} aria-label={`${destination.name} notes`}>
-      <div className={styles.sectionHead}>
-        <SectionTitle as="h2">Notes</SectionTitle>
-        {draft === null && (
-          <Button variant="text" icon="edit" onClick={() => setDraft(destination.notes)}>
-            Edit notes
-          </Button>
-        )}
-      </div>
-      {draft === null ? (
-        destination.notes.trim() ? (
-          <Markdown source={destination.notes} />
-        ) : (
-          <p className={`${styles.muted} ${styles.small}`}>
-            Transit card, tipping, local tips: anything worth knowing about {destination.name}.
-          </p>
-        )
-      ) : (
-        <form
-          className={styles.form}
-          onSubmit={(event) => {
-            event.preventDefault();
-            save.mutate(draft, {
-              onSuccess: () => setDraft(null),
-              onError: () => toast.show({ message: "The notes didn't save. Try again." }),
-            });
-          }}
-        >
-          <TextArea
-            label={`Notes for ${destination.name} (Markdown)`}
-            rows={8}
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            hint="## Heading, - list item, **bold**, [link](https://…)"
-          />
-          <div className={styles.editActions}>
-            <Button onClick={() => setDraft(null)}>Cancel</Button>
-            <Button type="submit" busy={save.isPending}>
-              Save notes
-            </Button>
-          </div>
-        </form>
-      )}
-    </section>
+    <NotesEditor
+      label={`${name} notes`}
+      field={`Notes for ${name} (Markdown)`}
+      hint={`Transit card, tipping, local tips: anything worth knowing about ${name}.`}
+      value={destination.notes}
+      busy={save.isPending}
+      onSave={(notes) =>
+        save.mutateAsync(notes).catch((error: unknown) => {
+          toast.show({ message: "The notes didn't save. Try again." });
+          throw error;
+        })
+      }
+    />
   );
 }
 
@@ -112,46 +74,35 @@ export function DestinationTodos({
     );
   };
   return (
-    <section className={styles.section} aria-label={`${destination.name} To-dos`}>
-      <div className={styles.sectionHead}>
-        <SectionTitle as="h2">To-dos</SectionTitle>
-      </div>
-      {mine.map((todo) => (
-        <ListRow
-          key={todo.id}
-          tone={todo.done ? "muted" : "default"}
-          title={todo.title}
-          meta={separated([
-            todo.linkType === "idea" && todo.linkId ? ideaNames.get(todo.linkId) : null,
-            todo.due ? `due ${shortDate(todo.due)}` : null,
-            todo.done ? "done" : null,
-          ])}
-          trailing={
-            <Button
-              variant="text"
-              icon={todo.done ? "undo" : "check"}
-              onClick={() => toggle.mutate({ id: todo.id, done: !todo.done })}
-              aria-label={todo.done ? `Mark ${todo.title} not done` : `Mark ${todo.title} done`}
-            >
-              {todo.done ? "Reopen" : "Done"}
-            </Button>
-          }
-        />
-      ))}
+    <DetailSection title="To-dos" label={`${destination.name} To-dos`}>
+      {mine.length > 0 && (
+        <ul className={todoStyles.list}>
+          {mine.map((todo) => (
+            <TodoRow
+              key={todo.id}
+              title={todo.title}
+              done={todo.done}
+              onToggle={() => toggle.mutate({ id: todo.id, done: !todo.done })}
+              meta={separated([
+                todo.linkType === "idea" && todo.linkId ? ideaNames.get(todo.linkId) : null,
+                todo.due ? `Due ${shortDate(todo.due)}` : null,
+              ])}
+            />
+          ))}
+        </ul>
+      )}
       {!mine.length && todos.isSuccess && (
-        <p className={`${styles.muted} ${styles.small}`}>Nothing to do for {destination.name} yet.</p>
+        <p className={styles.quiet}>Nothing to do for {destination.name} yet.</p>
       )}
       <form className={styles.addLine} onSubmit={add}>
         <TextField label="New To-do" value={title} onChange={(e) => setTitle(e.target.value)} />
-        <Button type="submit" icon="add" busy={create.isPending}>
+        <Button type="submit" busy={create.isPending}>
           Add
         </Button>
       </form>
-    </section>
+    </DetailSection>
   );
 }
-
-const stopCode = (n: number) => String(n).padStart(2, "0");
 
 /**
  * Deletes the Destination and its notes, after a dialog; its Ideas stay on the Trip. Only once no
@@ -176,13 +127,13 @@ export function DeleteDestination({
     stops.length === 0
       ? undefined
       : stops.length === 1
-        ? `${name} still has Stop ${stopCode(stops[0]!)}: remove the Stop first`
-        : `${name} still has Stops ${stops.map(stopCode).join(", ")}: remove them first`;
+        ? `${name} still has Stop ${stops[0]}: remove the Stop first`
+        : `${name} still has Stops ${stops.join(", ")}: remove them first`;
 
   return (
-    <section className={styles.section} aria-label={`Delete ${name}`}>
-      <div className={styles.actions}>
-        <Button variant="danger" icon="delete" disabledReason={blocked} onClick={() => setConfirm(true)}>
+    <DetailSection label={`Delete ${name}`}>
+      <div>
+        <Button icon="delete" disabledReason={blocked} onClick={() => setConfirm(true)}>
           Delete Destination
         </Button>
       </div>
@@ -192,12 +143,9 @@ export function DeleteDestination({
         title={`Delete ${name}?`}
         actions={
           <>
-            <Button variant="text" onClick={() => setConfirm(false)}>
-              Cancel
-            </Button>
+            <Button onClick={() => setConfirm(false)}>Cancel</Button>
             <Button
               variant="danger"
-              icon="delete"
               busy={remove.isPending}
               onClick={() =>
                 remove.mutate(destination.id, {
@@ -223,6 +171,6 @@ export function DeleteDestination({
           The Ideas there stay on the Trip: you find them under Ideas on the Route.
         </p>
       </Dialog>
-    </section>
+    </DetailSection>
   );
 }

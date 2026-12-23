@@ -5,14 +5,6 @@ export type OverviewStop = Overview["stops"][number];
 export type OverviewLeg = Overview["legs"][number];
 export type OverviewTodo = Overview["todos"][number];
 
-/**
- * A Stop row grows with its nights, within reason: a 1-night Stop is a compact row and a 17-night
- * Stop is taller, but no row takes over the list.
- */
-export function stopRowHeight(nights: number, { min = 72, max = 168, perNight = 6 } = {}): number {
-  return Math.min(max, Math.max(min, 60 + Math.max(0, nights) * perNight));
-}
-
 type SegmentTimes = {
   departDate: string;
   departTime: string;
@@ -212,4 +204,18 @@ export function newStopDates(
   if (daysBetween(arriveDate, endDate) >= 1) return { arriveDate, departDate: endDate };
   const latest = addDays(endDate, -2);
   return { arriveDate: latest < startDate ? startDate : latest, departDate: endDate };
+}
+
+const oneConflict: Record<string, string> = {
+  "stay-dates": "A booked Stay no longer matches the route.",
+  "leg-date": "A booked Leg no longer matches the route.",
+  "leg-off-route": "A booked Leg connects Stops that are no longer next to each other.",
+  "segment-overlap": "Two Segments of a Leg don't fit together.",
+};
+
+/** What is wrong, in a sentence: the one Conflict by its kind, several together. */
+export function conflictText(conflicts: readonly OverviewTodo[]): string {
+  const [only] = conflicts;
+  if (conflicts.length !== 1) return "Planned or booked things don't match the route.";
+  return oneConflict[only!.key.split(":")[0]!] ?? `${only!.title}.`;
 }

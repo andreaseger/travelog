@@ -1,8 +1,7 @@
 import { useNavigate } from "@tanstack/react-router";
 import { SEGMENT_MODE_LABEL, weekdayDate } from "@travelog/domain/rules";
 import { useState, type ReactNode } from "react";
-import { Button, type ButtonProps } from "../../components/Button.tsx";
-import { Icon } from "../../components/Icon.tsx";
+import { Button, StatusMark, type ButtonProps } from "../../components/index.ts";
 import { useTripFixes, type TripFixes } from "../../data/fixes.ts";
 import type { LegOption, SegmentMode } from "../../data/route.ts";
 import type { Overview } from "../../data/trip.ts";
@@ -34,13 +33,8 @@ export function GeneratedTodo(props: RowProps) {
   const conflict = todo.kind === "conflict";
   return (
     <li className={styles.row}>
-      <span className={styles.icon} data-kind={todo.kind}>
-        <Icon
-          name={conflict ? "warning" : "error"}
-          filled
-          size={20}
-          label={conflict ? "Conflict" : "Still to arrange"}
-        />
+      <span className={styles.icon}>
+        <StatusMark status={conflict ? "conflict" : "idea"} tip={conflict ? undefined : "Still to arrange"} />
       </span>
       <div className={styles.text}>
         <span>{todo.title}</span>

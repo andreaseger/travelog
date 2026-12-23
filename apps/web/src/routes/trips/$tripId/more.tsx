@@ -4,7 +4,7 @@ import { SectionTitle } from "../../../components/Labels.tsx";
 import { Icon } from "../../../components/Icon.tsx";
 import { useRouteMutations } from "../../../data/route.ts";
 import { useOverview } from "../../../data/trip.ts";
-import { NotesEditor } from "../../../features/route/forms.tsx";
+import { NotesEditor } from "../../../features/NotesEditor.tsx";
 import styles from "../../../features/route/Route.module.css";
 import { DataCredits, ServerVersion } from "../../../features/ServerVersion.tsx";
 import { ideasLink, stopLink } from "../../../features/stop/links.ts";
@@ -81,17 +81,17 @@ function Page() {
           </Link>
         </nav>
       </section>
-      <section className={styles.section} aria-label="Trip notes">
-        <SectionTitle as="h2">Trip notes</SectionTitle>
-        {overview && (
+      {overview && (
+        <div className={styles.flush}>
           <NotesEditor
+            title="Trip notes"
             label="Trip notes"
             value={overview.trip.notes}
             busy={mutations.patchTrip.isPending}
             onSave={(notes) => mutations.patchTrip.mutateAsync({ notes })}
           />
-        )}
-      </section>
+        </div>
+      )}
       <section className={styles.section} aria-label="Account">
         <SectionTitle as="h2">Account</SectionTitle>
         <div className={styles.actions}>

@@ -1,10 +1,7 @@
 import { useNavigate } from "@tanstack/react-router";
 import { CITY_KM, fold, isInCity, isOnTheWay, isWithinReach, kmBetween } from "@travelog/domain/rules";
 import { useState } from "react";
-import { Button } from "../../components/Button.tsx";
-import { SectionTitle } from "../../components/Labels.tsx";
-import { ListRow } from "../../components/Row.tsx";
-import { separated } from "../../components/Separated.tsx";
+import { Button, DetailSection, IconButton, ListRow, separated } from "../../components/index.ts";
 import type { Idea } from "../../data/board.ts";
 import type { TripFixes } from "../../data/fixes.ts";
 import type { Overview } from "../../data/trip.ts";
@@ -12,14 +9,13 @@ import { CityField } from "../CityField.tsx";
 import { destinationOfStop, fliesOn, kmText, type Nearness, useNearness } from "../nearness.ts";
 import { stopLink } from "../stop/links.ts";
 import { formatDate, plural } from "./format.ts";
-
 import { type OverviewLeg, stopoverText } from "./timeline.ts";
 import styles from "./Route.module.css";
 
 type Stopover = OverviewLeg["stopovers"][number];
 
 /** A Stopover in its Leg's details: the day there, the way into it, and going direct instead. */
-export function StopoverCard({
+export function StopoverPart({
   tripId,
   overview,
   leg,
@@ -38,12 +34,16 @@ export function StopoverCard({
   const names = [...new Set(stopover.visits.map((v) => v.name))];
   const { length } = stopover.visits;
   return (
-    <section className={styles.stopoverCard} aria-label={`Stopover ${stopover.name}`}>
-      <h3 className={`${styles.cardTitle} ${styles.stopoverHead}`}>{stopover.name}</h3>
-      <p className={styles.meta}>
-        {separated(["Stopover", formatDate(stopover.date), ...stopoverText(length)])}
-      </p>
-      {names.length > 0 && <p className={styles.small}>{names.join(", ")}</p>}
+    <DetailSection label={`Stopover ${stopover.name}`}>
+      <div>
+        <h3 className={styles.stopoverHead} data-planned={length > 0 || undefined}>
+          {stopover.name}
+        </h3>
+        <p className={styles.quiet}>
+          {separated(["Stopover", formatDate(stopover.date), ...stopoverText(length)])}
+        </p>
+        {names.length > 0 && <p className={styles.quiet}>{names.join(", ")}</p>}
+      </div>
       <div className={styles.actions}>
         {leg.fromStopId && (
           <Button
@@ -63,12 +63,12 @@ export function StopoverCard({
         </Button>
       </div>
       {length > 0 && (
-        <p className={styles.meta}>
+        <p className={styles.quiet}>
           Going direct takes {length === 1 ? "the Visit" : "the Visits"} off this day.{" "}
           {length === 1 ? "It stays as an Idea" : "They stay as Ideas"} on the map.
         </p>
       )}
-    </section>
+    </DetailSection>
   );
 }
 
@@ -166,17 +166,15 @@ export function GoVia({
 
   if (!isOpen)
     return (
-      <div className={styles.moreOptions}>
-        <Button variant="text" icon="add" onClick={() => setOpen(true)}>
-          Go via another place
-        </Button>
-      </div>
+      <DetailSection
+        title="Go via"
+        action={<IconButton icon="add" label="Go via another place" onClick={() => setOpen(true)} />}
+      />
     );
   return (
-    <section className={styles.section} aria-label="Go via">
-      <SectionTitle as="h3">Go via</SectionTitle>
+    <DetailSection title="Go via">
       {offers.length === 0 && (
-        <p className={`${styles.small} ${styles.muted}`}>
+        <p className={styles.quiet}>
           No Ideas near this Leg. You can search for a place to spend the day on the way.
         </p>
       )}
@@ -202,11 +200,9 @@ export function GoVia({
         </ul>
       )}
       {offers.length > FEW && (
-        <div className={styles.moreOptions}>
-          <Button variant="text" aria-expanded={isAll} onClick={() => setAll(!isAll)}>
-            {isAll ? "Show fewer" : `${offers.length - FEW} more`}
-          </Button>
-        </div>
+        <Button variant="text" className={styles.more} aria-expanded={isAll} onClick={() => setAll(!isAll)}>
+          {isAll ? "Show fewer" : `${offers.length - FEW} more`}
+        </Button>
       )}
       <CityField
         key={cleared}
@@ -223,6 +219,6 @@ export function GoVia({
         }}
         onPick={(city) => city && go(city)}
       />
-    </section>
+    </DetailSection>
   );
 }

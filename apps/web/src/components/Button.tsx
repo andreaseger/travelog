@@ -58,6 +58,7 @@ export function Button({
       className={className ? `${classes} ${className}` : classes}
       aria-disabled={inactive || undefined}
       aria-busy={busy || undefined}
+      data-filled={variant === "text" ? undefined : true}
       aria-describedby={disabledReason ? reasonId : rest["aria-describedby"]}
       onClick={(event: MouseEvent<HTMLButtonElement>) => {
         if (inactive) return event.preventDefault();

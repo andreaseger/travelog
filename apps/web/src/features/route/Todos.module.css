@@ -3,16 +3,19 @@
   display: grid;
   grid-template-columns: 20px minmax(0, 1fr);
   gap: var(--space-1) var(--space-3);
-  padding: var(--space-3) 0;
-  border-bottom: var(--hairline) solid var(--line);
+  margin: 0 calc(-1 * var(--pane-pad));
+  padding: var(--space-3) var(--pane-pad);
+  border-top: var(--hairline) solid var(--line);
+}
+/* The heading above a list is enough: no line between them. */
+.row:first-child {
+  padding-top: 0;
+  border-top: 0;
 }
 .icon {
   display: flex;
-  padding-top: 2px;
-  color: var(--muted);
-}
-.icon[data-kind="conflict"] {
-  color: var(--problem);
+  justify-content: center;
+  padding-top: 3px;
 }
 .text {
   display: flex;
@@ -30,7 +33,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0 var(--space-4);
+  gap: var(--space-1) var(--space-4);
   margin-top: var(--space-1);
 }
 .actions:empty {
@@ -43,7 +46,6 @@
 }
 .row .quiet {
   padding: 0;
-  border-width: 0;
 }
 .entries {
   margin: var(--space-2) 0 0;
@@ -69,17 +71,21 @@
   gap: var(--space-2);
 }
 .move {
-  min-height: var(--target-min);
+  min-height: var(--control);
   max-width: 160px;
   padding: 0 var(--space-2);
-  border: var(--hairline) solid var(--line);
+  border: 0;
   border-radius: var(--radius);
-  background: var(--ground);
+  background: var(--panel);
   color: var(--ink);
   font: inherit;
   cursor: pointer;
 }
 .modes {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);

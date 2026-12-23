@@ -1,11 +1,16 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { resizeStop, type ResizeMode } from "@travelog/domain/rules";
-import { Button, IconButton } from "../../components/Button.tsx";
-import { SectionTitle, Kicker, StopNumber } from "../../components/Labels.tsx";
-import { Dialog } from "../../components/Dialog.tsx";
-import { PlaceName } from "../../components/Row.tsx";
-import { useToast } from "../../components/Toast.tsx";
+import {
+  Button,
+  DetailActions,
+  DetailHead,
+  Details,
+  Dialog,
+  Facts,
+  IconButton,
+  useToast,
+} from "../../components/index.ts";
 import { useDeleteDestination, type RouteMutations } from "../../data/route.ts";
 import type { Overview } from "../../data/trip.ts";
 import { stopLink } from "../stop/links.ts";
@@ -16,15 +21,6 @@ import type { OpenRoute } from "./GeneratedTodo.tsx";
 import { StopStays } from "./StopStays.tsx";
 import { LinkedTodos } from "./TodoPanel.tsx";
 import styles from "./Route.module.css";
-
-export function DetailHead({ label, onClose }: { label: string; onClose?: () => void }) {
-  return (
-    <div className={styles.detailHead}>
-      <Kicker>{label}</Kicker>
-      {onClose && <IconButton icon="close" label="Close details" onClick={onClose} />}
-    </div>
-  );
-}
 
 /**
  * A Stop: its dates, nights (− and + with the choice to shift later Stops or shorten the next
@@ -47,7 +43,6 @@ export function StopDetail({
   stopId: string;
   mutations: RouteMutations;
   editable?: boolean;
-  /** Left out inside a sheet, which has its own close button. */
   onClose?: () => void;
   onDeleted: () => void;
   /** Opens the new-Stop form at a 0-based position. */
@@ -115,151 +110,137 @@ export function StopDetail({
   };
 
   return (
-    <div className={styles.pane}>
-      {onClose && <DetailHead label={`Stop ${String(stop.number).padStart(2, "0")}`} onClose={onClose} />}
-      <div className={styles.titleRow}>
-        <StopNumber stop={stop.number} label={name} />
-        <h2 className={styles.h2}>
-          <PlaceName name={name} local={local} />
-        </h2>
-      </div>
-      <dl className={styles.facts}>
-        <dt>Arrive</dt>
-        <dd className={styles.mono}>{formatDate(stop.arriveDate)}</dd>
-        <dt>Depart</dt>
-        <dd className={styles.mono}>{formatDate(stop.departDate)}</dd>
-      </dl>
-      <Button
-        variant="primary"
-        icon="zoom_in"
-        fullWidth
-        onClick={() => void navigate(stopLink(tripId, overview, stop.id))}
-      >
-        Open {name}
-      </Button>
-
-      <section className={styles.section} aria-label="Nights">
-        <div className={styles.stepper}>
-          {editable && (
-            <IconButton
-              icon="remove"
-              label="One night less"
-              disabledReason={nights <= 1 ? "A Stop needs at least one night" : undefined}
-              onClick={() => setDraft(nights - 1)}
-            />
-          )}
-          <span className={styles.stepperValue}>
-            <span className={styles.monoLarge}>{nights}</span>
-          </span>
-          {editable && <IconButton icon="add" label="One night more" onClick={() => setDraft(nights + 1)} />}
-          <span className={styles.muted}>{nights === 1 ? "night" : "nights"}</span>
-        </div>
-        {delta !== 0 && (
-          <fieldset className={styles.choice} aria-label="Change nights">
-            <p>
-              <strong>
-                {stop.nights} → {plural(nights, "night")}
-              </strong>{" "}
-              in {name}. What should move?
-            </p>
-            {next ? (
-              <>
-                <Button
-                  variant="primary"
-                  busy={mutations.resizeStop.isPending}
-                  disabledReason={shiftRefused}
-                  onClick={() => resize("shift")}
-                >
-                  Shift later Stops
-                </Button>
-                {!shiftRefused && (
-                  <span className={`${styles.small} ${styles.muted}`}>
-                    {delta > 0
-                      ? `Every later Stop moves ${days} later, into the free nights before the Trip's end.`
-                      : `Every later Stop moves ${days} earlier. The Trip's end stays, so ${freed} before it have no Stop.`}
-                  </span>
+    <Details>
+      <DetailHead kind={`Stop ${stop.number}`} title={name} local={local} onClose={onClose} />
+      <Facts
+        facts={[
+          { label: "Arrive", value: formatDate(stop.arriveDate) },
+          { label: "Depart", value: formatDate(stop.departDate) },
+          {
+            label: "Nights",
+            value: (
+              <span className={styles.stepper}>
+                {editable && (
+                  <IconButton
+                    icon="remove"
+                    label="One night less"
+                    disabledReason={nights <= 1 ? "A Stop needs at least one night" : undefined}
+                    onClick={() => setDraft(nights - 1)}
+                  />
                 )}
-                <Button
-                  busy={mutations.resizeStop.isPending}
-                  disabledReason={
-                    next.nights - delta < 1 ? `${nextName} would have no nights left` : refusal("shorten")
-                  }
-                  onClick={() => resize("shorten")}
-                >
-                  {delta > 0 ? `Shorten ${nextName}` : `Lengthen ${nextName}`}
-                </Button>
-                <span className={`${styles.small} ${styles.muted}`}>
-                  {nextName} {delta > 0 ? "starts later" : "starts earlier"}: {next.nights} →{" "}
-                  {plural(next.nights - delta, "night")}. Nothing else moves.
+                <strong>{nights}</strong>
+                {editable && (
+                  <IconButton icon="add" label="One night more" onClick={() => setDraft(nights + 1)} />
+                )}
+              </span>
+            ),
+          },
+        ]}
+      />
+      {delta !== 0 && (
+        <fieldset className={styles.choice} aria-label="Change nights">
+          <p>
+            <strong>
+              {stop.nights} → {plural(nights, "night")}
+            </strong>{" "}
+            in {name}. What should move?
+          </p>
+          {next ? (
+            <>
+              <Button
+                variant="primary"
+                busy={mutations.resizeStop.isPending}
+                disabledReason={shiftRefused}
+                onClick={() => resize("shift")}
+              >
+                Shift later Stops
+              </Button>
+              {!shiftRefused && (
+                <span className={styles.quiet}>
+                  {delta > 0
+                    ? `Every later Stop moves ${days} later, into the free nights before the Trip's end.`
+                    : `Every later Stop moves ${days} earlier. The Trip's end stays, so ${freed} before it have no Stop.`}
                 </span>
-              </>
-            ) : (
-              <>
-                <Button
-                  variant="primary"
-                  busy={mutations.resizeStop.isPending}
-                  disabledReason={shiftRefused}
-                  onClick={() => resize("shift")}
-                >
-                  {`Change to ${plural(nights, "night")}`}
-                </Button>
-                {!shiftRefused && (
-                  <span className={`${styles.small} ${styles.muted}`}>
-                    {delta > 0
-                      ? `${name} takes ${plural(delta, "free night")} before the Trip's end.`
-                      : `The Trip's end stays, so ${freed} before it have no Stop.`}
-                  </span>
-                )}
-              </>
-            )}
-            <span className={`${styles.small} ${styles.muted}`}>
-              Booked Legs and Stays never move; any that no longer fit become Conflicts.
-            </span>
-            <Button variant="text" onClick={() => setDraft(null)}>
-              Cancel
-            </Button>
-          </fieldset>
-        )}
-      </section>
+              )}
+              <Button
+                busy={mutations.resizeStop.isPending}
+                disabledReason={
+                  next.nights - delta < 1 ? `${nextName} would have no nights left` : refusal("shorten")
+                }
+                onClick={() => resize("shorten")}
+              >
+                {delta > 0 ? `Shorten ${nextName}` : `Lengthen ${nextName}`}
+              </Button>
+              <span className={styles.quiet}>
+                {nextName} {delta > 0 ? "starts later" : "starts earlier"}: {next.nights} →{" "}
+                {plural(next.nights - delta, "night")}. Nothing else moves.
+              </span>
+            </>
+          ) : (
+            <>
+              <Button
+                variant="primary"
+                busy={mutations.resizeStop.isPending}
+                disabledReason={shiftRefused}
+                onClick={() => resize("shift")}
+              >
+                {`Change to ${plural(nights, "night")}`}
+              </Button>
+              {!shiftRefused && (
+                <span className={styles.quiet}>
+                  {delta > 0
+                    ? `${name} takes ${plural(delta, "free night")} before the Trip's end.`
+                    : `The Trip's end stays, so ${freed} before it have no Stop.`}
+                </span>
+              )}
+            </>
+          )}
+          <span className={styles.quiet}>
+            Booked Legs and Stays never move; any that no longer fit become Conflicts.
+          </span>
+          <Button onClick={() => setDraft(null)}>Cancel</Button>
+        </fieldset>
+      )}
+      {draft === null && (
+        <div className={styles.lead}>
+          <Button fullWidth onClick={() => void navigate(stopLink(tripId, overview, stop.id))}>
+            Open {name}
+          </Button>
+        </div>
+      )}
 
       <LinkedTodos
         tripId={tripId}
         overview={overview}
+        mutations={mutations}
         onOpen={onOpen}
         generated={generated}
         linkIds={[stop.id, ...stop.stays.map((s) => s.id)]}
       />
 
-      <section className={styles.section} aria-label="Stays">
-        <div className={styles.sectionHead}>
-          <SectionTitle as="h3">Stays</SectionTitle>
-        </div>
-        <StopStays
-          tripId={tripId}
-          overview={overview}
-          stop={stop}
-          mutations={mutations}
-          editable
-          edit={stay}
-          onEdited={() => onOpen({ stop: stop.id })}
-        />
-      </section>
+      <StopStays
+        tripId={tripId}
+        overview={overview}
+        stop={stop}
+        mutations={mutations}
+        edit={stay}
+        onEdited={() => onOpen({ stop: stop.id })}
+      />
 
       {editable && (
-        <div className={styles.actions}>
+        <DetailActions>
           {onInsertStop && (
             <>
-              <Button icon="vertical_align_top" onClick={() => onInsertStop(stop.number - 1)}>
+              <Button variant="text" onClick={() => onInsertStop(stop.number - 1)}>
                 Insert a Stop before
               </Button>
-              <Button icon="vertical_align_bottom" onClick={() => onInsertStop(stop.number)}>
+              <Button variant="text" onClick={() => onInsertStop(stop.number)}>
                 Insert a Stop after
               </Button>
             </>
           )}
           <Button
-            variant="danger"
-            icon="delete"
+            variant="text"
             onClick={() => {
               mutations.deleteStop.reset();
               setAlsoDestination(false);
@@ -268,7 +249,7 @@ export function StopDetail({
           >
             Delete Stop
           </Button>
-        </div>
+        </DetailActions>
       )}
       <Dialog
         open={confirmDelete}
@@ -276,12 +257,9 @@ export function StopDetail({
         title={`Delete ${name}?`}
         actions={
           <>
-            <Button variant="text" onClick={() => setConfirmDelete(false)}>
-              Cancel
-            </Button>
+            <Button onClick={() => setConfirmDelete(false)}>Cancel</Button>
             <Button
               variant="danger"
-              icon="delete"
               busy={mutations.deleteStop.isPending || deleteDestination.isPending}
               onClick={() =>
                 mutations.deleteStop.mutate(stop.id, {
@@ -335,6 +313,6 @@ export function StopDetail({
           </p>
         )}
       </Dialog>
-    </div>
+    </Details>
   );
 }

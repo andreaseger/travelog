@@ -9,21 +9,17 @@
 }
 .label {
   padding: 0;
+  color: var(--muted);
   font-size: var(--text-small);
   line-height: var(--leading-small);
-  font-weight: 600;
 }
 .box {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  padding: var(--space-2) var(--space-3) var(--space-3);
-  background: var(--ground);
-  border: var(--hairline) solid var(--line);
-  border-radius: var(--radius);
 }
 .box[data-invalid] {
-  border-color: var(--problem);
+  border-bottom: 2px solid var(--problem);
 }
 .months {
   display: grid;
@@ -61,7 +57,6 @@
   height: var(--space-6);
   font-size: var(--text-small);
   line-height: var(--leading-small);
-  font-weight: 600;
   color: var(--muted);
 }
 .day {
@@ -71,7 +66,6 @@
   justify-content: center;
   height: var(--target-min);
   font-size: var(--text-body);
-  font-weight: 600;
   font-variant-numeric: tabular-nums;
   cursor: pointer;
   user-select: none;
@@ -99,7 +93,7 @@
 .day[data-range][data-outside] {
   background: repeating-linear-gradient(135deg, transparent 0 5px, var(--line) 5px 7px), var(--panel);
 }
-/* The picked days: solid sign blue, over the range tint and the hatching alike. */
+/* The picked days: ink, over the range tint and the hatching alike. */
 .day[data-start][data-start],
 .day[data-end][data-end]:not([data-preview]) {
   color: var(--ground);
@@ -113,12 +107,18 @@
   inset: 0;
   border: var(--ring) dashed var(--ink);
 }
+/* Today is blue, as everywhere, until it is picked. */
+.day[data-today]:not([data-start], [data-end]) {
+  color: var(--now);
+}
 .day[data-today]::before {
   content: "";
   position: absolute;
-  inset: var(--space-1);
-  border: var(--ring) solid currentColor;
-  border-radius: var(--radius);
+  bottom: 8px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
 }
 .day[aria-disabled] {
   color: var(--line);
@@ -133,7 +133,7 @@
 .number {
   position: relative;
 }
-/* Other Stops' nights: a bar in each Stop's line colour, side by side where they overlap. */
+/* Other Stops' nights: a bar, in the Stop's colour if Stops have one, side by side where they overlap. */
 .bands {
   position: absolute;
   left: 0;
@@ -143,8 +143,10 @@
   gap: 1px;
   height: var(--space-1);
 }
-.bands > span {
+.bands > span,
+.bandKey > span {
   flex: 1;
+  background: var(--stop, var(--past));
 }
 
 .legend {
@@ -169,9 +171,6 @@
   gap: 1px;
   width: var(--space-6);
   height: var(--space-1);
-}
-.bandKey > span {
-  flex: 1;
 }
 .outsideKey {
   width: var(--space-4);

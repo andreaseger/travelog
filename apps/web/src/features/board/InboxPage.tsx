@@ -107,7 +107,7 @@ function ConvertSheet({
           <option value="">No Destination yet</option>
           {choices.map((d) => (
             <option key={d.id} value={d.id}>
-              {d.stop ? `${String(d.stop).padStart(2, "0")} · ${d.name}` : d.name}
+              {d.stop ? `${d.stop} · ${d.name}` : d.name}
             </option>
           ))}
         </Select>

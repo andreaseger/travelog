@@ -4,17 +4,18 @@ import type { Overview } from "../../data/trip.ts";
 import { ideaCategoryIcons } from "../../design/tokens.ts";
 import { MapView } from "../../map/MapView.tsx";
 import { type LatLng, type LegLine, type MapMarker, type MapViewProps } from "../../map/types.ts";
+import { todayIso } from "../TripFrame.tsx";
 import { ideaMarker } from "../stop/mapData.ts";
-import { legOfMarker, legOnMap } from "./legMap.ts";
+import { legOfMarker, legOnMap, stopWhen } from "./legMap.ts";
 import type { StopPreview } from "./forms.tsx";
 import type { RouteSelection } from "./RouteTimeline.tsx";
 import { destinationName } from "./RouteTimeline.tsx";
 
 /**
- * Stops as station markers and Legs as ink lines (booked solid, planned dashed, idea dotted,
+ * Stops as numbered tiles and Legs as ink lines (booked solid, planned dashed, idea dotted,
  * flights as arcs), through their Stopovers. Legs to and from Home are left out: Home has no position yet.
  */
-export function routeMapData(overview: Overview) {
+export function routeMapData(overview: Overview, today: string) {
   const position = (stopId: string | null) => {
     const stop = overview.stops.find((s) => s.id === stopId);
     const d = overview.destinations.find((x) => x.id === stop?.destinationId);
@@ -23,14 +24,17 @@ export function routeMapData(overview: Overview) {
   const markers: MapMarker[] = overview.stops.flatMap((stop) => {
     const at = position(stop.id);
     if (!at) return [];
-    const code = String(stop.number).padStart(2, "0");
+    const { name, local } = destinationName(overview, stop.destinationId);
     return [
       {
         id: stop.id,
-        kind: "stay" as const,
+        kind: "stop" as const,
         position: at,
         stop: stop.number,
-        label: `${code} ${destinationName(overview, stop.destinationId).name}`,
+        number: stop.number,
+        label: name,
+        local,
+        when: stopWhen(overview.stops, stop.id, today),
       },
     ];
   });
@@ -39,7 +43,10 @@ export function routeMapData(overview: Overview) {
   for (const leg of overview.legs) {
     const [a, b] = [position(leg.fromStopId), position(leg.toStopId)];
     if (!a || !b) continue;
-    const drawn = legOnMap(leg, a, b);
+    const drawn = legOnMap(leg, a, b, {
+      today,
+      arrives: overview.stops.find((s) => s.id === leg.toStopId)!.arriveDate,
+    });
     lines.push(...drawn.lines);
     stopovers.push(...drawn.markers);
   }
@@ -106,7 +113,8 @@ export function RouteMap({
   interactive?: boolean;
   className?: string;
 }) {
-  const route = useMemo(() => routeMapData(overview), [overview]);
+  const today = todayIso(overview);
+  const route = useMemo(() => routeMapData(overview, today), [overview, today]);
   const list = ideas?.ideas;
   const strong = !!ideas?.open;
   const places = useMemo(

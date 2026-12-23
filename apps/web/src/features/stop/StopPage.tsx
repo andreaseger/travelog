@@ -99,6 +99,7 @@ export function StopPage({
   const days = overview.days.filter((d) => d.date >= stop.arriveDate && d.date <= stop.departDate);
   const dates = new Set(days.map((d) => d.date));
 
+  const mutations = useRouteMutations(tripId);
   const detailQuery = useDestination(tripId, destination.id);
   const { query: ideasQuery, ideas, areas, outings } = useNearness(tripId, overview);
   const setOwn = useSetStopSettings(tripId);
@@ -435,18 +436,20 @@ export function StopPage({
           )
         );
       })}
-      {!day && <Stays tripId={tripId} overview={overview} stop={stop} />}
       {!day && (
-        <div className={`${styles.section} ${styles.padded}`}>
+        <div className={styles.about}>
+          <StopStays tripId={tripId} overview={overview} stop={stop} mutations={mutations} />
+          {detailQuery.data && (
+            <>
+              <DestinationNotes tripId={tripId} destination={detailQuery.data} />
+              <DestinationTodos tripId={tripId} destination={detailQuery.data} ideas={around.city} />
+            </>
+          )}
           <StopSettings tripId={tripId} overview={overview} destination={destination} />
+          {detailQuery.data && (
+            <DeleteDestination tripId={tripId} destination={detailQuery.data} overview={overview} />
+          )}
         </div>
-      )}
-      {!day && detailQuery.data && (
-        <>
-          <DestinationNotes tripId={tripId} destination={detailQuery.data} />
-          <DestinationTodos tripId={tripId} destination={detailQuery.data} ideas={around.city} />
-          <DeleteDestination tripId={tripId} destination={detailQuery.data} overview={overview} />
-        </>
       )}
       {actions.overlays}
     </div>
@@ -729,18 +732,6 @@ function DayInShort({
 }
 
 /** This Stop's Stays, each with its dates, times and Booking Status, Edit, and "Add a Stay". */
-function Stays({ tripId, overview, stop }: { tripId: string; overview: Overview; stop: Stop }) {
-  const mutations = useRouteMutations(tripId);
-  return (
-    <section className={`${styles.section} ${styles.padded}`} aria-label="Stays">
-      <div>
-        <SectionTitle as="h2">Stays</SectionTitle>
-      </div>
-      <StopStays tripId={tripId} overview={overview} stop={stop} mutations={mutations} editable rows />
-    </section>
-  );
-}
-
 /** A Stop that isn't on the route (any more): deleted, or an old link. */
 export function MissingStop({ tripId }: { tripId: string }) {
   const gone = (

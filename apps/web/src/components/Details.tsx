@@ -21,6 +21,7 @@ export function DetailHead({
   local,
   meta,
   actions,
+  as: Title = "h2",
   onClose,
 }: {
   icon?: string;
@@ -32,6 +33,8 @@ export function DetailHead({
   meta?: ReactNode;
   /** Icon buttons, before the one to close. */
   actions?: ReactNode;
+  /** `h1` when the page is about nothing else. */
+  as?: "h1" | "h2";
   onClose?: () => void;
 }) {
   return (
@@ -44,7 +47,7 @@ export function DetailHead({
         {actions}
         {onClose && <IconButton icon="close" label="Close details" onClick={onClose} />}
       </div>
-      <h2 className={styles.title}>{title}</h2>
+      <Title className={styles.title}>{title}</Title>
       {local && (
         <p lang={local.lang} className={styles.local}>
           {local.text}
@@ -86,12 +89,15 @@ export function Facts({ facts }: { facts: readonly (Fact | false | null | undefi
 /** A part of the details below the facts, with a hairline above. */
 export function DetailSection({
   title,
+  count,
   label = title,
   action,
   children,
 }: {
   /** Its heading; without one it is just set apart. */
   title?: string;
+  /** Shown after the heading, muted. */
+  count?: number;
   /** Names it for screen readers when it isn't the heading. */
   label?: string;
   /** Beside the heading, such as `+`. */
@@ -102,7 +108,9 @@ export function DetailSection({
     <section className={styles.section} aria-label={label}>
       {title && (
         <div className={styles.sectionHead}>
-          <SectionTitle as="h3">{title}</SectionTitle>
+          <SectionTitle as="h3" count={count}>
+            {title}
+          </SectionTitle>
           {action}
         </div>
       )}

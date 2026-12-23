@@ -60,8 +60,8 @@ describe("findDestinations", () => {
 
   test("says which Stops are at the Destination", () => {
     const [osaka] = findDestinations(overview, "osa");
-    expect(osaka).toMatchObject({ id: "osaka", localName: "大阪", detail: "Stops 02 and 05" });
-    expect(findDestinations(overview, "kyoto")[0]!.detail).toBe("Stop 03");
+    expect(osaka).toMatchObject({ id: "osaka", localName: "大阪", detail: "Stops 2 and 5" });
+    expect(findDestinations(overview, "kyoto")[0]!.detail).toBe("Stop 3");
     expect(findDestinations(overview, "nara")[0]!.detail).toBe("In this Trip");
   });
 });
@@ -90,7 +90,7 @@ const known = (name: string, countryCode: string | null): Known => ({
   localName: null,
   lang: null,
   countryCode,
-  detail: "Stop 01",
+  detail: "Stop 1",
 });
 const label = (row: ReturnType<typeof cityRows>[number]) =>
   "known" in row

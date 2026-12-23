@@ -59,10 +59,7 @@ export function TripDatesForm({
           {error}
         </p>
       )}
-      <div className={styles.formActions}>
-        <Button variant="text" onClick={onDone}>
-          Cancel
-        </Button>
+      <div className={styles.formFoot}>
         <Button
           type="submit"
           variant="primary"
@@ -71,6 +68,7 @@ export function TripDatesForm({
         >
           Save dates
         </Button>
+        <Button onClick={onDone}>Cancel</Button>
       </div>
     </form>
   );

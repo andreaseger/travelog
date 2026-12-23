@@ -1,14 +1,7 @@
 import { describe, expect, test } from "vite-plus/test";
 import type { Overview } from "../../data/trip.ts";
 import { formatDuration, formatMoney, parseMoney } from "./format.ts";
-import {
-  legSummary,
-  moreOptionsText,
-  newStopDates,
-  offRouteLegs,
-  stopRowHeight,
-  timelineRows,
-} from "./timeline.ts";
+import { legSummary, moreOptionsText, newStopDates, offRouteLegs, timelineRows } from "./timeline.ts";
 
 const seg = (over: Partial<Parameters<typeof legSummary>[0][number]> = {}) => ({
   departDate: "2027-04-14",
@@ -18,15 +11,6 @@ const seg = (over: Partial<Parameters<typeof legSummary>[0][number]> = {}) => ({
   arriveTime: "12:40",
   arriveTz: "Asia/Seoul",
   ...over,
-});
-
-describe("stopRowHeight", () => {
-  test("grows with the nights but stays within bounds", () => {
-    expect(stopRowHeight(1)).toBe(72);
-    expect(stopRowHeight(5)).toBe(90);
-    expect(stopRowHeight(12)).toBe(132);
-    expect(stopRowHeight(40)).toBe(168);
-  });
 });
 
 describe("legSummary", () => {

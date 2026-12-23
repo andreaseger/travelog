@@ -138,7 +138,7 @@
   flex-shrink: 0;
 }
 /* The icon of a last button lines up with the marks, not its larger target. */
-.trailing:last-child > button:last-child:not([data-words]),
+.trailing:last-child > button:last-child:not([data-words], [data-filled]),
 .trailing:last-child > div:last-child {
   margin-right: -8px;
 }

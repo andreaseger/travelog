@@ -106,7 +106,7 @@
 }
 /* The button is larger than the line it stands in. */
 .sectionHead > button,
-.sectionHead > div {
+.sectionHead > :is(div, span) {
   margin: -8px -8px -8px 0;
 }
 .actions {

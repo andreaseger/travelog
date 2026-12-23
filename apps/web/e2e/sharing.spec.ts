@@ -46,7 +46,7 @@ test("desktop: the Owner shares the Trip read-only, then revokes the Share link"
   await expect(viewer.locator("body")).not.toContainText("DEMO-");
   // The map shows the Stops, as the settings page promises.
   const routeMap = viewer.getByRole("region", { name: "Map of the route of Korea → Japan" });
-  await expect(routeMap.getByRole("button", { name: /Seoul, Stay/ })).toBeVisible();
+  await expect(routeMap.getByRole("button", { name: /Seoul, Stop 1/ })).toBeVisible();
   // A Travel Day's plan, still without booking references.
   await viewer.getByRole("link", { name: dayLabel(startDate, 14) }).click();
   await expect(viewer.getByRole("heading", { level: 1, name: /Day 14/ })).toBeVisible();

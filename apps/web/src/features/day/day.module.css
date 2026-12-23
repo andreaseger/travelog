@@ -209,9 +209,6 @@
   font-size: var(--text-small);
   line-height: var(--leading-small);
 }
-.hopFrom {
-  color: var(--muted);
-}
 .nextActions {
   display: grid;
   grid-template-columns: 1fr 1fr;

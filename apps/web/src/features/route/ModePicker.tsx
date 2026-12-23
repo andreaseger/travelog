@@ -34,7 +34,7 @@ export function ModePicker({
             aria-pressed={mode === value}
             onClick={() => onChange(mode === value ? (clearable ? null : mode) : mode)}
           >
-            <Icon name={transportIcons[mode]} filled size={18} />
+            <Icon name={transportIcons[mode]} size={20} />
             <span>{SEGMENT_MODE_LABEL[mode]}</span>
           </button>
         ))}
@@ -70,7 +70,7 @@ export function ModeQuickAdd({
             aria-busy={busy === mode || undefined}
             onClick={() => onPick(mode)}
           >
-            <Icon name={transportIcons[mode]} filled size={18} />
+            <Icon name={transportIcons[mode]} size={20} />
             <span>{SEGMENT_MODE_LABEL[mode]}</span>
           </button>
         ))}

@@ -1,4 +1,4 @@
-/* The Route screens: the metro-line timeline, the Stop and Leg details, To-dos and notes. */
+/* The Route screens around the list: its head, the Stop and Leg details, the forms. Tokens only. */
 
 .pane {
   display: flex;
@@ -26,32 +26,78 @@
   padding: 0 var(--pane-pad);
   border-bottom: var(--hairline) solid var(--line);
 }
-.summary {
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--text-small);
-  line-height: var(--leading-small);
+/* On the phone the lists reach the edges of the page. */
+.flush {
+  margin: 0 calc(-1 * var(--pane-pad));
 }
-/* The Trip's dates in the summary line open their editor. */
-.datesButton {
-  display: inline-flex;
+/* The Trip's dates and what it adds up to, with what changes the route at the right. */
+.routeHead {
+  display: flex;
   align-items: center;
   gap: var(--space-1);
+  padding: var(--space-3) var(--space-3) var(--space-3) var(--pane-pad);
+  border-bottom: var(--hairline) solid var(--line);
+}
+.flush .routeHead {
+  padding-top: 0;
+}
+.routeHead > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+.routeHead > button[data-filled] {
+  margin-right: var(--space-2);
+}
+.routeHead strong {
+  font-weight: 600;
+}
+.datesButton {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
   padding: 0;
   border: 0;
   background: none;
   color: var(--ink);
   font: inherit;
+  font-weight: 600;
   cursor: pointer;
+}
+.datesButton::after {
+  content: "";
+  position: absolute;
+  inset: -8px;
 }
 .datesButton:hover {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-@media (pointer: coarse) {
-  .datesButton {
-    min-height: 44px;
-  }
+.reorder {
+  --row-bleed: var(--pane-pad);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: 0 var(--pane-pad) var(--space-4);
+}
+.reorderNumber {
+  width: 26px;
+}
+.total {
+  padding: var(--space-4) var(--pane-pad) var(--space-6);
+}
+.total > div {
+  display: flex;
+  justify-content: space-between;
+}
+.total strong {
+  font-weight: 600;
+}
+.quiet {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
 }
 .actions {
   display: flex;
@@ -70,18 +116,6 @@
   font-size: var(--text-body);
   line-height: var(--leading-body);
 }
-.monoLarge {
-  font-variant-numeric: tabular-nums;
-  font-size: var(--text-h2);
-  line-height: var(--leading-h2);
-  font-weight: 600;
-}
-.h2 {
-  margin: 0;
-  font-size: var(--text-h2);
-  line-height: var(--leading-h2);
-  font-weight: 600;
-}
 .h3 {
   margin: 0;
   font-size: var(--text-body);
@@ -93,517 +127,113 @@
   flex-direction: column;
   gap: var(--space-2);
 }
-.sectionHead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
 
-/* Timeline: a metro line down the left, a station per Stop, Legs between them. */
-.timeline {
-  margin: 0;
-  padding: var(--space-2) var(--space-4) var(--space-4);
-  list-style: none;
-}
-.tl {
-  --rail: 32px;
-  position: relative;
-  isolation: isolate;
-  display: grid;
-  grid-template-columns: var(--rail) minmax(0, 1fr);
-  column-gap: var(--space-2);
-}
-.rail {
-  position: relative;
-  display: flex;
-  justify-content: center;
-}
-/* The Stop's own stretch of line, in its colour, through the whole row. */
-.stopLine {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 8px;
-  left: calc(50% - 4px);
-}
-.station {
-  position: relative;
-  z-index: 1;
-  margin-top: 13px;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  border: 3px solid var(--ink);
-  background: var(--ground);
-}
-/* A Stopover: smaller than a Stop and square, with the line of the ride before and after it. */
-.stopoverStation {
-  position: relative;
-  z-index: 1;
-  margin-top: 15px;
-  width: 14px;
-  height: 14px;
-  border: 3px solid var(--ink);
-  background: var(--ground);
-}
-.stopoverIn,
-.stopoverOut {
-  position: absolute;
-  inset: 0;
-}
-.stopoverIn {
-  bottom: calc(100% - 22px);
-}
-.stopoverOut {
-  top: 22px;
-}
-.homeStation {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin: 8px 0;
-  width: 28px;
-  height: 28px;
-  border-radius: var(--radius);
-  background: var(--ink);
-  color: var(--ground);
-}
-/* Between Stops the line is ink and drawn like the Leg on the map: booked solid, planned dashed, idea dotted. */
-.legLine {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: calc(50% - 1px);
-  border-left: 3px solid var(--ink);
-}
-.legLine[data-status="planned"] {
-  border-left-style: dashed;
-}
-.legLine[data-status="idea"],
-.legLine[data-status="none"] {
-  border-left-style: dotted;
-}
-.legLine[data-status="cancelled"] {
-  border-left-color: var(--muted);
-  border-left-style: dotted;
-}
-.legLine[data-conflict] {
-  border-left-color: var(--problem);
-}
-
-.body {
-  position: relative;
-  min-width: 0;
-}
-/* The row's title button covers the whole row; a highlighted row stretches its background outwards. */
-.selectable::before {
-  content: "";
-  position: absolute;
-  inset: 0 calc(-1 * var(--space-4)) 0 calc(-1 * (var(--rail) + var(--space-2) + var(--space-4)));
-  z-index: -1;
-}
-.selectable:has(.rowButton:hover)::before {
-  background: var(--panel);
-}
-.selectable[data-selected]::before {
-  background: var(--panel);
-}
-.rowButton {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.rowButton::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-}
-.rowButton:focus-visible {
-  outline: none;
-}
-.rowButton:focus-visible::after {
-  outline: var(--ring) solid var(--ink);
-  outline-offset: calc(-1 * var(--ring));
-}
-.above {
-  position: relative;
-  z-index: 1;
-}
-
-.stopRow {
-  display: flex;
-  gap: var(--space-3);
-  padding: var(--space-2) 0;
-  border-bottom: var(--hairline) solid var(--line);
-}
-.stopMain {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  flex: 1;
-  min-width: 0;
-  padding-top: 4px;
-}
-.stopTitle {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  font-size: var(--text-body);
-  line-height: var(--leading-body);
-  font-weight: 600;
-  min-width: 0;
-}
-.stopTitle > span:last-child {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.local {
-  font-weight: 400;
-}
-.meta {
-  color: var(--muted);
-  font-size: var(--text-small);
-  line-height: var(--leading-small);
-}
-.stayLine {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  font-size: var(--text-small);
-  line-height: var(--leading-small);
-  min-width: 0;
-}
-.stayName {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  min-width: 0;
-}
-.trailing {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-2);
-  padding-top: 4px;
-}
-
-.legRow {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-height: 48px;
-  padding: var(--space-2) 0;
-  border-bottom: var(--hairline) solid var(--line);
-}
-.legMain {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  column-gap: var(--space-2);
-  row-gap: 2px;
-  flex: 1;
-  min-width: 0;
-}
-.modes {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-}
-/* No Leg Option chosen yet: the modes its Leg Options would take, "train or bus". */
-.modes[data-tentative] {
-  gap: 4px;
-  color: var(--muted);
-}
-.modeOr {
-  font-size: var(--text-small);
-  line-height: var(--leading-small);
-}
-.homeRow {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: 44px;
-  font-weight: 600;
-  border-bottom: var(--hairline) solid var(--line);
-}
-.stopoverRow {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 2px;
-  min-height: 56px;
-  padding: var(--space-2) 0;
-  border-bottom: var(--hairline) solid var(--line);
-}
-.stopoverName {
-  font-weight: 600;
-}
-.gapNote {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  color: var(--problem);
-  font-size: var(--text-small);
-  line-height: var(--leading-small);
-  font-weight: 600;
-}
-.todoNote {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-1);
-  font-size: var(--text-small);
-  line-height: var(--leading-small);
-}
-.todoNote[data-kind="conflict"] {
-  color: var(--problem);
-  font-weight: 600;
-}
-.todoNote[data-kind="gap"] {
-  color: var(--muted);
-}
-.offRoute {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  margin: 0 var(--space-4) var(--space-4);
-  padding: var(--space-3);
-  border: var(--hairline) solid var(--line);
-  border-radius: var(--radius);
-}
-.footer {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  margin: 0 var(--space-4) var(--space-6);
-  padding: var(--space-3);
-  border-radius: var(--radius);
-  background: var(--panel);
-}
-.totalLine {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-
-/* Phone: the same metro line, compact. */
-.compact .stopRow,
-.compact .legRow {
-  min-height: var(--target-min);
-}
-
-/* Reorder mode: a plain sortable list of Stops. */
-.reorderRow {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-height: 40px;
-  padding: var(--space-1) 0;
-  border-bottom: var(--hairline) solid var(--line);
-  background: var(--ground);
-}
-.reorderRow > :nth-child(2) {
-  flex: 1;
-  min-width: 0;
-  font-weight: 600;
-}
-
-/* Detail panes */
-.detailHead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-.titleRow {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-}
-.facts {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: var(--space-1) var(--space-3);
-  margin: 0;
-  font-size: var(--text-small);
-  line-height: var(--leading-small);
-}
-.facts dt {
-  color: var(--muted);
-}
-.facts dd {
-  margin: 0;
-}
+/* The details of a Stop and a Leg */
 .stepper {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: var(--space-3);
+  margin: -8px 0 -8px -8px;
 }
-.stepperValue {
+/* On the phone the number stands alone. */
+.stepper > strong:only-child {
+  margin-left: 8px;
+}
+.stepper > strong {
   min-width: 3ch;
+  font-weight: 600;
   text-align: center;
 }
-.choice {
-  margin: 0;
+.stepper > strong:only-child {
   min-width: 0;
+}
+.lead {
+  padding: 0 var(--pane-pad) var(--space-5);
+}
+.choice {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  padding: var(--space-3);
-  border: var(--hairline) solid var(--line);
-  border-radius: var(--radius);
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-4) var(--pane-pad);
+  border: 0;
+  border-top: var(--hairline) solid var(--line);
 }
 .choice p {
   margin: 0;
 }
-.card {
+.legFoot {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-3);
-  border: var(--hairline) solid var(--line);
-  border-radius: var(--radius);
-  background: var(--ground);
-  min-width: 0;
-}
-.card[data-selected] {
-  border-color: var(--ink);
-  outline: var(--hairline) solid var(--ink);
-}
-.cardHead {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-1);
-}
-.cardTitle {
-  margin: 0;
-  font-size: var(--text-body);
-  line-height: var(--leading-body);
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-.selectedTag {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  color: var(--ink);
-  font-weight: 600;
-  font-size: var(--text-small);
-  line-height: var(--leading-small);
-  min-height: var(--target-min);
-}
-
-/* A Leg Option in the Leg pane: mode tile, title, Booking Status and menu, then its times. */
-.optionCard {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-3);
-  border: var(--hairline) solid var(--rule);
-  border-radius: var(--radius);
-  background: var(--ground);
-  min-width: 0;
-}
-.optionCard[data-selected] {
-  border-color: var(--ink);
-}
-.optionCard p {
-  margin: 0;
-}
-.optionHead {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-.optionHead .cardTitle {
-  flex: 1;
-  min-width: 0;
-}
-/* The mode as an ink tile; pressing it changes the mode. 32 px to look at, 44 px to hit. */
-.modeTile {
-  position: relative;
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  min-width: 32px;
-  height: 32px;
-  padding: 0 var(--space-1);
-  border: 0;
-  border-radius: var(--radius);
-  background: var(--ink);
-  color: var(--ground);
-  cursor: pointer;
-}
-.modeTile::after {
-  content: "";
-  position: absolute;
-  inset: -6px;
-}
-.modeTile:hover {
-  background: var(--ink);
-}
-.optionTimes {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-1) var(--space-3);
-}
-.optionActions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-/* The quiet buttons' text lines up with the card's. */
-.optionBooking {
-  display: flex;
-  flex-wrap: wrap;
-  margin: 0 calc(-1 * var(--space-3));
-}
-/* One of several Segments: mode, times, where from and to, then the ticket below. */
-.segmentLine {
-  display: grid;
-  grid-template-columns: 18px auto minmax(0, 1fr);
-  align-items: baseline;
-  gap: 2px var(--space-2);
-  padding-top: var(--space-2);
+  justify-content: flex-end;
+  padding: var(--space-3) var(--pane-pad);
   border-top: var(--hairline) solid var(--line);
 }
-.segmentLine > :first-child {
-  align-self: center;
-}
-.segmentLine > p {
-  grid-column: 2 / -1;
-}
-.addOption {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
+.allDetails {
+  display: inline-flex;
+  align-items: center;
   gap: var(--space-2);
+  min-height: var(--control);
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
 }
-.ticket {
+.allDetails:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+/* The square of a Stopover, as on the route. */
+.stopoverHead {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-3);
-  color: var(--muted);
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 600;
+}
+.stopoverHead::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border: 1.5px solid var(--ink);
+}
+.stopoverHead[data-planned]::before {
+  background: var(--ink);
+}
+.offers > :first-child > * {
+  border-top-color: transparent;
+}
+.offers {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* The words of a text button line up with the text above. */
+.more {
+  align-self: flex-start;
+  margin-left: calc(-1 * var(--space-2));
 }
 
 /* Forms */
 .form {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-4);
+}
+/* A form that is all there is in a pane. */
+.formPane {
+  padding: 0 var(--pane-pad);
+}
+.statusField {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--ink);
+}
+.statusField > span {
+  color: var(--muted);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
 }
 .fieldRow {
   display: grid;
@@ -618,11 +248,10 @@
 .fieldset {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-4);
   margin: 0;
-  padding: var(--space-3);
-  border: var(--hairline) solid var(--line);
-  border-radius: var(--radius);
+  padding: 0;
+  border: 0;
   min-width: 0;
 }
 /* The New Destination's name, with Change to search again beside it. */
@@ -638,38 +267,44 @@
 .formMap {
   height: 160px;
   min-height: 0;
-  border: var(--hairline) solid var(--line);
-  border-radius: var(--radius);
 }
 .fieldset legend {
-  padding: 0 var(--space-1);
+  margin-bottom: var(--space-3);
+  padding: 0;
+  font-size: 15px;
+  line-height: 20px;
   font-weight: 600;
-  font-size: var(--text-small);
-  line-height: var(--leading-small);
 }
 .formActions {
   display: flex;
   flex-wrap: wrap;
-  justify-content: flex-end;
   gap: var(--space-2);
+}
+/* What ends a form stays in reach at the bottom of its pane. */
+.formFoot {
+  position: sticky;
+  bottom: 0;
+  z-index: var(--z-sticky);
+  display: flex;
+  gap: var(--space-2);
+  margin: var(--space-2) calc(-1 * var(--pane-pad)) 0;
+  padding: var(--space-3) var(--pane-pad);
+  border-top: var(--hairline) solid var(--line);
+  background: var(--ground);
+}
+.formFoot > :first-child {
+  flex: 1;
 }
 .error {
   margin: 0;
   color: var(--problem);
-  font-weight: 600;
 }
 /* A checkbox with its consequence below: "Also delete Pingyao". */
 .check {
   display: flex;
   align-items: flex-start;
   gap: var(--space-3);
-  padding: var(--space-3);
-  border: var(--hairline) solid var(--line);
-  border-radius: var(--radius);
   cursor: pointer;
-}
-.check:has(input:checked) {
-  border-color: var(--ink);
 }
 .check input {
   flex: none;
@@ -685,73 +320,6 @@
   line-height: var(--leading-small);
 }
 
-/* To-dos */
-.todoList {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.todo {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-height: 40px;
-  padding: var(--space-2) 0;
-  border-bottom: var(--hairline) solid var(--line);
-}
-.todoText {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.todoIcon {
-  flex-shrink: 0;
-  display: flex;
-}
-.todoIcon[data-kind="conflict"] {
-  color: var(--problem);
-}
-.todoIcon[data-kind="gap"] {
-  color: var(--muted);
-}
-.tick {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  width: var(--target-min);
-  height: var(--target-min);
-  margin: -6px 0;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--ink);
-  cursor: pointer;
-}
-.tick > span {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  border: var(--hairline) solid var(--line);
-  border-radius: var(--radius);
-}
-.tick[aria-pressed="true"] > span {
-  background: var(--ink);
-  border-color: var(--ink);
-  color: var(--ground);
-}
-.done {
-  color: var(--muted);
-  text-decoration: line-through;
-}
-.overdue {
-  color: var(--problem);
-  font-weight: 600;
-}
 .linkButton {
   padding: 0;
   border: 0;
@@ -823,117 +391,56 @@
 
 /* A Leg's All details page: one column, every Leg Option and Segment in full. */
 .legPage {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-6);
   width: 100%;
   max-width: 720px;
   margin: 0 auto;
-  padding: var(--space-6) var(--space-4) var(--space-12);
+  padding-bottom: var(--space-12);
 }
-.legPage p {
-  margin: 0;
+@media (max-width: 599.98px) {
+  /* The phone's page has its own padding. */
+  .legPage {
+    width: auto;
+    margin: calc(-1 * var(--space-4)) calc(-1 * var(--pane-pad)) 0;
+  }
 }
-.legPageHead {
+.back {
+  padding: var(--space-3) var(--pane-pad) 0;
+}
+.icons {
+  display: inline-flex;
+}
+.statusLine {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-1);
-}
-.h1 {
-  margin: 0;
-  font-size: var(--text-h1);
-  line-height: var(--leading-h1);
-  font-weight: 600;
-}
-.legOption {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  padding: var(--space-4);
-  border: var(--hairline) solid var(--rule);
-  border-radius: var(--radius);
-}
-.legOption[data-selected] {
-  border-color: var(--ink);
-}
-.optionTitle {
-  flex: 1;
-  min-width: 0;
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-.segmentCard {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding-top: var(--space-3);
-  border-top: var(--hairline) solid var(--line);
-}
-/* Label and value pairs, the labels in a narrow column. */
-.fields {
-  display: grid;
-  grid-template-columns: minmax(96px, max-content) minmax(0, 1fr);
-  gap: var(--space-1) var(--space-4);
-  margin: 0;
-}
-.fields dt {
-  color: var(--muted);
-  font-size: var(--text-small);
-  line-height: var(--leading-body);
-}
-.fields dd {
-  margin: 0;
-  overflow-wrap: anywhere;
-  white-space: pre-line;
-}
-/* Under the Leg Options: another one, and the way to everything else. */
-.legFoot {
-  display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
-  min-height: var(--target-min);
-}
-
-/* A Leg via Stopovers, in its details. */
-.moreOptions {
-  margin: 0 calc(-1 * var(--space-3));
-}
-.rideShared {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-}
-.rideShared > button {
-  margin: 0 calc(-1 * var(--space-3));
-}
-.stopoverCard {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  padding: var(--space-3);
-  border: var(--hairline) solid var(--line);
-  border-radius: var(--radius);
-}
-.stopoverCard p {
   margin: 0;
+  color: var(--muted);
 }
-.stopoverHead {
+/* Facts bring the padding of a pane; here they stand in a part that has it. */
+.facts > dl {
+  margin: 0 calc(-1 * var(--pane-pad));
+  padding-bottom: 0;
+}
+.preLine {
+  white-space: pre-line;
+}
+.segmentsHead {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  justify-content: space-between;
+  min-height: var(--control);
 }
-.stopoverHead::before {
-  content: "";
-  width: 14px;
-  height: 14px;
-  border: 3px solid var(--ink);
-  background: var(--ground);
+.segmentsHead > button:last-child {
+  margin-right: -8px;
 }
-.offers {
+.segmentsHead > h4,
+.segmentsHead > h5 {
   margin: 0;
-  padding: 0;
-  list-style: none;
+  font-size: inherit;
+  font-weight: 600;
+}
+.segmentsHead > h5 {
+  flex: 1;
+  margin-left: 10px;
 }
