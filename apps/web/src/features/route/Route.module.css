@@ -16,13 +16,15 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  padding: var(--space-4) var(--space-4) var(--space-3);
+  padding: 0 var(--pane-pad);
   border-bottom: var(--hairline) solid var(--line);
   background: var(--ground);
 }
 /* The phone's Route and Ideas. */
 .phoneTabs {
-  padding: 0 0 var(--space-3);
+  margin: calc(-1 * var(--space-4)) calc(-1 * var(--pane-pad)) var(--space-3);
+  padding: 0 var(--pane-pad);
+  border-bottom: var(--hairline) solid var(--line);
 }
 .summary {
   margin: 0;

@@ -3,11 +3,11 @@ import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Banner } from "../../components/Banner.tsx";
-import { Button } from "../../components/Button.tsx";
+import { Button, IconButton } from "../../components/Button.tsx";
 import { SectionTitle, StopNumber } from "../../components/Labels.tsx";
 import { EmptyState } from "../../components/EmptyState.tsx";
 import { Icon } from "../../components/Icon.tsx";
-import { Segmented } from "../../components/Segmented.tsx";
+import { Tabs } from "../../components/Segmented.tsx";
 import { Sheet } from "../../components/Sheet.tsx";
 import { SortableList } from "../../components/SortableList.tsx";
 import { useToast } from "../../components/Toast.tsx";
@@ -39,7 +39,6 @@ import { legRoute, offRouteLegs } from "./timeline.ts";
 import { openTodoCount, TodoPanel, TODOS_ID } from "./TodoPanel.tsx";
 import styles from "./Route.module.css";
 import board from "../board/Board.module.css";
-import stopStyles from "../stop/Stop.module.css";
 import { SEPARATOR, Separated } from "../../components/Separated.tsx";
 
 export type RouteTab = "route" | "ideas" | "todos" | "notes";
@@ -358,11 +357,20 @@ function LoadedRoute({ tripId, search, setSearch, overview }: RouteViewProps & {
           tab: "route",
           title: overview.trip.name,
           fullBleed: onMap,
+          action: onIdeas && (
+            <IconButton
+              icon={mapShown ? "list" : "map"}
+              label={mapShown ? "List" : "Map"}
+              size={24}
+              tooltip={false}
+              onClick={() => setMapShown((m) => !m)}
+            />
+          ),
           content: (
             <>
               {!onMap && (
                 <div className={styles.phoneTabs}>
-                  <Segmented
+                  <Tabs
                     label="Show"
                     value={onIdeas ? "ideas" : "route"}
                     onChange={showTab}
@@ -374,14 +382,7 @@ function LoadedRoute({ tripId, search, setSearch, overview }: RouteViewProps & {
                 </div>
               )}
               {onIdeas ? (
-                <>
-                  {mapShown ? map : ideasPane}
-                  <div className={mapShown ? stopStyles.switchOnMap : stopStyles.switch}>
-                    <Button icon={mapShown ? "list" : "map"} onClick={() => setMapShown((m) => !m)}>
-                      {mapShown ? "List" : "Map"}
-                    </Button>
-                  </div>
-                </>
+                <>{mapShown ? map : ideasPane}</>
               ) : (
                 <>
                   {routeList}
@@ -412,14 +413,14 @@ function LoadedRoute({ tripId, search, setSearch, overview }: RouteViewProps & {
       list={
         <>
           <div className={styles.listHead}>
-            <Segmented
+            <Tabs
               label="Show"
               value={tab}
               onChange={showTab}
               options={[
                 { value: "route", label: "Route" },
                 { value: "ideas", label: "Ideas" },
-                { value: "todos", label: todoCount ? `To-dos ${todoCount}` : "To-dos" },
+                { value: "todos", label: "To-dos", count: todoCount },
                 { value: "notes", label: "Notes" },
               ]}
             />

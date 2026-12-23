@@ -7,6 +7,7 @@ import "./data/offlineWrites.ts";
 import { shouldPersistWrite } from "./data/offline.ts";
 import { RouteError } from "./features/RouteError.tsx";
 import { queryClient, startOfflineCache } from "./data/queryClient.ts";
+import { watchLook } from "./data/look.ts";
 import { watchSession } from "./data/session.ts";
 import { routeTree } from "./routeTree.gen.ts";
 import "./design/fonts.css";
@@ -26,6 +27,7 @@ declare module "@tanstack/react-router" {
   }
 }
 
+watchLook();
 // The offline copy is restored before the first route loads, so cached Trips show at once.
 await startOfflineCache({ shouldPersistWrite });
 watchSession();

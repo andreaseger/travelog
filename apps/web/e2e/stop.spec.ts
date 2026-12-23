@@ -49,7 +49,8 @@ test("desktop: the map shows the whole Stop and stays put from day to day", asyn
   await expect(osaka.getByRole("button", { name: /^Teamwork okonomiyaki dinner/ })).toBeVisible();
   expect(await castle.boundingBox()).toEqual(before);
 
-  await page.getByRole("button", { name: "Tokyo", exact: true }).click();
+  await page.getByRole("link", { name: "Route", exact: true }).click();
+  await page.getByRole("link", { name: /^5 Tokyo/ }).click();
   await expectMarkersInView(
     page.getByRole("region", { name: "Map of Tokyo" }),
     /^(teamLab Planets|Senso-ji|Shibuya Sky|Tsukiji|Meiji Jingu)/,
@@ -70,7 +71,7 @@ test("desktop: a Stop opens from the Route: select it, click it again", async ({
   await expect(page.getByRole("heading", { level: 1, name: /Kyoto/ })).toBeVisible();
 
   // Back out: the Route still has it selected.
-  await page.getByRole("button", { name: "Route", exact: true }).click();
+  await page.getByRole("link", { name: "Route", exact: true }).click();
   await expect(page.getByRole("button", { name: "Open Kyoto" })).toBeVisible();
 
   // The same with a double-click on the map, which doesn't zoom it.
@@ -81,8 +82,8 @@ test("desktop: a Stop opens from the Route: select it, click it again", async ({
   await page.goBack();
   await expect(page.getByRole("button", { name: "Open Tokyo" })).toBeVisible();
 
-  // The route strip opens a Stop at once; the one under way on today.
-  await page.getByRole("button", { name: /^Osaka/ }).click();
+  // The night bar opens a Stop at once; the one under way on today.
+  await page.getByRole("link", { name: /^3 Osaka/ }).click();
   await expect(page).toHaveURL(/\/stops\/[^/?]+\?day=/);
 });
 

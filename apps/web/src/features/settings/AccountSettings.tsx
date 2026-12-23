@@ -12,6 +12,7 @@ import { deviceName, passkeysSupported, useSession, type Session } from "../../l
 import { MapAppField } from "../MapAppField.tsx";
 import { formatLongDate } from "../route/format.ts";
 import { useSignOut } from "../SignOut.tsx";
+import { Appearance } from "./Appearance.tsx";
 import { Section } from "./Section.tsx";
 import styles from "./Settings.module.css";
 
@@ -32,6 +33,7 @@ export function AccountSettings() {
   const { data } = session;
   return (
     <>
+      <Appearance />
       <NameSection key={data.user.name} user={data.user} />
       <Section title="This device" as="h3">
         <MapAppField />

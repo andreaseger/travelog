@@ -4,6 +4,7 @@ import {
   HopRow,
   IconButton,
   Kicker,
+  Menu,
   PriorityText,
   Separated,
   Sheet,
@@ -13,9 +14,18 @@ import {
 import { DayPager } from "../layouts/DayPager.tsx";
 import { DesktopShell } from "../layouts/DesktopShell.tsx";
 import { PhoneShell, type PhoneTab } from "../layouts/PhoneShell.tsx";
-import { RouteStrip } from "../layouts/RouteStrip.tsx";
+import { NightBar } from "../layouts/NightBar.tsx";
 import { MapView } from "../map/MapView.tsx";
-import { currentStop, dayLines, dayMarkers, stops, trip, visits, type KitVisit } from "./fixtures.ts";
+import {
+  barStops,
+  currentStop,
+  here,
+  dayLines,
+  dayMarkers,
+  trip,
+  visits,
+  type KitVisit,
+} from "./fixtures.ts";
 import styles from "./kit.module.css";
 
 const hops = ["8 min walk", "18 min by metro", "10 min walk"];
@@ -86,17 +96,29 @@ function DesktopDemo({ width, height, name }: { width: number; height: number; n
         <div className={styles.frame} style={{ width, height }}>
           <DesktopShell
             embedded
-            breadcrumb={[{ label: trip.name, href: "#" }, { label: "Tokyo", href: "#" }, { label: "Day 21" }]}
-            goRoute={() => {}}
-            routeStrip={
-              <RouteStrip stops={stops.map((s) => ({ ...s, current: s.number === currentStop }))} />
-            }
+            title={trip.name}
+            tabs={[
+              { label: "Route", link: here, current: true },
+              { label: "Tokyo", link: here, current: false },
+            ]}
+            bar={<NightBar stops={barStops} currentId={String(currentStop)} />}
             status={<SyncMark state={{ kind: "synced", at: "08:12" }} />}
-            actions={
-              <>
-                <IconButton icon="search" label="Search" />
-                <IconButton icon="ios_share" label="Share" />
-              </>
+            menu={
+              <Menu
+                label="Menu"
+                icon="menu"
+                size={22}
+                items={[
+                  { id: "inbox", label: "Inbox", icon: "inbox", count: 3, onSelect: () => {} },
+                  {
+                    id: "settings",
+                    label: "Settings",
+                    icon: "settings",
+                    separated: true,
+                    onSelect: () => {},
+                  },
+                ]}
+              />
             }
             list={<DayPlan selected={selected} onSelect={setSelected} />}
             listLabel="Day plan"

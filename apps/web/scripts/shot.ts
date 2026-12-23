@@ -4,7 +4,7 @@
 // E2E_LOGIN=1 (against a server with E2E=1): signs a fresh user in, seeds the demo Trip and
 // replaces `:trip` in each path with its id, e.g. `/trips/:trip/route?leg=…`. `:share` becomes the
 // token of a fresh Share link for that Trip, e.g. `/share/:share`. `:long` becomes the id of an
-// 12-Stop Trip through China, under way, with no Ideas (for the route strip and empty maps).
+// 12-Stop Trip through China, under way, with no Ideas (for the night bar and empty maps).
 // COLOURED=1 shows coloured Stops, DARK=1 dark.
 // WIDTH=800 adds a third shot at that width (e.g. the tablet layout).
 import { mkdirSync } from "node:fs";

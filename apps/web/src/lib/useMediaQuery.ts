@@ -26,7 +26,7 @@ export function useBreakpoint(): Breakpoint {
 
 export const useIsPhone = () => useBreakpoint() === "phone";
 
-/** Live value of a `data-` attribute on <html>, where the look of the app is set (data/look.ts). */
+/** Live value of a `data-` attribute on <html>, where data/look.ts puts how the app looks. */
 function useRootData(name: "theme" | "stops"): string | undefined {
   return useSyncExternalStore(
     (onChange) => {

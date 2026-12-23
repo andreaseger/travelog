@@ -1,4 +1,5 @@
-import { useState, type FormEvent } from "react";
+import { useLocation } from "@tanstack/react-router";
+import { useEffect, useState, type FormEvent } from "react";
 import {
   Button,
   Dialog,
@@ -116,6 +117,9 @@ function TripSection({ tripId, overview }: { tripId: string; overview: Overview 
   );
 }
 
+/** Where "Share this Trip" in the menu leads. */
+const SHARE = "share";
+
 const roleText = { owner: "Owner", coeditor: "Co-editor" } as const;
 
 function PeopleSection({ tripId, sharing }: { tripId: string; sharing: Sharing }) {
@@ -144,7 +148,7 @@ function PeopleSection({ tripId, sharing }: { tripId: string; sharing: Sharing }
   };
 
   return (
-    <Section title="People">
+    <Section id={SHARE} title="People">
       <p className={`${styles.text} ${styles.muted}`}>
         Co-editors can change everything in this Trip. Only you, the Owner, manage who has access.
       </p>
@@ -423,6 +427,12 @@ export function SettingsPage({ tripId }: { tripId: string }) {
   const owner = overview?.role === "owner";
   const sharing = useSharing(tripId, { enabled: owner });
 
+  const shares = useLocation({ select: (l) => l.hash === SHARE });
+  const ready = !!overview && (!owner || sharing.isSuccess);
+  useEffect(() => {
+    if (shares && ready) document.getElementById(SHARE)?.scrollIntoView();
+  }, [shares, ready]);
+
   const content = overview && (
     <>
       <TripSection
@@ -432,7 +442,7 @@ export function SettingsPage({ tripId }: { tripId: string }) {
       />
       <TripSettings tripId={tripId} overview={overview} />
       {!owner && (
-        <p className={`${styles.text} ${styles.muted}`}>
+        <p id={SHARE} className={`${styles.text} ${styles.muted}`}>
           Only the Owner of {overview.trip.name} invites people and shares links.
         </p>
       )}
@@ -465,8 +475,6 @@ export function SettingsPage({ tripId }: { tripId: string }) {
   return (
     <TripFrame
       tripId={tripId}
-      view="route"
-      crumbs={[{ label: "Trip settings" }]}
       listLabel="Trip settings"
       list={page}
       phone={{ tab: "more", title: "Trip settings", content: page }}

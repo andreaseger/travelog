@@ -57,7 +57,7 @@ test("phone: the day pager switches to Tomorrow", async ({ page }, info) => {
     .getByRole("button", { name: /^Tomorrow/ })
     .click();
   await expect(page).toHaveURL(/\/stops\/[^/?]+\?day=\d{4}-\d{2}-\d{2}$/);
-  await expect(page.getByText("Osaka · Day 22")).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Day 22 · / })).toHaveAttribute("aria-current", "date");
   await expect(page.getByRole("list", { name: /^Day Plan/ })).toContainText("Todai-ji");
   await expect(page.getByRole("article", { name: "Next up" })).toHaveCount(0);
 });

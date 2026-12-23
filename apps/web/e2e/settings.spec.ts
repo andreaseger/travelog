@@ -28,7 +28,8 @@ test("desktop: a default shows on a Trip and its Stops until they set their own,
   await expect(prices).toContainText("Set here");
 
   await page.goto(`/trips/${tripId}/route`);
-  await page.getByRole("button", { name: "Trip settings" }).click();
+  await page.getByRole("button", { name: "Menu", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Trip settings" }).click();
   await expect(prices.getByRole("combobox")).toHaveValue("CHF");
   await expect(prices).toContainText("From all Trips");
   await prices.getByRole("combobox").selectOption("USD");

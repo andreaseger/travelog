@@ -280,13 +280,5 @@ export function InboxPage({ tripId }: { tripId: string }) {
     </div>
   );
 
-  return (
-    <TripFrame
-      tripId={tripId}
-      crumbs={[{ label: "Inbox" }]}
-      listLabel="Inbox"
-      list={list}
-      phone={{ tab: "inbox", title: open.length ? `Inbox · ${open.length}` : "Inbox" }}
-    />
-  );
+  return <TripFrame tripId={tripId} listLabel="Inbox" list={list} phone={{ tab: "inbox", title: "Inbox" }} />;
 }

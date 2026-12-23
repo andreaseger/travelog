@@ -98,7 +98,7 @@ Rules worth spelling out:
 
 **Side panel:** To-dos due soon, the trip total, and the Trip notes.
 
-**Opening a Stop:** click a Stop in the timeline or on the map to select it; click the selected one again (or double-click) to open its Stop view. The details panel has an "Open Osaka" button, and the route strip opens a Stop with one click from everywhere. Going back to the Route keeps that Stop selected.
+**Opening a Stop:** click a Stop in the timeline or on the map to select it; click the selected one again (or double-click) to open its Stop view. The details panel has an "Open Osaka" button, and the night bar at the top of the Route opens a Stop with one click on its name, and a day with one click on its night. Going back to the Route keeps that Stop selected.
 
 ### Ideas view
 
@@ -116,7 +116,7 @@ The second tab of the Route level (Route, Ideas, To-dos, Notes; on the phone Rou
 
 **Address:** `/trips/:trip/stops/:stop`, with `?day=YYYY-MM-DD` for one day. A Stop opens on all of it, or on today while you are there. A Travel Day belongs to both its Stops; the address says which one you are in.
 
-**Layout:** a scope row across the top, the list on the left, the map of the whole Stop on the right, details in a third pane. On the phone: the scope row, the list with a button to the map, and details in a sheet.
+**Layout:** the scope (All and the days) in the top bar, where the Route has its night bar, the list on the left, the map of the whole Stop on the right, details in a third pane. On the phone: the scope as a row under the top bar, the list with a button to the map, and details in a sheet.
 
 - **Scope row:** **All** ("2 open": Ideas without a day), then each day of the Stop with its number of Visits, Travel Days marked. Arrows at its ends lead to the previous and next Stop. Dropping a Visit on a day moves it there.
 - **One search and add field**, always there. It finds your own Ideas first, in the city, then near it, then in the rest of the Trip, each saying where it is; then new places, which are saved where they are. On a day the main action is "+ Fri 10", which creates the Idea if it is new and schedules it in one go; "Idea only" is the second. On All it is "+ Day", then the day. An Idea that is on a day already says which. Arrows and Enter work; Enter takes the main action. A name with no fitting place becomes an Idea without one, kept with this Destination, and the full form (pin on the map, category, notes, pasted map link) is one step away.
@@ -176,7 +176,7 @@ The second tab of the Route level (Route, Ideas, To-dos, Notes; on the phone Rou
 ## 8. Sharing and access
 
 - **Login:** built-in passkeys, with an email magic link as a fallback, sent through plain SMTP (settings via environment variables, any existing mail provider). The app can be exposed publicly (for example through Tailscale Funnel or an ingress).
-- **Settings** (`/settings`): yours (name, map app on this device, passkeys, devices signed in) and the defaults for all Trips. Passkeys can be added, renamed and removed; the sign-in link by email always works, so nobody locks themselves out. The defaults belong to the instance: anyone `ALLOWED_EMAILS` lets in may change them, a Co-editor who was only invited to a Trip may not. **Trip settings** are open to Co-editors, except who has access, which is the Owner's.
+- **Settings** (`/settings`): yours (theme, Stops in ink or coloured, name, map app on this device, passkeys, devices signed in) and the defaults for all Trips. Passkeys can be added, renamed and removed; the sign-in link by email always works, so nobody locks themselves out. The defaults belong to the instance: anyone `ALLOWED_EMAILS` lets in may change them, a Co-editor who was only invited to a Trip may not. **Trip settings** are open to Co-editors, except who has access, which is the Owner's.
 - **Roles:** Owner and Co-editor. Edits merge field by field, and only a clash on the very same field is resolved by "last write wins". A plain history of changes ("changed by Agent", "changed by Andreas · phone") makes merges easy to trace.
 - **Share link:** read-only and revocable. It shows the route, dates, Day Plans and the map; it hides booking references, tickets, costs, seats and room details.
 - **ICS feed:** a secret calendar URL per Trip containing the Segments and Stay check-ins and check-outs, so the phone and watch calendars pick them up.

@@ -34,8 +34,7 @@ export function HomeDay({ ctx }: { ctx: DayContext }) {
     <TripFrame
       tripId={tripId}
       view="stop"
-      crumbs={[{ label: ctx.dayName(date).split(" · ")[0]! }]}
-      subBar={
+      bar={
         <ScopeRow
           overview={overview}
           days={ctx.stopDays}

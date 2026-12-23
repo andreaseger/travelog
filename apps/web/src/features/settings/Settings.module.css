@@ -176,3 +176,76 @@
   flex-wrap: wrap;
   gap: var(--space-1) var(--space-2);
 }
+
+/* Appearance. */
+.look {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.look > legend {
+  margin-bottom: var(--space-2);
+  padding: 0;
+}
+.lookLabel {
+  color: var(--muted);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+}
+.themes {
+  max-width: 400px;
+}
+.looks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: var(--space-3);
+}
+.lookCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border: var(--hairline) solid var(--line);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+.lookCard:hover {
+  background: var(--row-hover);
+}
+.lookCard:has(:checked) {
+  background: var(--panel);
+}
+.lookCard:has(:focus-visible) {
+  outline: var(--ring) solid var(--ink);
+  outline-offset: var(--ring-offset);
+}
+.lookName {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.lookName:has(:checked) {
+  font-weight: 600;
+}
+.lookName input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--ink);
+  outline: none;
+}
+.sample {
+  display: flex;
+  gap: 8px;
+  height: 12px;
+}
+.sampleStop {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  gap: 2px;
+}

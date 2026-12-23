@@ -8,10 +8,10 @@
   overflow-x: clip;
 }
 @media (max-width: 599.98px) {
-  /* The phone's page has its own padding; the room at the end is for the Map button. */
+  /* The phone's page has its own padding; and some room at the end. */
   .pane {
-    margin: 0 calc(-1 * var(--space-4));
-    padding: 0 var(--space-4) var(--space-12);
+    margin: 0 calc(-1 * var(--pane-pad));
+    padding: 0 var(--pane-pad) var(--space-12);
   }
 }
 .sectionTitle {
@@ -61,41 +61,18 @@
   margin-left: auto;
 }
 
-/* The scope: All, or a day of the Stop, between the previous and the next Stop. */
+/* The phone's scope: All, or a day of the Stop. */
 .scopeRow {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
-  padding: var(--space-2) var(--space-4);
-  /* The arrows' tooltips must not widen the page … */
-  overflow-x: clip;
-}
-/* … nor be cut off at its edges. */
-.scopeRow > button:first-child > span:last-child {
-  left: 0;
-  translate: none;
-}
-.scopeRow > button:last-child > span:last-child {
-  right: 0;
-  left: auto;
-  translate: none;
-}
-.scopeName {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin-right: var(--space-2);
-  white-space: nowrap;
+  flex-shrink: 0;
+  padding: 0 0 var(--space-2);
+  border-bottom: var(--hairline) solid var(--line);
+  background: var(--ground);
 }
 .scopes {
-  position: relative;
   display: flex;
-  flex: 1;
-  gap: var(--space-2);
-  min-width: 0;
+  gap: 2px;
   margin: 0;
-  padding: 0;
+  padding: 0 var(--space-3);
   list-style: none;
   overflow-x: auto;
   overscroll-behavior-x: contain;
@@ -104,87 +81,59 @@
 .scope {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: center;
   justify-content: center;
-  min-height: 48px;
-  padding: var(--space-1) var(--space-3);
-  border: var(--hairline) solid var(--line);
+  min-width: 48px;
+  height: 56px;
+  padding: 0 var(--space-1);
+  border: 0;
   border-radius: var(--radius);
-  background: var(--ground);
+  background: transparent;
   color: var(--ink);
   font: inherit;
-  text-align: left;
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
   cursor: pointer;
 }
-.scope:hover {
-  background: var(--panel);
-  border-color: var(--ink);
-}
 .scope[aria-current] {
-  background: var(--ink);
-  border-color: var(--ink);
-  color: var(--ground);
+  background: var(--panel);
+  box-shadow: inset 0 calc(-1 * var(--ring)) 0 var(--ink);
 }
 .scope:focus-visible {
-  outline-offset: -5px;
-}
-.scope[data-dragging] {
-  border-style: dashed;
-}
-.scope[data-hover] {
-  border-style: solid;
-  border-color: var(--ink);
-  background: var(--panel);
-  color: var(--ink);
+  outline-offset: calc(-1 * var(--ring));
 }
 .scopeTop {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  font-size: var(--text-body);
-  line-height: var(--leading-body);
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 16px;
+}
+.scopeDay {
+  font-size: 17px;
+  line-height: 22px;
   font-weight: 600;
 }
-.scopeCount {
+.scope[data-when="past"]:not([aria-current]) .scopeDay {
+  color: var(--muted);
+  font-weight: 400;
+}
+.scope[data-when="today"] .scopeTop,
+.scope[data-when="today"] .scopeDay {
+  color: var(--now);
+}
+/* Out of sight beside All until you scroll to it. */
+.neighbour {
+  margin: 0 var(--space-2);
+}
+.scopeStop {
+  color: var(--muted);
   font-size: var(--text-small);
-  line-height: var(--leading-small);
+  line-height: 22px;
 }
-@media (max-width: 599.98px) {
-  .scopeRow {
-    gap: var(--space-1);
-    padding: var(--space-2);
-    border-bottom: var(--hairline) solid var(--line);
-    background: var(--ground);
-  }
-  /* The top bar names the Stop. */
-  .scopeName {
-    display: none;
-  }
-}
-
-/* The phone's switch between the list and the map, in reach of the thumb. */
-.switch,
-.switchOnMap {
-  z-index: var(--z-map-controls);
-  display: flex;
-  justify-content: center;
-  pointer-events: none;
-}
-.switch {
-  position: sticky;
-  bottom: 0;
-}
-.switchOnMap {
-  position: absolute;
-  bottom: var(--space-4);
-  left: 0;
-  right: 0;
-}
-.switch > *,
-.switchOnMap > * {
-  border: var(--hairline) solid var(--rule);
-  pointer-events: auto;
+/* A Visit is over it. */
+.scope[data-hover] {
+  background: var(--panel);
+  outline: var(--ring) solid var(--ink);
+  outline-offset: calc(-1 * var(--ring));
 }
 
 /* How far "near" goes. */

@@ -1,7 +1,9 @@
 // Fake data for the kit page: a Korea → Japan trip, seen on Day 21 in Tokyo.
 import type { IdeaCategory } from "../components/Labels.tsx";
 import type { LocalName } from "../components/Row.tsx";
-import { dateRange } from "../layouts/dayPager.ts";
+import type { LinkProps } from "@tanstack/react-router";
+import { addDays, dateRange } from "../layouts/dayPager.ts";
+import type { BarStop } from "../layouts/NightBar.tsx";
 import type { LatLng, MapLine, MapMarker } from "../map/types.ts";
 
 export const trip = {
@@ -289,3 +291,34 @@ export const markerStates: MapMarker[] = [
   { id: "m-preview", kind: "preview", label: "Not saved yet", position: { lat: 0, lng: 0 } },
   { id: "m-you", kind: "you", label: "You", position: { lat: 0, lng: 0 } },
 ];
+
+/** Links on the kit page stay on it, and aren't taken for the page shown. */
+export const here = {
+  to: "/kit",
+  hash: "shells",
+  activeOptions: { includeHash: true },
+} satisfies LinkProps;
+
+/** The same Trip in the night bar: booked up to where you are, then planned, then no Stay yet. */
+export const barStops: BarStop[] = stops.map((stop, i) => {
+  const from = 1 + stops.slice(0, i).reduce((sum, s) => sum + s.nights, 0);
+  return {
+    id: String(stop.number),
+    number: stop.number,
+    name: stop.name,
+    local: stop.local,
+    from: `${from} Apr`,
+    nights: Array.from({ length: stop.nights }, (_, n) => {
+      const date = addDays("2026-04-01", from - 1 + n);
+      return {
+        date,
+        bed: stop.number < 4 ? "booked" : stop.number === 4 ? "planned" : "none",
+        when: date < trip.today ? "past" : date === trip.today ? "tonight" : undefined,
+        day: `${from + n} Apr`,
+        link: here,
+      } as const;
+    }),
+    conflicts: stop.number === 5 ? 1 : 0,
+    link: here,
+  };
+});

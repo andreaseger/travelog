@@ -16,7 +16,8 @@ function dayLabel(startDate: string, n: number) {
 
 async function openSettings(page: Page, tripId: string) {
   await page.goto(`/trips/${tripId}/route`);
-  await page.getByRole("button", { name: "Trip settings" }).click();
+  await page.getByRole("button", { name: "Menu", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Trip settings" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Trip settings" })).toBeVisible();
 }
 

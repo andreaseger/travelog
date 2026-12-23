@@ -2,9 +2,9 @@ import { kmBetween, outingText, positionOf } from "@travelog/domain/rules";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
 import {
-  Button,
   EmptyState,
   Icon,
+  IconButton,
   SectionTitle,
   Kicker,
   ListRow,
@@ -493,13 +493,13 @@ export function StopPage({
       today={today}
       day={day}
       open={ideasQuery.isSuccess ? openOwn.length : undefined}
+      outings={outings}
       onScope={goScope}
       onStop={(id) => void navigate(stopLink(tripId, overview, id))}
       dragging={dragging}
     />
   );
   const scopes = [undefined, ...days.map((d) => d.date)];
-  const dayLabel = day ? ctx.dayName(day).split(" · ")[0]! : null;
   const swipe = (direction: "next" | "previous") => {
     const to = scopes.indexOf(day) + (direction === "next" ? 1 : -1);
     if (to >= 0 && to < scopes.length) goScope(scopes[to]);
@@ -510,15 +510,28 @@ export function StopPage({
       tripId={tripId}
       view="stop"
       stopId={stop.id}
-      crumbs={[{ label: destination.name }, ...(dayLabel ? [{ label: dayLabel }] : [])]}
-      subBar={row}
+      bar={row}
       listLabel={destination.name}
       list={list}
       map={map}
       detail={detail ?? undefined}
       phone={{
         tab: "route",
-        title: separated([destination.name, dayLabel]),
+        title: <PlaceName name={destination.name} local={destinationLocalName(overview, destination)} />,
+        back: {
+          label: "Back to the Route",
+          onClick: () =>
+            void navigate({ to: "/trips/$tripId/route", params: { tripId }, search: { stop: undefined } }),
+        },
+        action: (
+          <IconButton
+            icon={mapShown ? "list" : "map"}
+            label={mapShown ? "List" : "Map"}
+            size={24}
+            tooltip={false}
+            onClick={() => setMapShown((m) => !m)}
+          />
+        ),
         pager: row,
         // Swiping moves the map there, not the day.
         onSwipe: !mapShown ? swipe : undefined,
@@ -526,11 +539,6 @@ export function StopPage({
         content: (
           <>
             {mapShown ? map : list}
-            <div className={mapShown ? styles.switchOnMap : styles.switch}>
-              <Button icon={mapShown ? "list" : "map"} onClick={() => setMapShown((m) => !m)}>
-                {mapShown ? "List" : "Map"}
-              </Button>
-            </div>
             <Sheet open={detail !== null} onClose={close} title={visit?.entry.idea?.name ?? panel.title}>
               {detail}
             </Sheet>

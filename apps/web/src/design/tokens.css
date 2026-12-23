@@ -172,6 +172,10 @@
 [data-stops="coloured"] [data-stop="4"] {
   --stop: var(--stop-4);
 }
+/* The samples in Settings show both, whatever the page has. */
+[data-stops="monochrome"] [data-stop] {
+  --stop: initial;
+}
 
 /* Phone (< 600 px): larger body text. */
 @media (max-width: 599.98px) {

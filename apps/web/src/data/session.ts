@@ -1,4 +1,5 @@
 import { authClient, sessionQuery } from "../lib/auth.ts";
+import { forgetLook } from "./look.ts";
 import { resendAfterSignIn } from "./offline.ts";
 import { forgetLastTrip } from "./prefetch.ts";
 import { clearOfflineCopy, queryClient } from "./queryClient.ts";
@@ -17,6 +18,7 @@ const channel =
 
 async function forgetDevice() {
   forgetLastTrip();
+  forgetLook();
   await clearOfflineCopy();
 }
 
