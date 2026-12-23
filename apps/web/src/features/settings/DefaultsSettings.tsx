@@ -1,7 +1,8 @@
+import { ownSettings } from "@travelog/domain/rules";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ListRow, separated } from "../../components/index.ts";
-import { defaultsQuery, setsAnything, useSetDefaults } from "../../data/settings.ts";
+import { defaultsQuery, useSetDefaults } from "../../data/settings.ts";
 import { Part } from "./SettingsLayout.tsx";
 import {
   CurrencySetting,
@@ -23,7 +24,9 @@ export function DefaultsSettings() {
     ) : null;
   const { own, canEdit, trips } = defaults.data;
   const props = { levels: { allTrips: own }, onSet: set.mutate, readOnly: !canEdit };
-  const different = trips.filter((trip) => setsAnything(trip.own));
+  const different = trips
+    .map((trip) => ({ ...trip, texts: ownText(ownSettings({ allTrips: own, trip: trip.own })) }))
+    .filter((trip) => trip.texts.length > 0);
   return (
     <>
       {!canEdit && (
@@ -50,7 +53,7 @@ export function DefaultsSettings() {
                       {trip.name}
                     </Link>
                   }
-                  meta={separated(ownText(trip.own))}
+                  meta={separated(trip.texts)}
                 />
               </li>
             ))}

@@ -4,6 +4,7 @@ import {
   currencyOfCountry,
   destinationAt,
   effectiveSettings,
+  ownSettings,
   resolveSetting,
   shownLocalName,
   suggestSettings,
@@ -47,6 +48,26 @@ describe("settings that inherit", () => {
       own: true,
       inherited: "EUR",
     });
+  });
+
+  test("a value the same as the inherited one isn't the level's own, but holds when that changes", () => {
+    const vienna = { name: "Vienna", timeZone: "Europe/Vienna" };
+    const trip = { home: vienna, localNames: ["zh-TW", "ja"], currency: "JPY" };
+    const same = { allTrips: { localNames: ["ja", "zh-Hant"], currency: "EUR" }, trip };
+    expect(resolveSetting("home", same)).toMatchObject({ value: vienna, own: false, from: "allTrips" });
+    expect(ownSettings(same)).toEqual({ currency: "JPY" });
+    // A Stop with its Trip's currency.
+    expect(resolveSetting("currency", { ...same, stop: { currency: "JPY" } })).toMatchObject({
+      own: false,
+      from: "trip",
+    });
+
+    const berlin = { name: "Berlin", timeZone: "Europe/Berlin" };
+    const moved = { ...same, allTrips: { ...same.allTrips, home: berlin } };
+    expect(resolveSetting("home", moved)).toMatchObject({ value: vienna, own: true, inherited: berlin });
+    // Half the same is not the same.
+    const zone = { allTrips: { home: { ...vienna, timeZone: "Europe/Berlin" } }, trip };
+    expect(resolveSetting("home", zone).own).toBe(true);
   });
 
   test("an empty list of local names is a choice of its own", () => {

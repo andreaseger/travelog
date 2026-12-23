@@ -66,7 +66,7 @@ const texts: { [K in SettingKey]: (value: SettingValues[K]) => string } = {
 /** A value in a few words: "130 km", "JPY", "Korean and Japanese". */
 export const settingText = <K extends SettingKey>(key: K, value: SettingValues[K]) => texts[key](value);
 
-/** What a level sets itself, in words: ["day trip distance 200 km", "new prices in JPY"]. */
+/** What a level sets itself (`ownSettings`), in words: ["day trip distance 200 km", "new prices in JPY"]. */
 export function ownText(own: OwnSettings): string[] {
   const text = <K extends SettingKey>(key: K) => {
     const value = own[key];

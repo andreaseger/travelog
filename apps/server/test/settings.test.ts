@@ -56,6 +56,8 @@ test("moving the default Home takes Trips to come along, never one that has star
   const past = await trip("Past", today());
   const next = await trip("Next", "2099-01-01");
   const own = await trip("Own", "2099-01-01", { homeName: "Linz" });
+  // The same as the default, but set: it stays when the default moves.
+  const same = await trip("Same", "2099-01-01", { homeName: "Vienna", homeTimeZone: "Europe/Vienna" });
   await call(OWNER, "PATCH", "/defaults", { homeName: "Berlin", homeTimeZone: "Europe/Berlin" });
   const home = async (id: string) => {
     const { trip } = (await call(OWNER, "GET", `/trips/${id}`)).body;
@@ -64,6 +66,7 @@ test("moving the default Home takes Trips to come along, never one that has star
   expect(await home(past)).toEqual(["Vienna", "Europe/Vienna"]);
   expect(await home(next)).toEqual(["Berlin", "Europe/Berlin"]);
   expect(await home(own)).toEqual(["Linz", "Europe/Vienna"]);
+  expect(await home(same)).toEqual(["Vienna", "Europe/Vienna"]);
   // Name and time zone go together, also on the way back.
   await call(OWNER, "PATCH", `/trips/${own}`, { homeName: null });
   expect(await home(own)).toEqual(["Berlin", "Europe/Berlin"]);

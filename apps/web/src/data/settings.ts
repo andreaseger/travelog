@@ -1,4 +1,4 @@
-import { effectiveSettings, type OwnSettings, resolveSetting, type SettingKey } from "@travelog/domain/rules";
+import { effectiveSettings, type OwnSettings, resolveSetting } from "@travelog/domain/rules";
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { InferResponseType } from "hono/client";
 import { useToast } from "../components/Toast.tsx";
@@ -151,10 +151,6 @@ export function useSetDefaults() {
       ]),
   });
 }
-
-/** Whether a level sets anything itself. */
-export const setsAnything = (own: OwnSettings) =>
-  (Object.keys(own) as SettingKey[]).some((key) => own[key] !== null && own[key] !== undefined);
 
 /**
  * The latest known exchange rates, as units per euro. Good enough to say about how much a price is;
