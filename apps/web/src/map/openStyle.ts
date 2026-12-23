@@ -42,7 +42,7 @@ const width = (z8: number, z14: number, z18: number): ExpressionSpecification =>
   z18,
 ];
 
-function baseLayers(mode: ColourMode): LayerSpecification[] {
+function baseLayers(mode: ColourMode, named: readonly string[]): LayerSpecification[] {
   const c = colour[mode];
   const source = "osm";
   const text = { "text-color": c.muted, "text-halo-color": c.land, "text-halo-width": 1.5 };
@@ -109,7 +109,8 @@ function baseLayers(mode: ColourMode): LayerSpecification[] {
       type: "line",
       source,
       "source-layer": "transportation",
-      minzoom: 5,
+      // From afar a web of roads would be louder than the route.
+      minzoom: 8,
       filter: isClass("motorway", "trunk", "primary", "secondary"),
       layout: round,
       paint: { "line-color": c.road, "line-width": width(1, 4, 22) },
@@ -119,7 +120,7 @@ function baseLayers(mode: ColourMode): LayerSpecification[] {
       type: "line",
       source,
       "source-layer": "boundary",
-      filter: ["all", ["<=", ["get", "admin_level"], 4], ["!=", ["get", "maritime"], 1]],
+      filter: ["all", ["<=", ["get", "admin_level"], 2], ["!=", ["get", "maritime"], 1]],
       paint: { "line-color": c.past, "line-opacity": 0.6, "line-dasharray": [3, 2], "line-width": 1 },
     },
     {
@@ -160,22 +161,21 @@ function baseLayers(mode: ColourMode): LayerSpecification[] {
       "source-layer": "place",
       // Countries and cities from afar; smaller places only where you are close enough to walk.
       filter: [
-        "any",
-        isClass("country"),
-        ["all", isClass("city"), ["<=", ["get", "rank"], ["step", ["zoom"], 3, 6, 6, 8, 14]]],
-        ["all", isClass("city", "town"), [">=", ["zoom"], 10]],
-        ["all", isClass("village", "suburb"), [">=", ["zoom"], 12]],
-        ["all", isClass("quarter", "neighbourhood"), [">=", ["zoom"], 14]],
+        "all",
+        // Our own markers name these.
+        ["!", ["in", ["coalesce", ["get", "name:en"], ["get", "name"]], ["literal", [...named]]]],
+        [
+          "any",
+          isClass("country"),
+          ["all", isClass("city"), ["<=", ["get", "rank"], ["step", ["zoom"], 3, 6, 6, 8, 14]]],
+          ["all", isClass("city", "town"), [">=", ["zoom"], 10]],
+          ["all", isClass("village", "suburb"), [">=", ["zoom"], 12]],
+          ["all", isClass("quarter", "neighbourhood"), [">=", ["zoom"], 14]],
+        ],
       ],
       layout: {
         "text-field": names("\n"),
-        "text-font": [
-          "match",
-          ["get", "class"],
-          ["country", "city"],
-          ["literal", ["Noto Sans Regular"]],
-          ["literal", ["Noto Sans Regular"]],
-        ],
+        "text-font": ["Noto Sans Regular"],
         "text-size": ["match", ["get", "class"], ["country", "city"], 13, 11],
         "text-max-width": 8,
         "symbol-sort-key": ["get", "rank"],
@@ -219,9 +219,11 @@ export function openStyle(
   look: Look,
   lines: readonly MapLine[],
   selectedId?: string | null,
+  /** Places our markers name already, so the map leaves their names out. */
+  named: readonly string[] = [],
 ): StyleSpecification {
   const drawn = lineLayers(lines, look, selectedId);
-  const base = baseLayers(look.mode);
+  const base = baseLayers(look.mode, named);
   const firstName = base.findIndex((l) => l.type === "symbol");
   return {
     version: 8,

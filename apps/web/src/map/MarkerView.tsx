@@ -2,6 +2,7 @@ import type { CSSProperties, MouseEvent } from "react";
 import { Icon } from "../components/Icon.tsx";
 import { stopTone } from "../design/tokens.ts";
 import type { LabelSide } from "./labels.ts";
+import type { Stacked } from "./stackStops.ts";
 import type { MapMarker } from "./types.ts";
 import styles from "./MarkerView.module.css";
 
@@ -40,6 +41,7 @@ export function MarkerView({
   selected,
   hovered,
   label,
+  stacked,
   style,
   onClick,
   onHover,
@@ -48,6 +50,8 @@ export function MarkerView({
   selected: boolean;
   hovered?: boolean;
   label?: LabelSide;
+  /** A Stop's place among tiles that are close to it. */
+  stacked?: Stacked;
   style?: CSSProperties;
   onClick?: (event: MouseEvent) => void;
   onHover?: (hovering: boolean) => void;
@@ -67,7 +71,10 @@ export function MarkerView({
       ]
         .filter(Boolean)
         .join(" ")}
-      style={style}
+      data-crowded={stacked?.crowded || undefined}
+      style={
+        stacked ? { ...style, margin: `${stacked.y}px 0 0 ${stacked.x}px`, zIndex: stacked.z + 1 } : style
+      }
       data-stop={kind === "stop" && marker.stop ? stopTone(marker.stop) : undefined}
       aria-label={markerName(marker, selected)}
       aria-pressed={kind === "you" ? undefined : selected}
@@ -82,6 +89,7 @@ export function MarkerView({
         <span className={styles.name} data-side={side}>
           {marker.label}
           {marker.local && <span lang={marker.local.lang}> {marker.local.text}</span>}
+          {marker.time && <time> {marker.time}</time>}
         </span>
       )}
     </button>

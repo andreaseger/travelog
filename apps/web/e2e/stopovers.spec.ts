@@ -49,7 +49,7 @@ test("going via a place: decided on the Leg, a mode per ride, a Visit there, and
   await page.goto(`/trips/${tripId}/route`);
   const stopover = route.getByRole("button", { name: "Stopover Himeji, 1 Visit, no night" });
   await expect(stopover).toBeVisible();
-  await expect(route.getByRole("button", { name: "Ride Himeji to Kyoto: Bus, by bus" })).toBeVisible();
+  await expect(route.getByRole("button", { name: "Ride Himeji to Kyoto: Bus" })).toBeVisible();
   if (!isMobile)
     await expect(
       page

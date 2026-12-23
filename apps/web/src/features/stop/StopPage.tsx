@@ -485,6 +485,7 @@ export function StopPage({
     ideas: panel.picked && !seen.has(panel.picked) ? [...visible, panel.picked] : visible,
     plan,
     nextUpKey: nextUp?.key,
+    today,
     reachKm: reachDraft,
   });
   /** An Idea in the Day Plan shown has its Visit's marker. */

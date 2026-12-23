@@ -1,8 +1,13 @@
 import { mercator, type Bounds, boundsOf, type Point } from "./projection.ts";
 import type { LatLng, MapMarker } from "./types.ts";
 
-/** Closer than this in px, two Ideas can't be told apart; dots are smaller than tiles. */
-const APART = { idea: 26, ideaDot: 18 } as const;
+/** Closer than this in px, two places can't be told apart; dots are smaller than tiles. */
+const apartOf = (marker: MapMarker) => {
+  if (marker.kind === "ideaDot") return 18;
+  if (marker.kind === "idea") return 30;
+  // A numbered Visit is a part of the day's plan, which always shows whole.
+  return (marker.kind === "visit" || marker.kind === "done") && marker.number === undefined ? 30 : null;
+};
 /** The world is this wide in px at street level, where nothing is grouped any more. */
 const STREETS_PX = 512 * 2 ** 16;
 
@@ -10,7 +15,7 @@ const STREETS_PX = 512 * 2 ** 16;
 export const zoomStep = (worldPx: number) => Math.round(Math.log2(worldPx / 512) * 2) / 2;
 
 /**
- * Puts Ideas that would lie over each other into one marker with their count, for a world `512 ×
+ * Puts places that would lie over each other into one marker with their count, for a world `512 ×
  * 2^step` px wide. Everything else, and the markers in `keep`, stay as they are. `members` has the
  * bounds of each group, to zoom in on.
  */
@@ -27,11 +32,11 @@ export function groupMarkers(
   const groups: Group[] = [];
   const others: MapMarker[] = [];
   for (const marker of markers) {
-    if ((marker.kind !== "idea" && marker.kind !== "ideaDot") || keep.includes(marker.id)) {
+    const apart = apartOf(marker);
+    if (apart === null || keep.includes(marker.id)) {
       others.push(marker);
       continue;
     }
-    const apart = APART[marker.kind];
     const { x, y } = mercator(marker.position);
     const at = { x: x * world, y: y * world };
     const [column, row] = [Math.floor(at.x / apart), Math.floor(at.y / apart)];
@@ -66,6 +71,7 @@ export function groupMarkers(
       label,
       number: ideas.length,
       faded: ideas.every((i) => i.faded),
+      when: ideas.every((i) => i.kind === "done" || i.when === "past") ? "past" : undefined,
     };
   });
   // The quiet ones first, so that Stops and Visits lie over them.

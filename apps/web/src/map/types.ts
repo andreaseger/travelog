@@ -40,7 +40,11 @@ export type MapMarker = {
   local?: { text: string; lang: string };
   /** The Stop it is; its colour if Stops are coloured. */
   stop?: number;
-  /** Behind you (grey), or where you are (blue): for a Stop or a Stopover. */
+  /** How many nights a Stop has: the longer one goes first where two are in each other's way. */
+  nights?: number;
+  /** When a Visit starts, "10:57": after its name. */
+  time?: string;
+  /** Behind you (grey), or where you are (blue): for a Stop, a Stopover or a Visit. */
   when?: "past" | "now";
   /** Material Symbols name for the pictogram, usually from `ideaCategoryIcons`. */
   icon?: string;

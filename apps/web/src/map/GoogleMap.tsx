@@ -15,6 +15,7 @@ import { useLook } from "../lib/useMediaQuery.ts";
 import { isLineSelected, lineStyle } from "./lineStyle.ts";
 import { groupMarkers } from "./groupMarkers.ts";
 import { labelSides } from "./labels.ts";
+import { stackStops } from "./stackStops.ts";
 import { MarkerView } from "./MarkerView.tsx";
 import { arcLatLngs, cameraFor, fitPadding, type Bounds, type Point } from "./projection.ts";
 import type { MapLine, MapMarker, MapViewProps } from "./types.ts";
@@ -193,6 +194,7 @@ function Lines({
 /** Our own HTML markers in an OverlayView, so they look the same as on the schematic map. */
 function HtmlMarkers({
   markers: all,
+  lines,
   groupIdeas,
   onView,
   selectedId,
@@ -206,7 +208,8 @@ function HtmlMarkers({
   // Google's zoom 0 shows the world 256 px wide.
   const grouped = groupIdeas && zoom !== null ? groupMarkers(all, zoom - 1, [selectedId, hoveredId]) : null;
   const markers = grouped?.markers ?? all;
-  const labels = zoom === null ? null : labelSides(markers, zoom - 1, [selectedId, hoveredId]);
+  const labels = zoom === null ? null : labelSides(markers, zoom - 1, [selectedId, hoveredId], lines);
+  const stacked = zoom === null ? null : stackStops(markers, zoom - 1, [selectedId, hoveredId]);
   const follow = useEffectEvent((target: google.maps.Map) => {
     setZoom(target.getZoom() ?? null);
     const [center, bounds] = [target.getCenter()?.toJSON(), target.getBounds()?.toSpan().toJSON()];
@@ -273,6 +276,7 @@ function HtmlMarkers({
           selected={marker.id === selectedId}
           hovered={marker.id === hoveredId}
           label={labels?.get(marker.id)}
+          stacked={stacked?.get(marker.id)}
           style={{ left: p.x, top: p.y }}
           onClick={(event) => {
             const members = grouped?.members.get(marker.id);

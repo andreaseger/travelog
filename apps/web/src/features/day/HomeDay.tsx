@@ -28,7 +28,10 @@ export function HomeDay({ ctx }: { ctx: DayContext }) {
   const [dragging, setDragging] = useState(false);
   const visit = plan?.items.filter(isEntry).find((i) => picked?.date === date && i.key === picked.key);
   const nextUp = plan && date === ctx.today ? pickNextUp(plan.items, nowMinutes(ctx.timeZone)) : null;
-  const { markers, lines } = planMapData(plan?.items ?? [], () => ctx.stopNumber, nextUp?.key);
+  const { markers, lines } = planMapData(plan?.items ?? [], () => ctx.stopNumber, {
+    nextUpKey: nextUp?.key,
+    past: date < ctx.today,
+  });
 
   return (
     <TripFrame

@@ -28,6 +28,10 @@
 .markers {
   position: absolute;
   inset: 0;
+  /* The tiles' own order stays below the controls. */
+  isolation: isolate;
+  /* MapLibre sets its own font on what lies in it. */
+  font-family:;
   pointer-events: none;
 }
 .markers > * {

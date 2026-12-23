@@ -12,6 +12,7 @@ import { useLook } from "../lib/useMediaQuery.ts";
 import { isLineSelected, lineStyle } from "./lineStyle.ts";
 import { groupMarkers, zoomStep } from "./groupMarkers.ts";
 import { labelSides } from "./labels.ts";
+import { stackStops } from "./stackStops.ts";
 import { MarkerView } from "./MarkerView.tsx";
 import { arcPath, fitPadding, fitProjection, type Bounds, type Point } from "./projection.ts";
 import type { MapViewProps } from "./types.ts";
@@ -139,9 +140,9 @@ export function SchematicMap({
       ? groupMarkers(markers, zoomStep(projection.scale * view.zoom), [selectedId, hoveredId])
       : null;
   const shown = grouped?.markers ?? markers;
-  const labels = projection
-    ? labelSides(shown, Math.log2((projection.scale * view.zoom) / 512), [selectedId, hoveredId])
-    : null;
+  const step = projection ? Math.log2((projection.scale * view.zoom) / 512) : null;
+  const labels = step === null ? null : labelSides(shown, step, [selectedId, hoveredId], lines);
+  const stacked = step === null ? null : stackStops(shown, step, [selectedId, hoveredId]);
   const zoomTo = (position: { lat: number; lng: number }) => {
     const p = projection!.project(position);
     const zoom = Math.min(MAX_ZOOM, view.zoom * 4);
@@ -224,6 +225,7 @@ export function SchematicMap({
                 selected={marker.id === selectedId}
                 hovered={marker.id === hoveredId}
                 label={labels?.get(marker.id)}
+                stacked={stacked?.get(marker.id)}
                 style={{ left: p.x, top: p.y }}
                 onClick={(event) =>
                   grouped?.members.has(marker.id) ? zoomTo(marker.position) : clickMarker?.(marker.id, event)

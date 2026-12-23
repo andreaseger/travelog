@@ -108,7 +108,7 @@ export function OutNow({ ctx }: { ctx: DayContext }) {
   const markerOf = (ideaId: string) =>
     visits.find((v) => v.entry.ideaId === ideaId)?.key ?? ideaMarker(ideaId);
 
-  const { markers, lines } = planMapData(plan?.items ?? [], () => ctx.stopNumber, next?.key);
+  const { markers, lines } = planMapData(plan?.items ?? [], () => ctx.stopNumber, { nextUpKey: next?.key });
   const dayMarkers = markers.map((m) => m.id);
   const others = shown.flatMap(({ idea }): MapMarker[] => {
     const position = positionOf(idea);

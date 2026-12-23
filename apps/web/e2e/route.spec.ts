@@ -168,7 +168,7 @@ test("a new Trip from the list gets its first Stop and its Legs", async ({ page 
     .getByRole("button", { name: "Train" })
     .click();
   await expect(detail.getByRole("article", { name: "Train, selected" })).toBeVisible();
-  const leg = route.getByRole("button", { name: "Leg Vienna to Lisbon: Train, by train" });
+  const leg = route.getByRole("button", { name: "Leg Vienna to Lisbon: Train" });
   await expect(leg).toBeVisible();
 });
 

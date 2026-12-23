@@ -16,7 +16,7 @@ import { todayIso } from "../TripFrame.tsx";
 import { formatDate, formatDateRange, formatDuration, plural } from "./format.ts";
 import {
   legSummary,
-  modeWords,
+  byModes,
   moreOptionsText,
   rideEnds,
   ridesOfTodo,
@@ -272,11 +272,7 @@ function LegRow({
   const summary = option ? legSummary(option.segments) : null;
   const more = moreOptionsText(leg.optionCount, !!option);
   const empty = leg.optionCount === 0;
-  const modesText = leg.modes.length
-    ? leg.modesTentative
-      ? `, ideally ${modeWords(leg.modes)}`
-      : `, by ${modeWords(leg.modes, "and")}`
-    : "";
+  const modesText = byModes(option?.title, leg);
   const conflict = todos.some((t) => t.kind === "conflict");
   const missing = empty ? "No Leg Option yet" : "No Leg Option chosen";
   return (
@@ -407,11 +403,7 @@ function RideRows({
     // One ticket for both rides that doesn't say when it passes the Stopover: its times stand once.
     const isMore = !summary && ride.shared && i > 0 && leg.rides[i - 1]!.optionId === ride.optionId;
     const text = ride.title ? (isMore ? `Same Leg Option: ${ride.title}` : ride.title) : "How to travel?";
-    const modes = ride.modes.length
-      ? ride.modesTentative
-        ? `, ideally ${modeWords(ride.modes)}`
-        : `, by ${modeWords(ride.modes, "and")}`
-      : "";
+    const modes = byModes(ride.title, ride);
     const planned = stopover && stopover.visits.length > 0;
     return (
       <Fragment key={ride.from ?? "start"}>

@@ -45,6 +45,21 @@ export function modeWords(modes: readonly string[], joiner: "or" | "and" = "or")
   return `${modes.slice(0, -1).join(", ")} ${joiner} ${modes.at(-1)}`;
 }
 
+/**
+ * ", by train" for the accessible name of a Leg or a ride. Left out when its title says it already
+ * ("Train"); ways of travelling not decided yet are always said.
+ */
+export function byModes(
+  title: string | null | undefined,
+  { modes, modesTentative }: { modes: readonly string[]; modesTentative: boolean },
+): string {
+  if (!modes.length) return "";
+  if (modesTentative) return `, ideally ${modeWords(modes)}`;
+  const said = title?.toLowerCase().split(/[^\p{L}]+/u) ?? [];
+  if (modes.every((mode) => said.includes(modeWords([mode]).toLowerCase()))) return "";
+  return `, by ${modeWords(modes, "and")}`;
+}
+
 type RideLeg<S> = {
   stopovers: readonly { key: string; name: string }[];
   rides: readonly { from: string | null; to: string | null; segmentIds: readonly string[] }[];

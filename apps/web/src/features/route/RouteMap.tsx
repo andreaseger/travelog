@@ -34,6 +34,7 @@ export function routeMapData(overview: Overview, today: string) {
         number: stop.number,
         label: name,
         local,
+        nights: stop.nights,
         when: stopWhen(overview.stops, stop.id, today),
       },
     ];

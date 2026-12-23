@@ -27,6 +27,7 @@ export function sharedRouteMapData(trip: SharedTrip, today: string) {
         stop: stop.number,
         number: stop.number,
         label: d?.name ?? "",
+        nights: stop.nights,
         when: stopWhen(trip.stops, stop.id, today),
       },
     ];
@@ -93,6 +94,6 @@ export function SharedDayMap({
   label: string;
   stopAt: (index: number) => number | undefined;
 }) {
-  const { markers, lines } = planMapData(plan.items, stopAt);
+  const { markers, lines } = planMapData(plan.items, stopAt, { past: plan.date < todayIso(undefined) });
   return <ShareMapFrame label={label} markers={markers} lines={lines} fitKey={plan.date} />;
 }

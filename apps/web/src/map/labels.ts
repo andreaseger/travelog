@@ -1,8 +1,9 @@
-import { mercator } from "./projection.ts";
-import type { MapMarker } from "./types.ts";
+import { arcLatLngs, mercator, type Point } from "./projection.ts";
+import { byNights, stackStops } from "./stackStops.ts";
+import type { MapLine, MapMarker } from "./types.ts";
 
 /** Which side of its marker a name stands on. */
-export type LabelSide = "right" | "left";
+export type LabelSide = "right" | "left" | "below" | "above";
 
 type Box = { left: number; right: number; top: number; bottom: number };
 
@@ -10,24 +11,26 @@ type Box = { left: number; right: number; top: number; bottom: number };
 const CHAR = 7.4;
 const WIDE = 13;
 const HEIGHT = 16;
-/** Between a marker and its name. */
+/** Between a marker and its name: beside it, and above or below it. */
 const GAP = 8;
+const GAP_Y = 4;
 /** The world is this wide in px at zoom step 0 (see groupMarkers.ts). */
 const WORLD_PX = 512;
+const SIDES = ["right", "left", "below", "above"] as const;
 
 export const textWidth = (text: string) =>
   Array.from(text, (char) => (char > "\u2e80" ? WIDE : CHAR)).reduce((sum, w) => sum + w, 0);
 
 /** Half the size of a marker, in px. */
 export function markerRadius(marker: MapMarker, selected = false): number {
+  if (marker.kind === "stop") return selected ? 14 : 12;
+  if (marker.kind === "stopover") return selected ? 7 : 5;
   if (selected || marker.kind === "nextUp") return 18;
-  if (marker.kind === "stop") return 12;
-  if (marker.kind === "stopover") return 5;
   if (marker.kind === "ideaDot") return 3;
   return 14;
 }
 
-/** Those whose name says where you are or what you picked always show it, first in line for room. */
+/** Whose name comes first where there isn't room for all; null for those that never show it. */
 function rank(marker: MapMarker, kept: boolean): number | null {
   if (kept || marker.kind === "preview") return 0;
   if (marker.kind === "stop") return 1;
@@ -39,47 +42,109 @@ function rank(marker: MapMarker, kept: boolean): number | null {
   return null;
 }
 
+/** Where you are, then the longer Stops. */
+const byStop = (a: MapMarker, b: MapMarker) =>
+  Number(b.when === "now") - Number(a.when === "now") || byNights(a, b);
+
+const overlaps = (a: Box, b: Box) =>
+  a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+
+/** Whether the line from `a` to `b` goes through the box (Liang and Barsky's clipping). */
+function crosses(box: Box, a: Point, b: Point): boolean {
+  let [from, to] = [0, 1];
+  const [dx, dy] = [b.x - a.x, b.y - a.y];
+  for (const [p, q] of [
+    [-dx, a.x - box.left],
+    [dx, box.right - a.x],
+    [-dy, a.y - box.top],
+    [dy, box.bottom - a.y],
+  ] as const) {
+    if (p === 0) {
+      if (q < 0) return false;
+      continue;
+    }
+    if (p < 0) from = Math.max(from, q / p);
+    else to = Math.min(to, q / p);
+    if (from > to) return false;
+  }
+  return true;
+}
+
 /**
- * Which markers show their name, and on which side, for a world `512 × 2^step` px wide: the right if
- * it is free, else the left. A name that would lie over a marker or another name is left out, except
- * those that always show. The rest have it in their tooltip and in the list beside the map.
+ * Which markers show their name, and on which side, for a world `512 × 2^step` px wide. The first
+ * side that is free of markers, names and lines, else one that only a line crosses. Two names never
+ * lie over each other: the less important one is left out (what you picked, then where you are, then
+ * Stops by their nights, then places). The first few may lie over a place's marker, never over a
+ * Stop's. A name that is left out is in the tooltip and in the list beside the map.
  */
 export function labelSides(
   markers: readonly MapMarker[],
   step: number,
   keep: readonly (string | null | undefined)[] = [],
+  lines: readonly MapLine[] = [],
 ): Map<string, LabelSide> {
   const world = WORLD_PX * 2 ** step;
+  const px = (at: { lat: number; lng: number }): Point => {
+    const { x, y } = mercator(at);
+    return { x: x * world, y: y * world };
+  };
+  const stacked = stackStops(markers, step, keep);
   const placed = markers.map((marker) => {
-    const { x, y } = mercator(marker.position);
+    const at = px(marker.position);
+    const moved = stacked.get(marker.id);
     const kept = keep.includes(marker.id);
-    const r = markerRadius(marker, kept);
-    return { marker, x: x * world, y: y * world, r, rank: rank(marker, kept) };
+    return {
+      marker,
+      x: at.x + (moved?.x ?? 0),
+      y: at.y + (moved?.y ?? 0),
+      r: markerRadius(marker, kept),
+      rank: rank(marker, kept),
+    };
   });
-  const taken: (Box & { id?: string })[] = placed
+  const tiles = placed
     // A dot in the background doesn't push a name away.
     .filter(({ marker }) => marker.kind !== "ideaDot")
-    .map(({ marker, x, y, r }) => ({ id: marker.id, left: x - r, right: x + r, top: y - r, bottom: y + r }));
-  const free = (box: Box, own: string) =>
-    !taken.some(
-      (t) =>
-        t.id !== own && box.left < t.right && box.right > t.left && box.top < t.bottom && box.bottom > t.top,
+    .map(({ marker, x, y, r }) => ({
+      id: marker.id,
+      stop: marker.kind === "stop",
+      box: { left: x - r, right: x + r, top: y - r, bottom: y + r },
+    }));
+  const paths = lines
+    .filter((line) => line.kind !== "ring")
+    .map((line) =>
+      (line.kind === "leg" && line.flight && line.path.length >= 2
+        ? arcLatLngs(line.path[0]!, line.path.at(-1)!)
+        : line.path
+      ).map(px),
     );
+  const onLine = (box: Box) =>
+    paths.some((path) => path.some((p, i) => i > 0 && crosses(box, path[i - 1]!, p)));
+  const names: Box[] = [];
   const sides = new Map<string, LabelSide>();
   for (const { marker, x, y, r, rank: order } of placed
     .filter((p) => p.rank !== null)
-    .sort((a, b) => a.rank! - b.rank!)) {
-    const width = textWidth(marker.local ? `${marker.label} ${marker.local.text}` : marker.label);
-    const box = (side: LabelSide): Box => ({
-      left: side === "right" ? x + r + GAP : x - r - GAP - width,
-      right: side === "right" ? x + r + GAP + width : x - r - GAP,
-      top: y - HEIGHT / 2,
-      bottom: y + HEIGHT / 2,
-    });
-    const side = (["right", "left"] as const).find((s) => free(box(s), marker.id));
-    if (!side && order! > 2) continue;
-    sides.set(marker.id, side ?? "right");
-    taken.push(box(side ?? "right"));
+    .sort((a, b) => a.rank! - b.rank! || (a.rank! === 1 ? byStop(a.marker, b.marker) : 0))) {
+    const width = textWidth([marker.label, marker.local?.text, marker.time].filter(Boolean).join(" "));
+    const box = (side: LabelSide): Box => {
+      if (side === "right" || side === "left") {
+        const left = side === "right" ? x + r + GAP : x - r - GAP - width;
+        return { left, right: left + width, top: y - HEIGHT / 2, bottom: y + HEIGHT / 2 };
+      }
+      const top = side === "below" ? y + r + GAP_Y : y - r - GAP_Y - HEIGHT;
+      return { left: x - width / 2, right: x + width / 2, top, bottom: top + HEIGHT };
+    };
+    const noName = SIDES.filter((s) => !names.some((n) => overlaps(box(s), n)));
+    const clearOf = (side: LabelSide, all: boolean) =>
+      !tiles.some((t) => t.id !== marker.id && (all || t.stop) && overlaps(box(side), t.box));
+    const clear = noName.filter((s) => clearOf(s, true));
+    const side =
+      clear.find((s) => !onLine(box(s))) ??
+      clear[0] ??
+      (order! <= 2 ? noName.find((s) => clearOf(s, false)) : undefined) ??
+      (order === 0 ? noName[0] : undefined);
+    if (!side) continue;
+    sides.set(marker.id, side);
+    names.push(box(side));
   }
   return sides;
 }

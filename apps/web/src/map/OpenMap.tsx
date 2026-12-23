@@ -7,6 +7,7 @@ import { IconButton } from "../components/Button.tsx";
 import { useLook } from "../lib/useMediaQuery.ts";
 import { groupMarkers, zoomStep } from "./groupMarkers.ts";
 import { labelSides } from "./labels.ts";
+import { stackStops } from "./stackStops.ts";
 import { MarkerView } from "./MarkerView.tsx";
 import { openStyle } from "./openStyle.ts";
 import { fitPadding, fitProjection, type Bounds } from "./projection.ts";
@@ -47,10 +48,18 @@ export default function OpenMap({ onFail, ...props }: MapViewProps & { onFail: (
   const grouped =
     props.groupIdeas && step !== null ? groupMarkers(props.markers, step, [selectedId, hoveredId]) : null;
   const markers = grouped?.markers ?? props.markers;
-  const labels = step === null ? null : labelSides(markers, step, [selectedId, hoveredId]);
+  const labels = step === null ? null : labelSides(markers, step, [selectedId, hoveredId], lines);
+  const stacked = step === null ? null : stackStops(markers, step, [selectedId, hoveredId]);
 
   // Screens pass new arrays on every render: compared as text, only a real change touches the map.
-  const style = JSON.stringify(openStyle(look, lines, selectedId));
+  const style = JSON.stringify(
+    openStyle(
+      look,
+      lines,
+      selectedId,
+      props.markers.filter((m) => m.kind === "stop" || m.kind === "stopover").map((m) => m.label),
+    ),
+  );
 
   useLayoutEffect(() => {
     const element = frame.current;
@@ -176,6 +185,7 @@ export default function OpenMap({ onFail, ...props }: MapViewProps & { onFail: (
                   selected={marker.id === selectedId}
                   hovered={marker.id === hoveredId}
                   label={labels?.get(marker.id)}
+                  stacked={stacked?.get(marker.id)}
                   onClick={(event) => {
                     const members = grouped?.members.get(marker.id);
                     if (members) zoomTo(members);

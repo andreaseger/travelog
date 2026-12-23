@@ -15,6 +15,8 @@ export const located = (p: Located | null | undefined): LatLng | null =>
 export type MapPlanItem = {
   key: string;
   kind: string;
+  /** "10:57"; a Visit shows it after its name. */
+  arrive?: string;
   hop: { mode: keyof typeof lineModes } | null;
   segment?: { fromLat: number | null; fromLng: number | null; toLat: number | null; toLng: number | null };
   ride?: { toLat: number | null; toLng: number | null };
@@ -24,18 +26,26 @@ export type MapPlanItem = {
 
 /**
  * Markers and Hop lines of a Day Plan's items: Visits numbered in order, each Stay once. `stopAt`
- * gives the Stop number of the item at an index (a Travel Day changes Stop halfway).
+ * gives the Stop number of the item at an index (a Travel Day changes Stop halfway). What is behind
+ * you is grey: everything before what is next up or up to the last Visit that is done, or the whole
+ * day when it is `past`. The Hop to what is next up is blue.
  */
 export function planMapData(
   items: readonly MapPlanItem[],
   stopAt: (index: number) => number | undefined,
-  nextUpKey?: string | null,
+  { nextUpKey, past = false }: { nextUpKey?: string | null; past?: boolean } = {},
 ) {
   const markers: MapMarker[] = [];
   const lines: HopLine[] = [];
   const seenStays = new Set<string>();
   let last: LatLng | null = null;
   let number = 0;
+  const nextUp = items.findIndex((item) => item.key === nextUpKey);
+  const behind = past
+    ? items.length
+    : nextUp >= 0
+      ? nextUp
+      : items.findLastIndex((item) => item.entry && item.entry.status !== "planned") + 1;
   items.forEach((item, index) => {
     let arrival: LatLng | null = null;
     let departure: LatLng | null = null;
@@ -60,6 +70,8 @@ export function planMapData(
           stop,
           icon: ideaCategoryIcons[item.entry.idea.category as keyof typeof ideaCategoryIcons],
           number,
+          time: item.entry.status === "planned" ? item.arrive : undefined,
+          when: past ? "past" : undefined,
         });
       }
     } else if (item.stay) {
@@ -75,6 +87,7 @@ export function planMapData(
         kind: "hop",
         mode: lineModes[item.hop.mode],
         stop,
+        when: index < behind ? "past" : index === nextUp ? "now" : undefined,
         path: [last, arrival],
       });
     }
