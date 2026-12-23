@@ -11,6 +11,7 @@ import type { Config } from "./config.ts";
 import { IntegrationError, type Integrations } from "./integrations/types.ts";
 import { createMcpHandler } from "./mcp/server.ts";
 import { idempotency, permission, tripMember } from "./routes/middleware.ts";
+import { documentRoutes, paperlessRoutes } from "./routes/documents.ts";
 import { placeIdeaRoutes, placeRoutes } from "./routes/places.ts";
 import { planRoutes } from "./routes/plan.ts";
 import { routeRoutes } from "./routes/route.ts";
@@ -20,6 +21,7 @@ import { tripRoutes } from "./routes/trips.ts";
 import { cachedPlaces } from "./services/place-cache.ts";
 import { cachedTransitLines } from "./services/transit-cache.ts";
 import { DomainError } from "./services/core.ts";
+import { createDocuments, type Documents } from "./services/documents.ts";
 import { tripCalendar, tripIdForIcsToken } from "./services/ics.ts";
 import { setCityList } from "./services/nearness.ts";
 import { tripKml } from "./services/kml.ts";
@@ -35,6 +37,8 @@ export type AppDeps = {
 export type AppEnv = {
   Variables: Omit<AppDeps, "integrations"> & {
     integrations: Integrations;
+    /** Documents in Paperless; null when it isn't set up. */
+    documents: Documents | null;
     principal: Principal;
     /** Set on /trips/:tripId routes once the principal is known to be a member. */
     tripId: string;
@@ -51,6 +55,7 @@ export function createApp(deps: AppDeps) {
     routes: [],
     rates: null,
     transit: null,
+    paperless: null,
     fetch,
     ...deps.integrations,
   };
@@ -58,9 +63,12 @@ export function createApp(deps: AppDeps) {
   if (integrations.places) integrations.places = cachedPlaces(deps.db, integrations.places);
   if (integrations.transit) integrations.transit = cachedTransitLines(deps.db, integrations.transit);
   setCityList(deps.config.CITIES_PATH);
+  const { paperless } = integrations;
+  const documents = paperless && createDocuments({ db: deps.db, config: deps.config, paperless });
   const app = new Hono<AppEnv>();
   app.use(async (c, next) => {
     c.set("integrations", integrations);
+    c.set("documents", documents);
     c.set("db", deps.db);
     c.set("config", deps.config);
     c.set("auth", deps.auth);
@@ -78,13 +86,13 @@ export function createApp(deps: AppDeps) {
 
   // better-auth: magic link, passkeys, session, and the OAuth server for MCP (see src/auth/auth.ts).
   app.on(["GET", "POST"], "/api/auth/*", (c) => deps.auth.handler(c.req.raw));
-  if (deps.config.E2E) app.route("/api/test", testLoginRoutes(deps.auth));
+  if (deps.config.E2E) app.route("/api/test", testLoginRoutes(deps.auth, integrations.paperless));
 
   // MCP: the server itself, and the discovery documents a client like Claude reads to sign in
   // (RFC 9728 protected resource metadata, RFC 8414 authorization server metadata at the issuer
   // /api/auth). The OAuth endpoints themselves live under /api/auth/oauth2/*.
   if (mcpAvailable(deps.config)) {
-    const mcp = createMcpHandler(deps);
+    const mcp = createMcpHandler({ ...deps, documents });
     app.on(["GET", "POST", "DELETE"], "/mcp", (c) => mcp(c.req.raw));
     app.get("/.well-known/oauth-protected-resource/*", (c) => deps.auth.handler(c.req.raw));
     const authServerMetadata = oauthProviderAuthServerMetadata(deps.auth);
@@ -137,6 +145,8 @@ export function createApp(deps: AppDeps) {
     .route("/defaults", defaultsRoutes)
     .use("/rates/*", requireAuth)
     .route("/rates", ratesRoutes)
+    .use("/documents/*", requireAuth)
+    .route("/documents", paperlessRoutes)
     // "/x/*" also matches "/x". Order matters: unknown Trips are a 404 before any 403.
     .use("/trips/*", requireAuth)
     .use("/trips/:tripId/*", tripMember)
@@ -146,6 +156,7 @@ export function createApp(deps: AppDeps) {
     .route("/trips/:tripId", planRoutes)
     .route("/trips/:tripId", placeIdeaRoutes)
     .route("/trips/:tripId", sharingRoutes)
+    .route("/trips/:tripId", documentRoutes)
     .get(
       "/trips/:tripId/export.kml",
       zValidator("query", z.object({ by: z.enum(["day", "destination"]).default("day") })),

@@ -15,8 +15,9 @@ export function makeApp(
   env: Record<string, string> = {},
   principals: Record<string, Partial<Principal>> = {},
   integrations: Partial<Integrations> = {},
+  /** Another server on a database that is there already. */
+  db = openDb(":memory:"),
 ) {
-  const db = openDb(":memory:");
   const config = loadConfig({ BASE_URL: "http://localhost:3000", ...env });
   const outbox: Mail[] = [];
   const auth = createAuth({ db, config, sendMail: async (mail) => void outbox.push(mail) });

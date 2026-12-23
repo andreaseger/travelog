@@ -203,7 +203,7 @@ test("the Share link shows route, dates and Day Plans without private details, a
       "notes",
       "address",
       "links",
-      "attachment",
+      "document",
       "shareToken",
       "icsToken",
       "PRIVATE",

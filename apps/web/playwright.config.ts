@@ -28,7 +28,6 @@ export default defineConfig({
       PORT: String(PORT),
       BASE_URL: `http://localhost:${PORT}`,
       DATABASE_PATH: "../../.data/e2e/travelog.sqlite",
-      ATTACHMENTS_DIR: "../../.data/e2e/attachments",
       E2E: "1",
       // Never Google, even when the shell has keys: tests use the schematic map and made-up places (E2E_PLACES).
       GOOGLE_MAPS_API_KEY: "",

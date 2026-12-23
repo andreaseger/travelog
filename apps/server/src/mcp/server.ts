@@ -7,9 +7,11 @@ import { eq } from "drizzle-orm";
 import { type Auth, MCP_SCOPES, mcpResource, SCOPE, userAllowed } from "../auth/auth.ts";
 import type { Principal } from "../auth/principal.ts";
 import type { Config } from "../config.ts";
-import { type Ctx, DomainError } from "../services/core.ts";
+import { IntegrationError } from "../integrations/types.ts";
+import { DomainError } from "../services/core.ts";
 import { findIdempotent, storeIdempotent } from "../services/idempotency.ts";
-import { INSTRUCTIONS, type Tool, TOOLS } from "./tools.ts";
+import type { Documents } from "../services/documents.ts";
+import { INSTRUCTIONS, type Tool, type ToolCtx, TOOLS } from "./tools.ts";
 
 // The MCP server at /mcp: Streamable HTTP, stateless (a fresh server per request, JSON responses),
 // behind an OAuth 2.1 bearer token from better-auth. The token's scopes decide which tools exist:
@@ -51,7 +53,12 @@ const failed = (message: string): CallToolResult => ({
 });
 
 /** Runs a tool; writes go through the shared idempotency store, keyed by agent, client and tool. */
-function callTool(ctx: Ctx, clientId: string, tool: Tool, args: Record<string, unknown>): CallToolResult {
+async function callTool(
+  ctx: ToolCtx,
+  clientId: string,
+  tool: Tool,
+  args: Record<string, unknown>,
+): Promise<CallToolResult> {
   if (!allowed(tool, ctx.principal)) return failed(`This grant does not allow ${tool.access} tools`);
   const { idempotencyKey, ...rest } = args;
   const principal = `${ctx.principal.kind}:${ctx.principal.userId}`;
@@ -62,11 +69,11 @@ function callTool(ctx: Ctx, clientId: string, tool: Tool, args: Record<string, u
     if (stored) return ok(stored.body);
   }
   try {
-    const result = tool.run(ctx, rest) ?? null;
+    const result = (await tool.run(ctx, rest)) ?? null;
     if (key) storeIdempotent(ctx.db, { key, principal, status: 200, body: result });
     return ok(result);
   } catch (err) {
-    if (err instanceof DomainError) return failed(err.message);
+    if (err instanceof DomainError || err instanceof IntegrationError) return failed(err.message);
     if (err instanceof Error && err.message.includes("UNIQUE constraint failed")) {
       return failed("Already exists (an id you sent is taken)");
     }
@@ -75,10 +82,10 @@ function callTool(ctx: Ctx, clientId: string, tool: Tool, args: Record<string, u
 }
 
 /** A server with the tools this principal may use. Hidden tools can't be called either. */
-function buildServer(ctx: Ctx, clientId: string) {
+function buildServer(ctx: ToolCtx, clientId: string) {
   const server = new McpServer({ name: "travelog", version: "1.0.0" }, { instructions: INSTRUCTIONS });
   for (const tool of TOOLS) {
-    if (!allowed(tool, ctx.principal)) continue;
+    if (!allowed(tool, ctx.principal) || (tool.documents && !ctx.documents)) continue;
     server.registerTool(
       tool.name,
       {
@@ -100,7 +107,7 @@ function buildServer(ctx: Ctx, clientId: string) {
 }
 
 /** The /mcp request handler: verifies the bearer token, then serves one JSON-RPC request. */
-export function createMcpHandler(deps: { db: Db; config: Config; auth: Auth }) {
+export function createMcpHandler(deps: { db: Db; config: Config; auth: Auth; documents: Documents | null }) {
   return requireMcpAuth(
     deps.auth,
     async (req, claims) => {
@@ -108,7 +115,8 @@ export function createMcpHandler(deps: { db: Db; config: Config; auth: Auth }) {
       if (!userAllowed(deps.db, deps.config, str(claims.sub))) {
         return Response.json({ error: "This account can't use Travelog any more" }, { status: 403 });
       }
-      const ctx: Ctx = { db: deps.db, principal: agentPrincipal(deps.db, claims) };
+      const { db, documents } = deps;
+      const ctx: ToolCtx = { db, documents, principal: agentPrincipal(db, claims) };
       const server = buildServer(ctx, str(claims.azp));
       const transport = new WebStandardStreamableHTTPServerTransport({
         sessionIdGenerator: undefined,
