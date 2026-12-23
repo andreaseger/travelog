@@ -1,9 +1,9 @@
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { Button, Dialog, ListRow, SyncPill, useToast, type SyncState } from "../components/index.ts";
+import { Button, Dialog, ListRow, SyncMark, useToast, type SyncState } from "../components/index.ts";
 import { useIsOnline } from "../data/connectivity.ts";
 import { discardWrite, retryWrite, useQueuedWrites, type FailedWrite } from "../data/offline.ts";
-import { syncPillState } from "../data/syncState.ts";
+import { syncState } from "../data/syncState.ts";
 import { useOverview } from "../data/trip.ts";
 
 /**
@@ -21,7 +21,7 @@ export function useSyncState(
   const href = useLocation({ select: (l) => l.href });
   // Only tells today's sync time ("08:12") from an earlier day's ("17 Dec").
   const [now] = useState(() => new Date());
-  const state = syncPillState(
+  const state = syncState(
     { online, waiting, signedOut, failed: failed.length, lastSynced: dataUpdatedAt || undefined, now },
     onReview,
     () => void navigate({ to: "/login", search: { redirect: href } }),
@@ -36,7 +36,7 @@ const reason = (write: FailedWrite) =>
       ? `Server error (${write.status})`
       : `Refused by the server (${write.status}): it may have changed elsewhere`;
 
-/** The top bar's sync pill; when writes failed, it opens a list to retry or discard them. */
+/** The top bar's sync mark; when writes failed, it opens a list to retry or discard them. */
 export function SyncStatus({ tripId }: { tripId: string }) {
   const [reviewing, setReviewing] = useState(false);
   const { state, failed } = useSyncState(tripId, () => setReviewing(true));
@@ -44,11 +44,10 @@ export function SyncStatus({ tripId }: { tripId: string }) {
   const toast = useToast();
   return (
     <>
-      <SyncPill state={state} />
+      <SyncMark state={state} />
       <Dialog
         open={reviewing && failed.length > 0}
         onClose={() => setReviewing(false)}
-        label="Sync"
         title={failed.length === 1 ? "A change was not saved" : `${failed.length} changes were not saved`}
         actions={
           <>
@@ -60,8 +59,7 @@ export function SyncStatus({ tripId }: { tripId: string }) {
                 onClick={() => {
                   for (const write of retryable) {
                     const dropped = retryWrite(write.id)?.dropped;
-                    if (dropped)
-                      toast.show({ message: `Not sent: ${dropped}. A newer one replaced it.`, icon: "info" });
+                    if (dropped) toast.show({ message: `Not sent: ${dropped}. A newer one replaced it.` });
                   }
                 }}
               >

@@ -16,8 +16,8 @@
   gap: var(--space-4);
   padding: var(--space-6);
   background: var(--panel);
-  border: var(--outline-quiet) solid var(--line-strong);
-  border-radius: var(--radius-l);
+  border: var(--hairline) solid var(--line);
+  border-radius: var(--radius);
 }
 
 .card p {
@@ -28,9 +28,9 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  font-size: var(--text-h3);
-  line-height: var(--leading-h3);
-  font-weight: 800;
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+  font-weight: 600;
 }
 
 .brand img {
@@ -49,7 +49,7 @@
   gap: var(--space-1);
   font-size: var(--text-small);
   line-height: var(--leading-small);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .field input {
@@ -60,8 +60,8 @@
   font-weight: 400;
   color: var(--ink);
   background: var(--ground);
-  border: var(--outline-quiet) solid var(--line-strong);
-  border-radius: var(--radius-m);
+  border: var(--hairline) solid var(--line);
+  border-radius: var(--radius);
 }
 
 .primary,
@@ -70,27 +70,27 @@
   min-height: var(--target-min);
   padding: 0 var(--space-4);
   font: inherit;
-  font-weight: 800;
-  border-radius: var(--radius-m);
+  font-weight: 600;
+  border-radius: var(--radius);
   cursor: pointer;
   transition: background-color var(--dur-press) var(--ease-enter);
 }
 
 .primary {
-  color: var(--on-sign-blue);
-  background: var(--sign-blue);
-  border: var(--outline) solid var(--sign-blue);
+  color: var(--ground);
+  background: var(--ink);
+  border: var(--ring) solid var(--ink);
 }
 
 .primary:hover:not(:disabled) {
-  background: var(--sign-blue-hover);
-  border-color: var(--sign-blue-hover);
+  background: var(--ink-hover);
+  border-color: var(--ink-hover);
 }
 
 .secondary {
   color: var(--ink);
   background: transparent;
-  border: var(--outline-quiet) solid var(--line-strong);
+  border: var(--hairline) solid var(--line);
 }
 
 .secondary:hover:not(:disabled) {
@@ -100,7 +100,7 @@
 .quiet {
   align-self: flex-start;
   padding: 0;
-  color: var(--sign-blue);
+  color: var(--ink);
   background: none;
   border: none;
 }
@@ -132,7 +132,7 @@
 
 .error {
   padding: var(--space-2) var(--space-3);
-  background: var(--conflict-tint);
-  border: var(--outline) solid var(--conflict);
-  border-radius: var(--radius-m);
+  background: var(--problem-tint);
+  border: var(--ring) solid var(--problem);
+  border-radius: var(--radius);
 }

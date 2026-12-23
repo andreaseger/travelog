@@ -8,10 +8,10 @@ import {
   type WheelEvent,
 } from "react";
 import { IconButton } from "../components/Button.tsx";
-import { mapStyle } from "../design/tokens.ts";
-import { useColourMode } from "../lib/useMediaQuery.ts";
+import { useLook } from "../lib/useMediaQuery.ts";
 import { isLineSelected, lineStyle } from "./lineStyle.ts";
 import { groupMarkers, zoomStep } from "./groupMarkers.ts";
+import { labelSides } from "./labels.ts";
 import { MarkerView } from "./MarkerView.tsx";
 import { arcPath, fitPadding, fitProjection, type Bounds, type Point } from "./projection.ts";
 import type { MapViewProps } from "./types.ts";
@@ -26,8 +26,8 @@ const MAX_ZOOM = 16;
 const GRID_STEPS = [0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10];
 
 /**
- * The map without Google: markers and lines projected onto the grey map palette, with a faint
- * grid for streets. The app stays fully usable (and testable) without a Maps key.
+ * The map without a map source: markers and lines projected onto grey, with a faint grid for streets.
+ * The app stays fully usable (and testable) without one.
  */
 export function SchematicMap({
   label,
@@ -47,9 +47,8 @@ export function SchematicMap({
   className,
   interactive = true,
 }: MapViewProps) {
-  const mode = useColourMode();
+  const look = useLook();
   const clickMarker = useMarkerClicks(onMarkerClick);
-  const palette = mapStyle[mode];
   const frame = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [view, setView] = useState({ zoom: 1, pan: { x: 0, y: 0 } });
@@ -139,6 +138,10 @@ export function SchematicMap({
     groupIdeas && projection
       ? groupMarkers(markers, zoomStep(projection.scale * view.zoom), [selectedId, hoveredId])
       : null;
+  const shown = grouped?.markers ?? markers;
+  const labels = projection
+    ? labelSides(shown, Math.log2((projection.scale * view.zoom) / 512), [selectedId, hoveredId])
+    : null;
   const zoomTo = (position: { lat: number; lng: number }) => {
     const p = projection!.project(position);
     const zoom = Math.min(MAX_ZOOM, view.zoom * 4);
@@ -166,7 +169,6 @@ export function SchematicMap({
       role={interactive ? undefined : "img"}
       aria-label={label}
       className={className ? `${styles.map} ${className}` : styles.map}
-      style={{ background: palette.ground }}
       data-renderer="schematic"
       {...fit.frameProps}
     >
@@ -184,14 +186,14 @@ export function SchematicMap({
           onWheel,
         })}
       >
-        <g style={{ stroke: palette.road }} strokeWidth={2}>
+        <g className={styles.grid}>
           {grid.map((d) => (
-            <path key={d} d={d} fill="none" />
+            <path key={d} d={d} />
           ))}
         </g>
         {projection &&
           lines.map((line) => {
-            const style = lineStyle(line, mode, isLineSelected(line, selectedId));
+            const style = lineStyle(line, look, isLineSelected(line, selectedId));
             const points = line.path.map(at);
             const d =
               line.kind === "leg" && line.flight && points.length >= 2
@@ -213,7 +215,7 @@ export function SchematicMap({
       </svg>
       {projection && (
         <div className={styles.markers} inert={!interactive}>
-          {(grouped?.markers ?? markers).map((marker) => {
+          {shown.map((marker) => {
             const p = at(marker.position);
             return (
               <MarkerView
@@ -221,6 +223,7 @@ export function SchematicMap({
                 marker={marker}
                 selected={marker.id === selectedId}
                 hovered={marker.id === hoveredId}
+                label={labels?.get(marker.id)}
                 style={{ left: p.x, top: p.y }}
                 onClick={(event) =>
                   grouped?.members.has(marker.id) ? zoomTo(marker.position) : clickMarker?.(marker.id, event)
@@ -238,9 +241,7 @@ export function SchematicMap({
           <IconButton icon="fit_screen" label="Fit to the map" onClick={fit.fitAgain} />
         </div>
       )}
-      <span className={styles.attribution} style={{ color: palette.label }}>
-        Schematic map · no Google key
-      </span>
+      <span className={styles.attribution}>Schematic map</span>
     </section>
   );
 }

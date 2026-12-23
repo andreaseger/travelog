@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "../../components/Button.tsx";
-import { StatusChip, type BookingStatus } from "../../components/Chip.tsx";
+import { StatusMark, type BookingStatus } from "../../components/StatusMark.tsx";
 import { Icon } from "../../components/Icon.tsx";
 import { Separated } from "../../components/Separated.tsx";
 import { Menu } from "../../components/Menu.tsx";
@@ -138,7 +138,7 @@ export function StopStays({
           </InView>
         ) : (
           <div className={styles.actions}>
-            <Button variant={rows ? "quiet" : "secondary"} icon="add" onClick={() => setStayForm("new")}>
+            <Button variant={rows ? "text" : "secondary"} icon="add" onClick={() => setStayForm("new")}>
               Add a Stay
             </Button>
           </div>
@@ -169,7 +169,7 @@ function StayRow({ stay, conflict, onEdit }: { stay: Stay; conflict: boolean; on
     <article className={stayStyles.row} aria-label={stay.name}>
       <Icon name="bed" size={20} className={stayStyles.rowIcon} />
       <h4 className={stayStyles.rowName}>{stay.name}</h4>
-      <StatusChip status={(conflict ? "conflict" : stay.bookingStatus) as BookingStatus} size="s" />
+      <StatusMark status={(conflict ? "conflict" : stay.bookingStatus) as BookingStatus} />
       <span className={stayStyles.rowDates}>
         <Separated
           parts={[
@@ -181,7 +181,7 @@ function StayRow({ stay, conflict, onEdit }: { stay: Stay; conflict: boolean; on
         />
       </span>
       {onEdit && (
-        <Button variant="quiet" icon="edit" aria-label={`Edit ${stay.name}`} onClick={onEdit}>
+        <Button variant="text" icon="edit" aria-label={`Edit ${stay.name}`} onClick={onEdit}>
           Edit
         </Button>
       )}
@@ -210,7 +210,7 @@ function StayCard({
         <h4 className={styles.cardTitle}>
           <Icon name="bed" size={18} /> {stay.name}
         </h4>
-        <StatusChip status={(conflict ? "conflict" : stay.bookingStatus) as BookingStatus} size="s" />
+        <StatusMark status={(conflict ? "conflict" : stay.bookingStatus) as BookingStatus} />
       </div>
       <span className={`${styles.small}`}>
         <span className={styles.mono}>
@@ -232,7 +232,7 @@ function StayCard({
       )}
       {editable && (
         <div className={styles.actions}>
-          <Button variant="quiet" icon="edit" onClick={onEdit}>
+          <Button variant="text" icon="edit" onClick={onEdit}>
             Edit
           </Button>
           <Menu
@@ -250,7 +250,6 @@ function StayCard({
                 id: "delete",
                 label: "Delete Stay",
                 icon: "delete",
-                danger: true,
                 separated: true,
                 onSelect: onDelete,
               },

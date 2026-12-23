@@ -4,9 +4,9 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { IconButton } from "../components/Button.tsx";
-import { mapStyle } from "../design/tokens.ts";
-import { useColourMode } from "../lib/useMediaQuery.ts";
+import { useLook } from "../lib/useMediaQuery.ts";
 import { groupMarkers, zoomStep } from "./groupMarkers.ts";
+import { labelSides } from "./labels.ts";
 import { MarkerView } from "./MarkerView.tsx";
 import { openStyle } from "./openStyle.ts";
 import { fitPadding, fitProjection, type Bounds } from "./projection.ts";
@@ -35,7 +35,7 @@ function cameraOn(bounds: Bounds, element: HTMLElement, extra: MapViewProps["fit
 export default function OpenMap({ onFail, ...props }: MapViewProps & { onFail: () => void }) {
   const { lines = [], selectedId, hoveredId, onMarkerClick, onMarkerHover, onMapClick } = props;
   const interactive = props.interactive ?? true;
-  const mode = useColourMode();
+  const look = useLook();
   const clickMarker = useMarkerClicks(onMarkerClick);
   const fit = useMapFit(props);
   const frame = useRef<HTMLElement>(null);
@@ -47,9 +47,10 @@ export default function OpenMap({ onFail, ...props }: MapViewProps & { onFail: (
   const grouped =
     props.groupIdeas && step !== null ? groupMarkers(props.markers, step, [selectedId, hoveredId]) : null;
   const markers = grouped?.markers ?? props.markers;
+  const labels = step === null ? null : labelSides(markers, step, [selectedId, hoveredId]);
 
   // Screens pass new arrays on every render: compared as text, only a real change touches the map.
-  const style = JSON.stringify(openStyle(mode, lines, selectedId));
+  const style = JSON.stringify(openStyle(look, lines, selectedId));
 
   useLayoutEffect(() => {
     const element = frame.current;
@@ -152,7 +153,6 @@ export default function OpenMap({ onFail, ...props }: MapViewProps & { onFail: (
       role={interactive ? undefined : "img"}
       aria-label={props.label}
       className={props.className ? `${styles.map} ${props.className}` : styles.map}
-      style={{ background: mapStyle[mode].ground }}
       data-renderer="open"
       data-pick={onMapClick ? "" : undefined}
       {...fit.frameProps}
@@ -175,6 +175,7 @@ export default function OpenMap({ onFail, ...props }: MapViewProps & { onFail: (
                   marker={marker}
                   selected={marker.id === selectedId}
                   hovered={marker.id === hoveredId}
+                  label={labels?.get(marker.id)}
                   onClick={(event) => {
                     const members = grouped?.members.get(marker.id);
                     if (members) zoomTo(members);

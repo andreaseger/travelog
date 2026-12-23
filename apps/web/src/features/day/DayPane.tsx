@@ -1,5 +1,5 @@
 import { useState, type DragEvent } from "react";
-import { Banner, LabelTab, TextField } from "../../components/index.ts";
+import { Banner, Kicker, TextField } from "../../components/index.ts";
 import { useDayPlan, useDaySettings, type DayPlan } from "../../data/day.ts";
 import { dropDateAt } from "./dropDate.ts";
 import type { DayContext } from "./context.ts";
@@ -29,7 +29,6 @@ function DaySettings({ plan, ctx }: { plan: DayPlan; ctx: DayContext }) {
           key={`start-${plan.settings.startTime}`}
           label="Start"
           type="time"
-          mono
           defaultValue={plan.settings.startTime ?? ""}
           hint={plan.settings.startTime ? "This day only" : `Starts ${plan.start}`}
           onBlur={(event) => save("startTime", event.target.value)}
@@ -38,7 +37,6 @@ function DaySettings({ plan, ctx }: { plan: DayPlan; ctx: DayContext }) {
           key={`end-${plan.settings.endTime}`}
           label="End"
           type="time"
-          mono
           defaultValue={plan.settings.endTime ?? ""}
           hint="Warns when the day runs later"
           onBlur={(event) => save("endTime", event.target.value)}
@@ -106,7 +104,7 @@ export function DayPane({
       onDrop={onDrop}
     >
       <div className={styles.planHead}>
-        <LabelTab>{date === ctx.today ? "Today" : "Day plan"}</LabelTab>
+        <Kicker>{date === ctx.today ? "Today" : "Day plan"}</Kicker>
         <h2 className={styles.paneTitle}>
           {ctx.dayName(date).split(" · ")[0]} · {longDate(date)}
         </h2>
@@ -115,7 +113,7 @@ export function DayPane({
       </div>
       <UntimedLegNotes overview={ctx.overview} date={date} />
       {pastEnd && (
-        <Banner tone="conflict">
+        <Banner tone="problem">
           The day runs {formatDuration(pastEnd.minutes)} past its end time {plan.settings.endTime}.
         </Banner>
       )}

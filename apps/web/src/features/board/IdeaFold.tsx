@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Icon, StopCode } from "../../components/index.ts";
+import { Icon, StopNumber } from "../../components/index.ts";
 import type { Idea } from "../../data/board.ts";
 import styles from "./IdeaFold.module.css";
 
@@ -39,7 +39,7 @@ export function IdeaFold({
         <Icon name={open ? "expand_more" : "chevron_right"} size={20} />
         <span className={styles.text}>
           <span className={styles.title}>
-            {stop !== undefined && <StopCode stop={stop} />}
+            {stop !== undefined && <StopNumber stop={stop} />}
             {title}
             <span className={styles.count}>{ideas.length}</span>
           </span>

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button, EmptyState, LabelTab } from "../../components/index.ts";
+import { Button, EmptyState, SectionTitle } from "../../components/index.ts";
 import { useDestination, type Idea } from "../../data/board.ts";
 import type { Overview } from "../../data/trip.ts";
 import type { LatLng } from "../../map/index.ts";
@@ -107,7 +107,7 @@ export function IdeasPane({
               )}
               {from && (
                 <Button
-                  variant="quiet"
+                  variant="text"
                   icon="arrow_forward"
                   aria-label={`Plan ${area.name} from ${fromName}`}
                   onClick={() => onPlanFrom(from.id)}
@@ -129,7 +129,7 @@ export function IdeasPane({
     content.length > 0 && (
       <section className={stopStyles.near} aria-label={title}>
         <div className={stopStyles.nearHead}>
-          <LabelTab as="h2">{title}</LabelTab>
+          <SectionTitle as="h2">{title}</SectionTitle>
         </div>
         {note && <p className={stopStyles.empty}>{note}</p>}
         {content}
@@ -164,7 +164,6 @@ export function IdeasPane({
         </p>
       ) : nothing ? (
         <EmptyState
-          icon="lightbulb"
           title={hasStops ? "No Ideas yet" : "Where would you like to go?"}
           actions={
             !hasStops && (
@@ -182,7 +181,7 @@ export function IdeasPane({
         <>
           <FilterHead ideas={ideas} filter={filter} onFilter={setFilter}>
             <span className={stopStyles.sectionTitle}>
-              <LabelTab as="h2">Ideas</LabelTab>
+              <SectionTitle as="h2">Ideas</SectionTitle>
               <span className={stopStyles.count}>
                 {filtering ? `${filterIdeas(ideas, filter).length} of ${ideas.length}` : ideas.length}
               </span>

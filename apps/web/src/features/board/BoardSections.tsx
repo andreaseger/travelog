@@ -1,6 +1,14 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
-import { Button, Dialog, LabelTab, ListRow, TextArea, TextField, useToast } from "../../components/index.ts";
+import {
+  Button,
+  Dialog,
+  SectionTitle,
+  ListRow,
+  TextArea,
+  TextField,
+  useToast,
+} from "../../components/index.ts";
 import {
   useCreateTodo,
   useSaveDestinationNotes,
@@ -30,9 +38,9 @@ export function DestinationNotes({
   return (
     <section className={styles.section} aria-label={`${destination.name} notes`}>
       <div className={styles.sectionHead}>
-        <LabelTab as="h2">Notes</LabelTab>
+        <SectionTitle as="h2">Notes</SectionTitle>
         {draft === null && (
-          <Button variant="quiet" icon="edit" onClick={() => setDraft(destination.notes)}>
+          <Button variant="text" icon="edit" onClick={() => setDraft(destination.notes)}>
             Edit notes
           </Button>
         )}
@@ -52,7 +60,7 @@ export function DestinationNotes({
             event.preventDefault();
             save.mutate(draft, {
               onSuccess: () => setDraft(null),
-              onError: () => toast.show({ message: "The notes didn't save. Try again.", icon: "error" }),
+              onError: () => toast.show({ message: "The notes didn't save. Try again." }),
             });
           }}
         >
@@ -106,7 +114,7 @@ export function DestinationTodos({
   return (
     <section className={styles.section} aria-label={`${destination.name} To-dos`}>
       <div className={styles.sectionHead}>
-        <LabelTab as="h2">To-dos</LabelTab>
+        <SectionTitle as="h2">To-dos</SectionTitle>
       </div>
       {mine.map((todo) => (
         <ListRow
@@ -120,7 +128,7 @@ export function DestinationTodos({
           ])}
           trailing={
             <Button
-              variant="quiet"
+              variant="text"
               icon={todo.done ? "undo" : "check"}
               onClick={() => toggle.mutate({ id: todo.id, done: !todo.done })}
               aria-label={todo.done ? `Mark ${todo.title} not done` : `Mark ${todo.title} done`}
@@ -181,11 +189,10 @@ export function DeleteDestination({
       <Dialog
         open={confirm}
         onClose={() => setConfirm(false)}
-        label="Delete Destination"
         title={`Delete ${name}?`}
         actions={
           <>
-            <Button variant="quiet" onClick={() => setConfirm(false)}>
+            <Button variant="text" onClick={() => setConfirm(false)}>
               Cancel
             </Button>
             <Button
@@ -196,7 +203,7 @@ export function DeleteDestination({
                 remove.mutate(destination.id, {
                   onSuccess: () => {
                     setConfirm(false);
-                    toast.show({ message: `${name} deleted`, icon: "delete" });
+                    toast.show({ message: `${name} deleted` });
                     void navigate({
                       to: "/trips/$tripId/route",
                       params: { tripId },

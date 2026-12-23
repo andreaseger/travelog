@@ -1,18 +1,22 @@
-/* Square markers with 4 px corners; only the station dot and you-are-here are round. */
+/* Shape and fill say what a marker is; blue is only now. Tiles have 4 px corners; round are the Stay,
+   several close together, and you. */
 .marker {
   position: absolute;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
   padding: 0;
   translate: -50% -50%;
-  border: var(--outline) solid var(--ground);
-  border-radius: var(--radius-m);
+  border: 0;
+  border-radius: var(--radius);
   background: var(--ink);
-  color: var(--on-stop);
+  color: var(--ground);
   font: inherit;
+  font-size: 13px;
+  line-height: 16px;
+  font-weight: 600;
   cursor: pointer;
 }
 /* Small to look at, 44 px to hit. */
@@ -26,171 +30,159 @@
 }
 .hovered {
   z-index: 2;
-  outline: var(--outline) solid var(--ink);
+  outline: var(--ring) solid var(--ink);
+  outline-offset: 1px;
 }
 
-.stay {
-  width: 22px;
-  height: 22px;
-  border: 5px solid var(--ink);
-  border-radius: 50%;
+.stop {
+  z-index: 1;
+  width: 24px;
+  height: 24px;
+  background: var(--stop, var(--ink));
+}
+.stop::after {
+  inset: -10px;
+}
+.stop.past {
   background: var(--ground);
+  box-shadow: inset 0 0 0 1.5px var(--rule);
+  color: var(--muted);
 }
-.stay::after {
-  inset: -11px;
+.stop.now {
+  background: var(--now);
+  color: var(--on-now);
 }
-/* Smaller and square: a place without a night, between two stations. */
+/* A place without a night, on the line between two Stops: smaller, and without a number. */
 .stopover {
-  width: 14px;
-  height: 14px;
-  border: 3px solid var(--ink);
+  width: 10px;
+  height: 10px;
   border-radius: 0;
-  background: var(--ground);
 }
 .stopover::after {
-  inset: -15px;
+  inset: -17px;
 }
-/* Below it, clear of the line and of a Stop next to it. */
-.stopover .side {
-  left: 50%;
-  top: calc(100% + 2px);
-  translate: -50% 0;
+.stopover.past {
+  background: var(--past);
 }
-.stopover .label {
-  padding: 0 4px;
-  border: 0;
-  font-size: 12px;
-  line-height: 16px;
-  font-weight: 600;
-}
-/* Not saved yet: a station ring, dashed like an Idea, over the other markers. */
-.preview {
-  z-index: 2;
-  width: 26px;
-  height: 26px;
-  border: 4px dashed var(--ink);
+.stay {
   border-radius: 50%;
   background: var(--ground);
-  outline: var(--outline) solid var(--ground);
+  box-shadow: inset 0 0 0 2px var(--ink);
+  color: var(--ink);
+}
+/* Not saved yet: a dashed ring over the other markers. */
+.preview {
+  z-index: 2;
+  width: 24px;
+  height: 24px;
+  border: 1.5px dashed var(--ink);
+  background: var(--ground);
 }
 .preview::after {
-  inset: -9px;
+  inset: -10px;
 }
 .nextUp {
   z-index: 1;
   width: 36px;
   height: 36px;
-  border: 0;
-  outline: 3px solid var(--ink);
-  background: var(--sign-yellow);
-  color: var(--on-sign-yellow);
+  background: var(--now);
+  color: var(--on-now);
+  font-size: 16px;
 }
 .done {
-  width: 28px;
-  height: 28px;
-  border-color: transparent;
-  background: var(--muted);
-  color: var(--ground);
+  background: var(--past);
 }
+/* No day yet. */
 .idea {
-  width: 28px;
-  height: 28px;
-  border: var(--outline) dashed var(--muted);
+  border: 1.5px dashed var(--ink);
   background: var(--ground);
+  color: var(--ink);
+}
+/* On another day, or on another Stop. */
+.faded {
+  border: 0;
+  background: var(--ground);
+  box-shadow: inset 0 0 0 1px var(--rule);
   color: var(--muted);
 }
 /* In the background: seen, but quieter than anything else. */
 .ideaDot {
-  width: 12px;
-  height: 12px;
-  border: var(--outline) solid var(--ground);
-  border-radius: var(--radius-s);
-  background: var(--muted);
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--past);
 }
 .ideaDot::after {
-  inset: -6px;
+  inset: -9px;
 }
 .cluster {
-  min-width: 24px;
-  width: auto;
-  height: 24px;
-  padding: 0 4px;
-  border: var(--outline) dashed var(--muted);
-  background: var(--ground);
-  color: var(--muted);
-}
-.cluster::after {
-  inset: -4px;
-}
-.count {
-  font-family: var(--font-mono);
-  font-weight: 700;
-  font-size: 12px;
+  border-radius: 50%;
 }
 .you {
   width: 18px;
   height: 18px;
-  border: 3px solid var(--ground);
   border-radius: 50%;
-  background: var(--sign-blue);
-  outline: 12px solid color-mix(in srgb, var(--sign-blue) 22%, transparent);
+  background: var(--now);
+  box-shadow:
+    0 0 0 3px var(--ground),
+    0 0 0 14px color-mix(in srgb, var(--now) 20%, transparent);
 }
 
-/* Not the subject right now, such as another day's Visit: there, but behind the others. */
-.faded {
-  opacity: 0.45;
-}
-
-/* Selected: bigger, a ground-coloured gap and an ink ring. */
+/* Selected: bigger, with an ink ring and a gap. */
 .selected {
   z-index: 2;
-  width: 40px;
-  height: 40px;
-  border-width: 3px;
-  border-style: solid;
-  border-color: var(--ground);
-  outline: 3px solid var(--ink);
+  width: 36px;
+  height: 36px;
+  outline: var(--ring) solid var(--ink);
+  outline-offset: 2px;
 }
-.selected.idea {
-  background: var(--ground);
-  color: var(--ink);
+.selected.stop {
+  width: 28px;
+  height: 28px;
+}
+.selected.stopover {
+  width: 14px;
+  height: 14px;
+}
+.selected.idea,
+.selected.faded {
+  border: 0;
+  background: var(--ink);
+  box-shadow: none;
+  color: var(--ground);
 }
 
-.side {
+/* The name beside it, in ink on the map itself. */
+.name {
   position: absolute;
-  left: calc(100% + 6px);
   top: 50%;
-  translate: 0 -50%;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  pointer-events: none;
-}
-.selected .side {
   left: calc(100% + 8px);
-}
-.number {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 22px;
-  height: 22px;
-  padding: 0 4px;
-  border-radius: var(--radius-s);
-  background: var(--ink);
-  color: var(--ground);
-  font-family: var(--font-mono);
-  font-size: 12px;
-  font-weight: 700;
-}
-.label {
-  padding: 2px 6px 1px;
-  border: var(--outline) solid var(--ink);
-  border-radius: var(--radius-s);
-  background: var(--ground);
+  translate: 0 -50%;
   color: var(--ink);
   font-size: 13px;
-  line-height: 18px;
-  font-weight: 800;
+  line-height: 16px;
+  font-weight: 400;
   white-space: nowrap;
+  text-shadow:
+    0 0 3px var(--land),
+    0 0 3px var(--land),
+    0 0 3px var(--land);
+  pointer-events: none;
+}
+.name[data-side="left"] {
+  right: calc(100% + 8px);
+  left: auto;
+}
+.idea .name {
+  /* The dashed border isn't part of the box the name is placed from. */
+  margin: 0 1.5px;
+}
+.selected .name,
+.nextUp .name,
+.stop .name {
+  font-weight: 600;
+}
+.name [lang] {
+  color: var(--muted);
+  font-weight: 400;
 }

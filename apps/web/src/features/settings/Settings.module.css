@@ -23,7 +23,7 @@
   margin: 0;
   font-size: var(--text-h1);
   line-height: var(--leading-h1);
-  font-weight: 800;
+  font-weight: 600;
 }
 .section {
   display: flex;
@@ -41,7 +41,6 @@
   line-height: var(--leading-small);
 }
 .mono {
-  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
 .form {
@@ -77,7 +76,7 @@
 }
 .error {
   margin: 0;
-  color: var(--conflict);
+  color: var(--problem);
   font-weight: 600;
 }
 .steps {
@@ -95,7 +94,7 @@
   margin: 0;
   padding: var(--space-3) var(--space-4);
   list-style: none;
-  border-radius: var(--radius-l);
+  border-radius: var(--radius);
   background: var(--panel);
 }
 .hidden li {
@@ -123,7 +122,7 @@
 .settingLabel {
   font-size: var(--text-small);
   line-height: var(--leading-small);
-  font-weight: 800;
+  font-weight: 600;
 }
 .chips {
   display: flex;
@@ -146,7 +145,7 @@
   margin-top: var(--space-2);
 }
 .page .link {
-  color: var(--sign-blue);
+  color: var(--ink);
 }
 /* The two parts of Settings: yours, and what all Trips share. */
 .part {
@@ -156,20 +155,20 @@
 }
 .part + .part {
   padding-top: var(--space-8);
-  border-top: var(--outline) solid var(--ink);
+  border-top: var(--hairline) solid var(--rule);
 }
 .partTitle {
   margin: 0;
   font-size: var(--text-h2);
   line-height: var(--leading-h2);
-  font-weight: 800;
+  font-weight: 600;
 }
 .back {
-  color: var(--sign-blue);
+  color: var(--ink);
   display: inline-flex;
   align-items: center;
   min-height: var(--target-min);
-  font-weight: 700;
+  font-weight: 600;
 }
 /* The two answers to a suggestion, side by side. */
 .answers {

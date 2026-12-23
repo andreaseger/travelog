@@ -1,6 +1,6 @@
 import { isInCity, positionOf } from "@travelog/domain/rules";
 import { useState, type ReactNode } from "react";
-import { Button, IconButton, LabelTab, Menu, useToast } from "../../components/index.ts";
+import { Button, IconButton, Kicker, Menu, useToast } from "../../components/index.ts";
 import { useDeleteIdea, useKeepWith, useSaveIdea, type Idea, type IdeaInput } from "../../data/board.ts";
 import { useIdeaFromPlace, type IdeaFromPlaceInput } from "../../data/places.ts";
 import type { Overview } from "../../data/trip.ts";
@@ -130,7 +130,6 @@ export function useIdeaPanel({
       const why = error instanceof Error ? error.message : "try again";
       toast.show({
         message: `${idea.kind === "link" ? "The place" : idea.name} wasn't added: ${why}`,
-        icon: "error",
       });
       return false;
     }
@@ -146,7 +145,7 @@ export function useIdeaPanel({
         {
           onSuccess: () => {
             open(picked.id);
-            toast.show({ message: `${input.name} saved`, icon: "check" });
+            toast.show({ message: `${input.name} saved` });
           },
         },
       );
@@ -169,7 +168,7 @@ export function useIdeaPanel({
               : `${idea.name} isn't kept with ${nameOf(before ?? "")} any more`,
             () => keepWith.mutate({ id: idea.id, destinationId: before }),
           ),
-        onError: () => toast.show({ message: `${idea.name} didn't change. Try again.`, icon: "error" }),
+        onError: () => toast.show({ message: `${idea.name} didn't change. Try again.` }),
       },
     );
   };
@@ -244,8 +243,8 @@ export function useIdeaPanel({
       onDelete={() => {
         close();
         deleteIdea.mutate(picked.id, {
-          onSuccess: () => toast.show({ message: `${picked.name} deleted`, icon: "delete" }),
-          onError: () => toast.show({ message: `${picked.name} wasn't deleted. Try again.`, icon: "error" }),
+          onSuccess: () => toast.show({ message: `${picked.name} deleted` }),
+          onError: () => toast.show({ message: `${picked.name} wasn't deleted. Try again.` }),
         });
       }}
       onClose={isPhone ? undefined : close}
@@ -268,7 +267,7 @@ export function useIdeaPanel({
     pane: editing ? (
       <div className={styles.pane}>
         <div className={styles.detailHead}>
-          <LabelTab>{title}</LabelTab>
+          <Kicker>{title}</Kicker>
           <IconButton icon="close" label="Close" onClick={close} />
         </div>
         {content}

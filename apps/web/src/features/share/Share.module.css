@@ -8,7 +8,6 @@
   line-height: var(--leading-small);
 }
 .mono {
-  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
 .section {
@@ -26,7 +25,7 @@
   margin: 0;
   font-size: var(--text-h1);
   line-height: var(--leading-h1);
-  font-weight: 800;
+  font-weight: 600;
 }
 .head {
   display: flex;
@@ -49,7 +48,7 @@
   gap: var(--space-3);
   min-height: 56px;
   padding: var(--space-2) var(--space-4);
-  border-bottom: var(--outline-quiet) solid var(--line-strong);
+  border-bottom: var(--hairline) solid var(--line);
   background: var(--ground);
 }
 .shareBar img {
@@ -59,7 +58,7 @@
   flex: 1;
   min-width: 0;
   overflow: hidden;
-  font-weight: 800;
+  font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -82,7 +81,7 @@
   order: -1;
   height: 280px;
   margin: calc(-1 * var(--space-6)) calc(-1 * var(--space-4)) 0;
-  border-bottom: var(--outline-quiet) solid var(--line-strong);
+  border-bottom: var(--hairline) solid var(--line);
 }
 /* Wider: the list on the left, the map beside it and staying in view while the list scrolls. */
 @media (min-width: 600px) {
@@ -98,8 +97,8 @@
     min-height: 320px;
     margin: 0;
     overflow: hidden;
-    border: var(--outline-quiet) solid var(--line-strong);
-    border-radius: var(--radius-l);
+    border: var(--hairline) solid var(--line);
+    border-radius: var(--radius);
   }
   .shareBody:has(> .map) .dayPage {
     max-width: none;
@@ -122,7 +121,7 @@
   text-underline-offset: 3px;
 }
 .dayLink:focus-visible {
-  outline: 3px solid var(--focus);
+  outline: 3px solid var(--ink);
   outline-offset: 2px;
 }
 .segments {
@@ -134,8 +133,8 @@
   align-items: center;
   gap: var(--space-1);
   min-height: var(--target-min);
-  color: var(--sign-blue);
-  font-weight: 700;
+  color: var(--ink);
+  font-weight: 600;
   text-decoration: none;
 }
 .backLink:hover {

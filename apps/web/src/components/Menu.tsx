@@ -7,9 +7,10 @@ export type MenuItem = {
   id: string;
   label: string;
   icon?: string;
-  /** A keyboard shortcut hint shown on the right, e.g. "M". */
-  shortcut?: string;
-  danger?: boolean;
+  /** Shown at the right, muted, such as open Inbox items; hidden at 0. */
+  count?: number;
+  /** The page you are on. */
+  current?: boolean;
   disabled?: boolean;
   /** Draws a hairline above this item. */
   separated?: boolean;
@@ -24,10 +25,12 @@ export type MenuProps = {
   text?: string;
   items: MenuItem[];
   align?: "start" | "end";
+  /** Size of the trigger's icon. */
+  size?: number;
 };
 
 /** A list of choices from a button: the row "…" menu and others. Arrow keys move, Esc closes. */
-export function Menu({ label, icon = "more_horiz", text, items, align = "end" }: MenuProps) {
+export function Menu({ label, icon = "more_horiz", text, items, align = "end", size }: MenuProps) {
   const [open, setOpen] = useState(false);
   const wrapper = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
@@ -62,14 +65,7 @@ export function Menu({ label, icon = "more_horiz", text, items, align = "end" }:
     else if (event.key === "End") focus(entries.length - 1);
     else if (event.key === "Escape") close();
     else if (event.key === "Tab") setOpen(false);
-    else {
-      const match = items.find(
-        (item) => !item.disabled && item.shortcut?.toLowerCase() === event.key.toLowerCase(),
-      );
-      if (!match) return;
-      close();
-      match.onSelect();
-    }
+    else return;
     if (event.key !== "Tab") event.preventDefault();
   };
 
@@ -84,7 +80,7 @@ export function Menu({ label, icon = "more_horiz", text, items, align = "end" }:
   return (
     <div ref={wrapper} className={styles.wrapper}>
       {text === undefined ? (
-        <IconButton {...triggerProps} icon={icon} label={label} tooltip={!open} />
+        <IconButton {...triggerProps} icon={icon} label={label} tooltip={!open} size={size} />
       ) : (
         <Button {...triggerProps} icon={icon} aria-label={label}>
           {text}
@@ -107,9 +103,8 @@ export function Menu({ label, icon = "more_horiz", text, items, align = "end" }:
               role="menuitem"
               tabIndex={-1}
               aria-disabled={item.disabled || undefined}
-              className={[styles.item, item.danger && styles.danger, item.separated && styles.separated]
-                .filter(Boolean)
-                .join(" ")}
+              aria-current={item.current ? "page" : undefined}
+              className={item.separated ? `${styles.item} ${styles.separated}` : styles.item}
               onClick={() => {
                 if (item.disabled) return;
                 close();
@@ -118,7 +113,7 @@ export function Menu({ label, icon = "more_horiz", text, items, align = "end" }:
             >
               {item.icon ? <Icon name={item.icon} size={20} /> : <span className={styles.noIcon} />}
               <span className={styles.label}>{item.label}</span>
-              {item.shortcut && <kbd className={styles.shortcut}>{item.shortcut}</kbd>}
+              {!!item.count && <span className={styles.count}>{item.count}</span>}
             </button>
           ))}
         </div>

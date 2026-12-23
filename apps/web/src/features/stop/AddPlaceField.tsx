@@ -6,7 +6,7 @@ import {
   Button,
   Icon,
   IconButton,
-  Pictogram,
+  CategoryIcon,
   separated,
   TextField,
   type LocalName,
@@ -175,7 +175,7 @@ export function AddPlaceField({
     if (row.kind === "idea") {
       const { idea } = row;
       return {
-        media: <Pictogram category={idea.category} />,
+        media: <CategoryIcon category={idea.category} />,
         name: idea.name,
         meta: separated(["Your Idea", where(idea), categoryLabels[idea.category], localOf(idea)?.text]),
       };
@@ -307,7 +307,7 @@ export function AddPlaceField({
                     )}
                     {row.kind !== "idea" && (
                       <Button
-                        variant="quiet"
+                        variant="text"
                         aria-label={`Add ${name} as an Idea only`}
                         onClick={() => void add(row)}
                       >
@@ -335,12 +335,12 @@ export function AddPlaceField({
           <div className={styles.foot}>
             {note && <output className={styles.note}>{note}</output>}
             {search.canAskGoogle && (
-              <Button variant="quiet" icon="search" onClick={search.askGoogle}>
+              <Button variant="text" icon="search" onClick={search.askGoogle}>
                 Search Google instead
               </Button>
             )}
             {online && (
-              <Button variant="quiet" icon="edit_note" onClick={() => onForm(query)}>
+              <Button variant="text" icon="edit_note" onClick={() => onForm(query)}>
                 Add with a pin, category or notes
               </Button>
             )}

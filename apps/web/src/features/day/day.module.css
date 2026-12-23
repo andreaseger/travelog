@@ -1,18 +1,16 @@
 /* Day Plans and the phone's day screens. Tokens only: see docs/design/design-language.md. */
 
 .mono {
-  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
-  font-size: var(--text-mono);
-  line-height: var(--leading-mono);
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
   font-weight: 600;
 }
 .monoLarge {
-  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
-  font-size: var(--text-mono-large);
-  line-height: var(--leading-mono-large);
-  font-weight: 700;
+  font-size: var(--text-h2);
+  line-height: var(--leading-h2);
+  font-weight: 600;
 }
 .muted {
   margin: 0;
@@ -26,8 +24,8 @@
 }
 .warning {
   margin: 0;
-  color: var(--conflict);
-  font-weight: 700;
+  color: var(--problem);
+  font-weight: 600;
   font-size: var(--text-small);
   line-height: var(--leading-small);
 }
@@ -35,16 +33,16 @@
   margin: 0;
   font-size: var(--text-h2);
   line-height: var(--leading-h2);
-  font-weight: 800;
+  font-weight: 600;
 }
 .sectionTitle {
   display: flex;
   align-items: center;
   gap: var(--space-2);
   margin: 0;
-  font-size: var(--text-h3);
-  line-height: var(--leading-h3);
-  font-weight: 700;
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+  font-weight: 600;
 }
 
 /* The Day Plan within a page. */
@@ -55,7 +53,7 @@
   min-width: 0;
 }
 .dayPane[data-dropping] {
-  outline: var(--outline) dashed var(--sign-blue);
+  outline: var(--ring) dashed var(--ink);
   outline-offset: 4px;
 }
 .planHead {
@@ -95,14 +93,14 @@
   flex-shrink: 0;
   width: 28px;
   height: 28px;
-  border-radius: var(--radius-s);
+  border-radius: var(--radius);
 }
 .ticketTile {
   background: var(--ink);
   color: var(--ground);
 }
 .noteTile {
-  border: var(--outline) solid var(--muted);
+  border: var(--ring) solid var(--muted);
   color: var(--muted);
 }
 .noteText {
@@ -121,7 +119,7 @@
   min-height: var(--target-min);
   display: flex;
   align-items: center;
-  font-weight: 700;
+  font-weight: 600;
   cursor: pointer;
 }
 .fieldPair {
@@ -152,8 +150,8 @@
   align-items: flex-start;
   min-height: var(--target-min);
   padding: var(--space-1) var(--space-2);
-  border: var(--outline-quiet) solid var(--line-strong);
-  border-radius: var(--radius-m);
+  border: var(--hairline) solid var(--line);
+  border-radius: var(--radius);
   background: var(--ground);
   color: var(--ink);
   font: inherit;
@@ -171,14 +169,13 @@
   cursor: default;
 }
 .dayCellWeek {
-  font-family: var(--font-mono);
   font-weight: 600;
 }
 .dayCellNumber {
   display: flex;
   align-items: center;
   gap: var(--space-1);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 /* Detail pane. */
@@ -251,9 +248,9 @@
 .dayDone {
   margin: 0;
   padding: var(--space-4);
-  border: var(--outline-quiet) solid var(--line-strong);
-  border-radius: var(--radius-l);
-  font-weight: 700;
+  border: var(--hairline) solid var(--line);
+  border-radius: var(--radius);
+  font-weight: 600;
 }
 .earlier {
   border-top: var(--hairline) solid var(--line);
@@ -265,14 +262,14 @@
   flex-direction: column;
   gap: var(--space-2);
   padding: var(--space-4);
-  border-radius: var(--radius-l);
+  border-radius: var(--radius);
   background: var(--panel);
 }
 .nextUp {
-  border-top: 6px solid var(--sign-yellow);
+  border-top: 6px solid var(--now);
 }
 .ticket {
-  border: var(--outline) solid var(--ink);
+  border: var(--hairline) solid var(--rule);
 }
 .nextHead {
   display: flex;
@@ -283,7 +280,7 @@
   margin: 0;
   font-size: var(--text-h2);
   line-height: var(--leading-h2);
-  font-weight: 800;
+  font-weight: 600;
 }
 .nextMeta {
   margin: 0;
@@ -320,11 +317,9 @@
 }
 .ticketDetails dt {
   color: var(--muted);
-  font-size: var(--text-label);
-  line-height: var(--leading-label);
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  font-weight: 600;
 }
 .ticketDetails dd {
   margin: 0;
@@ -361,22 +356,22 @@
 }
 .driverName {
   margin: auto 0 0;
-  font-size: var(--text-display);
-  line-height: var(--leading-display);
-  font-weight: 900;
+  font-size: var(--text-h1);
+  line-height: var(--leading-h1);
+  font-weight: 600;
   overflow-wrap: anywhere;
 }
 .driverAddress {
   margin: 0;
   font-size: var(--text-h2);
   line-height: var(--leading-h2);
-  font-weight: 700;
+  font-weight: 600;
 }
 .driverLine {
   margin: 0 0 auto;
   font-size: var(--text-h1);
   line-height: var(--leading-h1);
-  font-weight: 700;
+  font-weight: 600;
 }
 /* "Full ink screen" means dark in both modes: in dark mode ink turns light, so use the ground. */
 @media (prefers-color-scheme: dark) {

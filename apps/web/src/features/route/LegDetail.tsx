@@ -3,7 +3,8 @@ import { Link } from "@tanstack/react-router";
 import { legOptionModes } from "@travelog/domain/rules";
 import { Fragment, useState } from "react";
 import { Button } from "../../components/Button.tsx";
-import { LabelTab, StatusChip, type BookingStatus } from "../../components/Chip.tsx";
+import { SectionTitle } from "../../components/Labels.tsx";
+import { StatusMark, type BookingStatus } from "../../components/StatusMark.tsx";
 import { Icon } from "../../components/Icon.tsx";
 import { Menu } from "../../components/Menu.tsx";
 import { Separated } from "../../components/Separated.tsx";
@@ -166,13 +167,13 @@ export function LegDetail({
 
       {stopovers.length === 0 && (
         <section className={styles.section} aria-label="Leg Options">
-          <LabelTab as="h3">Leg Options</LabelTab>
+          <SectionTitle as="h3">Leg Options</SectionTitle>
           {group(whole)}
         </section>
       )}
       {shared.map((span) => (
         <section key={`${span.from} ${span.to}`} className={styles.section} aria-label={pathOf(span)}>
-          <LabelTab as="h3">{isSame(span, whole) ? "Whole Leg" : pathOf(span)}</LabelTab>
+          <SectionTitle as="h3">{isSame(span, whole) ? "Whole Leg" : pathOf(span)}</SectionTitle>
           {group(span)}
         </section>
       ))}
@@ -182,7 +183,7 @@ export function LegDetail({
           return (
             <Fragment key={span.from ?? "start"}>
               <section className={styles.section} aria-label={pathOf(span)}>
-                <LabelTab as="h3">{pathOf(span)}</LabelTab>
+                <SectionTitle as="h3">{pathOf(span)}</SectionTitle>
                 {group(span)}
               </section>
               {stopover && (
@@ -211,7 +212,7 @@ export function LegDetail({
       )}
 
       <section className={styles.section} aria-label="Notes about this Leg">
-        <LabelTab as="h3">Notes</LabelTab>
+        <SectionTitle as="h3">Notes</SectionTitle>
         <NotesEditor
           label="Notes about this Leg"
           value={summary.notes}
@@ -304,7 +305,7 @@ function LegOptions({
     return (
       <div className={styles.rideShared}>
         <span className={styles.muted}>{sharedText}</span>
-        <Button variant="quiet" onClick={() => setAdding(true)} aria-label={`Choose for ${route} alone`}>
+        <Button variant="text" onClick={() => setAdding(true)} aria-label={`Choose for ${route} alone`}>
           Choose for this Ride alone
         </Button>
       </div>
@@ -329,7 +330,7 @@ function LegOptions({
             busy={mutations.selectOption.isPending && mutations.selectOption.variables === option.id}
             onSelect={() =>
               mutations.selectOption.mutate(option.id, {
-                onSuccess: () => toast.show({ message: `${option.title} selected`, icon: "check" }),
+                onSuccess: () => toast.show({ message: `${option.title} selected` }),
               })
             }
             onStatus={(bookingStatus) => mutations.updateOption.mutate({ id: option.id, bookingStatus })}
@@ -382,7 +383,7 @@ function LegOptions({
       {adding && options.length > 0 && (
         <div className={styles.addOption}>
           <ModeQuickAdd label="Another option by" busy={busyMode} onPick={addOption} />
-          <Button variant="quiet" onClick={() => setAdding(false)}>
+          <Button variant="text" onClick={() => setAdding(false)}>
             Cancel
           </Button>
         </div>
@@ -390,7 +391,7 @@ function LegOptions({
       {options.length > 0 && !adding && (
         <div className={styles.moreOptions}>
           <Button
-            variant="quiet"
+            variant="text"
             icon="add"
             aria-label={isRide ? `Another option for ${route}` : undefined}
             onClick={() => setAdding(true)}
@@ -446,9 +447,7 @@ function OptionCard({
   const modes = legOptionModes(option);
   const [only] = option.segments;
   const single = option.segments.length === 1 ? only : undefined;
-  const chip = (
-    <StatusChip status={(conflict ? "conflict" : option.bookingStatus) as BookingStatus} size="s" />
-  );
+  const chip = <StatusMark status={(conflict ? "conflict" : option.bookingStatus) as BookingStatus} />;
   const flexible = option.bookingStatus === "noBooking";
   return (
     <article
@@ -487,7 +486,6 @@ function OptionCard({
               id: "delete",
               label: "Delete Leg Option",
               icon: "delete",
-              danger: true,
               separated: true,
               onSelect: onDelete,
             },
@@ -532,19 +530,19 @@ function OptionCard({
             )}
             <span className={styles.optionBooking}>
               {flexible ? (
-                <Button variant="quiet" busy={deciding} onClick={onBookAfterAll}>
+                <Button variant="text" busy={deciding} onClick={onBookAfterAll}>
                   I want to book it after all
                 </Button>
               ) : (
                 option.selected &&
                 (option.bookingStatus === "idea" || option.bookingStatus === "planned") && (
-                  <Button variant="quiet" busy={deciding} onClick={onNoBooking}>
+                  <Button variant="text" busy={deciding} onClick={onNoBooking}>
                     No booking needed
                   </Button>
                 )
               )}
               {option.segments.length <= 1 && (
-                <Button variant="quiet" icon={single && !flexible ? "edit" : "add"} onClick={onBook}>
+                <Button variant="text" icon={single && !flexible ? "edit" : "add"} onClick={onBook}>
                   {single && !flexible ? "Edit booking" : "Add booking"}
                 </Button>
               )}

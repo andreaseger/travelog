@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Icon, IconButton, LabelTab, StopCode } from "../../components/index.ts";
+import { Icon, IconButton, Kicker, StopNumber } from "../../components/index.ts";
 import type { Overview } from "../../data/trip.ts";
 import type { TripDay } from "../day/context.ts";
 import { dropDateAt } from "../day/dropDate.ts";
@@ -81,7 +81,7 @@ export function ScopeRow({
         onClick={() => previous && onStop(previous.id)}
       />
       <span className={styles.scopeName}>
-        {stop && <StopCode stop={stop.number} label={name} />}
+        {stop && <StopNumber stop={stop.number} label={name} />}
         <b>{name}</b>
       </span>
       <ol ref={list} className={styles.scopes}>
@@ -121,7 +121,7 @@ export function ScopeRow({
                 onClick={() => onScope(d.date)}
               >
                 <span className={styles.scopeTop}>
-                  {isToday && <LabelTab variant="now">Now</LabelTab>}
+                  {isToday && <Kicker now>Now</Kicker>}
                   {weekdayOf(d.date)} {+d.date.slice(8, 10)}
                   {d.isTravelDay && <Icon name="train" size={16} />}
                 </span>

@@ -1,5 +1,4 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
-import { lineColourForStop } from "../design/tokens.ts";
 import { stripLabels } from "./routeStrip.ts";
 import styles from "./RouteStrip.module.css";
 
@@ -67,7 +66,7 @@ export function RouteStrip({
         const inside = (
           <>
             {index < stops.length - 1 && (
-              <span className={styles.segment} style={{ background: lineColourForStop(stop.number).hex }} />
+              <span className={styles.segment} style={{ background: "var(--ink)" }} />
             )}
             <span className={styles.dot} />
             <span className={styles.label} aria-hidden="true">

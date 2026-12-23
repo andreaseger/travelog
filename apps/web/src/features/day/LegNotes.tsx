@@ -1,5 +1,5 @@
 import type { Overview } from "../../data/trip.ts";
-import { Icon, LabelTab } from "../../components/index.ts";
+import { Icon, Kicker } from "../../components/index.ts";
 import { Markdown } from "../board/Markdown.tsx";
 import { stopName } from "../route/RouteTimeline.tsx";
 import styles from "./LegNotes.module.css";
@@ -45,9 +45,9 @@ export function LegNotes({
           {leg.selected && <span className={styles.option}> {leg.selected.title}</span>}
         </h3>
       ) : (
-        <LabelTab>
+        <Kicker>
           <Icon name="sticky_note_2" size={14} /> Notes
-        </LabelTab>
+        </Kicker>
       )}
       <Markdown source={leg.notes} />
     </section>

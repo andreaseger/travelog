@@ -50,17 +50,17 @@ button.station:focus-visible {
   translate: -50% -50%;
 }
 .station[data-current] .dot {
-  background: var(--sign-yellow);
+  background: var(--now);
 }
 button.station:hover .dot {
   background: var(--panel);
 }
 button.station[data-current]:hover .dot {
-  background: var(--sign-yellow);
+  background: var(--now);
 }
 button.station:focus-visible .dot {
-  outline: var(--focus-ring) solid var(--focus);
-  outline-offset: var(--focus-offset);
+  outline: var(--ring) solid var(--ink);
+  outline-offset: var(--ring-offset);
 }
 
 .label {
@@ -71,7 +71,7 @@ button.station:focus-visible .dot {
   overflow: hidden;
   border-radius: 2px;
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 13px;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -93,8 +93,7 @@ button.station:focus-visible .dot {
   right: 0;
 }
 .strip[data-mode="codes"] .short {
-  font-weight: 800;
-  letter-spacing: 0.04em;
+  font-weight: 600;
 }
 .full {
   display: none;
@@ -103,8 +102,8 @@ button.station:focus-visible .dot {
   display: none;
 }
 .station[data-current] .label {
-  background: var(--sign-yellow);
-  color: var(--on-sign-yellow);
+  background: var(--now);
+  color: var(--on-now);
 }
 .station[data-active] .label {
   text-decoration: underline 2px;

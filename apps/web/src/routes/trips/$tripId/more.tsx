@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Button } from "../../../components/Button.tsx";
-import { LabelTab } from "../../../components/Chip.tsx";
+import { SectionTitle } from "../../../components/Labels.tsx";
 import { Icon } from "../../../components/Icon.tsx";
 import { useRouteMutations } from "../../../data/route.ts";
 import { useOverview } from "../../../data/trip.ts";
@@ -27,7 +27,7 @@ function Page() {
   const content = (
     <div className={styles.pane}>
       <section className={styles.section} aria-label="Planning">
-        <LabelTab as="h2">Planning</LabelTab>
+        <SectionTitle as="h2">Planning</SectionTitle>
         <nav className={styles.moreLinks} aria-label="Planning views">
           <Link to="/trips/$tripId/route" params={{ tripId }} className={styles.tripCard}>
             <Icon name="route" size={24} />
@@ -57,7 +57,7 @@ function Page() {
         </nav>
       </section>
       <section className={styles.section} aria-label="Settings">
-        <LabelTab as="h2">Settings</LabelTab>
+        <SectionTitle as="h2">Settings</SectionTitle>
         <nav className={styles.moreLinks} aria-label="Settings">
           <Link to="/trips/$tripId/settings" params={{ tripId }} className={styles.tripCard}>
             <Icon name="tune" size={24} />
@@ -82,7 +82,7 @@ function Page() {
         </nav>
       </section>
       <section className={styles.section} aria-label="Trip notes">
-        <LabelTab as="h2">Trip notes</LabelTab>
+        <SectionTitle as="h2">Trip notes</SectionTitle>
         {overview && (
           <NotesEditor
             label="Trip notes"
@@ -93,7 +93,7 @@ function Page() {
         )}
       </section>
       <section className={styles.section} aria-label="Account">
-        <LabelTab as="h2">Account</LabelTab>
+        <SectionTitle as="h2">Account</SectionTitle>
         <div className={styles.actions}>
           <Link to="/" className={styles.linkButton}>
             All Trips

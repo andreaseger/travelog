@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { Button } from "../components/Button.tsx";
-import { LabelTab } from "../components/Chip.tsx";
+import { SectionTitle } from "../components/Labels.tsx";
 import { EmptyState } from "../components/EmptyState.tsx";
 import { TextField } from "../components/Field.tsx";
 import { Icon } from "../components/Icon.tsx";
@@ -51,7 +51,6 @@ function Trips() {
       {trips.isError && <p className={styles.error}>Couldn't load your Trips: {trips.error.message}</p>}
       {trips.isSuccess && list.length === 0 && !creating && (
         <EmptyState
-          icon="luggage"
           title="Plan your first Trip"
           actions={
             <Button variant="primary" icon="add" onClick={() => setCreating(true)}>
@@ -139,7 +138,7 @@ function NewTrip({ onCancel }: { onCancel: () => void }) {
         });
       }}
     >
-      <LabelTab as="h2">New Trip</LabelTab>
+      <SectionTitle as="h2">New Trip</SectionTitle>
       <TextField label="Name" name="name" required autoComplete="off" />
       <RangeCalendar
         label="Leave home and Back home"
@@ -172,7 +171,7 @@ function NewTrip({ onCancel }: { onCancel: () => void }) {
         </p>
       )}
       <div className={styles.formActions}>
-        <Button variant="quiet" onClick={onCancel}>
+        <Button variant="text" onClick={onCancel}>
           Cancel
         </Button>
         <Button type="submit" variant="primary" busy={create.isPending}>

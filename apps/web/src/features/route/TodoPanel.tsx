@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Button } from "../../components/Button.tsx";
-import { LabelTab } from "../../components/Chip.tsx";
+import { SectionTitle } from "../../components/Labels.tsx";
 import { Select, TextField } from "../../components/Field.tsx";
 import { Icon } from "../../components/Icon.tsx";
 import { Menu } from "../../components/Menu.tsx";
@@ -66,7 +66,6 @@ function ManualRow({
               id: "delete",
               label: "Delete To-do",
               icon: "delete",
-              danger: true,
               onSelect: () =>
                 mutations.deleteTodo.mutate(todo.id, {
                   onSuccess: () =>
@@ -109,7 +108,7 @@ export function LinkedTodos({
   if (generated.length === 0 && manual.length === 0) return null;
   return (
     <section className={styles.section} aria-label="To-dos">
-      <LabelTab as="h3">To-dos</LabelTab>
+      <SectionTitle as="h3">To-dos</SectionTitle>
       <ul className={styles.todoList}>
         {ofKind(generated, "conflict")
           .concat(ofKind(generated, "gap"))
@@ -185,22 +184,13 @@ function TodoForm({
       {due === "date" && <TextField label="Due on" name="dueDate" type="date" required />}
       {due === "relative" && (
         <div className={styles.fieldRow3}>
-          <TextField label="Days" name="days" type="number" min={0} required mono defaultValue="14" />
+          <TextField label="Days" name="days" type="number" min={0} required defaultValue="14" />
           <Select label="Before" value={before} onChange={(e) => setBefore(e.target.value as typeof before)}>
             <option value="trip_start">Trip start</option>
             <option value="day">a Day</option>
           </Select>
           {before === "day" && (
-            <TextField
-              label="Day"
-              name="day"
-              type="number"
-              min={1}
-              max={days}
-              required
-              mono
-              defaultValue="1"
-            />
+            <TextField label="Day" name="day" type="number" min={1} max={days} required defaultValue="1" />
           )}
         </div>
       )}
@@ -210,7 +200,7 @@ function TodoForm({
         </p>
       )}
       <div className={styles.formActions}>
-        <Button variant="quiet" onClick={onDone}>
+        <Button variant="text" onClick={onDone}>
           Cancel
         </Button>
         <Button type="submit" variant="primary" busy={mutations.createTodo.isPending}>
@@ -254,9 +244,9 @@ export function TodoPanel({
     const list = ofKind(overview.todos, kind);
     return (
       <section className={styles.section} aria-label={label}>
-        <LabelTab as="h3">
+        <SectionTitle as="h3">
           {label} {list.length > 0 && list.length}
-        </LabelTab>
+        </SectionTitle>
         {list.length === 0 && <p className={styles.muted}>{empty}</p>}
         <ul className={styles.todoList}>
           {list.map((t) => (
@@ -281,7 +271,7 @@ export function TodoPanel({
       {generated("conflict", "Conflicts", "No Conflicts.")}
       {generated("gap", "Still to arrange", "Everything is arranged.")}
       <section className={styles.section} aria-label="Written by hand">
-        <LabelTab as="h3">Written by hand {open.length > 0 && open.length}</LabelTab>
+        <SectionTitle as="h3">Written by hand {open.length > 0 && open.length}</SectionTitle>
         {open.length === 0 && <p className={styles.muted}>Nothing written down.</p>}
         <ul className={styles.todoList}>
           {open.map((t) => (
@@ -291,7 +281,7 @@ export function TodoPanel({
         {done.length > 0 && (
           <>
             <Button
-              variant="quiet"
+              variant="text"
               icon={showDone ? "expand_less" : "expand_more"}
               onClick={() => setShowDone(!showDone)}
             >

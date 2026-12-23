@@ -20,7 +20,7 @@
   flex-shrink: 0;
   min-height: 60px;
   padding: var(--space-2) var(--space-4);
-  border-bottom: var(--outline-quiet) solid var(--line-strong);
+  border-bottom: var(--hairline) solid var(--line);
   background: var(--ground);
 }
 .mark {
@@ -43,7 +43,7 @@
   padding: 0;
   list-style: none;
   font-size: 15px;
-  font-weight: 700;
+  font-weight: 600;
   white-space: nowrap;
 }
 .crumbs li {
@@ -71,13 +71,13 @@
   gap: var(--space-2);
   min-height: 40px;
   padding: 0 14px;
-  border: var(--outline-quiet) solid var(--line-strong);
-  border-radius: var(--radius-m);
+  border: var(--hairline) solid var(--line);
+  border-radius: var(--radius);
   background: var(--ground);
   color: var(--ink);
   font: inherit;
   font-size: 14px;
-  font-weight: 800;
+  font-weight: 600;
   cursor: pointer;
 }
 .route:hover {
@@ -128,7 +128,7 @@
   position: relative;
   min-width: 0;
   min-height: 0;
-  border-left: var(--outline-quiet) solid var(--line-strong);
+  border-left: var(--hairline) solid var(--line);
 }
 .detail {
   position: absolute;
@@ -137,7 +137,7 @@
   bottom: 0;
   z-index: var(--z-sheet);
   width: var(--pane-detail);
-  border-left: var(--outline-quiet) solid var(--line-strong);
+  border-left: var(--hairline) solid var(--line);
   animation: slide var(--dur-panel) var(--ease-enter);
 }
 

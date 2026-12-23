@@ -32,12 +32,12 @@
 .datesLabel {
   font-size: var(--text-small);
   line-height: var(--leading-small);
-  font-weight: 800;
+  font-weight: 600;
 }
 .datesValue {
   font-size: var(--text-body);
   line-height: var(--leading-body);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 /* A Stay in the Stop view: name and Booking Status, then dates and Edit, under a bed icon. */
@@ -56,13 +56,12 @@
 }
 .rowName {
   margin: 0;
-  font-size: var(--text-h3);
-  line-height: var(--leading-h3);
-  font-weight: 700;
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+  font-weight: 600;
   overflow-wrap: anywhere;
 }
 .rowDates {
-  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
   font-size: var(--text-small);
   line-height: var(--leading-small);

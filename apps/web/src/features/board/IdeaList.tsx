@@ -3,16 +3,15 @@ import {
   Button,
   FilterChip,
   ListRow,
-  Pictogram,
+  CategoryIcon,
   PlaceName,
-  PriorityChip,
+  PriorityText,
   separated,
   type IdeaCategory,
   type LocalName,
   type Priority,
 } from "../../components/index.ts";
 import type { Idea } from "../../data/board.ts";
-import { ideaCategoryIcons } from "../../design/tokens.ts";
 import { IDEA_TYPE } from "../day/DayPane.tsx";
 import { AddToDayButton, dayName } from "./AddToDay.tsx";
 import {
@@ -60,7 +59,6 @@ export function IdeaFilters({
         ))}
         <FilterChip
           label="No place"
-          icon="location_off"
           count={counts.noPlace}
           pressed={filter.noPlace}
           onClick={() => onChange({ ...filter, noPlace: !filter.noPlace })}
@@ -72,7 +70,6 @@ export function IdeaFilters({
             <FilterChip
               key={c}
               label={categoryLabels[c]}
-              icon={ideaCategoryIcons[c]}
               count={counts.categories[c] ?? 0}
               pressed={filter.categories.includes(c)}
               onClick={() => onChange({ ...filter, categories: toggle(filter.categories, c) })}
@@ -104,7 +101,7 @@ export function FilterHead({
         {children}
         {(ideas.length > 1 || active > 0) && (
           <Button
-            variant="quiet"
+            variant="text"
             icon="filter_list"
             aria-expanded={filtering}
             onClick={() => setFiltering((f) => !f)}
@@ -118,7 +115,7 @@ export function FilterHead({
           <IdeaFilters ideas={ideas} filter={filter} onChange={onFilter} />
           {active > 0 && (
             <div>
-              <Button variant="quiet" onClick={() => onFilter(noFilter)}>
+              <Button variant="text" onClick={() => onFilter(noFilter)}>
                 Clear filters
               </Button>
             </div>
@@ -198,7 +195,7 @@ export function IdeaRows({
         >
           <ListRow
             className={hoveredId === idea.id ? styles.hovered : undefined}
-            media={<Pictogram category={idea.category} />}
+            media={<CategoryIcon category={idea.category} />}
             title={<PlaceName name={idea.name} local={localOf(idea)} />}
             meta={separated([
               formatDuration(idea.durationMin),
@@ -210,7 +207,7 @@ export function IdeaRows({
             trailing={
               <span className={styles.trailing}>
                 {idea.visits.length > 0 && <VisitBadges idea={idea} />}
-                <PriorityChip priority={idea.priority} size="s" />
+                <PriorityText priority={idea.priority} />
                 <AddToDayButton idea={idea} day={day} days={days} onAdd={(date) => onAdd(idea, date)} />
               </span>
             }
@@ -224,7 +221,7 @@ export function IdeaRows({
     <>
       {rows}
       <div>
-        <Button variant="quiet" icon="expand_more" onClick={() => setAll(true)}>
+        <Button variant="text" icon="expand_more" onClick={() => setAll(true)}>
           Show all {ideas.length}
         </Button>
       </div>

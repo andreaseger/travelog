@@ -31,8 +31,8 @@
   max-height: min(32rem, 60dvh);
   overflow-y: auto;
   overscroll-behavior: contain;
-  border: var(--outline) solid var(--ink);
-  border-radius: var(--radius-m);
+  border: var(--hairline) solid var(--rule);
+  border-radius: var(--radius);
   background: var(--ground);
 }
 .row {
@@ -44,7 +44,7 @@
   border-bottom: var(--hairline) solid var(--line);
 }
 .row[aria-selected="true"] {
-  background: var(--info-tint);
+  background: var(--panel);
 }
 .what {
   display: flex;
@@ -68,7 +68,7 @@
   font: inherit;
   font-size: var(--text-body);
   line-height: var(--leading-body);
-  font-weight: 700;
+  font-weight: 600;
   text-align: left;
   overflow-wrap: anywhere;
 }
@@ -93,7 +93,7 @@ button.name:hover {
   color: var(--muted);
   font-size: var(--text-small);
   line-height: var(--leading-small);
-  font-weight: 700;
+  font-weight: 600;
   white-space: nowrap;
 }
 .days {

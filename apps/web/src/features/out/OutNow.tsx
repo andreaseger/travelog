@@ -5,7 +5,7 @@ import {
   FilterChip,
   IconButton,
   ListRow,
-  Pictogram,
+  CategoryIcon,
   PlaceName,
   Segmented,
   Sheet,
@@ -54,7 +54,7 @@ export function OutNow({ ctx }: { ctx: DayContext }) {
   const waiting = useWaitingIds();
   const setStatus = useSetStatus(tripId);
   const replan = useReplan(ctx, plan);
-  const me = useMyLocation((message) => toast.show({ message, icon: "location_off" }));
+  const me = useMyLocation((message) => toast.show({ message }));
   const pager = usePhonePager(
     ctx,
     (to) =>
@@ -136,7 +136,7 @@ export function OutNow({ ctx }: { ctx: DayContext }) {
   const spotRow = ({ idea, visit, meters }: Spot) => (
     <ListRow
       key={idea.id}
-      media={<Pictogram category={idea.category} size={28} />}
+      media={<CategoryIcon category={idea.category} />}
       title={<PlaceName name={idea.name} local={ctx.localOf(idea)} />}
       meta={separated([
         meters !== null && formatDistance(meters),
@@ -166,7 +166,6 @@ export function OutNow({ ctx }: { ctx: DayContext }) {
             <VisitRow
               key={item.key}
               time={item.arrive}
-              stop={ctx.stopNumber}
               category={idea.category}
               name={`${i + 1}. ${idea.name}`}
               local={ctx.localOf(idea)}
@@ -199,7 +198,6 @@ export function OutNow({ ctx }: { ctx: DayContext }) {
                   <FilterChip
                     key={id}
                     label={categoryLabel(id)}
-                    icon={ideaCategoryIcons[id]}
                     count={count}
                     pressed={category === id}
                     onClick={() => setCategory(category === id ? null : id)}

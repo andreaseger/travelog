@@ -1,4 +1,4 @@
-import { colour, lineColourForStop, type ColourMode } from "../design/tokens.ts";
+import { colour, stopColour, type Look } from "../design/tokens.ts";
 import type { MapLine } from "./types.ts";
 
 export type LineStyle = {
@@ -13,20 +13,23 @@ export const isLineSelected = (line: MapLine, selectedId: string | null | undefi
   ((line.kind === "leg" && line.legId) || line.id) === selectedId;
 
 /**
- * How a Hop or Leg is drawn, shared by every renderer. Hops take the Stop's colour (walk dots,
- * transit 6 px, car 4 px); Legs are ink (booked solid, planned dashed, idea dotted) and a
- * selected Leg turns sign blue.
+ * How a Hop or Leg is drawn, shared by every renderer: in ink, grey behind you. Hops walk as dots and
+ * ride solid, in the Stop's colour if Stops are coloured, the next one blue. Legs are thin, solid,
+ * dashed or dotted by status; the selected one is thick.
  */
-export function lineStyle(line: MapLine, mode: ColourMode, selected = false): LineStyle {
+export function lineStyle(line: MapLine, look: Look, selected = false): LineStyle {
+  const c = colour[look.mode];
+  if (line.kind === "ring") return { colour: c.rule, width: 1, dash: [5, 4] };
   if (line.kind === "hop") {
-    const hex = lineColourForStop(line.stop).hex;
-    if (line.mode === "walk") return { colour: hex, width: 5, dash: [0, 10] };
-    return { colour: hex, width: line.mode === "transit" ? 6 : 4 };
+    const own = line.when === "past" ? c.past : line.when === "now" ? c.now : stopColour(line.stop, look);
+    return line.mode === "walk"
+      ? { colour: own, width: 4, dash: [0, 8] }
+      : { colour: own, width: line.when === "now" ? 4 : 3 };
   }
-  if (line.kind === "ring") return { colour: colour[mode].signBlue, width: 2, dash: [8, 6] };
-  const ink = selected ? colour[mode].signBlue : colour[mode].ink;
-  const width = selected ? 4 : 3;
-  if (line.status === "planned") return { colour: ink, width, dash: [12, 8] };
-  if (line.status === "idea") return { colour: ink, width, dash: [0, 8] };
-  return { colour: ink, width };
+  const own = selected || line.when !== "past" ? c.ink : c.past;
+  const width = selected ? 4 : 1.5;
+  if (line.status === "planned") return { colour: own, width, dash: selected ? [10, 7] : [5, 4] };
+  if (line.status === "idea")
+    return { colour: own, width: selected ? 4 : 2, dash: selected ? [0, 8] : [0, 5] };
+  return { colour: own, width };
 }

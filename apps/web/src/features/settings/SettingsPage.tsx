@@ -29,9 +29,9 @@ function useCopy() {
   return async (text: string, what: string) => {
     try {
       await navigator.clipboard.writeText(text);
-      toast.show({ message: `${what} copied`, icon: "content_copy" });
+      toast.show({ message: `${what} copied` });
     } catch {
-      toast.show({ message: `Couldn't copy: select the ${what} and copy it by hand`, icon: "error" });
+      toast.show({ message: `Couldn't copy: select the ${what} and copy it by hand` });
     }
   };
 }
@@ -46,7 +46,6 @@ function CopyField({ label, value, hint }: { label: string; value: string; hint?
           label={label}
           value={value}
           readOnly
-          mono
           aria-description={hint}
           onFocus={(e) => e.currentTarget.select()}
         />
@@ -80,7 +79,7 @@ function TripSection({ tripId, overview }: { tripId: string; overview: Overview 
     patchTrip.mutate(
       { name: name.trim(), ...plan.patch },
       {
-        onSuccess: () => toast.show({ message: "Trip saved", icon: "check" }),
+        onSuccess: () => toast.show({ message: "Trip saved" }),
         // The server refuses dates that would leave Stops out, and says which.
         onError: (e) => setError(e.message),
       },
@@ -139,7 +138,6 @@ function PeopleSection({ tripId, sharing }: { tripId: string; sharing: Sharing }
             result.status === "member"
               ? `${result.email} is now a Co-editor`
               : `${result.email} is invited: they get access when they first sign in`,
-          icon: "person_add",
         });
       },
     });
@@ -185,8 +183,7 @@ function PeopleSection({ tripId, sharing }: { tripId: string; sharing: Sharing }
                   busy={m.withdrawInvite.isPending && m.withdrawInvite.variables === invite.id}
                   onClick={() =>
                     m.withdrawInvite.mutate(invite.id, {
-                      onSuccess: () =>
-                        toast.show({ message: `Invite for ${invite.email} withdrawn`, icon: "check" }),
+                      onSuccess: () => toast.show({ message: `Invite for ${invite.email} withdrawn` }),
                     })
                   }
                 />
@@ -212,7 +209,6 @@ function PeopleSection({ tripId, sharing }: { tripId: string; sharing: Sharing }
       <Dialog
         open={!!removing}
         onClose={() => setRemoving(null)}
-        label="Remove Co-editor"
         title={`Remove ${removing?.name || removing?.email}?`}
         actions={
           <>
@@ -280,7 +276,7 @@ function ShareLinkSection({ tripId, sharing }: { tripId: string; sharing: Sharin
             busy={m.enableLink.isPending}
             onClick={() =>
               m.enableLink.mutate(undefined, {
-                onSuccess: () => toast.show({ message: "Share link created", icon: "link" }),
+                onSuccess: () => toast.show({ message: "Share link created" }),
               })
             }
           >
@@ -291,7 +287,6 @@ function ShareLinkSection({ tripId, sharing }: { tripId: string; sharing: Sharin
       <Dialog
         open={confirm}
         onClose={() => setConfirm(false)}
-        label="Revoke Share link"
         title="Revoke the Share link?"
         actions={
           <>
@@ -301,7 +296,7 @@ function ShareLinkSection({ tripId, sharing }: { tripId: string; sharing: Sharin
               onClick={() => {
                 setConfirm(false);
                 m.revokeLink.mutate(undefined, {
-                  onSuccess: () => toast.show({ message: "Share link revoked", icon: "link_off" }),
+                  onSuccess: () => toast.show({ message: "Share link revoked" }),
                 });
               }}
             >
@@ -340,7 +335,6 @@ function CalendarSection({ tripId, sharing }: { tripId: string; sharing: Sharing
       <Dialog
         open={confirm}
         onClose={() => setConfirm(false)}
-        label="Calendar URL"
         title="Make a new Calendar URL?"
         actions={
           <>
@@ -350,7 +344,7 @@ function CalendarSection({ tripId, sharing }: { tripId: string; sharing: Sharing
               onClick={() => {
                 setConfirm(false);
                 m.rotateIcs.mutate(undefined, {
-                  onSuccess: () => toast.show({ message: "New Calendar URL made", icon: "autorenew" }),
+                  onSuccess: () => toast.show({ message: "New Calendar URL made" }),
                 });
               }}
             >

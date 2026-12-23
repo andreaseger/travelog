@@ -1,4 +1,4 @@
-import { Button, Icon, Select, Sheet, StopCode } from "../../components/index.ts";
+import { Button, Icon, Select, Sheet, StopNumber } from "../../components/index.ts";
 import { stopOn } from "../TripFrame.tsx";
 import type { DayContext, TripDay } from "./context.ts";
 import { weekdayOf } from "./plan.ts";
@@ -123,7 +123,7 @@ export function AllDaysSheet({
         {groups.map((group) => (
           <section key={group.key} className={styles.daySection}>
             <h3 className={styles.sectionTitle}>
-              {group.stop !== undefined && <StopCode stop={group.stop} label={group.name} />} {group.name}
+              {group.stop !== undefined && <StopNumber stop={group.stop} label={group.name} />} {group.name}
             </h3>
             <DayGrid days={group.days} ctx={ctx} onPick={onPick} />
           </section>

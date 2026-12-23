@@ -52,7 +52,7 @@ export function GeneratedTodo(props: RowProps) {
 
 /** A row's button; the quiet ones line up with its text. */
 function Action(props: ButtonProps) {
-  return <Button {...props} className={props.variant === "quiet" ? styles.quiet : styles.action} />;
+  return <Button {...props} className={props.variant === "text" ? styles.quiet : styles.action} />;
 }
 
 function Actions({ children }: { children: ReactNode }) {
@@ -75,7 +75,7 @@ function RouteFixes({ tripId, overview, todo, onOpen, here }: RowProps) {
 
   const open = owner && !here && (
     <Action
-      variant="quiet"
+      variant="text"
       onClick={() => onOpen(owner.type === "stop" ? { stop: owner.id } : { leg: owner.id })}
     >
       Open
@@ -96,7 +96,7 @@ function RouteFixes({ tripId, overview, todo, onOpen, here }: RowProps) {
       const change = owner && (
         <Action
           key="stay"
-          variant={booked ? "quiet" : "secondary"}
+          variant={booked ? "text" : "secondary"}
           onClick={() => onOpen({ stop: owner.id, stay: id })}
         >
           Change the Stay's dates
@@ -151,7 +151,7 @@ function RouteFixes({ tripId, overview, todo, onOpen, here }: RowProps) {
           {open}
           {option && !here && (
             <Action
-              variant="quiet"
+              variant="text"
               busy={fixes.busy(`status:${option.id}`)}
               onClick={() => fixes.noBooking(option, route!)}
             >
@@ -180,7 +180,7 @@ function RouteFixes({ tripId, overview, todo, onOpen, here }: RowProps) {
     case "stay-gap":
       return (
         <Actions>
-          <Action variant="quiet" icon="add" onClick={() => onOpen({ stop: id, stay: "new" })}>
+          <Action variant="text" icon="add" onClick={() => onOpen({ stop: id, stay: "new" })}>
             Add a Stay
           </Action>
           {open}
@@ -192,7 +192,7 @@ function RouteFixes({ tripId, overview, todo, onOpen, here }: RowProps) {
       return (
         <Actions>
           {open}
-          <Action variant="quiet" icon="add" onClick={() => onOpen({ add: position })}>
+          <Action variant="text" icon="add" onClick={() => onOpen({ add: position })}>
             Add a Stop
           </Action>
         </Actions>
@@ -219,7 +219,7 @@ function StopFixes({
 }) {
   const move = fix && !fix.refused && (
     <Action
-      variant={likely ? "secondary" : "quiet"}
+      variant={likely ? "secondary" : "text"}
       busy={fixes.busy(todo.key)}
       onClick={() => fixes.setStopDates(todo.key, fix.dates, fix.done)}
     >
@@ -279,7 +279,7 @@ function DayFixes({
   const markDayTrip = dayTrip && (
     <Action
       key="dayTrip"
-      variant={dayTrip.likely ? "secondary" : "quiet"}
+      variant={dayTrip.likely ? "secondary" : "text"}
       busy={fixes.busy(`${todo.key}:dayTrip`)}
       onClick={() =>
         fixes.acceptDayTrip(
@@ -296,7 +296,7 @@ function DayFixes({
   const takeOff = (
     <Action
       key="off"
-      variant={dayTrip?.likely ? "quiet" : "secondary"}
+      variant={dayTrip?.likely ? "text" : "secondary"}
       busy={fixes.busy(todo.key)}
       onClick={() =>
         fixes.takeOff(todo.key, ids, offText(entries.length === 1 ? entries[0]!.name : things, entries))
@@ -308,7 +308,7 @@ function DayFixes({
   const move = moveTo && (
     <Action
       key="move"
-      variant="quiet"
+      variant="text"
       busy={fixes.busy(`${todo.key}:move`)}
       onClick={() =>
         fixes.moveTo(`${todo.key}:move`, ids, moveTo.date, `${things} moved to ${weekdayDate(moveTo.date)}.`)
@@ -343,14 +343,14 @@ function DayFixes({
       <Actions>
         {dayTrip?.likely ? [markDayTrip, move, takeOff] : [takeOff, move, markDayTrip]}
         {entries.length > 1 ? (
-          <Action variant="quiet" aria-expanded={each} onClick={() => setEach(!each)}>
+          <Action variant="text" aria-expanded={each} onClick={() => setEach(!each)}>
             {each ? "Hide" : "One by one"}
           </Action>
         ) : (
           <MoveSelect overview={overview} entry={entries[0]!} date={date} onMove={moveOne(entries[0]!)} />
         )}
         {inTrip && (
-          <Action variant="quiet" onClick={() => void navigate(dayLink(tripId, overview, date))}>
+          <Action variant="text" onClick={() => void navigate(dayLink(tripId, overview, date))}>
             Open the day
           </Action>
         )}
@@ -368,7 +368,7 @@ function DayFixes({
               <span className={styles.entryActions}>
                 <MoveSelect overview={overview} entry={entry} date={date} onMove={moveOne(entry)} />
                 <Action
-                  variant="quiet"
+                  variant="text"
                   aria-label={`Take ${entry.name} off`}
                   busy={fixes.busy(entry.id)}
                   onClick={() => fixes.takeOff(entry.id, [entry.id], offText(entry.name, [entry]))}

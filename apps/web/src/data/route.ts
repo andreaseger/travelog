@@ -97,7 +97,7 @@ export function useRouteMutations(tripId: string) {
   const toast = useToast();
   const param = { tripId };
   const settle = () => queryClient.invalidateQueries({ queryKey: ["trip", tripId] });
-  const onError = (error: Error) => toast.show({ message: error.message, icon: "error" });
+  const onError = (error: Error) => toast.show({ message: error.message });
   const useAction = <V, R>(run: (vars: V) => Promise<R>) =>
     useMutation({ mutationFn: run, onSettled: settle, onError });
 
@@ -185,7 +185,7 @@ export function useDeleteDestination(tripId: string) {
   const toast = useToast();
   return useMutation({
     mutationFn: (id: string) => send(tripApi.destinations[":id"].$delete({ param: { tripId, id } })),
-    onError: (error: Error) => toast.show({ message: error.message, icon: "error" }),
+    onError: (error: Error) => toast.show({ message: error.message }),
     onSettled: () => void queryClient.invalidateQueries({ queryKey: ["trip", tripId] }),
   });
 }

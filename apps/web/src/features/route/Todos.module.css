@@ -12,7 +12,7 @@
   color: var(--muted);
 }
 .icon[data-kind="conflict"] {
-  color: var(--conflict);
+  color: var(--problem);
 }
 .text {
   display: flex;
@@ -72,8 +72,8 @@
   min-height: var(--target-min);
   max-width: 160px;
   padding: 0 var(--space-2);
-  border: var(--outline-quiet) solid var(--line-strong);
-  border-radius: var(--radius-m);
+  border: var(--hairline) solid var(--line);
+  border-radius: var(--radius);
   background: var(--ground);
   color: var(--ink);
   font: inherit;

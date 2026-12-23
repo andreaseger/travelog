@@ -33,16 +33,15 @@ export function RouteError({ error }: ErrorComponentProps) {
     <main className={styles.page}>
       <div className={styles.card}>
         {offline ? (
-          <EmptyState icon="cloud_off" title="This wasn't saved for offline use" actions={allTrips}>
+          <EmptyState title="This wasn't saved for offline use" actions={allTrips}>
             Open it once you're online, and it's kept on this device.
           </EmptyState>
         ) : status === 404 || status === 403 ? (
-          <EmptyState icon="travel_explore" title="This isn't here" actions={allTrips}>
+          <EmptyState title="This isn't here" actions={allTrips}>
             It may have been deleted, or it isn't shared with you.
           </EmptyState>
         ) : (
           <EmptyState
-            icon="error"
             title="Something went wrong"
             actions={
               <Button variant="primary" icon="refresh" onClick={() => window.location.reload()}>

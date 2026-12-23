@@ -1,78 +1,71 @@
 .region {
   position: fixed;
   z-index: var(--z-toast);
-  left: var(--space-6);
+  left: 50%;
   bottom: var(--space-6);
   display: flex;
   flex-direction: column;
+  align-items: center;
   gap: var(--space-2);
-  width: min(440px, calc(100vw - 2 * var(--space-4)));
+  width: max-content;
+  max-width: min(560px, calc(100vw - 2 * var(--space-4)));
+  translate: -50% 0;
   pointer-events: none;
 }
 @media (max-width: 599.98px) {
   .region {
-    left: var(--space-4);
-    right: var(--space-4);
     bottom: calc(var(--space-4) + env(safe-area-inset-bottom));
-    width: auto;
   }
   /* Above the phone's bottom tab bar when there is one. */
   :global(body:has([data-phone-tabbar])) .region {
-    bottom: calc(72px + var(--space-2) + env(safe-area-inset-bottom));
+    bottom: calc(64px + var(--space-3) + env(safe-area-inset-bottom));
   }
 }
 
 .toast {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
-  min-height: 52px;
-  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-4);
-  border-radius: var(--radius-l);
+  gap: var(--space-2);
+  min-height: 48px;
+  padding: var(--space-1) var(--space-4);
+  border-radius: var(--radius);
   background: var(--ink);
   color: var(--ground);
-  font-size: 14px;
-  line-height: 20px;
-  font-weight: 700;
   pointer-events: auto;
   animation: enter var(--dur-panel) var(--ease-enter);
 }
 .message {
   flex: 1;
 }
-.action,
-.close {
+.action {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  min-width: var(--target-min);
-  height: var(--target-min);
+  flex-shrink: 0;
+  min-height: 40px;
+  margin-right: calc(-1 * var(--space-3));
   padding: 0 var(--space-3);
   border: 0;
-  border-radius: var(--radius-m);
+  border-radius: var(--radius);
   background: transparent;
   color: inherit;
   font: inherit;
-  font-weight: 800;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
   cursor: pointer;
 }
-.action {
-  text-decoration: underline;
-  text-decoration-thickness: 2px;
-  text-underline-offset: 4px;
-}
-.close {
-  padding: 0;
-  opacity: 0.8;
+.toast .close {
+  margin-right: calc(-1 * var(--space-2));
+  color: inherit;
 }
 .action:hover,
-.close:hover {
-  background: color-mix(in srgb, var(--ground) 14%, transparent);
+.toast .close:hover {
+  background: var(--ink-hover);
 }
 .action:focus-visible,
 .close:focus-visible {
   outline-color: var(--ground);
-  outline-offset: -3px;
+  outline-offset: calc(-1 * var(--ring));
 }
 
 @keyframes enter {

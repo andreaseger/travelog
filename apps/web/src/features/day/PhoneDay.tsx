@@ -1,6 +1,6 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { LabelTab } from "../../components/index.ts";
+import { SectionTitle } from "../../components/index.ts";
 import { useDayPlan, type DayPlan } from "../../data/day.ts";
 import { DayPager } from "../../layouts/DayPager.tsx";
 import { dayLink } from "../stop/links.ts";
@@ -136,12 +136,12 @@ export function PhoneDay({ ctx }: { ctx: DayContext }) {
         )}
         {later ? (
           <section className={styles.section} aria-label="Later today">
-            <LabelTab as="h2">Later today</LabelTab>
+            <SectionTitle as="h2">Later today</SectionTitle>
             {list(later, `Later today, ${dayLabel}`)}
           </section>
         ) : (
           <section className={styles.section} aria-label="Day plan">
-            <LabelTab as="h2">{isToday ? "Today" : "Day plan"}</LabelTab>
+            <SectionTitle as="h2">{isToday ? "Today" : "Day plan"}</SectionTitle>
             <DayTotals plan={plan} />
             {list(undefined, `Day Plan, ${ctx.dayName(date)}`)}
           </section>

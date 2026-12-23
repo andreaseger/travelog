@@ -9,13 +9,13 @@
   z-index: var(--z-dialog);
   display: flex;
   flex-direction: column;
-  min-width: 240px;
+  min-width: 264px;
   /* Long lists, such as every day of a Stop, scroll inside the menu. */
   max-height: min(60vh, 480px);
   overflow-y: auto;
-  padding: var(--space-1) 0;
-  border: var(--outline) solid var(--ink);
-  border-radius: var(--radius-l);
+  padding: var(--space-1);
+  border: var(--hairline) solid var(--rule);
+  border-radius: var(--radius);
   background: var(--ground);
   animation: enter var(--dur-fade) var(--ease-enter);
 }
@@ -26,37 +26,42 @@
 .item {
   display: flex;
   align-items: center;
+  flex-shrink: 0;
   gap: var(--space-3);
-  min-height: var(--target-min);
-  padding: 0 var(--space-4);
+  min-height: max(40px, var(--control));
+  padding: 0 var(--space-3);
   border: 0;
+  border-radius: var(--radius);
   background: transparent;
   color: var(--ink);
   font: inherit;
-  font-size: 15px;
-  font-weight: 700;
   text-align: left;
   white-space: nowrap;
   cursor: pointer;
 }
 .item:hover,
-.item:focus-visible {
+.item:focus-visible,
+.item[aria-current="page"] {
   background: var(--panel);
 }
 .item:focus-visible {
-  outline-offset: -3px;
+  outline-offset: calc(-1 * var(--ring));
 }
 .item[aria-disabled] {
   color: var(--muted);
   cursor: not-allowed;
 }
-.danger {
-  color: var(--conflict);
-}
+/* A hairline over it, clear of its hover fill. */
 .separated {
-  margin-top: var(--space-1);
-  border-top: var(--hairline) solid var(--line);
-  padding-top: var(--space-1);
+  position: relative;
+  margin-top: 9px;
+}
+.separated::before {
+  content: "";
+  position: absolute;
+  inset: -5px 0 auto;
+  height: var(--hairline);
+  background: var(--line);
 }
 .noIcon {
   width: 20px;
@@ -64,10 +69,9 @@
 .label {
   flex: 1;
 }
-.shortcut {
-  font-family: var(--font-mono);
-  font-size: 12px;
+.count {
   color: var(--muted);
+  font-size: var(--text-small);
 }
 @keyframes enter {
   from {

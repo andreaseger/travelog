@@ -2,11 +2,11 @@ import { useEffect, useRef } from "react";
 import {
   Button,
   IconButton,
-  LabelTab,
+  Kicker,
   LinkButton,
-  Pictogram,
+  CategoryIcon,
   PlaceName,
-  PriorityChip,
+  PriorityText,
   Segmented,
   Select,
   TextField,
@@ -87,12 +87,12 @@ export function VisitDetail({
     <div className={onClose ? `${styles.detail} ${styles.detailPane}` : styles.detail}>
       {onClose && (
         <div className={styles.detailHead}>
-          <LabelTab>Visit</LabelTab>
+          <Kicker>Visit</Kicker>
           <IconButton icon="close" label="Close details" onClick={onClose} />
         </div>
       )}
       <div className={styles.detailTitle}>
-        <Pictogram category={idea.category as IdeaCategory} stop={ctx.stopNumber} size={56} />
+        <CategoryIcon category={idea.category as IdeaCategory} />
         <div>
           <h2 className={styles.paneTitle}>
             <PlaceName name={idea.name} local={ctx.localOf(idea)} />
@@ -111,7 +111,7 @@ export function VisitDetail({
         </div>
       </div>
       <div className={styles.chipRow}>
-        <PriorityChip priority={idea.priority as Priority} />
+        <PriorityText priority={idea.priority as Priority} />
       </div>
       {warning && <p className={styles.warning}>{warning}</p>}
       {idea.notes && <p className={styles.notes}>{idea.notes}</p>}
@@ -128,7 +128,6 @@ export function VisitDetail({
         <TextField
           label="Anchor time"
           type="time"
-          mono
           value={anchor}
           hint="A fixed time, such as a booking"
           onChange={(event) => setAnchor(event.target.value)}
@@ -140,7 +139,6 @@ export function VisitDetail({
           type="number"
           inputMode="numeric"
           min={0}
-          mono
           value={duration}
           placeholder={String(idea.durationMin)}
           suffix="min"
@@ -184,7 +182,6 @@ export function VisitDetail({
             type="number"
             inputMode="numeric"
             min={0}
-            mono
             value={hopMinutes}
             placeholder={item.hop ? String(item.hop.minutes) : ""}
             suffix="min"
@@ -194,11 +191,7 @@ export function VisitDetail({
           />
         </div>
         {(entry.hopMode || entry.hopMinutes != null) && (
-          <Button
-            variant="quiet"
-            icon="restart_alt"
-            onClick={() => save({ hopMode: null, hopMinutes: null })}
-          >
+          <Button variant="text" icon="restart_alt" onClick={() => save({ hopMode: null, hopMinutes: null })}>
             Use the travel time estimate
           </Button>
         )}

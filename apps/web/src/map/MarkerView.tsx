@@ -1,10 +1,12 @@
 import type { CSSProperties, MouseEvent } from "react";
 import { Icon } from "../components/Icon.tsx";
-import { lineColourForStop } from "../design/tokens.ts";
+import { stopTone } from "../design/tokens.ts";
+import type { LabelSide } from "./labels.ts";
 import type { MapMarker } from "./types.ts";
 import styles from "./MarkerView.module.css";
 
 const kindName: Record<MapMarker["kind"], string> = {
+  stop: "Stop",
   stay: "Stay",
   stopover: "Stopover",
   visit: "Visit",
@@ -27,14 +29,17 @@ export function markerName(marker: MapMarker, selected: boolean) {
   return parts.join(", ");
 }
 
+const isTile = (kind: MapMarker["kind"]) => kind === "visit" || kind === "idea" || kind === "nextUp";
+
 /**
  * One marker, drawn the same way by every renderer: a button centred on its point (the parent
- * positions it with `style`), with the order number and, when selected, the label beside it.
+ * positions it with `style`), with its name beside it when `label` gives it a side.
  */
 export function MarkerView({
   marker,
   selected,
   hovered,
+  label,
   style,
   onClick,
   onHover,
@@ -42,29 +47,28 @@ export function MarkerView({
   marker: MapMarker;
   selected: boolean;
   hovered?: boolean;
+  label?: LabelSide;
   style?: CSSProperties;
   onClick?: (event: MouseEvent) => void;
   onHover?: (hovering: boolean) => void;
 }) {
-  const { kind } = marker;
-  const colour = marker.stop && kind === "visit" ? lineColourForStop(marker.stop).hex : undefined;
-  const labelled = selected || kind === "preview" || kind === "stopover";
-  const showNumber =
-    marker.number !== undefined && (kind === "visit" || kind === "done" || kind === "nextUp");
-  const icon = kind === "done" ? "check" : marker.icon;
+  const { kind, when } = marker;
+  const side = label ?? (selected || hovered ? "right" : undefined);
   return (
     <button
       type="button"
       className={[
         styles.marker,
         styles[kind],
-        marker.faded && !selected && !hovered && styles.faded,
+        when && styles[when],
+        marker.faded && styles.faded,
         selected && styles.selected,
-        hovered && styles.hovered,
+        hovered && !selected && styles.hovered,
       ]
         .filter(Boolean)
         .join(" ")}
-      style={{ ...style, background: colour }}
+      style={style}
+      data-stop={kind === "stop" && marker.stop ? stopTone(marker.stop) : undefined}
       aria-label={markerName(marker, selected)}
       aria-pressed={kind === "you" ? undefined : selected}
       onClick={onClick}
@@ -73,22 +77,24 @@ export function MarkerView({
       onFocus={() => onHover?.(true)}
       onBlur={() => onHover?.(false)}
     >
-      {kind === "cluster" ? (
-        <span className={styles.count}>{marker.number}</span>
-      ) : (
-        icon &&
-        kind !== "stay" &&
-        kind !== "stopover" &&
-        kind !== "ideaDot" &&
-        kind !== "you" &&
-        kind !== "preview" && <Icon name={icon} filled={kind !== "done"} size={kind === "idea" ? 16 : 20} />
-      )}
-      {(showNumber || labelled) && (
-        <span className={styles.side}>
-          {showNumber && <span className={styles.number}>{marker.number}</span>}
-          {labelled && <span className={styles.label}>{marker.label}</span>}
+      <Face marker={marker} large={selected} />
+      {side && kind !== "you" && (
+        <span className={styles.name} data-side={side}>
+          {marker.label}
+          {marker.local && <span lang={marker.local.lang}> {marker.local.text}</span>}
         </span>
       )}
     </button>
   );
+}
+
+/** What stands on the tile: a number, a tick, a bed or the category. */
+function Face({ marker, large }: { marker: MapMarker; large: boolean }) {
+  const { kind, number, icon } = marker;
+  if (kind === "done") return <Icon name="check" size={18} />;
+  if (kind === "stay") return <Icon name="bed" filled size={16} />;
+  if (kind === "stop" || kind === "cluster" || (isTile(kind) && number !== undefined))
+    return <span>{number}</span>;
+  if (isTile(kind) && icon) return <Icon name={icon} filled size={large ? 22 : 18} />;
+  return null;
 }

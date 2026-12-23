@@ -10,10 +10,11 @@ import {
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { IconButton } from "../components/Button.tsx";
-import { mapStyle, type ColourMode } from "../design/tokens.ts";
-import { useColourMode } from "../lib/useMediaQuery.ts";
+import { colour, type ColourMode, type Look } from "../design/tokens.ts";
+import { useLook } from "../lib/useMediaQuery.ts";
 import { isLineSelected, lineStyle } from "./lineStyle.ts";
 import { groupMarkers } from "./groupMarkers.ts";
+import { labelSides } from "./labels.ts";
 import { MarkerView } from "./MarkerView.tsx";
 import { arcLatLngs, cameraFor, fitPadding, type Bounds, type Point } from "./projection.ts";
 import type { MapLine, MapMarker, MapViewProps } from "./types.ts";
@@ -22,22 +23,21 @@ import { useMarkerClicks } from "./useMarkerClicks.ts";
 import styles from "./Map.module.css";
 
 /**
- * Greys only, pale water and parks, Google's own place icons hidden: only Travelog's lines and
- * markers carry colour. Used without a map ID; a cloud style with the same values can replace it.
+ * Greys only, Google's own place icons hidden: the trip is the darkest thing on it. Used without a map ID; a cloud style with the same values can replace it.
  */
 function greyStyle(mode: ColourMode): google.maps.MapTypeStyle[] {
-  const c = mapStyle[mode];
+  const c = colour[mode];
   return [
-    { elementType: "geometry", stylers: [{ color: c.ground }] },
-    { elementType: "labels.text.fill", stylers: [{ color: c.label }] },
-    { elementType: "labels.text.stroke", stylers: [{ color: c.ground }] },
+    { elementType: "geometry", stylers: [{ color: c.land }] },
+    { elementType: "labels.text.fill", stylers: [{ color: c.muted }] },
+    { elementType: "labels.text.stroke", stylers: [{ color: c.land }] },
     { elementType: "labels.icon", stylers: [{ visibility: "off" }] },
     { featureType: "poi", stylers: [{ visibility: "off" }] },
-    { featureType: "poi.park", elementType: "geometry", stylers: [{ visibility: "on" }, { color: c.park }] },
+    { featureType: "poi.park", elementType: "geometry", stylers: [{ visibility: "on" }, { color: c.land }] },
     { featureType: "road", elementType: "geometry", stylers: [{ color: c.road }] },
-    { featureType: "road.local", elementType: "geometry", stylers: [{ color: c.minorRoad }] },
-    { featureType: "transit", elementType: "geometry", stylers: [{ color: c.minorRoad }] },
-    { featureType: "water", elementType: "geometry", stylers: [{ color: c.water }] },
+    { featureType: "road.local", elementType: "geometry", stylers: [{ color: c.road }] },
+    { featureType: "transit", elementType: "geometry", stylers: [{ color: c.road }] },
+    { featureType: "water", elementType: "geometry", stylers: [{ color: c.sea }] },
   ];
 }
 
@@ -61,7 +61,7 @@ export default function GoogleMap({
   apiKey: string;
   /** Google rejected the key, or its script didn't load. */ onFail: () => void;
 }) {
-  const mode = useColourMode();
+  const look = useLook();
   const fit = useMapFit(props);
   const frame = useRef<HTMLElement>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
@@ -97,8 +97,8 @@ export default function GoogleMap({
             className={styles.google}
             defaultCenter={start.center}
             defaultZoom={start.zoom}
-            styles={greyStyle(mode)}
-            backgroundColor={mapStyle[mode].ground}
+            styles={greyStyle(look.mode)}
+            backgroundColor={colour[look.mode].land}
             disableDefaultUI
             clickableIcons={false}
             gestureHandling={interactive ? "greedy" : "none"}
@@ -109,7 +109,7 @@ export default function GoogleMap({
               if (at && props.onMapClick) props.onMapClick(at);
             }}
           >
-            <Lines lines={props.lines ?? []} selectedId={props.selectedId} mode={mode} />
+            <Lines lines={props.lines ?? []} selectedId={props.selectedId} look={look} />
             <HtmlMarkers {...props} />
             <Controls {...props} fit={fit} />
           </GMap>
@@ -133,14 +133,14 @@ function WatchKey({ onFail }: { onFail: () => void }) {
 function Lines({
   lines,
   selectedId,
-  mode,
+  look,
 }: {
   lines: readonly MapLine[];
   selectedId?: string | null;
-  mode: ColourMode;
+  look: Look;
 }) {
   return lines.map((line) => {
-    const style = lineStyle(line, mode, isLineSelected(line, selectedId));
+    const style = lineStyle(line, look, isLineSelected(line, selectedId));
     const path =
       line.kind === "leg" && line.flight && line.path.length >= 2
         ? arcLatLngs(line.path[0]!, line.path.at(-1)!)
@@ -206,6 +206,7 @@ function HtmlMarkers({
   // Google's zoom 0 shows the world 256 px wide.
   const grouped = groupIdeas && zoom !== null ? groupMarkers(all, zoom - 1, [selectedId, hoveredId]) : null;
   const markers = grouped?.markers ?? all;
+  const labels = zoom === null ? null : labelSides(markers, zoom - 1, [selectedId, hoveredId]);
   const follow = useEffectEvent((target: google.maps.Map) => {
     setZoom(target.getZoom() ?? null);
     const [center, bounds] = [target.getCenter()?.toJSON(), target.getBounds()?.toSpan().toJSON()];
@@ -271,6 +272,7 @@ function HtmlMarkers({
           marker={marker}
           selected={marker.id === selectedId}
           hovered={marker.id === hoveredId}
+          label={labels?.get(marker.id)}
           style={{ left: p.x, top: p.y }}
           onClick={(event) => {
             const members = grouped?.members.get(marker.id);

@@ -3,14 +3,11 @@ import {
   Button,
   HopRow,
   IconButton,
-  LabelTab,
-  PlaceName,
-  Pictogram,
-  PriorityChip,
+  Kicker,
+  PriorityText,
+  Separated,
   Sheet,
-  StatusChip,
-  StopCode,
-  SyncPill,
+  SyncMark,
   VisitRow,
 } from "../components/index.ts";
 import { DayPager } from "../layouts/DayPager.tsx";
@@ -26,16 +23,15 @@ const hops = ["8 min walk", "18 min by metro", "10 min walk"];
 function DayPlan({ selected, onSelect }: { selected: string | null; onSelect: (id: string) => void }) {
   return (
     <div className={styles.pane}>
-      <LabelTab>Day plan</LabelTab>
-      <h2 className={styles.paneTitle}>Tuesday 21 April</h2>
-      <p className={styles.muted}>4 Visits · 2 h 10 walking · 35 min by metro · ends 18:40</p>
-      <VisitRow time="09:00" stop={currentStop} category="stay" name="Ryokan, Asakusa" meta="Start of day" />
+      <h1>Tuesday 21 April</h1>
+      <p className={`${styles.plain} ${styles.muted}`}>Tokyo · Day 21 · 4 Visits · ends 18:40</p>
+      <div className={styles.gap} />
+      <VisitRow time="09:00" category="stay" name="Leave Ryokan, Asakusa" meta="Asakusa" />
       <HopRow mode="walk" text="12 min walk" />
       {visits.map((v, i) => (
         <div key={v.id}>
           <VisitRow
             time={v.time}
-            stop={currentStop}
             category={v.category}
             name={v.name}
             local={v.local}
@@ -55,44 +51,25 @@ function DayPlan({ selected, onSelect }: { selected: string | null; onSelect: (i
 function VisitDetail({ visit, onClose }: { visit: KitVisit; onClose: () => void }) {
   return (
     <div className={styles.pane}>
-      <div className={styles.detailHead}>
-        <LabelTab>Visit</LabelTab>
+      <div className={styles.paneHead}>
+        <Kicker>
+          <Separated parts={["Visit", <PriorityText key="p" priority="must" />]} />
+        </Kicker>
         <IconButton icon="close" label="Close details" onClick={onClose} />
       </div>
-      <div className={styles.detailTitle}>
-        <Pictogram category={visit.category} stop={currentStop} size={56} />
-        <div>
-          <h2 className={styles.paneTitle}>
-            <PlaceName name={visit.name} local={visit.local} />
-          </h2>
-          <p className={styles.muted}>{visit.meta}</p>
-        </div>
-      </div>
-      <div className={styles.row}>
-        <PriorityChip priority="must" />
-        <StatusChip status="planned" />
-      </div>
+      <h1>{visit.name}</h1>
+      {visit.local && (
+        <p lang={visit.local.lang} className={`${styles.plain} ${styles.muted}`}>
+          {visit.local.text}
+        </p>
+      )}
+      <p>{visit.meta}</p>
       <p>Go before 9 to see the Kaminarimon gate without crowds. Nakamise snacks on the way out.</p>
-      <Button variant="primary" icon="open_in_new" fullWidth>
-        Open in Google Maps
-      </Button>
-      <Button icon="event_busy" fullWidth>
-        Remove from Day 21
-      </Button>
-    </div>
-  );
-}
-
-function DayStrip() {
-  return (
-    <div className={styles.dayStrip}>
-      <StopCode stop={currentStop} label="Tokyo" />
-      <b>Tokyo · Days 19–25</b>
-      {["19 Sun", "20 Mon", "21 Tue", "22 Wed", "23 Thu", "24 Fri", "25 Sat"].map((d) => (
-        <button key={d} type="button" className={styles.dayChip} aria-pressed={d === "21 Tue"}>
-          {d}
-        </button>
-      ))}
+      <div className={styles.row}>
+        <Button variant="text" icon="open_in_new">
+          Google Maps
+        </Button>
+      </div>
     </div>
   );
 }
@@ -114,14 +91,13 @@ function DesktopDemo({ width, height, name }: { width: number; height: number; n
             routeStrip={
               <RouteStrip stops={stops.map((s) => ({ ...s, current: s.number === currentStop }))} />
             }
-            status={<SyncPill state={{ kind: "synced", at: "08:12" }} />}
+            status={<SyncMark state={{ kind: "synced", at: "08:12" }} />}
             actions={
               <>
                 <IconButton icon="search" label="Search" />
                 <IconButton icon="ios_share" label="Share" />
               </>
             }
-            subBar={<DayStrip />}
             list={<DayPlan selected={selected} onSelect={setSelected} />}
             listLabel="Day plan"
             map={
@@ -149,37 +125,31 @@ function Today() {
   return (
     <div className={styles.today}>
       <div>
-        <h2 className={styles.paneTitle}>Tuesday 21 April</h2>
-        <p className={styles.muted}>Tonight: ryokan in Asakusa</p>
+        <h2 className={styles.title}>Tuesday 21 April</h2>
+        <p className={styles.small}>Tonight: Ryokan in Asakusa</p>
       </div>
-      <article className={styles.nextUp} aria-label="Next up">
-        <div className={styles.nextHead}>
-          <LabelTab variant="now">Next up</LabelTab>
-          <span className={styles.monoLarge}>{next!.time}</span>
-        </div>
-        <h3 className={styles.nextName}>
-          <PlaceName name={next!.name} />
-        </h3>
-        <p className={styles.muted} lang="ja">
-          浅草寺 <span lang="en">· Temple · 1 h 15</span>
+      <article aria-label="Next up">
+        <Kicker now>Next up</Kicker>
+        <p className={styles.time} style={{ color: "var(--now)" }}>
+          {next!.time}
         </p>
-        <HopRow mode="walk" text="12 min walk from the ryokan" plain />
+        <h1>{next!.name}</h1>
+        <p className={styles.plain} lang="ja">
+          浅草寺
+        </p>
+        <HopRow mode="walk" text="12 min from the ryokan" plain />
         <div className={styles.nextActions}>
-          <Button variant="primary" size="large" icon="near_me">
+          <Button variant="primary" size="large">
             Navigate
           </Button>
-          <Button size="large" icon="fullscreen">
-            Show driver
-          </Button>
+          <Button size="large">Show driver</Button>
         </div>
       </article>
-      <LabelTab>Later today</LabelTab>
       <div>
         {later.map((v) => (
           <VisitRow
             key={v.id}
             time={v.time}
-            stop={currentStop}
             category={v.category}
             name={v.name}
             meta={v.meta}
@@ -205,7 +175,7 @@ function PhoneDemo({ initialTab, name }: { initialTab: PhoneTab; name: string })
           <PhoneShell
             embedded
             title={`Day ${index + 1} · Tokyo`}
-            status={<SyncPill state={{ kind: "offline", waiting: 0, at: "08:12" }} />}
+            status={<SyncMark state={{ kind: "offline", waiting: 0, at: "08:12" }} />}
             pager={
               tab === "map" ? undefined : (
                 <DayPager
@@ -236,13 +206,7 @@ function PhoneDemo({ initialTab, name }: { initialTab: PhoneTab; name: string })
                 />
                 <Sheet modal={false} placement="bottom" title="Day 21 · 4 Visits" detent="half">
                   {visits.map((v, i) => (
-                    <VisitRow
-                      key={v.id}
-                      time={v.time}
-                      stop={currentStop}
-                      category={v.category}
-                      name={`${i + 1}. ${v.name}`}
-                    />
+                    <VisitRow key={v.id} time={v.time} category={v.category} name={`${i + 1}. ${v.name}`} />
                   ))}
                 </Sheet>
               </>

@@ -1,9 +1,10 @@
 import { Fragment, useEffect, useRef, type ReactNode } from "react";
 import { Button } from "../../components/Button.tsx";
-import { StatusChip, StopCode, type BookingStatus } from "../../components/Chip.tsx";
+import { StopNumber } from "../../components/Labels.tsx";
+import { StatusMark, type BookingStatus } from "../../components/StatusMark.tsx";
 import { Icon } from "../../components/Icon.tsx";
 import { PlaceName } from "../../components/Row.tsx";
-import { lineColourForStop, transportIcons } from "../../design/tokens.ts";
+import { transportIcons } from "../../design/tokens.ts";
 import type { Overview } from "../../data/trip.ts";
 import { destinationLocalName } from "../localName.ts";
 import { formatDate, formatDuration, formatShortDate, plural } from "./format.ts";
@@ -182,11 +183,7 @@ function StopRow({
   return (
     <li className={styles.tl} style={{ minHeight: stopRowHeight(stop.nights) }}>
       <span className={styles.rail}>
-        <span
-          className={styles.stopLine}
-          style={{ background: lineColourForStop(stop.number).hex }}
-          aria-hidden="true"
-        />
+        <span className={styles.stopLine} style={{ background: "var(--ink)" }} aria-hidden="true" />
         <span className={styles.station} aria-hidden="true" />
       </span>
       <div
@@ -201,7 +198,7 @@ function StopRow({
             aria-label={`Stop ${stop.number}: ${name}, ${plural(stop.nights, "night")}`}
             onClick={() => onSelect({ type: "stop", id: stop.id })}
           >
-            <StopCode stop={stop.number} />
+            <StopNumber stop={stop.number} />
             <span>
               <PlaceName name={name} local={local} />
             </span>
@@ -228,9 +225,7 @@ function StopRow({
           <TodoNotes todos={todos} />
         </div>
         <div className={`${styles.trailing} ${styles.above}`}>
-          <StatusChip status={chip.status} size="s">
-            {chip.text}
-          </StatusChip>
+          <StatusMark status={chip.status}>{chip.text}</StatusMark>
         </div>
       </div>
     </li>
@@ -273,7 +268,7 @@ function LegRow({
   if (!leg) {
     content = <span className={styles.meta}>No Leg yet</span>;
     trailing = onAddLeg && (
-      <Button variant="quiet" icon="add" onClick={() => onAddLeg(slot.fromStopId, slot.toStopId)}>
+      <Button variant="text" icon="add" onClick={() => onAddLeg(slot.fromStopId, slot.toStopId)}>
         Add a Leg
       </Button>
     );
@@ -298,17 +293,15 @@ function LegRow({
       </button>
     );
     trailing = conflict ? (
-      <StatusChip status="conflict" size="s" />
+      <StatusMark status="conflict" />
     ) : empty && onAddOption ? (
-      <Button variant="quiet" icon="add" onClick={() => onAddOption(leg.id)}>
+      <Button variant="text" icon="add" onClick={() => onAddOption(leg.id)}>
         Add a Leg Option
       </Button>
     ) : option ? (
-      <StatusChip status={option.bookingStatus as BookingStatus} size="s" />
+      <StatusMark status={option.bookingStatus as BookingStatus} />
     ) : (
-      <StatusChip status="idea" size="s">
-        Choose
-      </StatusChip>
+      <StatusMark status="idea">Choose</StatusMark>
     );
   }
 
@@ -440,13 +433,11 @@ function RideRows({
             </div>
             <div className={`${styles.trailing} ${styles.above}`}>
               {conflict ? (
-                <StatusChip status="conflict" size="s" />
+                <StatusMark status="conflict" />
               ) : ride.bookingStatus ? (
-                <StatusChip status={ride.bookingStatus as BookingStatus} size="s" />
+                <StatusMark status={ride.bookingStatus as BookingStatus} />
               ) : (
-                <StatusChip status="idea" size="s">
-                  Choose
-                </StatusChip>
+                <StatusMark status="idea">Choose</StatusMark>
               )}
             </div>
           </div>

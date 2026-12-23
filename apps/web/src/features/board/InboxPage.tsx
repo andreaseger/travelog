@@ -4,10 +4,10 @@ import {
   Button,
   EmptyState,
   IconButton,
-  LabelTab,
+  SectionTitle,
   Select,
   Sheet,
-  StopCode,
+  StopNumber,
   TextField,
   useToast,
   type IdeaCategory,
@@ -50,7 +50,7 @@ function HintLine({ overview, destinationId }: { overview: Overview; destination
   const stop = overview.stops.find((s) => s.destinationId === destination.id);
   return (
     <span className={styles.hint}>
-      {stop && <StopCode stop={stop.number} />}
+      {stop && <StopNumber stop={stop.number} />}
       {destination.name}
     </span>
   );
@@ -91,7 +91,6 @@ function ConvertSheet({
           const destination = overview.destinations.find((d) => d.id === idea.destinationId);
           toast.show({
             message: `${idea.name} is now an Idea${destination ? ` kept with ${destination.name}` : ""}`,
-            icon: "lightbulb",
             action: {
               label: "Show",
               onAction: () => void navigate(ideaLink(tripId, overview, idea)),
@@ -168,7 +167,7 @@ function AddToInbox({ tripId, hintId }: { tripId: string; hintId: string | null 
     // Shown in the list at once; offline it waits and is sent later.
     create.mutate(
       { id: crypto.randomUUID(), destinationHintId: hintId, ...(isLink(text) ? { url: text } : { text }) },
-      { onError: () => toast.show({ message: "That wasn't saved to the Inbox. Try again.", icon: "error" }) },
+      { onError: () => toast.show({ message: "That wasn't saved to the Inbox. Try again." }) },
     );
     setValue("");
   };
@@ -225,7 +224,7 @@ export function InboxPage({ tripId }: { tripId: string }) {
       <AddToInbox tripId={tripId} hintId={current?.destinationId ?? null} />
       {inbox.isPending && <p className={styles.muted}>Loading the Inbox…</p>}
       {inbox.isSuccess && !open.length && (
-        <EmptyState icon="inbox" title="The Inbox is empty">
+        <EmptyState title="The Inbox is empty">
           Share a link to Travelog from your phone, or paste one above.
         </EmptyState>
       )}
@@ -259,7 +258,7 @@ export function InboxPage({ tripId }: { tripId: string }) {
       )}
       {done.length > 0 && (
         <section className={styles.section} aria-label="Made into Ideas">
-          <LabelTab as="h2">Made into Ideas</LabelTab>
+          <SectionTitle as="h2">Made into Ideas</SectionTitle>
           <ul className={styles.rows}>
             {done.map((item) => (
               <li key={item.id} className={`${styles.inboxItem} ${styles.converted}`}>

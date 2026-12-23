@@ -1,21 +1,23 @@
 // Screenshots for a quick visual check: bun apps/web/scripts/shot.ts /trips/abc [/other …]
-// Saves desktop (1440×900) and phone (Pixel 7) PNGs to .data/shots/. BASE_URL defaults to the
+// Saves desktop (1440×900) and phone (Pixel 7) PNGs to .data/shots/ (OUT=quiet-a: in that folder of it). BASE_URL defaults to the
 // Vite dev server; set it to http://localhost:3100 to shoot the e2e server instead.
 // E2E_LOGIN=1 (against a server with E2E=1): signs a fresh user in, seeds the demo Trip and
 // replaces `:trip` in each path with its id, e.g. `/trips/:trip/route?leg=…`. `:share` becomes the
 // token of a fresh Share link for that Trip, e.g. `/share/:share`. `:long` becomes the id of an
-// 11-Stop Trip through China, under way, with no Ideas (for the route strip and empty maps).
+// 12-Stop Trip through China, under way, with no Ideas (for the route strip and empty maps).
+// COLOURED=1 shows coloured Stops, DARK=1 dark.
 // WIDTH=800 adds a third shot at that width (e.g. the tablet layout).
 import { mkdirSync } from "node:fs";
 import { chromium, devices, type BrowserContext } from "@playwright/test";
 
 const base = process.env.BASE_URL ?? "http://localhost:5173";
-const out = new URL("../../../.data/shots/", import.meta.url).pathname;
+const out = new URL(`../../../.data/shots/${process.env.OUT ? `${process.env.OUT}/` : ""}`, import.meta.url)
+  .pathname;
 mkdirSync(out, { recursive: true });
 const paths = process.argv.slice(2);
 if (paths.length === 0) paths.push("/");
 
-/** Eleven Stops of three nights from nine days ago, made through the API. */
+/** Twelve Stops of three nights from nine days ago, made through the API. */
 async function longTrip(context: BrowserContext): Promise<string> {
   const cities: [string, number, number][] = [
     ["Beijing", 39.9042, 116.4074],
@@ -29,6 +31,7 @@ async function longTrip(context: BrowserContext): Promise<string> {
     ["Shanghai", 31.2304, 121.4737],
     ["Hangzhou", 30.2741, 120.1551],
     ["Suzhou", 31.2989, 120.5853],
+    ["Nanjing", 32.0603, 118.7969],
   ];
   const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
   const post = async (path: string, data: object) => {
@@ -84,9 +87,11 @@ for (const [label, opts] of sizes) {
     await page.goto(base + path.replace(":trip", tripId).replace(":share", share).replace(":long", long), {
       waitUntil: "networkidle",
     });
+    if (process.env.COLOURED)
+      await page.evaluate(() => (document.documentElement.dataset.stops = "coloured"));
     await page.evaluate(() => document.fonts.ready);
     const name = path.replace(/[^a-z0-9]+/gi, "_").replace(/^_|_$/g, "") || "root";
-    const file = `${out}${name}-${label}${process.env.DARK ? "-dark" : ""}.png`;
+    const file = `${out}${name}-${label}${process.env.DARK ? "-dark" : ""}${process.env.COLOURED ? "-coloured" : ""}.png`;
     await page.screenshot({ path: file, fullPage: !!process.env.FULL });
     console.log(file);
   }

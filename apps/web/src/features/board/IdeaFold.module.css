@@ -20,8 +20,8 @@
   background: var(--panel);
 }
 .head:focus-visible {
-  outline: var(--focus-ring) solid var(--focus);
-  outline-offset: var(--focus-offset);
+  outline: var(--ring) solid var(--ink);
+  outline-offset: var(--ring-offset);
 }
 .head > :first-child {
   margin-top: 2px;
@@ -36,14 +36,13 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  font-weight: 700;
+  font-weight: 600;
 }
 .count {
   margin-left: auto;
-  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
-  font-size: var(--text-mono);
-  line-height: var(--leading-mono);
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
 }
 .meta,
 .preview {

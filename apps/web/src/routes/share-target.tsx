@@ -53,7 +53,7 @@ function SharePage() {
     const loading = !remembered && trips.isPending;
     return (
       <main>
-        <EmptyState icon="inbox" title={loading ? "Saving to the Inbox…" : "No Trip to save into"}>
+        <EmptyState title={loading ? "Saving to the Inbox…" : "No Trip to save into"}>
           {loading ? null : "Open a Trip once, then share to Travelog again."}
         </EmptyState>
       </main>
@@ -61,12 +61,9 @@ function SharePage() {
   }
 
   const body = !shared ? (
-    <EmptyState icon="inbox" title="Nothing to save">
-      The share had no link or text.
-    </EmptyState>
+    <EmptyState title="Nothing to save">The share had no link or text.</EmptyState>
   ) : (
     <EmptyState
-      icon="inbox"
       title={saved ? "Saved to the Inbox" : "Saving to the Inbox…"}
       actions={
         <Button

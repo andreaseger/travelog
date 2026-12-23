@@ -2,7 +2,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { CITY_KM, fold, isInCity, isOnTheWay, isWithinReach, kmBetween } from "@travelog/domain/rules";
 import { useState } from "react";
 import { Button } from "../../components/Button.tsx";
-import { LabelTab } from "../../components/Chip.tsx";
+import { SectionTitle } from "../../components/Labels.tsx";
 import { ListRow } from "../../components/Row.tsx";
 import { separated } from "../../components/Separated.tsx";
 import type { Idea } from "../../data/board.ts";
@@ -54,7 +54,7 @@ export function StopoverCard({
           </Button>
         )}
         <Button
-          variant="quiet"
+          variant="text"
           busy={busy}
           onClick={onDirect}
           aria-label={`Go direct instead of via ${stopover.name}`}
@@ -167,14 +167,14 @@ export function GoVia({
   if (!isOpen)
     return (
       <div className={styles.moreOptions}>
-        <Button variant="quiet" icon="add" onClick={() => setOpen(true)}>
+        <Button variant="text" icon="add" onClick={() => setOpen(true)}>
           Go via another place
         </Button>
       </div>
     );
   return (
     <section className={styles.section} aria-label="Go via">
-      <LabelTab as="h3">Go via</LabelTab>
+      <SectionTitle as="h3">Go via</SectionTitle>
       {offers.length === 0 && (
         <p className={`${styles.small} ${styles.muted}`}>
           No Ideas near this Leg. You can search for a place to spend the day on the way.
@@ -203,7 +203,7 @@ export function GoVia({
       )}
       {offers.length > FEW && (
         <div className={styles.moreOptions}>
-          <Button variant="quiet" aria-expanded={isAll} onClick={() => setAll(!isAll)}>
+          <Button variant="text" aria-expanded={isAll} onClick={() => setAll(!isAll)}>
             {isAll ? "Show fewer" : `${offers.length - FEW} more`}
           </Button>
         </div>

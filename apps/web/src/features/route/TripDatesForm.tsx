@@ -34,7 +34,7 @@ export function TripDatesForm({
     mutations.patchTrip.mutate(plan.patch, {
       onSuccess: () => {
         onDone();
-        if (plan.days === 0) return toast.show({ message: "Trip dates saved", icon: "check" });
+        if (plan.days === 0) return toast.show({ message: "Trip dates saved" });
         const way = plan.days > 0 ? "later" : "earlier";
         toast.undoable(`Everything moved ${plural(Math.abs(plan.days), "day")} ${way}`, () =>
           mutations.patchTrip.mutate({ ...before, moveEverything: true }),
@@ -60,7 +60,7 @@ export function TripDatesForm({
         </p>
       )}
       <div className={styles.formActions}>
-        <Button variant="quiet" onClick={onDone}>
+        <Button variant="text" onClick={onDone}>
           Cancel
         </Button>
         <Button

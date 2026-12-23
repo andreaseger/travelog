@@ -46,7 +46,7 @@ export function useAccountMutations() {
     useMutation({
       mutationFn: run,
       onError: (error: Error) => {
-        if (!(error instanceof SignInAgain)) toast.show({ message: error.message, icon: "error" });
+        if (!(error instanceof SignInAgain)) toast.show({ message: error.message });
       },
       onSettled: after,
     });

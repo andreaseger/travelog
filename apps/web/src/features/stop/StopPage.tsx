@@ -5,13 +5,14 @@ import {
   Button,
   EmptyState,
   Icon,
-  LabelTab,
+  SectionTitle,
+  Kicker,
   ListRow,
-  Pictogram,
+  CategoryIcon,
   PlaceName,
   separated,
   Sheet,
-  StopCode,
+  StopNumber,
 } from "../../components/index.ts";
 import { useDestination, type Idea } from "../../data/board.ts";
 import { useIsOnline } from "../../data/connectivity.ts";
@@ -309,7 +310,7 @@ export function StopPage({
             aria-label={`Ideas at the Stopover ${stopover.name}`}
           >
             <div className={styles.nearHead}>
-              <LabelTab as="h2">Stopover · {stopover.name}</LabelTab>
+              <SectionTitle as="h2">Stopover · {stopover.name}</SectionTitle>
             </div>
             {open.length ? (
               <IdeaRows label={`Ideas in ${stopover.name}`} ideas={shown(open)} {...rowProps} />
@@ -344,7 +345,7 @@ export function StopPage({
       {reach && ideasQuery.isSuccess && (
         <section className={styles.near} aria-label={`Near ${destination.name}`}>
           <div className={styles.nearHead}>
-            <LabelTab as="h2">Near {destination.name}</LabelTab>
+            <SectionTitle as="h2">Near {destination.name}</SectionTitle>
             {reach}
           </div>
           {nearRows.length ? (
@@ -361,7 +362,7 @@ export function StopPage({
       {next && wayGroups.length > 0 && (
         <section className={styles.near} aria-label={`On the way to ${named[stop.number]!.name}`}>
           <div className={styles.nearHead}>
-            <LabelTab as="h2">On the way to {named[stop.number]!.name}</LabelTab>
+            <SectionTitle as="h2">On the way to {named[stop.number]!.name}</SectionTitle>
           </div>
           {areaFolds(wayGroups, destination.name, () => day === stop.departDate)}
         </section>
@@ -369,7 +370,7 @@ export function StopPage({
       {other && thereGroups.length > 0 && (
         <section className={styles.near} aria-label={`Around ${other.name}`}>
           <div className={styles.nearHead}>
-            <LabelTab as="h2">Around {other.name}</LabelTab>
+            <SectionTitle as="h2">Around {other.name}</SectionTitle>
           </div>
           {thereGroups.map((group) =>
             areaFolds([group], group.area.key === other.id ? destination.name : other.name, () => false),
@@ -382,7 +383,6 @@ export function StopPage({
             key={d.date}
             day={d}
             today={today}
-            stopNumber={stop.number}
             link={stopLink(tripId, overview, stop.id, d.date)}
             visits={visitsOn(filterIdeas(onDays, filter), d.date)}
             hidden={activeFilters(filter) > 0}
@@ -557,7 +557,7 @@ function Header({
   return (
     <header className={board.header}>
       <div className={board.titleLine}>
-        <StopCode stop={stop.number} size="m" />
+        <StopNumber stop={stop.number} />
         <h1 className={board.title}>
           <PlaceName name={destination.name} local={destinationLocalName(overview, destination)} />
         </h1>
@@ -599,7 +599,7 @@ function IdeasInCity({
     <section className={board.section} aria-label={`Ideas in ${name}`}>
       <FilterHead ideas={filterable} filter={filter} onFilter={onFilter}>
         <span className={styles.sectionTitle}>
-          <LabelTab as="h2">Ideas in {name}</LabelTab>
+          <SectionTitle as="h2">Ideas in {name}</SectionTitle>
           <span className={styles.count}>
             {active && matches !== ideas.length ? `${matches} of ${ideas.length}` : ideas.length}
           </span>
@@ -620,7 +620,6 @@ function IdeasInCity({
 function DayInShort({
   day,
   today,
-  stopNumber,
   link,
   visits,
   hidden,
@@ -633,7 +632,6 @@ function DayInShort({
 }: {
   day: Overview["days"][number];
   today: string;
-  stopNumber: number;
   link: ReturnType<typeof stopLink>;
   visits: { idea: Idea; visit: Idea["visits"][number] }[];
   /** A filter is on, so `visits` may leave some out. */
@@ -654,7 +652,7 @@ function DayInShort({
           {name}
           {day.isTravelDay && <Icon name="train" size={20} label="Travel Day" />}
         </h2>
-        {day.date === today && <LabelTab variant="now">Now</LabelTab>}
+        {day.date === today && <Kicker now>Now</Kicker>}
         <Icon name="chevron_right" size={20} className={styles.dayChevron} />
       </Link>
       {outings.length > 0 && <p className={board.outings}>{separated(outings)}</p>}
@@ -667,9 +665,7 @@ function DayInShort({
               onPointerLeave={() => onHover(null)}
             >
               <ListRow
-                media={
-                  <Pictogram category={idea.category} stop={stopNumber} muted={visit.status !== "planned"} />
-                }
+                media={<CategoryIcon category={idea.category} />}
                 tone={visit.status === "planned" ? "default" : "muted"}
                 title={<PlaceName name={idea.name} local={localOf(idea)} />}
                 meta={separated([
@@ -704,7 +700,7 @@ function Stays({ tripId, overview, stop }: { tripId: string; overview: Overview;
   return (
     <section className={board.section} aria-label="Stays">
       <div>
-        <LabelTab as="h2">Stays</LabelTab>
+        <SectionTitle as="h2">Stays</SectionTitle>
       </div>
       <StopStays tripId={tripId} overview={overview} stop={stop} mutations={mutations} editable rows />
     </section>
@@ -714,7 +710,7 @@ function Stays({ tripId, overview, stop }: { tripId: string; overview: Overview;
 /** A Stop that isn't on the route (any more): deleted, or an old link. */
 export function MissingStop({ tripId }: { tripId: string }) {
   const gone = (
-    <EmptyState icon="wrong_location" title="This Stop isn't on the route">
+    <EmptyState title="This Stop isn't on the route">
       It may have been removed.{" "}
       <Link to="/trips/$tripId/route" params={{ tripId }}>
         Back to the Route

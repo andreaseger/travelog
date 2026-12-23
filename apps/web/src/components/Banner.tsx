@@ -1,29 +1,29 @@
 import type { ReactNode } from "react";
 import { Icon } from "./Icon.tsx";
+import { MarkShape } from "./StatusMark.tsx";
 import styles from "./Banner.module.css";
 
-export type BannerTone = "neutral" | "info" | "conflict";
-
-const defaultIcon: Record<BannerTone, string> = { neutral: "cloud_off", info: "sync", conflict: "warning" };
+export type BannerTone = "neutral" | "problem";
 
 /**
- * Stays up while something is still true: offline (neutral), syncing (info), Conflicts.
- * Sits under the top bar.
+ * Stays up under the top bar while something is still true: a Conflict (`problem`), a new version,
+ * a suggestion. In a problem's text, <b> is red.
  */
 export function Banner({
   tone = "neutral",
-  icon,
+  icon = "info",
   children,
   action,
 }: {
   tone?: BannerTone;
   icon?: string;
   children: ReactNode;
+  /** A text button. */
   action?: ReactNode;
 }) {
   return (
-    <div className={`${styles.banner} ${styles[tone]}`} role={tone === "conflict" ? "alert" : "status"}>
-      <Icon name={icon ?? defaultIcon[tone]} filled={tone === "conflict"} size={20} />
+    <div className={`${styles.banner} ${styles[tone] ?? ""}`} role={tone === "problem" ? "alert" : "status"}>
+      {tone === "problem" ? <MarkShape status="conflict" size={13} /> : <Icon name={icon} size={18} />}
       <span className={styles.text}>{children}</span>
       {action}
     </div>

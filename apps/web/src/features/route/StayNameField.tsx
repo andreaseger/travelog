@@ -156,7 +156,7 @@ export function StayNameField({
             Linked to {placeSourceName(place.ref)}
             {place.where ? `: ${place.where}` : ""}. Its pin comes from there; the name is yours.
           </span>
-          <Button variant="quiet" icon="link_off" onClick={() => onPlace(null)}>
+          <Button variant="text" icon="link_off" onClick={() => onPlace(null)}>
             Unlink
           </Button>
         </p>

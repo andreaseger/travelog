@@ -56,7 +56,7 @@
 }
 .local {
   margin: 0;
-  font-weight: 700;
+  font-weight: 600;
 }
 .pair {
   display: grid;
@@ -70,7 +70,7 @@
   margin: 0;
   font-size: var(--text-small);
   line-height: var(--leading-small);
-  font-weight: 700;
+  font-weight: 600;
 }
 .days {
   display: flex;
@@ -101,7 +101,7 @@
 }
 .hours dt {
   color: var(--muted);
-  font-weight: 700;
+  font-weight: 600;
 }
 .hours dd {
   margin: 0;

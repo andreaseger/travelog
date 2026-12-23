@@ -6,7 +6,7 @@ import {
   Icon,
   ListRow,
   Menu,
-  Pictogram,
+  CategoryIcon,
   SortableList,
   VisitRow,
   type IdeaCategory,
@@ -151,17 +151,7 @@ export function RideRow({
 }
 
 /** Leaving the Stay, check-out, check-in or coming back: derived from the Stays, never dragged. */
-function StayRow({
-  item,
-  time,
-  ctx,
-  warning,
-}: {
-  item: PlanItem;
-  time: string;
-  ctx: DayContext;
-  warning?: string;
-}) {
+function StayRow({ item, time, warning }: { item: PlanItem; time: string; warning?: string }) {
   if (!("stay" in item)) return null;
   const stay = item.stay;
   const title =
@@ -181,7 +171,7 @@ function StayRow({
   return (
     <ListRow
       leading={<span className={styles.mono}>{time}</span>}
-      media={<Pictogram category="stay" stop={ctx.stopNumberOf(stay.stopId)} />}
+      media={<CategoryIcon category="stay" />}
       title={title}
       meta={warning ? <span className={styles.warning}>{warning}</span> : meta}
     />
@@ -313,7 +303,6 @@ export function DayPlanList({
         id: "remove",
         label: "Remove from day",
         icon: "event_busy",
-        danger: true,
         separated: true,
         onSelect: () => actions.remove(item),
       },
@@ -326,7 +315,7 @@ export function DayPlanList({
     if (!hop || preview) return item.hop && <HopLine hop={item.hop} />;
     const change =
       onChangeHop && isEntry(item) ? (
-        <Button variant="quiet" onClick={() => onChangeHop(item.key)}>
+        <Button variant="text" onClick={() => onChangeHop(item.key)}>
           Change
         </Button>
       ) : undefined;
@@ -339,7 +328,7 @@ export function DayPlanList({
     const warning = warningFor(preview ?? plan, item);
     if (item.kind === "segment" || item.kind === "arrival") return <SegmentRow item={item} time={time} />;
     if (item.kind === "ride") return <RideRow ride={item.ride} time={time} />;
-    if (!isEntry(item)) return <StayRow item={item} time={time} ctx={ctx} warning={warning} />;
+    if (!isEntry(item)) return <StayRow item={item} time={time} warning={warning} />;
     const { entry } = item;
     const menu = <Menu label={`Actions for ${visitName(item)}`} items={menuFor(item, index)} />;
     if (item.kind === "note" || !entry.idea) {
@@ -371,7 +360,6 @@ export function DayPlanList({
       <VisitRow
         time={time}
         timeChanged={actions.changed.has(item.key)}
-        stop={ctx.stopNumber}
         category={idea.category as IdeaCategory}
         name={idea.name}
         local={ctx.localOf(idea)}

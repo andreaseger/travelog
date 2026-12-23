@@ -4,10 +4,11 @@ import {
   Dialog,
   Icon,
   IconButton,
-  LabelTab,
-  Pictogram,
+  SectionTitle,
+  Kicker,
+  CategoryIcon,
   PlaceName,
-  PriorityChip,
+  PriorityText,
   type LocalName,
 } from "../../components/index.ts";
 import type { Idea, Visit } from "../../data/board.ts";
@@ -80,7 +81,6 @@ const sourceCredit = (ref: string) =>
 /** Everything about one Idea, with "Add to a day" and "Open in" the map app. */
 export function IdeaDetail({
   idea,
-  stop,
   local,
   where,
   days,
@@ -101,12 +101,12 @@ export function IdeaDetail({
     <div className={onClose ? styles.pane : styles.form}>
       {onClose && (
         <div className={styles.detailHead}>
-          <LabelTab>Idea</LabelTab>
+          <Kicker>Idea</Kicker>
           <IconButton icon="close" label="Close details" onClick={onClose} />
         </div>
       )}
       <div className={styles.detailTitle}>
-        <Pictogram category={idea.category} stop={stop} size={56} />
+        <CategoryIcon category={idea.category} />
         <div>
           <h2 className={styles.detailName}>
             <PlaceName name={idea.name} local={local} />
@@ -116,7 +116,7 @@ export function IdeaDetail({
         </div>
       </div>
       <div className={styles.chipLine}>
-        <PriorityChip priority={idea.priority} />
+        <PriorityText priority={idea.priority} />
         <span className={styles.hint}>
           <Icon name={ideaCategoryIcons[idea.category]} filled size={20} />
           {categoryLabels[idea.category]}
@@ -176,7 +176,7 @@ export function IdeaDetail({
       )}
 
       <section className={styles.section} aria-label="Add to a day">
-        <LabelTab as="h3">Add to a day</LabelTab>
+        <SectionTitle as="h3">Add to a day</SectionTitle>
         {idea.visits.length > 0 && (
           <p className={`${styles.small}`}>Scheduled on {idea.visits.map((v) => dayName(v)).join(", ")}</p>
         )}
@@ -202,7 +202,6 @@ export function IdeaDetail({
       <Dialog
         open={confirmDelete}
         onClose={() => setConfirmDelete(false)}
-        label="Delete Idea"
         title={`Delete ${idea.name}?`}
         actions={
           <>

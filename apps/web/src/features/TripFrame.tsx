@@ -126,7 +126,6 @@ export function TripFrame(props: TripFrameProps) {
       <IconButton
         icon="inbox"
         label="Inbox"
-        badge={inboxCount}
         aria-current={here("inbox")}
         onClick={() => void navigate({ to: "/trips/$tripId/inbox", params: { tripId } })}
       />

@@ -4,7 +4,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Banner } from "../../components/Banner.tsx";
 import { Button } from "../../components/Button.tsx";
-import { LabelTab, StopCode } from "../../components/Chip.tsx";
+import { SectionTitle, StopNumber } from "../../components/Labels.tsx";
 import { EmptyState } from "../../components/EmptyState.tsx";
 import { Icon } from "../../components/Icon.tsx";
 import { Segmented } from "../../components/Segmented.tsx";
@@ -195,11 +195,11 @@ function LoadedRoute({ tripId, search, setSearch, overview }: RouteViewProps & {
   const banner =
     conflicts > 0 ? (
       <Banner
-        tone="conflict"
+        tone="problem"
         action={
           (isPhone || tab !== "todos") && (
             <Button
-              variant="quiet"
+              variant="text"
               // The phone has them below the route, in the same page.
               onClick={() =>
                 isPhone
@@ -431,7 +431,7 @@ function LoadedRoute({ tripId, search, setSearch, overview }: RouteViewProps & {
           )}
           {tab === "notes" && (
             <div className={styles.pane}>
-              <LabelTab as="h2">Trip notes</LabelTab>
+              <SectionTitle as="h2">Trip notes</SectionTitle>
               <NotesEditor
                 label="Trip notes"
                 value={overview.trip.notes}
@@ -532,7 +532,6 @@ function RouteList({
   if (stops.length === 0)
     return (
       <EmptyState
-        icon="route"
         title="No Stops yet"
         actions={
           <Button variant="primary" icon="add" onClick={() => onInsertStop(0)}>
@@ -606,7 +605,7 @@ function RouteList({
             }}
             renderItem={(stop, { handle }) => (
               <div className={styles.reorderRow}>
-                <StopCode stop={stop.number} />
+                <StopNumber stop={stop.number} />
                 <span>{destinationName(overview, stop.destinationId).name}</span>
                 <span className={`${styles.small} ${styles.muted}`}>{plural(stop.nights, "night")}</span>
                 {handle}
@@ -629,7 +628,7 @@ function RouteList({
       )}
       {off.length > 0 && (
         <section className={styles.offRoute} aria-label="Legs off the route">
-          <LabelTab as="h3">Legs off the route</LabelTab>
+          <SectionTitle as="h3">Legs off the route</SectionTitle>
           <p className={`${styles.small} ${styles.muted}`}>
             These Legs connect Stops that are no longer next to each other.
           </p>

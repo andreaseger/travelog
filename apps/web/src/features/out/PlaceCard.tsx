@@ -1,5 +1,12 @@
 import { distanceMeters, estimateHop, positionOf, type LatLng } from "@travelog/domain/rules";
-import { Button, LinkButton, Pictogram, PlaceName, PriorityChip, separated } from "../../components/index.ts";
+import {
+  Button,
+  LinkButton,
+  CategoryIcon,
+  PlaceName,
+  PriorityText,
+  separated,
+} from "../../components/index.ts";
 import type { Idea } from "../../data/board.ts";
 import { useMapLinks } from "../../lib/mapApp.ts";
 import { PlaceHours } from "../board/IdeaDetail.tsx";
@@ -45,7 +52,7 @@ export function PlaceCard({
   return (
     <article className={styles.card} aria-label={idea.name}>
       <div className={styles.cardHead}>
-        <Pictogram category={idea.category} stop={plannedOn ? ctx.stopNumber : undefined} size={40} />
+        <CategoryIcon category={idea.category} />
         <div className={styles.cardText}>
           {local && (
             <p className={styles.local}>
@@ -65,7 +72,7 @@ export function PlaceCard({
             </p>
           )}
         </div>
-        <PriorityChip priority={idea.priority} />
+        <PriorityText priority={idea.priority} />
       </div>
       <div className={styles.pair}>
         <LinkButton variant="primary" size="large" icon="near_me" {...maps.directions(idea, mode)}>
@@ -94,7 +101,7 @@ export function PlaceCard({
         <h3 className={styles.heading}>{plannedOn ? "Move to" : "Add to"}</h3>
         <DayGrid days={ctx.stopDays} ctx={ctx} current={plannedOn ?? undefined} onPick={onPlan} />
         {plannedOn && (
-          <Button variant="quiet" icon="event_busy" onClick={onUnplan}>
+          <Button variant="text" icon="event_busy" onClick={onUnplan}>
             Take off {ctx.dayName(plannedOn)}
           </Button>
         )}
@@ -106,7 +113,7 @@ export function PlaceCard({
           <PlaceHours idea={idea} />
         </dl>
       )}
-      <LinkButton variant="quiet" icon="open_in_new" {...maps.place(idea)}>
+      <LinkButton variant="text" icon="open_in_new" {...maps.place(idea)}>
         Open in {maps.name}
       </LinkButton>
     </article>

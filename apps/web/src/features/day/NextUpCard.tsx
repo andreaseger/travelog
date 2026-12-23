@@ -1,4 +1,4 @@
-import { Button, IconButton, LabelTab, LinkButton, PlaceName } from "../../components/index.ts";
+import { Button, IconButton, Kicker, LinkButton, PlaceName } from "../../components/index.ts";
 import type { PlanItem } from "../../data/day.ts";
 import { categoryLabel, type DayContext } from "./context.ts";
 import { HopLine, visitName } from "./DayPlanList.tsx";
@@ -45,7 +45,7 @@ export function NextUpVisit({
   return (
     <article className={styles.nextUp} aria-label="Next up">
       <div className={styles.nextHead}>
-        <LabelTab variant="now">Next up</LabelTab>
+        <Kicker now>Next up</Kicker>
         <span className={styles.monoLarge} aria-label={`${item.anchor ? "At" : "About"} ${item.arrive}`}>
           {item.arrive}
         </span>
@@ -112,7 +112,7 @@ export function TicketCard({ item, nextUp }: { item: SegmentItem; nextUp: boolea
       aria-label={nextUp ? "Next up" : "Next ticket"}
     >
       <div className={styles.nextHead}>
-        <LabelTab variant={nextUp ? "now" : "ink"}>{nextUp ? "Next up" : "Next ticket"}</LabelTab>
+        <Kicker now={nextUp}>{nextUp ? "Next up" : "Next ticket"}</Kicker>
         <span className={styles.monoLarge}>{s.departTime}</span>
       </div>
       <h2 className={styles.nextName}>{[s.carrier, s.number].filter(Boolean).join(" ") || s.mode}</h2>

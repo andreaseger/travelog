@@ -7,50 +7,59 @@
 export type LatLng = { lat: number; lng: number };
 
 export type MarkerKind =
-  /** Station dot: the Stay, where the day starts and ends; on the route map, a Stop. */
+  /** A Stop on the route: a tile with its number. */
+  | "stop"
+  /** The Stay, where the day starts and ends: round, with a bed. */
   | "stay"
-  /** A Stopover on a Leg: a small square with its name, weaker than a Stop. */
+  /** A Stopover on a Leg: a small square on the line, without a number. */
   | "stopover"
-  /** A Visit: tile in its Stop's colour with its order number. */
+  /** A Visit: a tile with its order number that day, or with its category. */
   | "visit"
-  /** The next Visit or Segment: the only yellow marker on the map. */
+  /** The next Visit or Segment: blue and larger. */
   | "nextUp"
   /** A Visit marked done: grey, with a tick. */
   | "done"
-  /** An unscheduled Idea: dashed and quiet. */
+  /** An Idea without a day: a dashed outline. */
   | "idea"
   /** An Idea in the background, such as on the Route: a small dot. */
   | "ideaDot"
-  /** Several Ideas too close to tell apart: a quiet square with a count. */
+  /** Several Ideas too close to tell apart: round, with the count. */
   | "cluster"
   /** The phone's own position. */
   | "you"
-  /** A place about to be added, not saved yet: a dashed station ring with its label. */
+  /** A place about to be added, not saved yet: a dashed outline with its name. */
   | "preview";
 
 export type MapMarker = {
   id: string;
   kind: MarkerKind;
   position: LatLng;
-  /** Screen-reader name, and the label shown beside the marker when it is selected. */
+  /** The name: read out, and shown beside the marker where there is room. */
   label: string;
-  /** The Stop it belongs to; gives the tile its line colour. */
+  /** Its name in local script, after the label. */
+  local?: { text: string; lang: string };
+  /** The Stop it is; its colour if Stops are coloured. */
   stop?: number;
+  /** Behind you (grey), or where you are (blue): for a Stop or a Stopover. */
+  when?: "past" | "now";
   /** Material Symbols name for the pictogram, usually from `ideaCategoryIcons`. */
   icon?: string;
   /** The Visit's order in the Day Plan, or a cluster's count. */
   number?: number;
-  /** Drawn back, such as the Visits of other days next to the day's own. */
+  /** On another day than the one shown, or on another Stop. */
   faded?: boolean;
 };
 
-/** The travel between two Day Plan entries, in the Stop's line colour. */
+/** The travel between two Day Plan entries. */
 export type HopLine = {
   id: string;
   kind: "hop";
-  /** walk = dots, transit = solid 6 px, car (taxi or car) = solid 4 px. */
+  /** Walking as dots, transit and car solid. */
   mode: "walk" | "transit" | "car";
+  /** Its Stop, whose colour it takes if Stops are coloured. */
   stop: number;
+  /** Done (grey), or the next one (blue). */
+  when?: "past" | "now";
   path: LatLng[];
 };
 
@@ -65,6 +74,8 @@ export type LegLine = {
   legId?: string;
   kind: "leg";
   status: "booked" | "planned" | "idea";
+  /** Behind you: grey. */
+  when?: "past";
   /** Flights are drawn as arcs so they never read as a road. */
   flight?: boolean;
   path: LatLng[];
@@ -81,7 +92,7 @@ export type MapViewProps = {
   label: string;
   markers: readonly MapMarker[];
   lines?: readonly MapLine[];
-  /** A selected marker gets a double ring and its label; a selected Leg turns sign blue. */
+  /** A selected marker gets a ring and its name; a selected Leg turns thick. */
   selectedId?: string | null;
   /** Highlighted from the list next to the map (hovering a card highlights its pin). */
   hoveredId?: string | null;
@@ -101,7 +112,7 @@ export type MapViewProps = {
    */
   fallback?: LatLng | "world" | null;
   /**
-   * Draws Ideas too close to tell apart as one square with their count, for maps with hundreds of
+   * Draws Ideas too close to tell apart as one round marker with their count, for maps with hundreds of
    * them; clicking it zooms in on them.
    */
   groupIdeas?: boolean;

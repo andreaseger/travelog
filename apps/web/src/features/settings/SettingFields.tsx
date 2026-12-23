@@ -47,7 +47,7 @@ export function SettingSource<K extends SettingKey>({
       <p className={styles.source}>
         <strong>Set here</strong>
         {!readOnly && (
-          <Button variant="quiet" icon="undo" onClick={onReset}>
+          <Button variant="text" icon="undo" onClick={onReset}>
             Back to {settingText(setting, inherited)}
           </Button>
         )}
@@ -231,7 +231,6 @@ export function DayStartSetting(props: FieldProps) {
         <TextField
           label={settingLabel.dayStart}
           type="time"
-          mono
           required
           disabled={props.readOnly}
           hint="A single day can still start at another time"

@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { LabelTab } from "../../components/index.ts";
+import { SectionTitle } from "../../components/index.ts";
 import styles from "./Settings.module.css";
 
 /** One titled block of a settings page. */
@@ -14,7 +14,7 @@ export function Section({
 }) {
   return (
     <section className={styles.section} aria-label={title}>
-      <LabelTab as={as}>{title}</LabelTab>
+      <SectionTitle as={as}>{title}</SectionTitle>
       {children}
     </section>
   );

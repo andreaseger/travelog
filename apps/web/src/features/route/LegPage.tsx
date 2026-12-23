@@ -3,7 +3,8 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { legOptionModes, SEGMENT_MODE_LABEL } from "@travelog/domain/rules";
 import { useState } from "react";
 import { Button } from "../../components/Button.tsx";
-import { LabelTab, StatusChip, type BookingStatus } from "../../components/Chip.tsx";
+import { SectionTitle } from "../../components/Labels.tsx";
+import { StatusMark, type BookingStatus } from "../../components/StatusMark.tsx";
 import { Dialog } from "../../components/Dialog.tsx";
 import { EmptyState } from "../../components/EmptyState.tsx";
 import { Icon } from "../../components/Icon.tsx";
@@ -49,7 +50,7 @@ export function LegPage({ tripId, legId }: { tripId: string; legId: string }) {
   if (!overview || leg.isPending) content = <p className={styles.muted}>Loading…</p>;
   else if (!summary || !leg.data)
     content = (
-      <EmptyState icon="route" title="This Leg is gone">
+      <EmptyState title="This Leg is gone">
         It was deleted, or its Stops were.{" "}
         <Link to="/trips/$tripId/route" params={{ tripId }} className={styles.linkButton}>
           Back to the Route
@@ -79,7 +80,7 @@ export function LegPage({ tripId, legId }: { tripId: string; legId: string }) {
           }
         />
         <section className={styles.section} aria-label="Notes about this Leg">
-          <LabelTab as="h2">Notes</LabelTab>
+          <SectionTitle as="h2">Notes</SectionTitle>
           <NotesEditor
             label="Notes about this Leg"
             value={leg.data.notes}
@@ -96,11 +97,10 @@ export function LegPage({ tripId, legId }: { tripId: string; legId: string }) {
         <Dialog
           open={confirmDelete}
           onClose={() => setConfirmDelete(false)}
-          label="Delete Leg"
           title={`Delete the Leg ${title}?`}
           actions={
             <>
-              <Button variant="quiet" onClick={() => setConfirmDelete(false)}>
+              <Button variant="text" onClick={() => setConfirmDelete(false)}>
                 Cancel
               </Button>
               <Button
@@ -230,7 +230,7 @@ function OptionSection({
           )}
         </span>
         <h2 className={`${styles.h3} ${styles.optionTitle}`}>{option.title}</h2>
-        <StatusChip status={option.bookingStatus as BookingStatus} />
+        <StatusMark word status={option.bookingStatus as BookingStatus} />
       </div>
       {form?.kind === "option" ? (
         <OptionEditForm
@@ -293,7 +293,7 @@ function OptionSection({
         </>
       )}
 
-      <LabelTab as="h3">Segments</LabelTab>
+      <SectionTitle as="h3">Segments</SectionTitle>
       {option.segments.length === 0 && form?.kind !== "segment" && (
         <p className={`${styles.small} ${styles.muted}`}>
           None yet: add one per ride, with a Stopover between two.
@@ -339,7 +339,7 @@ function OptionSection({
         />
       ) : (
         <div className={styles.actions}>
-          <Button variant="quiet" icon="add" onClick={() => setForm({ kind: "segment", id: null })}>
+          <Button variant="text" icon="add" onClick={() => setForm({ kind: "segment", id: null })}>
             Add a Segment
           </Button>
         </div>
@@ -420,10 +420,10 @@ function SegmentFields({
         {s.notes && <Field label="Notes">{s.notes}</Field>}
       </dl>
       <div className={styles.actions}>
-        <Button variant="quiet" icon="edit" onClick={onEdit} aria-label={`Edit Segment ${index + 1}`}>
+        <Button variant="text" icon="edit" onClick={onEdit} aria-label={`Edit Segment ${index + 1}`}>
           Edit
         </Button>
-        <Button variant="quiet" icon="delete" onClick={onDelete} aria-label={`Delete Segment ${index + 1}`}>
+        <Button variant="text" icon="delete" onClick={onDelete} aria-label={`Delete Segment ${index + 1}`}>
           Delete
         </Button>
       </div>

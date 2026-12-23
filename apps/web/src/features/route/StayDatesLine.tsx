@@ -20,7 +20,7 @@ export function StayDatesLine({
       <div className={styles.datesHead}>
         <span className={styles.datesLabel}>Check-in and Check-out</span>
         <Button
-          variant="quiet"
+          variant="text"
           icon="edit_calendar"
           aria-label={`Change check-in and check-out: ${summary}`}
           onClick={onChange}

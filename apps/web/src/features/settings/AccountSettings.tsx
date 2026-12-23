@@ -154,7 +154,6 @@ function PasskeysSection({ email }: { email: string }) {
       <Dialog
         open={!!renaming}
         onClose={() => setRenaming(null)}
-        label="Rename passkey"
         title="Rename this passkey"
         actions={
           <>
@@ -178,7 +177,6 @@ function PasskeysSection({ email }: { email: string }) {
       <Dialog
         open={!!removing}
         onClose={() => setRemoving(null)}
-        label="Remove passkey"
         title={`Remove ${removing ? nameOf(removing) : "this passkey"}?`}
         actions={
           <>
@@ -268,7 +266,7 @@ function DevicesSection({ sessionId }: { sessionId: string }) {
                 meta={current ? "This device" : `Last seen ${day(d.lastSeen)}`}
                 trailing={
                   <Button
-                    variant="quiet"
+                    variant="text"
                     icon="logout"
                     aria-label={current ? "Sign out here" : `Sign out ${name}`}
                     busy={!current && signOutDevice.isPending && signOutDevice.variables === d.id}

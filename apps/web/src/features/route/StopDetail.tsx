@@ -2,7 +2,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { resizeStop, type ResizeMode } from "@travelog/domain/rules";
 import { Button, IconButton } from "../../components/Button.tsx";
-import { LabelTab, StopCode } from "../../components/Chip.tsx";
+import { SectionTitle, Kicker, StopNumber } from "../../components/Labels.tsx";
 import { Dialog } from "../../components/Dialog.tsx";
 import { PlaceName } from "../../components/Row.tsx";
 import { useToast } from "../../components/Toast.tsx";
@@ -20,7 +20,7 @@ import styles from "./Route.module.css";
 export function DetailHead({ label, onClose }: { label: string; onClose?: () => void }) {
   return (
     <div className={styles.detailHead}>
-      <LabelTab>{label}</LabelTab>
+      <Kicker>{label}</Kicker>
       {onClose && <IconButton icon="close" label="Close details" onClick={onClose} />}
     </div>
   );
@@ -118,7 +118,7 @@ export function StopDetail({
     <div className={styles.pane}>
       {onClose && <DetailHead label={`Stop ${String(stop.number).padStart(2, "0")}`} onClose={onClose} />}
       <div className={styles.titleRow}>
-        <StopCode stop={stop.number} size="m" label={name} />
+        <StopNumber stop={stop.number} label={name} />
         <h2 className={styles.h2}>
           <PlaceName name={name} local={local} />
         </h2>
@@ -215,7 +215,7 @@ export function StopDetail({
             <span className={`${styles.small} ${styles.muted}`}>
               Booked Legs and Stays never move; any that no longer fit become Conflicts.
             </span>
-            <Button variant="quiet" onClick={() => setDraft(null)}>
+            <Button variant="text" onClick={() => setDraft(null)}>
               Cancel
             </Button>
           </fieldset>
@@ -232,7 +232,7 @@ export function StopDetail({
 
       <section className={styles.section} aria-label="Stays">
         <div className={styles.sectionHead}>
-          <LabelTab as="h3">Stays</LabelTab>
+          <SectionTitle as="h3">Stays</SectionTitle>
         </div>
         <StopStays
           tripId={tripId}
@@ -273,11 +273,10 @@ export function StopDetail({
       <Dialog
         open={confirmDelete}
         onClose={() => setConfirmDelete(false)}
-        label="Delete Stop"
         title={`Delete ${name}?`}
         actions={
           <>
-            <Button variant="quiet" onClick={() => setConfirmDelete(false)}>
+            <Button variant="text" onClick={() => setConfirmDelete(false)}>
               Cancel
             </Button>
             <Button
@@ -298,7 +297,6 @@ export function StopDetail({
                       () =>
                         toast.show({
                           message: `${name} deleted. Its Ideas are under Ideas`,
-                          icon: "delete",
                         }),
                       () => {}, // useDeleteDestination shows the error.
                     );

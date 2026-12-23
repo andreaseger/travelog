@@ -53,7 +53,7 @@ export type SortableListProps<T> = {
 
 /**
  * A drag-to-reorder list. Drag by the handle, or long-press anywhere on a row on touch. The old
- * slot stays as a dashed gap and a 4 px sign-blue line shows where the row will land.
+ * slot stays, faint, and an ink line shows where the row will land.
  * Keyboard: Space on a handle lifts, arrows move, Space drops, Esc cancels.
  */
 export function SortableList<T>({
@@ -258,7 +258,7 @@ export function SortableList<T>({
               {renderItem(active, {
                 handle: (
                   <span className={styles.handle} aria-hidden="true">
-                    <Icon name="drag_indicator" size={22} />
+                    <Icon name="drag_indicator" size={20} />
                   </span>
                 ),
                 lifted: true,
@@ -333,7 +333,7 @@ function SortableRow({
       onKeyDown={onHandleKeyDown}
       onBlur={onHandleBlur}
     >
-      <Icon name="drag_indicator" size={22} />
+      <Icon name="drag_indicator" size={20} />
     </button>
   );
   return (

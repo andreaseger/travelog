@@ -111,7 +111,7 @@ function useOverviewChange<V, R>(
     },
     onError: (error: Error, _vars, context) => {
       if (context?.before) client.setQueryData(queryKey, context.before);
-      toast.show({ message: error.message, icon: "error" });
+      toast.show({ message: error.message });
     },
     // The day start moves every Day Plan, the distance the Conflicts, a currency the sums.
     onSettled: () =>
@@ -137,7 +137,7 @@ export function useSetDefaults() {
     },
     onError: (error: Error, _own, context) => {
       if (context?.before) client.setQueryData(queryKey, context.before);
-      toast.show({ message: error.message, icon: "error" });
+      toast.show({ message: error.message });
     },
     onSettled: () =>
       Promise.all([

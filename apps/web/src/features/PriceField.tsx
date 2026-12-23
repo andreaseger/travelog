@@ -83,7 +83,6 @@ export function PriceField({
         name="price"
         inputMode="decimal"
         autoComplete="off"
-        mono
         value={text}
         hint={error ? undefined : ("price" in typed && about(typed.price, typed.currency)) || undefined}
         error={checked ? error : undefined}
@@ -94,7 +93,6 @@ export function PriceField({
         label="Currency"
         name="currency"
         className={styles.currency}
-        mono
         maxLength={3}
         autoComplete="off"
         autoCapitalize="characters"

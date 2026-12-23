@@ -136,7 +136,7 @@ function FormShell({
         </p>
       )}
       <div className={styles.formActions}>
-        <Button variant="quiet" onClick={onCancel}>
+        <Button variant="text" onClick={onCancel}>
           Cancel
         </Button>
         <Button type="submit" variant="primary" busy={busy}>
@@ -283,7 +283,7 @@ export function StopForm({
               onChange={(e) => setChoice({ ...choice, name: e.target.value })}
             />
             <Button
-              variant="quiet"
+              variant="text"
               icon="search"
               onClick={() => setChoice({ kind: "search", text: choice.name })}
             >
@@ -503,14 +503,12 @@ export function StayForm({
           label="Check-in time"
           name="checkInTime"
           type="time"
-          mono
           defaultValue={stay ? (stay.checkInTime ?? "") : DEFAULT_CHECK_IN}
         />
         <TextField
           label="Check-out time"
           name="checkOutTime"
           type="time"
-          mono
           defaultValue={stay ? (stay.checkOutTime ?? "") : DEFAULT_CHECK_OUT}
         />
       </div>
@@ -534,7 +532,6 @@ export function StayForm({
       <TextField
         label="Booking reference"
         name="bookingRef"
-        mono
         defaultValue={stay?.bookingRef ?? ""}
         autoComplete="off"
       />
@@ -693,7 +690,6 @@ export function BookingForm({
           label="Time"
           name="departTime"
           type="time"
-          mono
           required
           defaultValue={segment?.departTime}
           hint={`Local time in ${segment?.fromName ?? from.name}`}
@@ -712,7 +708,6 @@ export function BookingForm({
           label="Time"
           name="arriveTime"
           type="time"
-          mono
           required
           defaultValue={segment?.arriveTime}
           hint={`Local time in ${segment?.toName ?? to.name}`}
@@ -722,24 +717,17 @@ export function BookingForm({
         <TextField
           label="Booking reference"
           name="bookingRef"
-          mono
           autoComplete="off"
           defaultValue={segment?.bookingRef ?? ""}
           onChange={(e) => {
             if (!bookedTouched && e.target.value.trim()) setBooked(true);
           }}
         />
-        <TextField label="Seat" name="seat" mono autoComplete="off" defaultValue={segment?.seat ?? ""} />
+        <TextField label="Seat" name="seat" autoComplete="off" defaultValue={segment?.seat ?? ""} />
       </div>
       <div className={styles.fieldRow}>
         <TextField label="Carrier" name="carrier" autoComplete="off" defaultValue={segment?.carrier ?? ""} />
-        <TextField
-          label="Number"
-          name="number"
-          mono
-          autoComplete="off"
-          defaultValue={segment?.number ?? ""}
-        />
+        <TextField label="Number" name="number" autoComplete="off" defaultValue={segment?.number ?? ""} />
       </div>
       <label className={styles.check}>
         <input
@@ -833,11 +821,11 @@ export function SegmentForm({
           ))}
         </Select>
         <TextField label="Carrier" name="carrier" autoComplete="off" defaultValue={s?.carrier ?? ""} />
-        <TextField label="Number" name="number" mono autoComplete="off" defaultValue={s?.number ?? ""} />
+        <TextField label="Number" name="number" autoComplete="off" defaultValue={s?.number ?? ""} />
       </div>
       <div className={styles.fieldRow}>
         <TextField label="From" name="fromName" required defaultValue={s?.fromName ?? defaults.from.name} />
-        <TextField label="From code" name="fromCode" mono maxLength={20} defaultValue={s?.fromCode ?? ""} />
+        <TextField label="From code" name="fromCode" maxLength={20} defaultValue={s?.fromCode ?? ""} />
       </div>
       <div className={styles.fieldRow3}>
         <TextField
@@ -847,14 +835,7 @@ export function SegmentForm({
           required
           defaultValue={s?.departDate ?? defaults.from.date}
         />
-        <TextField
-          label="Depart time"
-          name="departTime"
-          type="time"
-          mono
-          required
-          defaultValue={s?.departTime}
-        />
+        <TextField label="Depart time" name="departTime" type="time" required defaultValue={s?.departTime} />
         <TextField
           label="Time zone"
           name="departTz"
@@ -866,7 +847,7 @@ export function SegmentForm({
       </div>
       <div className={styles.fieldRow}>
         <TextField label="To" name="toName" required defaultValue={s?.toName ?? defaults.to.name} />
-        <TextField label="To code" name="toCode" mono maxLength={20} defaultValue={s?.toCode ?? ""} />
+        <TextField label="To code" name="toCode" maxLength={20} defaultValue={s?.toCode ?? ""} />
       </div>
       <div className={styles.fieldRow3}>
         <TextField
@@ -876,14 +857,7 @@ export function SegmentForm({
           required
           defaultValue={s?.arriveDate ?? defaults.from.date}
         />
-        <TextField
-          label="Arrive time"
-          name="arriveTime"
-          type="time"
-          mono
-          required
-          defaultValue={s?.arriveTime}
-        />
+        <TextField label="Arrive time" name="arriveTime" type="time" required defaultValue={s?.arriveTime} />
         <TextField
           label="Time zone"
           name="arriveTz"
@@ -897,19 +871,12 @@ export function SegmentForm({
         <TextField
           label="Booking reference"
           name="bookingRef"
-          mono
           autoComplete="off"
           defaultValue={s?.bookingRef ?? ""}
         />
-        <TextField label="Seat" name="seat" mono autoComplete="off" defaultValue={s?.seat ?? ""} />
-        <TextField label="Coach" name="coach" mono autoComplete="off" defaultValue={s?.coach ?? ""} />
-        <TextField
-          label="Platform"
-          name="platform"
-          mono
-          autoComplete="off"
-          defaultValue={s?.platform ?? ""}
-        />
+        <TextField label="Seat" name="seat" autoComplete="off" defaultValue={s?.seat ?? ""} />
+        <TextField label="Coach" name="coach" autoComplete="off" defaultValue={s?.coach ?? ""} />
+        <TextField label="Platform" name="platform" autoComplete="off" defaultValue={s?.platform ?? ""} />
       </div>
       <Select
         label="Stopover after this Segment"
@@ -984,7 +951,7 @@ export function NotesEditor({
         hint="Markdown: ## for a heading, - for a list."
       />
       <div className={styles.formActions}>
-        <Button variant="quiet" onClick={() => setEditing(false)}>
+        <Button variant="text" onClick={() => setEditing(false)}>
           Cancel
         </Button>
         <Button type="submit" variant="primary" busy={busy}>
