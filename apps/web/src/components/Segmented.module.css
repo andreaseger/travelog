@@ -24,6 +24,10 @@
   white-space: nowrap;
   cursor: pointer;
 }
+/* Four that don't fit in one row stand two by two, instead of the last one alone below. */
+.group:has(> :nth-child(4)) .option {
+  min-width: clamp(0px, (320px - 100%) * 999, 49%);
+}
 .option:hover {
   background: var(--panel-hover);
 }
