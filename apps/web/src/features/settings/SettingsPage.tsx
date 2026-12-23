@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useLocation, useSearch } from "@tanstack/react-router";
 import { useEffect } from "react";
+import { useDocumentAccess } from "../../data/documents.ts";
 import { defaultsQuery } from "../../data/settings.ts";
 import { useOverview } from "../../data/trip.ts";
 import { PageShell } from "../../layouts/PageShell.tsx";
@@ -13,6 +14,7 @@ import { AppMenu } from "../TripMenu.tsx";
 import { AccountSettings } from "./AccountSettings.tsx";
 import { Appearance } from "./Appearance.tsx";
 import { CopyField } from "./CopyField.tsx";
+import { PaperlessSettings } from "./PaperlessSettings.tsx";
 import { DefaultsSettings } from "./DefaultsSettings.tsx";
 import { SettingsLayout, type SettingsSection } from "./SettingsLayout.tsx";
 import styles from "./Settings.module.css";
@@ -42,6 +44,7 @@ export function SettingsPage() {
   const { from: tripId } = useSearch({ from: "/settings" });
   const trip = useOverview(tripId ?? "", !!tripId).data?.trip;
   const mcpUrl = useAppConfig().data?.mcpUrl;
+  const { mayChoose } = useDocumentAccess();
   const defaults = useQuery(defaultsQuery);
 
   // A link to a section, once what stands above it is there.
@@ -71,6 +74,16 @@ export function SettingsPage() {
       content: <DefaultsSettings />,
     },
     { id: "account", title: "Account", content: <AccountSettings /> },
+    ...(mayChoose
+      ? [
+          {
+            id: "documents",
+            title: "Documents",
+            text: "From your Paperless. Only you can search it; what you link in a Trip, everyone in that Trip can open.",
+            content: <PaperlessSettings />,
+          },
+        ]
+      : []),
     ...(mcpUrl
       ? [
           {

@@ -19,9 +19,11 @@ import { ideaCategoryIcons } from "../../design/tokens.ts";
 import { useMapLinks } from "../../lib/mapApp.ts";
 import { AddToDayGrid, dayName } from "./AddToDay.tsx";
 import { categoryLabels, formatDuration, hasPlace, type BoardDay } from "./logic.ts";
+import { DocumentsSection } from "../documents/DocumentsSection.tsx";
 import styles from "./Board.module.css";
 
 export type IdeaDetailProps = {
+  tripId: string;
   idea: Idea;
   /** Its local name, if the Trip shows it. */
   local: LocalName | undefined;
@@ -79,6 +81,7 @@ export const bareLink = (url: string) => url.replace(/^https?:\/\/(www\.)?/, "")
 
 /** Everything about one Idea, with "Put it on a day" and the way into the map app. */
 export function IdeaDetail({
+  tripId,
   idea,
   local,
   where,
@@ -164,6 +167,7 @@ export function IdeaDetail({
         )}
         <AddToDayGrid idea={idea} days={days} today={today} onAdd={onAdd} onRemove={onRemove} />
       </DetailSection>
+      <DocumentsSection tripId={tripId} ownerType="idea" ownerId={idea.id} name={idea.name} />
       {(hasPlace(idea) || keep) && (
         <DetailActions>
           {hasPlace(idea) && (

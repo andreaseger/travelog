@@ -35,15 +35,6 @@ const DAY = 86_400_000;
 
 type TextDocument = PaperlessDocument & { text: string };
 
-/** A document in Paperless that isn't linked here, for PAPERLESS_USER only. Never with its text. */
-const offered = (doc: PaperlessDocument) => ({
-  paperlessId: doc.id,
-  title: doc.title,
-  mime: doc.mime,
-  pages: doc.pages,
-  date: doc.date,
-});
-
 /** Repeated calls with a key share the one that is still running. */
 function shareRunning() {
   const running = new Map<string, Promise<unknown>>();
@@ -67,6 +58,17 @@ export function createDocuments(deps: { db: Db; config: Config; paperless: Paper
   const { document, documentUpload, documentDismissal, paperlessConnection, paperlessTripTag } = schema;
   const once = shareRunning();
   const publicUrl = config.PAPERLESS_PUBLIC_URL ?? config.PAPERLESS_URL ?? null;
+  const openUrl = (paperlessId: number) => publicUrl && `${publicUrl}/documents/${paperlessId}/details`;
+
+  /** A document in Paperless that isn't linked here, for PAPERLESS_USER only. Never with its text. */
+  const offered = (doc: PaperlessDocument) => ({
+    paperlessId: doc.id,
+    title: doc.title,
+    mime: doc.mime,
+    pages: doc.pages,
+    date: doc.date,
+    openUrl: openUrl(doc.id),
+  });
 
   // Who may do what
 
@@ -96,7 +98,7 @@ export function createDocuments(deps: { db: Db; config: Config; paperless: Paper
     pages: row.pages,
     size: row.size,
     date: row.date,
-    openUrl: choose && publicUrl ? `${publicUrl}/documents/${row.paperlessId}/details` : null,
+    openUrl: choose ? openUrl(row.paperlessId) : null,
   });
 
   /** A link of this Trip that counts, or a 404. */
@@ -505,7 +507,11 @@ export function createDocuments(deps: { db: Db; config: Config; paperless: Paper
       checkOwner(tripId, owner);
       const docs = await paperless.documents({ text, limit: 20 });
       const here = linkedTo(owner);
-      return docs.map((doc) => ({ ...offered(doc), linked: here.has(doc.id), reason: null }));
+      return docs.map((doc) => ({
+        ...offered(doc),
+        linked: here.has(doc.id),
+        reason: null as DocumentReason | null,
+      }));
     },
 
     /** "May belong here": what matches one owner, the best first. */
@@ -538,7 +544,7 @@ export function createDocuments(deps: { db: Db; config: Config; paperless: Paper
         .map(({ doc, match }) => ({
           ...offered(doc),
           linked: false,
-          reason: match!.reason as DocumentReason,
+          reason: match!.reason as DocumentReason | null,
         }));
     },
 

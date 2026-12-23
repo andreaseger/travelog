@@ -67,6 +67,7 @@ export function LegRides({
   const group = (span: Span, title?: string) => (
     <LegOptions
       key={`${span.from} ${span.to}`}
+      tripId={tripId}
       legId={leg.id}
       title={title}
       route={pathOf(span)}

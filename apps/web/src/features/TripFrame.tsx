@@ -3,12 +3,14 @@ import { useScriptFonts } from "../design/fonts.ts";
 import { font } from "../design/tokens.ts";
 import type { ReactNode } from "react";
 import { useInbox } from "../data/board.ts";
+import { useDocumentInbox } from "../data/documents.ts";
 import { useOverview, type Overview } from "../data/trip.ts";
 import { DesktopShell } from "../layouts/DesktopShell.tsx";
 import { NightBar } from "../layouts/NightBar.tsx";
 import { PhoneShell, type PhoneTab } from "../layouts/PhoneShell.tsx";
 import { Suggestion } from "./settings/Suggestion.tsx";
 import { nightBarStops } from "./nightBar.ts";
+import { useKeepDocuments } from "./documents/useKeepDocuments.ts";
 import { SyncStatus } from "./SyncStatus.tsx";
 import { TripMenu } from "./TripMenu.tsx";
 import { tripClock } from "./tripClock.ts";
@@ -69,7 +71,10 @@ export type TripFrameProps = {
 export function TripFrame(props: TripFrameProps) {
   const { tripId } = props;
   const overview = useOverview(tripId).data;
-  const inboxCount = useInbox(tripId).data?.filter((i) => !i.convertedIdeaId).length ?? 0;
+  const inboxCount =
+    (useInbox(tripId).data?.filter((i) => !i.convertedIdeaId).length ?? 0) +
+    (useDocumentInbox(tripId).data?.items.length ?? 0);
+  useKeepDocuments(tripId);
   const navigate = useNavigate();
   const selectedStop = useLocation({
     select: (l) => {

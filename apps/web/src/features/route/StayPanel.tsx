@@ -28,6 +28,7 @@ import { hasPlace } from "../board/logic.ts";
 import { ShowDriver } from "../day/ShowDriver.tsx";
 import { stayLocalName } from "../localName.ts";
 import { destinationOfStop } from "../nearness.ts";
+import { DocumentsSection } from "../documents/DocumentsSection.tsx";
 import { NotesEditor } from "../NotesEditor.tsx";
 import { PriceText } from "../PriceField.tsx";
 import todoStyles from "../TodoRow.module.css";
@@ -215,6 +216,7 @@ function StayDetail({
       )}
       {stay ? (
         <StayFacts
+          tripId={tripId}
           stay={stay}
           nights={nights}
           address={stay.address ?? place?.address ?? null}
@@ -253,8 +255,9 @@ function StayDetail({
   );
 }
 
-/** Status, dates, booking, contact, notes and what to do with it. What isn't known has no row. */
+/** Status, dates, booking, contact, Documents, notes and what to do with it. What isn't known has no row. */
 function StayFacts({
+  tripId,
   stay,
   nights,
   address,
@@ -264,6 +267,7 @@ function StayFacts({
   onEdit,
   onDeleted,
 }: {
+  tripId: string;
   stay: Stay;
   nights: number;
   address: string | null;
@@ -364,6 +368,7 @@ function StayFacts({
           },
         ]}
       />
+      <DocumentsSection tripId={tripId} ownerType="stay" ownerId={stay.id} name={stay.name} />
       <NotesEditor
         label="Notes about this Stay"
         value={stay.notes}

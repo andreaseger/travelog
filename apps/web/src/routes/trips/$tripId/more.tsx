@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { ActionRow, separated } from "../../../components/index.ts";
+import { useDocumentAccess } from "../../../data/documents.ts";
 import { useOverview } from "../../../data/trip.ts";
 import styles from "../../../features/More.module.css";
 import { plural } from "../../../features/route/format.ts";
@@ -16,6 +17,7 @@ export const Route = createFileRoute("/trips/$tripId/more")({
 function Page() {
   const { tripId } = Route.useParams();
   const overview = useOverview(tripId).data;
+  const hasDocuments = useDocumentAccess().enabled;
   const signOut = useSignOut();
   const params = { tripId };
   const conflicts = overview?.todos.filter((t) => t.kind === "conflict").length ?? 0;
@@ -41,7 +43,7 @@ function Page() {
         />
         <ActionRow
           icon="sticky_note_2"
-          label="Trip notes"
+          label={hasDocuments ? "Notes and Documents" : "Trip notes"}
           chevron
           link={{ to: "/trips/$tripId/route", params, search: { tab: "notes" } }}
         />
