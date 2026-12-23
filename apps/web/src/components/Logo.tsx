@@ -25,7 +25,8 @@ export function Logo({
         <g transform="translate(58 56) rotate(-38)">
           <path d="M-20 -24 L-8 -36 H8 L20 -24 V36 H-20 Z" className={styles.tag} />
           <circle cx="0" cy="-23" r="5.5" />
-          <rect x="-20" y="-6" width="40" height="13" />
+          {/* A little past the tag, or its edge shows as a hairline. */}
+          <rect x="-21" y="-6" width="42" height="13" />
           <rect x="-11" y="15" width="22" height="5" />
           <rect x="-11" y="24" width="14" height="5" />
         </g>
