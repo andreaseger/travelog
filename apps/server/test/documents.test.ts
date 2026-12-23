@@ -269,7 +269,9 @@ test("the Inbox: what is new with the travel tag, in one Trip, until linked or d
   const s = await setup([{ ...CONFIRMATION, id: 1 }]);
   const second = await s.newTrip("Second", LATER, LATER);
   const inbox = async (docs = s.docs) => (await s.call(ANA, "GET", `${docs}/inbox`)).body;
-  s.paperless.add({ id: 7, title: "Confirmation", text: "DEMO-3307" });
+  // The newest comes first.
+  const newest = new Date(Date.now() + 5000).toISOString();
+  s.paperless.add({ id: 7, title: "Confirmation", text: "DEMO-3307", added: newest });
   s.paperless.add({ id: 8, title: "Insurance" });
   s.paperless.add({ id: 9, title: "Salary slip", tagIds: [] });
   const first = await inbox();
