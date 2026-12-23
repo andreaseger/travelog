@@ -211,7 +211,6 @@ export function LegPage({ tripId, legId }: { tripId: string; legId: string }) {
   return (
     <TripFrame
       tripId={tripId}
-      view="route"
       listLabel={`Leg ${title}`}
       list={page}
       phone={{ tab: "route", title, content: page }}

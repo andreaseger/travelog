@@ -105,7 +105,7 @@ Words stay for:
 
 - what changes the Trip: Save, Cancel, Select, Remove
 - what you press outdoors: Navigate, Show driver
-- where you are: Route, Osaka, the phone's tabs
+- where you are: Route, the names in the night bar, the phone's tabs
 - Must, Want, Maybe: plain text in the second line, Must in 600
 - Next up, Today, tonight, and what a Conflict is
 
@@ -124,11 +124,11 @@ Idea categories and their symbols are `ideaCategoryIcons` in `tokens.ts`; ways o
 
 ### The top bar (desktop)
 
-From left to right: **Trip name** (opens All Trips) · **Route** · **the current Stop** ("Osaka", opens it) · **night bar** · **sync** · **menu**.
+From left to right: **Trip name** (opens All Trips) · **Route** · **night bar** · **sync** · **menu**.
 
 - No logo here. It is on the Trips page, on sign-in and on the app's icon.
-- The current Stop is the one on screen, else the one under way, else the next one. A Trip without Stops has only Route.
-- The current page has a 2 px ink underline.
+- The night bar is the way to a Stop and from one to the next. Which Stop you are in stands at the top of the list pane: as its heading on All, below the date on a day.
+- Route has a 2 px ink underline on the Route itself only. From inside a Stop it is the way back.
 - The Route page's own tabs (Route, Ideas, To-dos, Notes) sit at the top of its list pane, in the same tab style.
 - **Sync is always there, in the same place.** Synced is only a muted cloud with the time in its tooltip. Saving is an icon. Anything that needs you gets words: "2 waiting", "Offline · synced 08:12", "Sign in again to send 2 changes", and in red "1 change not saved".
 - **Menu** (`menu`): Inbox with its count, Share this Trip, Trip settings / All Trips, Settings / Sign out. Outside a Trip only the last three.

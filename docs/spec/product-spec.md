@@ -77,7 +77,7 @@ Rules worth spelling out:
 
 **Layout:** a timeline of Stops on the left, a route map on the right (Stops as numbered tiles, Legs as lines, Ideas as small dots), and the details of the selected Stop or Leg beside it. Forms (New Stop, a Stay, a booking) take the place of the details.
 
-**Top bar** (desktop, on every page of a Trip): the Trip name (opens the list of Trips), Route, the current Stop, the **night bar**, the sync state and a menu (Inbox, Share this Trip, Trip settings, All Trips, Settings, Sign out). The night bar shows the whole Trip with one block per night: a Stop's name opens the Stop, a block opens that day, tonight is blue. Inside a Stop it zooms in and is that Stop's scope row (section 4). The phone has tabs instead (section 6).
+**Top bar** (desktop, on every page of a Trip): the Trip name (opens the list of Trips), Route, the **night bar**, the sync state and a menu (Inbox, Share this Trip, Trip settings, All Trips, Settings, Sign out). The night bar shows the whole Trip with one block per night: a Stop's name opens the Stop, a block opens that day, tonight is blue. Inside a Stop it zooms in and is that Stop's scope row (section 4). The phone has tabs instead (section 6).
 
 **The list of Trips** shows each Trip with its dates and the same night blocks; Trips that are over stand below, under "Past".
 

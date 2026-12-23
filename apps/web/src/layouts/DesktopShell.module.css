@@ -37,33 +37,22 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-.tabs {
-  display: flex;
+.route {
   flex-shrink: 0;
-  align-self: stretch;
-  gap: var(--space-6);
   margin: 0 var(--space-3) 0 var(--space-1);
-}
-.tab {
-  display: block;
-  max-width: 160px;
-  overflow: hidden;
   color: var(--muted);
-  /* A block, not flex, so that a long name can end in dots. */
   line-height: calc(var(--top-bar) - var(--hairline));
   text-decoration: none;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
-.tab:hover {
+.route:hover {
   color: var(--ink);
 }
-.tab[aria-current="page"] {
+.route[aria-current="page"] {
   color: var(--ink);
   font-weight: 600;
   box-shadow: inset 0 calc(-1 * var(--ring)) 0 var(--ink);
 }
-.tab:focus-visible {
+.route:focus-visible {
   outline-offset: calc(-1 * var(--ring));
 }
 .bar {
@@ -119,12 +108,10 @@
   .topBar {
     gap: var(--space-4);
   }
-  .title,
-  .tab {
+  .title {
     max-width: 110px;
   }
-  .tabs {
-    gap: var(--space-4);
+  .route {
     margin: 0;
   }
 }
