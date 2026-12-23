@@ -7,6 +7,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
+import java.io.File
 import java.net.ServerSocket
 import kotlin.concurrent.thread
 
@@ -20,6 +21,14 @@ class ApiTest {
         type: String,
         body: String,
         header: String = "X: y",
+    ) = answering(status, type, body, header) { Api().send(it, "DELETE", "x", cookie = "secret") }
+
+    private fun <T> answering(
+        status: String,
+        type: String,
+        body: String,
+        header: String = "X: y",
+        ask: suspend (server: String) -> T,
     ) = ServerSocket(0).use { socket ->
         thread {
             socket.accept().use { client ->
@@ -33,7 +42,7 @@ class ApiTest {
                 )
             }
         }
-        runBlocking { Api().send("http://localhost:${socket.localPort}", "DELETE", "x", cookie = "secret") }
+        runBlocking { ask("http://localhost:${socket.localPort}") }
     }
 
     @Test
@@ -58,5 +67,25 @@ class ApiTest {
             }
             assertThrows(java.net.SocketTimeoutException::class.java) { other.accept() }
         }
+    }
+
+    @Test
+    fun `an update is downloaded whole, and nothing else in its place`() {
+        val file = File.createTempFile("travelog", ".apk").apply { deleteOnExit() }
+        val told = mutableListOf<Long>()
+
+        fun download(
+            status: String,
+            type: String,
+            body: String,
+        ) = answering(status, type, body) { Api().download(it, "x", "secret", file, told::add) }
+        val sha256 = download("200 OK", "application/vnd.android.package-archive", "apk")
+        assertEquals("apk", file.readText())
+        assertEquals(3L, told.last())
+        assertEquals("dd37c2d7274f7ea982cb83390c36918fee9ce8889073c44b68cdc00bdb8c3e04", sha256)
+        assertThrows(NotTravelog::class.java) { download("200 OK", "text/html", html) }
+        val gone = """{"error":"There is no app to download"}"""
+        val refused = assertThrows(HttpError::class.java) { download("404 Not Found", "application/json", gone) }
+        assertEquals("There is no app to download", refused.message)
     }
 }
