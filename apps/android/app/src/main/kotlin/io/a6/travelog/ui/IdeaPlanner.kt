@@ -1,0 +1,70 @@
+package io.a6.travelog.ui
+
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import io.a6.travelog.data.Badge
+import io.a6.travelog.data.Entry
+import io.a6.travelog.data.Idea
+import io.a6.travelog.data.Write
+import io.a6.travelog.rules.dayText
+
+/** Puts an Idea on a day, or moves the Visit it has. */
+class IdeaPlanner(
+    internal var scope: TripScope,
+    private val date: String,
+) {
+    private var choosing by mutableStateOf<Idea?>(null)
+
+    fun choose(idea: Idea) {
+        choosing = idea
+    }
+
+    /** [planned] is the Visit it has on another day: it moves. */
+    fun plan(
+        idea: Idea,
+        to: String,
+        planned: Badge? = null,
+    ) {
+        val app = scope.app
+        val trip = scope.tripId
+        if (planned != null) {
+            val entry = Entry(planned.entryId, null, planned.status, null, idea.place)
+            app.write(Write.MoveVisit(newKey(), trip, planned.date, to, entry))
+            app.say("${idea.name} moved to ${dayText(to)}") {
+                app.write(Write.MoveVisit(newKey(), trip, to, planned.date, entry))
+            }
+        } else {
+            val id = newKey()
+            app.write(Write.AddVisit(newKey(), trip, to, id, idea.place))
+            app.say("${idea.name} is on ${dayText(to)}") {
+                app.write(Write.RemoveVisit(newKey(), trip, to, id, idea.name))
+            }
+        }
+    }
+
+    @Composable
+    fun Overlays() {
+        choosing?.let { idea ->
+            Sheet({ choosing = null }) {
+                Heading("${idea.name} on", Modifier.padding(horizontal = Side).padding(bottom = 8.dp))
+                val planned = idea.visits.filter { it.status == "planned" }.minByOrNull { it.date }
+                DayChoice(scope, without = planned?.date.orEmpty(), around = date) {
+                    choosing = null
+                    plan(idea, it, planned)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun rememberIdeaPlanner(
+    scope: TripScope,
+    date: String,
+) = remember(scope.tripId, date) { IdeaPlanner(scope, date) }.apply { this.scope = scope }

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The icon inverted, to tell it from the released app. -->
+    <color name="ic_launcher_background">#FFFFFF</color>
+    <color name="ic_launcher_ink">#0F1216</color>
+</resources>

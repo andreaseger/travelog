@@ -1,0 +1,95 @@
+package io.a6.travelog
+
+import io.a6.travelog.data.DayPlan
+import io.a6.travelog.data.Entry
+import io.a6.travelog.data.Idea
+import io.a6.travelog.data.InboxItem
+import io.a6.travelog.data.Overview
+import io.a6.travelog.data.StopDetail
+import io.a6.travelog.data.Todos
+import io.a6.travelog.data.TripSummary
+import io.a6.travelog.data.Write
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+/** The app's half of the contract with the server; the other is apps/server/test/android-api.test.ts. */
+class ContractTest {
+    // Strict, unlike the app: a field in the examples that no model reads would hold the server to it for nothing.
+    private val strict = Json { encodeDefaults = true }
+
+    private fun fixture(name: String) = checkNotNull(javaClass.getResource("/$name.json")).readText()
+
+    private fun <T> check(
+        name: String,
+        of: KSerializer<T>,
+    ) {
+        val examples = strict.parseToJsonElement(fixture(name)) as JsonArray
+        val read = strict.decodeFromJsonElement(ListSerializer(of), examples)
+        // Every field a model has is in the examples, so the server's test watches it.
+        assertEquals(paths(examples), paths(strict.encodeToJsonElement(ListSerializer(of), read)))
+    }
+
+    private fun paths(
+        value: JsonElement,
+        path: String = "",
+    ): Set<String> =
+        when (value) {
+            is JsonArray -> value.flatMapTo(mutableSetOf(path)) { paths(it, "$path[]") }
+            is JsonObject -> value.entries.flatMapTo(mutableSetOf(path)) { (key, item) -> paths(item, "$path.$key") }
+            else -> setOf(path)
+        }
+
+    @Test
+    fun `reads every answer`() {
+        check("trips", TripSummary.serializer())
+        check("trip", Overview.serializer())
+        check("ideas", Idea.serializer())
+        check("inbox", InboxItem.serializer())
+        check("todos", Todos.serializer())
+        check("stop", StopDetail.serializer())
+        check("day", DayPlan.serializer())
+    }
+
+    @Test
+    fun `sends every change as the server takes it`() {
+        val idea =
+            strict
+                .decodeFromString<List<Idea>>(fixture("ideas"))
+                .first()
+                .place
+                .copy(id = "{idea}")
+        val entry = Entry("{entry}", null, "planned", null, idea)
+        val item = InboxItem("{item}", "https://example.com/ramen", "Ramen", null, "{destination}")
+        val writes =
+            listOf(
+                Write.AddVisit("k", "{trip}", "{date}", "{entry}", idea),
+                Write.SetStatus("k", "{trip}", "{date}", "{entry}", "Ramen", "done"),
+                Write.Reorder("k", "{trip}", "{date}", listOf("{entry}")),
+                Write.MoveVisit("k", "{trip}", "{date}", "{other}", entry),
+                Write.RemoveVisit("k", "{trip}", "{other}", "{entry}", "Ramen"),
+                Write.AddToInbox("k", "{trip}", item),
+                Write.TickTodo("k", "{trip}", "{todo}", "Tickets", true),
+            )
+        val sent =
+            writes.map { write ->
+                val request = write.request
+                buildJsonObject {
+                    put("method", request.method)
+                    put("path", request.path)
+                    put("body", request.body ?: JsonNull)
+                }
+            }
+        assertEquals(strict.parseToJsonElement(fixture("writes")), JsonArray(sent))
+        // And they survive being kept on disk.
+        assertEquals(writes, strict.decodeFromString<List<Write>>(strict.encodeToString<List<Write>>(writes)))
+    }
+}

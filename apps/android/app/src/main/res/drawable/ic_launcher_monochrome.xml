@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+    <!-- assets/logo/logo-maskable.svg, smaller: Android cuts more off. -->
+    <group
+        android:scaleX="0.55"
+        android:scaleY="0.55"
+        android:translateX="20.32"
+        android:translateY="20.66">
+        <path
+            android:pathData="M14,12 C22,30 34,30 42,34"
+            android:strokeWidth="4"
+            android:strokeColor="#FFFFFF" />
+        <group
+            android:rotation="-38"
+            android:translateX="58"
+            android:translateY="56">
+            <path
+                android:fillColor="#FFFFFF"
+                android:fillType="evenOdd"
+                android:pathData="M-20,-24 L-8,-36 H8 L20,-24 V-6 H-20 Z M-5.5,-23 a5.5,5.5 0 1,0 11,0 a5.5,5.5 0 1,0 -11,0" />
+            <path
+                android:fillColor="#FFFFFF"
+                android:fillType="evenOdd"
+                android:pathData="M-20,7 H20 V36 H-20 Z M-11,15 h22 v5 h-22 z M-11,24 h14 v5 h-14 z" />
+        </group>
+    </group>
+</vector>
