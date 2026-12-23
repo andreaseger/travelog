@@ -1,64 +1,199 @@
-/* The Stop view. Tokens only: see docs/design/design-language.md. */
+/* The list pane of the Stop view, and of the Ideas view. Tokens only: see docs/design/design-language.md. */
 .pane {
+  --row-bleed: var(--pane-pad);
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
-  padding: var(--space-4);
+  padding: 0 var(--pane-pad) var(--space-12);
   /* The row menus' tooltips reach past the pane; don't let them make it scroll sideways. */
   overflow-x: clip;
 }
 @media (max-width: 599.98px) {
-  /* The phone's page has its own padding; and some room at the end. */
+  /* The phone's page has its own padding. */
   .pane {
     margin: 0 calc(-1 * var(--pane-pad));
-    padding: 0 var(--pane-pad) var(--space-12);
   }
 }
-.sectionTitle {
+.head {
   display: flex;
-  align-items: center;
-  gap: var(--space-2);
+  flex-direction: column;
+  gap: 2px;
+  padding: 18px 0 var(--space-3);
 }
-.count {
-  font-variant-numeric: tabular-nums;
-  font-size: var(--text-body);
-  line-height: var(--leading-body);
+@media (max-width: 599.98px) {
+  .head {
+    padding-top: 0;
+  }
+}
+.title {
+  margin: 0;
+  font-size: var(--text-h1);
+  line-height: var(--leading-h1);
   font-weight: 600;
+  letter-spacing: var(--tight-h1);
+}
+.number {
+  color: var(--muted);
+  font-weight: 400;
+}
+/* The phone names the Stop in its bar. */
+.barTitle {
+  margin: 0;
+  overflow: hidden;
+  font: inherit;
+  text-overflow: ellipsis;
+}
+.headMeta {
+  margin: 0;
+  color: var(--muted);
+}
+.headMeta a {
+  color: inherit;
+  text-underline-offset: 3px;
+}
+.headMeta a:hover {
+  color: var(--ink);
+}
+.search {
+  padding-top: 11px;
+}
+/* The same without a heading above it. */
+.field {
+  padding: var(--space-4) 0 var(--space-3);
+}
+
+/* A part of the list, from edge to edge. The rows in it bring their own lines. */
+.section {
+  margin: 0 calc(-1 * var(--pane-pad));
+  padding: 0 var(--pane-pad);
+  border-top: var(--hairline) solid var(--line);
+}
+.head + .section {
+  border-top-color: transparent;
+}
+.padded {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-top: var(--space-3);
+  padding-bottom: var(--space-4);
+}
+.sectionHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--space-2);
+  min-height: 44px;
+}
+/* The words of a button line up with the edge, not its larger target. */
+.sectionHead > button:last-child,
+.sectionHead > .reach > button {
+  margin-right: -8px;
 }
 .empty {
   margin: 0;
+  padding-bottom: var(--space-4);
   color: var(--muted);
   font-size: var(--text-small);
   line-height: var(--leading-small);
 }
+
 /* A day in short: its name leads into the Day Plan. */
 .dayLink {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  min-height: var(--target-min);
-  border-bottom: var(--hairline) solid var(--line);
+  min-height: 48px;
+  margin: 0 calc(-1 * var(--pane-pad));
+  padding: 0 var(--pane-pad);
   color: var(--ink);
   text-decoration: none;
 }
-/* Centred beside the name; a label tab sits at the top by itself. */
-.dayLink > * {
-  align-self: center;
+/* Its Visits follow close. */
+.dayLink:not(:last-child) {
+  min-height: 44px;
+  padding-top: var(--space-1);
 }
 .dayLink:hover {
-  background: var(--panel);
+  background: var(--row-hover);
+}
+.dayLink:focus-visible {
+  outline-offset: calc(-1 * var(--ring));
+}
+.dayLink > :last-child {
+  margin: 0 -5px 0 auto;
 }
 .dayName {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
+  flex-shrink: 0;
   margin: 0;
-  font-size: var(--text-body);
-  line-height: var(--leading-body);
+  font-size: 15px;
+  line-height: 20px;
   font-weight: 600;
 }
-.dayChevron {
-  margin-left: auto;
+@media (max-width: 599.98px) {
+  .dayName {
+    font-size: 16px;
+    line-height: 24px;
+  }
+}
+.section[data-when="past"] .dayName {
+  color: var(--muted);
+}
+.section[data-when="today"] .dayName {
+  color: var(--now);
+}
+.dayNote {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.visits {
+  margin: 0;
+  padding: 0 0 var(--space-2);
+  list-style: none;
+}
+.visit {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: calc(100% + 2 * var(--pane-pad));
+  min-height: 32px;
+  margin: 0 calc(-1 * var(--pane-pad));
+  padding: 0 var(--pane-pad);
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+@media (pointer: coarse) {
+  .visit {
+    min-height: var(--target-min);
+  }
+}
+.visit:hover {
+  background: var(--row-hover);
+}
+.visit[aria-current] {
+  background: var(--panel);
+}
+.visit:focus-visible {
+  outline-offset: calc(-1 * var(--ring));
+}
+.visit:not([data-status="planned"]) {
+  color: var(--muted);
+}
+.visit[data-status="skipped"] .visitName {
+  text-decoration: line-through;
+}
+.visitName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* The phone's scope: All, or a day of the Stop. */
@@ -136,24 +271,8 @@
   outline-offset: calc(-1 * var(--ring));
 }
 
-/* How far "near" goes. */
-.near {
-  display: flex;
-  flex-direction: column;
-}
 .reach {
   display: contents;
-}
-.nearHead {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0 var(--space-2);
-  min-height: var(--target-min);
-}
-.nearHead > :first-child {
-  align-self: center;
 }
 .reachPanel {
   display: flex;
@@ -179,7 +298,7 @@
   flex-wrap: wrap;
   align-items: center;
   max-width: 280px;
-  padding: 0 var(--space-3);
+  padding: 0 var(--space-1);
   border: var(--hairline) solid var(--line);
   border-radius: var(--radius);
   background: var(--ground);

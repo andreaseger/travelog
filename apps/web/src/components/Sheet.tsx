@@ -12,6 +12,8 @@ const detents: SheetDetent[] = ["peek", "half", "full"];
 
 export type SheetProps = {
   title: ReactNode;
+  /** The content brings its own heading and close button; the title only names the sheet. */
+  bare?: boolean;
   children: ReactNode;
   /** Optional actions in the sheet header, before the close button. */
   actions?: ReactNode;
@@ -31,6 +33,7 @@ export type SheetProps = {
 /** A bottom sheet on the phone, a drawer docked on the right on bigger screens. */
 export function Sheet({
   title,
+  bare,
   children,
   actions,
   modal = true,
@@ -125,22 +128,30 @@ export function Sheet({
           }}
         />
       )}
-      <header className={styles.header}>
-        <h2 id={titleId} className={styles.title}>
-          {title}
-        </h2>
-        {actions}
-        {onClose && <IconButton icon="close" label="Close" tooltip={false} onClick={onClose} />}
-      </header>
-      <div className={styles.content} data-under-line="">
+      {!bare && (
+        <header className={styles.header}>
+          <h2 id={titleId} className={styles.title}>
+            {title}
+          </h2>
+          {actions}
+          {onClose && <IconButton icon="close" label="Close" tooltip={false} onClick={onClose} />}
+        </header>
+      )}
+      <div
+        className={bare ? `${styles.content} ${styles.bare}` : styles.content}
+        data-under-line={bare ? undefined : ""}
+      >
         {children}
       </div>
     </div>
   );
 
+  const named = bare
+    ? { "aria-label": typeof title === "string" ? title : undefined }
+    : { "aria-labelledby": titleId };
   if (!modal) {
     return (
-      <section aria-labelledby={titleId} className={`${styles.inline} ${bottom ? "" : styles.inlineSide}`}>
+      <section {...named} className={`${styles.inline} ${bottom ? "" : styles.inlineSide}`}>
         {body}
       </section>
     );
@@ -148,7 +159,7 @@ export function Sheet({
   return (
     <dialog
       ref={dialog}
-      aria-labelledby={titleId}
+      {...named}
       className={`${styles.dialog} ${bottom ? styles.dialogBottom : styles.dialogSide}`}
       onCancel={(event) => {
         event.preventDefault();

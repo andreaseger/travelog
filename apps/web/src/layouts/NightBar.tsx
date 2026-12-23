@@ -5,7 +5,7 @@ import { MarkShape } from "../components/StatusMark.tsx";
 import type { LocalName } from "../components/Row.tsx";
 import { separated } from "../components/Separated.tsx";
 import { stopTone } from "../design/tokens.ts";
-import { fitNames, type Night } from "./nights.ts";
+import { fitDays, fitNames, type Night } from "./nights.ts";
 import styles from "./NightBar.module.css";
 
 // What the top bar shows of time: every night of the Trip (NightBar), or inside a Stop its days
@@ -237,6 +237,12 @@ export type BarDay = {
 
 export type Neighbour = { number: number; name: string; onSelect: () => void };
 
+/** An arrow and the room after it; the most a name of a neighbour gets (`.neighbourName`). */
+const NEIGHBOUR = 22;
+const NEIGHBOUR_NAME = 100;
+/** Below it a weekday is cut to two letters. */
+const SHORT_DAY = 60;
+
 /** The scope of a Stop: all of it or one of its days, between the Stops before and after it. */
 export function ScopeBar({
   label,
@@ -267,8 +273,33 @@ export function ScopeBar({
   /** The date it is over. */
   hover?: string | null;
 }) {
-  const { ref, width } = useWidth();
+  const { ref: bar, width } = useWidth();
+  const ref = useRef<HTMLElement>(null);
   useSideways(ref, `${selected} ${width}`);
+  const { dayWidth, named } = fitDays({
+    width,
+    days: days.length,
+    all: !!all,
+    neighbours: [previous, next].flatMap((n) => {
+      if (!n) return [];
+      const bare = NEIGHBOUR + wordWidth(String(n.number), styles.number);
+      return [{ bare, named: bare + 4 + Math.min(NEIGHBOUR_NAME, wordWidth(n.name, styles.word)) }];
+    }),
+  });
+  const short = dayWidth < SHORT_DAY;
+  const fits = (text: string) => wordWidth(text, styles.tiny) <= dayWidth;
+  /** What a day holds, if there is room for it; the tooltip has it too. */
+  const lineOf = (day: BarDay) => {
+    if (hover === day.date) return fits("Move here") ? "Move here" : null;
+    if (day.when !== "today") return fits(day.line) ? day.line : null;
+    const rest = day.line && ` · ${day.line}`;
+    return fits("Today") ? (
+      <>
+        <b className={styles.now}>Today</b>
+        {fits(`Today${rest}`) && rest}
+      </>
+    ) : null;
+  };
   const neighbour = (to: Neighbour, side: "previous" | "next") => {
     const text = side === "previous" ? "Previous Stop" : "Next Stop";
     return (
@@ -281,13 +312,13 @@ export function ScopeBar({
       >
         {side === "previous" && <Icon name="chevron_left" size={18} />}
         <span className={styles.number}>{to.number}</span>
-        <span className={styles.neighbourName}>{to.name}</span>
+        {named && <span className={styles.neighbourName}>{to.name}</span>}
         {side === "next" && <Icon name="chevron_right" size={18} />}
       </button>
     );
   };
   return (
-    <nav aria-label={label} className={styles.scopeBar} data-stop={stop && stopTone(stop)}>
+    <nav ref={bar} aria-label={label} className={styles.scopeBar} data-stop={stop && stopTone(stop)}>
       {previous && neighbour(previous, "previous")}
       <Scroller innerRef={ref}>
         {all && (
@@ -319,7 +350,7 @@ export function ScopeBar({
               className={styles.scope}
               aria-current={day.date === selected ? "date" : undefined}
               aria-label={day.label}
-              data-tip={day.tip}
+              data-tip={dayTip(day)}
               data-when={day.when}
               data-drop-date={day.date}
               data-dragging={dragging || undefined}
@@ -328,7 +359,7 @@ export function ScopeBar({
               onClick={() => onScope(day.date)}
             >
               <span className={styles.name}>
-                <span className={styles.number}>{day.weekday}</span>
+                <span className={styles.number}>{short ? day.weekday.slice(0, 2) : day.weekday}</span>
                 <span className={styles.word}>{day.dayOfMonth}</span>
               </span>
               <span className={styles.nights}>
@@ -337,18 +368,7 @@ export function ScopeBar({
                   when={day.when === "today" ? "tonight" : day.when}
                 />
               </span>
-              <span className={styles.line}>
-                {hover === day.date ? (
-                  "Move here"
-                ) : day.when === "today" ? (
-                  <>
-                    <b className={styles.now}>Today</b>
-                    {day.line && ` · ${day.line}`}
-                  </>
-                ) : (
-                  day.line
-                )}
-              </span>
+              <span className={styles.line}>{lineOf(day)}</span>
             </button>
           </li>
         ))}
@@ -357,6 +377,9 @@ export function ScopeBar({
     </nav>
   );
 }
+
+/** "Tue 21 Apr · Osaka", and what it holds. */
+const dayTip = (day: BarDay) => separated([day.tip, day.line]);
 
 function Scroller({
   innerRef,

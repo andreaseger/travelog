@@ -10,13 +10,15 @@ async function openStop(page: Page, tripId: string, name: string, day?: string) 
   const destination = overview.destinations.find((d: { name: string }) => d.name === name);
   const stop = overview.stops.find((s: { destinationId: string }) => s.destinationId === destination.id);
   await page.goto(`/trips/${tripId}/stops/${stop.id}${day ? `?day=${day}` : ""}`);
-  await expect(page.getByRole("heading", { level: 1, name: new RegExp(name) })).toBeVisible();
+  // On a day its date is the heading; the Stop is named by its scope row or the phone's bar.
+  const heading = day ? new RegExp(` ${Number(day.slice(8))} `) : new RegExp(name);
+  await expect(page.getByRole("heading", { level: 1, name: heading })).toBeVisible();
   return stop.id as string;
 }
 
 /** The Ideas without a day in the city itself. */
 const openIdeas = (page: Page, city: string) => page.getByRole("list", { name: `Ideas in ${city}` });
-const searchField = (page: Page) => page.getByRole("combobox", { name: /^Search or add a place/ });
+const searchField = (page: Page) => page.getByRole("combobox", { name: /^Find (or add )?a place/ });
 const nextDay = (date: string, days = 1) =>
   new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 
@@ -323,10 +325,10 @@ test("phone: a Visit opens in a sheet and moves to another day", async ({ page }
 
   await page
     .getByRole("list", { name: /^Visits on Day 19 / })
-    .getByRole("button", { name: /^Dotonbori/ })
+    .getByRole("button", { name: /^Done Dotonbori/ })
     .click();
   const sheet = page.getByRole("dialog", { name: "Dotonbori" });
-  await expect(sheet.getByRole("heading", { name: "Add to a day" })).toBeVisible();
+  await expect(sheet.getByRole("heading", { name: "Put it on a day" })).toBeVisible();
   await sheet.getByRole("button", { name: /^Day 24 / }).click();
   await expect(sheet.getByRole("button", { name: /^Day 24 / })).toHaveAttribute("aria-pressed", "true");
 });

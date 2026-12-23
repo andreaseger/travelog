@@ -63,13 +63,7 @@ export function NextUpVisit({
           ]}
         />
       </p>
-      {item.hop && (
-        <HopLine
-          hop={{ ...item.hop }}
-          plain
-          action={from ? <span className={styles.hopFrom}>from {from}</span> : undefined}
-        />
-      )}
+      {item.hop && <HopLine hop={item.hop} from={from} plain />}
       <div className={styles.nextActions}>
         <LinkButton variant="primary" size="large" icon="near_me" {...maps.directions(idea, item.hop?.mode)}>
           Navigate

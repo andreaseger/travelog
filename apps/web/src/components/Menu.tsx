@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
-import { Button, IconButton } from "./Button.tsx";
+import { Button, IconButton, type ButtonVariant } from "./Button.tsx";
 import { Icon } from "./Icon.tsx";
 import styles from "./Menu.module.css";
 
@@ -23,6 +23,8 @@ export type MenuProps = {
   icon?: string;
   /** Shown on the trigger, which is then a button with words instead of an icon button. */
   text?: string;
+  /** How that button looks. */
+  variant?: ButtonVariant;
   items: MenuItem[];
   align?: "start" | "end";
   /** Size of the trigger's icon. */
@@ -30,7 +32,7 @@ export type MenuProps = {
 };
 
 /** A list of choices from a button: the row "…" menu and others. Arrow keys move, Esc closes. */
-export function Menu({ label, icon = "more_horiz", text, items, align = "end", size }: MenuProps) {
+export function Menu({ label, icon = "more_horiz", text, variant, items, align = "end", size }: MenuProps) {
   const [open, setOpen] = useState(false);
   const wrapper = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
@@ -82,7 +84,7 @@ export function Menu({ label, icon = "more_horiz", text, items, align = "end", s
       {text === undefined ? (
         <IconButton {...triggerProps} icon={icon} label={label} tooltip={!open} size={size} />
       ) : (
-        <Button {...triggerProps} icon={icon} aria-label={label}>
+        <Button {...triggerProps} variant={variant} icon={icon} aria-label={label}>
           {text}
         </Button>
       )}

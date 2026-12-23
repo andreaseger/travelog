@@ -1,32 +1,34 @@
 import { useState, type ReactNode } from "react";
 import {
   Button,
+  DetailActions,
+  DetailHead,
+  Details,
+  DetailSection,
   Dialog,
-  Icon,
+  Facts,
   IconButton,
-  SectionTitle,
-  Kicker,
-  CategoryIcon,
-  PlaceName,
+  LinkButton,
   PriorityText,
+  separated,
   type LocalName,
 } from "../../components/index.ts";
 import type { Idea, Visit } from "../../data/board.ts";
 import { placeSourceName, usePlaceDetails, usePlacesEnabled } from "../../data/places.ts";
-import { useMapLinks } from "../../lib/mapApp.ts";
 import { ideaCategoryIcons } from "../../design/tokens.ts";
+import { useMapLinks } from "../../lib/mapApp.ts";
 import { AddToDayGrid, dayName } from "./AddToDay.tsx";
 import { categoryLabels, formatDuration, hasPlace, type BoardDay } from "./logic.ts";
 import styles from "./Board.module.css";
 
 export type IdeaDetailProps = {
   idea: Idea;
-  stop?: number;
   /** Its local name, if the Trip shows it. */
   local: LocalName | undefined;
   /** Where it is: "Nara, 30 km away". */
   where?: string | null;
   days: readonly BoardDay[];
+  today: string;
   /** What to do with it on the day shown: "Add to Fri 10" or "Move to Fri 10". */
   main?: { label: string; icon: string; onClick: () => void };
   onAdd: (date: string) => void;
@@ -35,55 +37,53 @@ export type IdeaDetailProps = {
   keep?: ReactNode;
   onEdit: () => void;
   onDelete: () => void;
-  /** Desktop: the pane's own close button. The phone sheet has its own. */
   onClose?: () => void;
 };
 
 /** Google lists opening hours from Monday. */
 const todayIndex = () => (new Date().getDay() + 6) % 7;
 
-/** Opening hours from the place's source, which our server keeps after the first lookup. */
-export function PlaceHours({ idea }: { idea: Idea }) {
+/** Opening hours from the place's source, which our server keeps after the first lookup; nothing when there are none. */
+export function usePlaceHours(idea: Pick<Idea, "placeRef">): ReactNode {
   const places = usePlacesEnabled();
   const details = usePlaceDetails(idea.placeRef);
-  if (!idea.placeRef) return <dd className={styles.muted}>Not linked to a place, so no hours</dd>;
+  if (!idea.placeRef) return null;
   const source = placeSourceName(idea.placeRef);
   if (!details.data) {
-    if (!places.enabled) return <dd className={styles.muted}>Place search is off on this server</dd>;
-    if (details.isError)
-      return (
-        <dd className={styles.muted}>
-          Couldn't load from {source}: {details.error.message}
-        </dd>
-      );
-    return <dd className={styles.muted}>Loading…</dd>;
+    if (!places.enabled) return null;
+    return (
+      <span className={styles.muted}>
+        {details.isError ? `Couldn't load from ${source}: ${details.error.message}` : "Loading…"}
+      </span>
+    );
   }
   const lines = details.data.openingHours?.weekdayDescriptions ?? [];
-  if (!lines.length) return <dd className={styles.muted}>{source} has no opening hours for this place</dd>;
+  if (!lines.length) return null;
   // Google gives one line per weekday; OpenStreetMap its own rules, which name no single day.
   const today = lines.length === 7 ? todayIndex() : -1;
   return (
-    <dd>
-      <ul className={styles.hours} aria-label={`Opening hours from ${source}`}>
-        {lines.map((line, i) => (
-          <li key={line} aria-current={i === today ? "date" : undefined}>
-            {line}
-          </li>
-        ))}
-      </ul>
-    </dd>
+    <ul className={styles.hours} aria-label={`Opening hours from ${source}`}>
+      {lines.map((line, i) => (
+        <li key={line} aria-current={i === today ? "date" : undefined}>
+          {line}
+        </li>
+      ))}
+    </ul>
   );
 }
 
 const sourceCredit = (ref: string) =>
   ref.startsWith("osm:") ? "© OpenStreetMap contributors" : "from Google";
 
-/** Everything about one Idea, with "Add to a day" and "Open in" the map app. */
+const bareLink = (url: string) => url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "");
+
+/** Everything about one Idea, with "Put it on a day" and the way into the map app. */
 export function IdeaDetail({
   idea,
   local,
   where,
   days,
+  today,
   main,
   onAdd,
   onRemove,
@@ -94,110 +94,86 @@ export function IdeaDetail({
 }: IdeaDetailProps) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const maps = useMapLinks();
+  const hours = usePlaceHours(idea);
   const place = usePlaceDetails(idea.placeRef).data;
   const address = idea.address ?? place?.address;
   const website = place?.website && !idea.links.includes(place.website) ? place.website : null;
+  const links = [...(website ? [website] : []), ...idea.links];
   return (
-    <div className={onClose ? styles.pane : styles.form}>
-      {onClose && (
-        <div className={styles.detailHead}>
-          <Kicker>Idea</Kicker>
-          <IconButton icon="close" label="Close details" onClick={onClose} />
-        </div>
-      )}
-      <div className={styles.detailTitle}>
-        <CategoryIcon category={idea.category} />
-        <div>
-          <h2 className={styles.detailName}>
-            <PlaceName name={idea.name} local={local} />
-          </h2>
-          {where && <p className={styles.meta}>{where}</p>}
-          {address && <p className={styles.meta}>{address}</p>}
-        </div>
-      </div>
-      <div className={styles.chipLine}>
-        <PriorityText priority={idea.priority} />
-        <span className={styles.hint}>
-          <Icon name={ideaCategoryIcons[idea.category]} filled size={20} />
-          {categoryLabels[idea.category]}
-        </span>
-      </div>
-      <dl className={styles.facts}>
-        <dt>
-          <Icon name="timer" size={16} /> Duration
-        </dt>
-        <dd>About {formatDuration(idea.durationMin)}</dd>
-        <dt>
-          <Icon name="schedule" size={16} /> Opening hours
-        </dt>
-        <PlaceHours idea={idea} />
-        <dt>
-          <Icon name="location_on" size={16} /> Place
-        </dt>
-        <dd>
-          {idea.lat !== null && idea.lng !== null ? (
-            <span className={styles.mono}>
-              {idea.lat.toFixed(4)}, {idea.lng.toFixed(4)}
-            </span>
-          ) : (
-            <span className={styles.muted}>No place: this Idea isn't on the map</span>
-          )}
-          {place && <span className={`${styles.small} ${styles.muted}`}> {sourceCredit(place.ref)}</span>}
-        </dd>
-        {website && (
+    <Details>
+      <DetailHead
+        icon={ideaCategoryIcons[idea.category]}
+        kind={separated(["Idea", categoryLabels[idea.category]])}
+        title={idea.name}
+        local={local}
+        actions={
           <>
-            <dt>
-              <Icon name="link" size={16} /> Website
-            </dt>
-            <dd>
-              <a className={`${styles.link} ${styles.small}`} href={website} target="_blank" rel="noreferrer">
-                {website.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")}
-              </a>
-            </dd>
+            <IconButton icon="edit" label="Edit" onClick={onEdit} />
+            <IconButton icon="delete" label="Delete" onClick={() => setConfirmDelete(true)} />
           </>
-        )}
-      </dl>
-      {main && (
-        <Button variant="primary" icon={main.icon} fullWidth onClick={main.onClick}>
-          {main.label}
-        </Button>
-      )}
-      {idea.notes && <p className={styles.notes}>{idea.notes}</p>}
-      {idea.links.length > 0 && (
-        <ul className={styles.linkList} aria-label="Links">
-          {idea.links.map((link) => (
-            <li key={link}>
-              <a className={`${styles.link} ${styles.small}`} href={link} target="_blank" rel="noreferrer">
-                {link}
-              </a>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      <section className={styles.section} aria-label="Add to a day">
-        <SectionTitle as="h3">Add to a day</SectionTitle>
+        }
+        onClose={onClose}
+      />
+      <Facts
+        facts={[
+          { label: "Priority", value: <PriorityText priority={idea.priority} /> },
+          { label: "Duration", value: `About ${formatDuration(idea.durationMin)}` },
+          !!hours && { label: "Opening hours", value: hours },
+          idea.lat !== null && idea.lng !== null
+            ? {
+                label: "Place",
+                value: (
+                  <>
+                    {where && <p>{where}</p>}
+                    {address && <p>{address}</p>}
+                    <p className={styles.quiet}>
+                      {separated([
+                        `${idea.lat.toFixed(4)}, ${idea.lng.toFixed(4)}`,
+                        place && sourceCredit(place.ref),
+                      ])}
+                    </p>
+                  </>
+                ),
+              }
+            : { label: "Place", value: "No place yet, so it isn't on the map" },
+          idea.notes && { label: "Notes", value: <span className={styles.notes}>{idea.notes}</span> },
+          links.length > 0 && {
+            label: links.length > 1 ? "Links" : "Link",
+            value: (
+              <ul aria-label="Links">
+                {links.map((link) => (
+                  <li key={link}>
+                    <a href={link} target="_blank" rel="noreferrer">
+                      {bareLink(link)}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            ),
+          },
+        ]}
+      />
+      <DetailSection title="Put it on a day">
         {idea.visits.length > 0 && (
-          <p className={`${styles.small}`}>Scheduled on {idea.visits.map((v) => dayName(v)).join(", ")}</p>
+          <p className={styles.quiet}>Planned on {idea.visits.map((v) => dayName(v)).join(", ")}</p>
         )}
-        <AddToDayGrid idea={idea} days={days} onAdd={onAdd} onRemove={onRemove} />
-      </section>
-
-      <div className={styles.actions}>
-        {hasPlace(idea) && (
-          <a className={styles.linkButton} {...maps.place(idea)}>
-            <Icon name="open_in_new" size={20} />
-            Open in {maps.name}
-          </a>
+        {main && (
+          <Button variant="primary" icon={main.icon} fullWidth onClick={main.onClick}>
+            {main.label}
+          </Button>
         )}
-        {keep}
-        <Button icon="edit" onClick={onEdit}>
-          Edit
-        </Button>
-        <Button variant="danger" icon="delete" onClick={() => setConfirmDelete(true)}>
-          Delete
-        </Button>
-      </div>
+        <AddToDayGrid idea={idea} days={days} today={today} onAdd={onAdd} onRemove={onRemove} />
+      </DetailSection>
+      {(hasPlace(idea) || keep) && (
+        <DetailActions>
+          {hasPlace(idea) && (
+            <LinkButton variant="text" icon="open_in_new" {...maps.place(idea)}>
+              {maps.name}
+            </LinkButton>
+          )}
+          {keep}
+        </DetailActions>
+      )}
 
       <Dialog
         open={confirmDelete}
@@ -220,10 +196,10 @@ export function IdeaDetail({
       >
         <p>
           {idea.visits.length
-            ? `It is scheduled on ${idea.visits.map((v) => dayName(v)).join(", ")}; those Visits are removed too.`
-            : "It isn't scheduled on any day."}
+            ? `It is planned on ${idea.visits.map((v) => dayName(v)).join(", ")}; those Visits are removed too.`
+            : "It isn't planned on any day."}
         </p>
       </Dialog>
-    </div>
+    </Details>
   );
 }

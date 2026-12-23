@@ -143,7 +143,6 @@ function LoadedRoute({ tripId, search, setSearch, overview }: RouteViewProps & {
     // One without a place can go on any day.
     daysFor: (idea) =>
       areas.has(idea.id) || !overview.stops.length ? daysNear(overview, idea) : overview.days,
-    stopOf: () => undefined,
     onMade: ({ lat, lng }) => {
       // A place added beyond the map's edge is shown all the same.
       if (lat == null || lng == null || !view) return;

@@ -100,6 +100,9 @@
   color: var(--muted);
 }
 .local {
+  /* On the next line as a whole rather than broken apart. */
+  word-break: keep-all;
+  overflow-wrap: anywhere;
   color: var(--muted);
   font-weight: 400;
   letter-spacing: 0;
@@ -163,8 +166,31 @@
   font-size: var(--text-small);
   line-height: var(--leading-small);
 }
-.hopText {
-  flex: 1;
+.hopButton {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+/* The line is small, what you hit is not. */
+.hopButton::after {
+  content: "";
+  position: absolute;
+  inset: -9px -12px;
+}
+.hopButton:hover {
+  color: var(--ink);
+}
+@media (pointer: coarse) {
+  .hopButton::after {
+    inset: -13px -12px;
+  }
 }
 .hopIcon {
   margin: 0 1px;

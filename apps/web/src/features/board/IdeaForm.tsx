@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import {
   Button,
   Icon,
+  MarkShape,
   Select,
   TextArea,
   TextField,
@@ -389,21 +390,21 @@ export function IdeaForm({
         notesFields
       )}
       {error && (
-        <p className={styles.hint} role="alert">
-          <Icon name="warning" filled size={20} />
+        <p className={styles.formError} role="alert">
+          <MarkShape status="conflict" size={11} />
           {error}
         </p>
       )}
       <div className={styles.formActions}>
-        <Button onClick={onCancel}>Cancel</Button>
+        <Button variant="primary" type="submit" busy={busy}>
+          {idea ? "Save" : day ? `Add to ${day}` : "Add Idea"}
+        </Button>
         {day && (
           <Button onClick={() => save(true)} busy={busy}>
             Idea only
           </Button>
         )}
-        <Button variant="primary" type="submit" busy={busy}>
-          {idea ? "Save" : day ? `Add to ${day}` : "Add Idea"}
-        </Button>
+        <Button onClick={onCancel}>Cancel</Button>
       </div>
     </form>
   );

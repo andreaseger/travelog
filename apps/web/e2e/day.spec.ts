@@ -93,7 +93,9 @@ test("desktop: reordering with the keyboard updates the times", async ({ page },
   ).toContainText("Shinsekai kushikatsu");
 });
 
-test("desktop: Move to… takes a Visit to another day, and Undo brings it back", async ({ page }, info) => {
+test("desktop: Move to another day takes a Visit to another day, and Undo brings it back", async ({
+  page,
+}, info) => {
   desktopOnly(info.project.name);
   const { tripId, today } = await signInWithDemoTrip(page);
   await page.goto(`/trips/${tripId}/days/${today}`);
@@ -102,7 +104,7 @@ test("desktop: Move to… takes a Visit to another day, and Undo brings it back"
   await expect(plan.getByRole("listitem").nth(1)).toContainText("Shinsekai kushikatsu");
 
   await page.getByRole("button", { name: "Actions for Shinsekai kushikatsu" }).click();
-  await page.getByRole("menuitem", { name: "Move to…" }).click();
+  await page.getByRole("menuitem", { name: "Move to another day" }).click();
   const sheet = page.getByRole("dialog", { name: "Move Shinsekai kushikatsu to…" });
   await sheet.getByRole("button", { name: /^Day 22 ·/ }).click();
 

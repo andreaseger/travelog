@@ -18,16 +18,30 @@
   font-size: var(--text-small);
   line-height: var(--leading-small);
 }
-.loading {
-  padding: var(--space-4);
-  color: var(--muted);
-}
 .warning {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
   margin: 0;
   color: var(--problem);
-  font-weight: 600;
   font-size: var(--text-small);
   line-height: var(--leading-small);
+}
+.pageTitle {
+  margin: 0;
+  font-size: var(--text-h1);
+  line-height: var(--leading-h1);
+  font-weight: 600;
+  letter-spacing: var(--tight-h1);
+}
+.titleLine {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+/* The icon lines up with the edge, not its larger target. */
+.titleLine > div:last-child {
+  margin: 0 -8px 0 0;
 }
 .paneTitle {
   margin: 0;
@@ -35,32 +49,34 @@
   line-height: var(--leading-h2);
   font-weight: 600;
 }
-.sectionTitle {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin: 0;
-  font-size: var(--text-body);
-  line-height: var(--leading-body);
-  font-weight: 600;
-}
-
 /* The Day Plan within a page. */
 .dayPane {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
   min-width: 0;
 }
+/* An Idea is over it. */
 .dayPane[data-dropping] {
-  outline: var(--ring) dashed var(--ink);
-  outline-offset: 4px;
+  outline: var(--ring) solid var(--ink);
+  outline-offset: var(--ring);
 }
-.planHead {
+.head {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-1);
+  gap: 2px;
+  padding: 18px 0 var(--space-3);
+}
+@media (max-width: 599.98px) {
+  .head {
+    padding-top: 0;
+  }
+}
+.headMeta {
+  margin: 0;
+  color: var(--muted);
+}
+.search {
+  padding-top: 11px;
 }
 .totals {
   margin: 0;
@@ -68,39 +84,15 @@
   font-size: var(--text-small);
   line-height: var(--leading-small);
 }
+/* Below the rows, in line with their words. */
+.dayPane .totals {
+  padding: 0 0 var(--space-3) 90px;
+}
 .plan {
   display: flex;
   flex-direction: column;
 }
-.ticketRow {
-  background: var(--panel);
-  margin: 0 calc(-1 * var(--space-2));
-  padding-left: var(--space-2);
-  padding-right: var(--space-2);
-  border-left: 4px solid var(--ink);
-}
-.ticketMeta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 var(--space-3);
-  color: var(--ink);
-}
-.ticketTile,
-.noteTile {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  width: 28px;
-  height: 28px;
-  border-radius: var(--radius);
-}
-.ticketTile {
-  background: var(--ink);
-  color: var(--ground);
-}
-.noteTile {
-  border: var(--ring) solid var(--muted);
+.quietIcon {
   color: var(--muted);
 }
 .noteText {
@@ -111,10 +103,14 @@
 }
 
 .settings {
-  border-top: var(--hairline) solid var(--line);
-  padding-top: var(--space-2);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-3) 0 var(--space-1);
+  border: 0;
 }
-.settings summary,
 .earlier summary {
   min-height: var(--target-min);
   display: flex;
@@ -128,7 +124,7 @@
   gap: var(--space-3);
 }
 
-/* Day grids: the move sheet and All days. */
+/* The move sheet and All days. */
 .sheetBody {
   display: flex;
   flex-direction: column;
@@ -139,90 +135,15 @@
   flex-direction: column;
   gap: var(--space-2);
 }
-.dayGrid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
-  gap: var(--space-2);
-}
-.dayCell {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  min-height: var(--target-min);
-  padding: var(--space-1) var(--space-2);
-  border: var(--hairline) solid var(--line);
-  border-radius: var(--radius);
-  background: var(--ground);
-  color: var(--ink);
-  font: inherit;
-  font-size: var(--text-small);
-  line-height: var(--leading-small);
-  cursor: pointer;
-}
-.dayCell:hover {
-  background: var(--panel);
-  border-color: var(--ink);
-}
-.dayCell:disabled {
-  border-color: var(--line);
-  color: var(--muted);
-  cursor: default;
-}
-.dayCellWeek {
-  font-weight: 600;
-}
-.dayCellNumber {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  font-weight: 600;
-}
-
-/* Detail pane. */
-.detail {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-.detailPane {
-  padding: var(--space-4);
-}
-.detailHead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-.detailTitle {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-}
-.chipRow {
-  display: flex;
-  gap: var(--space-2);
-}
 .notes {
   margin: 0;
   white-space: pre-wrap;
 }
-.detailSection {
+/* Text buttons in a row: their words line up with what is above. */
+.textActions {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-2);
-  padding-top: var(--space-3);
-  border-top: var(--hairline) solid var(--line);
-}
-.detailSection > .fieldPair,
-.detailSection > .dayGrid {
-  align-self: stretch;
-}
-.detailActions {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding-top: var(--space-3);
-  border-top: var(--hairline) solid var(--line);
+  flex-wrap: wrap;
+  margin-left: -8px;
 }
 
 /* Phone Today. */

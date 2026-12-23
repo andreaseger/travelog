@@ -532,7 +532,7 @@ function RowsSection() {
         <div className={styles.list} data-under-line="">
           <h3 className={styles.caption}>A day</h3>
           <VisitRow time="09:00" category="stay" name="Leave Namba Lantern Inn" meta="Namba, Chuo-ku" />
-          <HopRow mode="metro" text="26 min" estimate />
+          <HopRow mode="metro" how="By transit" text="26 min" onChange={() => {}} estimate />
           <VisitRow
             time="09:26"
             category="viewpoint"
@@ -542,7 +542,7 @@ function RowsSection() {
             state={done ? "done" : "default"}
             onToggleDone={() => setDone((d) => !d)}
           />
-          <HopRow mode="walk" text="6 min · 380 m" />
+          <HopRow mode="walk" how="Walk" text="6 min · 380 m" />
           <VisitRow
             time="10:57"
             category="food"
@@ -553,7 +553,7 @@ function RowsSection() {
             selected={selected === "senso"}
             onSelect={() => setSelected("senso")}
           />
-          <HopRow mode="taxi" text="9 min by taxi · ¥1,400" estimate />
+          <HopRow mode="taxi" how="By taxi" text="9 min · ¥1,400" estimate />
           <VisitRow
             time="19:00"
             category="food"

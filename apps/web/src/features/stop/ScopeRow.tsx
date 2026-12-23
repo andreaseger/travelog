@@ -1,4 +1,4 @@
-import { outingText, type Outing } from "@travelog/domain/rules";
+import type { Outing } from "@travelog/domain/rules";
 import { useEffect, useRef, useState } from "react";
 import type { Overview } from "../../data/trip.ts";
 import { ScopeBar } from "../../layouts/NightBar.tsx";
@@ -7,6 +7,7 @@ import { useIsPhone } from "../../lib/useMediaQuery.ts";
 import type { TripDay } from "../day/context.ts";
 import { dropDateAt } from "../day/dropDate.ts";
 import { shortDate, weekdayOf } from "../day/plan.ts";
+import { outingWords } from "../nearness.ts";
 import { plural } from "../route/format.ts";
 import { destinationOf } from "../TripFrame.tsx";
 import styles from "./Stop.module.css";
@@ -69,8 +70,8 @@ export function ScopeRow({
 
   const all = stop && {
     nights: stopNights(stop, today),
-    line: open === undefined ? "Ideas" : `${open}\u00a0open`,
-    label: `All of ${name}${open === undefined ? "" : `, ${open} open`}`,
+    line: open ? `${open}\u00a0open` : "",
+    label: `All of ${name}${open ? `, ${open} open` : ""}`,
   };
   const barDays = days.map((d) => {
     const isToday = d.date === today;
@@ -88,7 +89,7 @@ export function ScopeRow({
       label: [
         `Day ${d.dayNumber} · ${shortDate(d.date)}`,
         d.isTravelDay && "Travel Day",
-        ...out.map(outingText),
+        ...out.map(outingWords),
         isToday && "today",
         visits ?? "No Visits",
       ]

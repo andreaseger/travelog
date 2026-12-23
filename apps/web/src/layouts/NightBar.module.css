@@ -98,6 +98,11 @@ a.name:focus-visible {
   font-weight: 600;
 }
 
+.tiny {
+  font-size: var(--text-tiny);
+  font-weight: 400;
+}
+
 .nights {
   display: flex;
   align-items: center;
@@ -196,12 +201,12 @@ a.name:focus-visible {
 }
 .day {
   display: flex;
-  flex: 1 0 60px;
+  flex: 1 0 40px; /* DAY in nights.ts */
   min-width: 0;
 }
 .all {
   display: flex;
-  flex: 0 0 64px;
+  flex: 0 0 64px; /* ALL in nights.ts */
 }
 .scope {
   display: flex;

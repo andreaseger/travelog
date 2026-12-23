@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { pickDates, signInWithDemoTrip } from "./fixtures.ts";
 
-const search = (page: Page) => page.getByRole("combobox", { name: /^Search or add a place/ });
+const search = (page: Page) => page.getByRole("combobox", { name: /^Find (or add )?a place/ });
 const nextDay = (date: string, days = 1) =>
   new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 
@@ -65,7 +65,7 @@ test("an Idea near a Stop makes its day a day trip, and the reach decides what i
   await himeji.getByRole("button", { name: /^Himeji Castle/ }).click();
   await himeji.getByRole("button", { name: /^Add Himeji Castle to / }).click();
   await expect(page.getByRole("list", { name: /^Day Plan/ })).toContainText("Himeji Castle");
-  await expect(page.getByText("Day trip · Himeji Castle")).toBeVisible();
+  await expect(page.getByText("Day trip to Himeji Castle")).toBeVisible();
 });
 
 test("removing a Stop keeps its Ideas on the Trip, by area in the Ideas view", async ({ page, isMobile }) => {

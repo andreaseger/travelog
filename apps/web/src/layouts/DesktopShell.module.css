@@ -25,7 +25,7 @@
 }
 .title {
   flex-shrink: 0;
-  max-width: 220px;
+  max-width: 205px;
   overflow: hidden;
   color: var(--ink);
   font-weight: 600;

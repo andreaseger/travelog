@@ -1,8 +1,7 @@
 import type { FetchStatus } from "@tanstack/react-query";
-import { EmptyState } from "../../components/index.ts";
+import { EmptyState, Loading } from "../../components/index.ts";
 import { isNetworkError, useIsOnline } from "../../data/connectivity.ts";
 import type { DayContext } from "./context.ts";
-import styles from "./day.module.css";
 
 /**
  * What a day shows while its Day Plan isn't there: loading, a date outside the Trip, or (offline)
@@ -23,5 +22,5 @@ export function DayMissing({
     );
   if (query.isError)
     return <EmptyState title="This day didn't load">Reload the page to try again.</EmptyState>;
-  return <p className={styles.loading}>Loading the day…</p>;
+  return <Loading label="Loading the day…" rows={4} />;
 }

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vite-plus/test";
-import { fitNames, stopNights } from "./nights.ts";
+import { fitDays, fitNames, stopNights } from "./nights.ts";
 
 const stay = (bookingStatus: string, checkInDate: string, checkOutDate: string) =>
   ({
@@ -50,5 +50,24 @@ describe("fitNames", () => {
   });
   test("blocks stay 6 px wide however little room there is", () => {
     expect(fitNames(stops, 100).map((f) => f.min)).toEqual([40, 78, 90]);
+  });
+});
+
+describe("fitDays", () => {
+  const neighbours = [
+    { named: 80, bare: 30 },
+    { named: 80, bare: 30 },
+  ];
+  const fit = (width: number, days: number) => fitDays({ width, days, all: true, neighbours });
+
+  test("days share the room beside the named Stops", () => {
+    // 176 for the neighbours, 72 for All, 32 between the days.
+    expect(fit(780, 5)).toEqual({ named: true, dayWidth: 100 });
+  });
+  test("the names of the Stops beside go before the words of a day", () => {
+    expect(fit(780, 9)).toEqual({ named: false, dayWidth: (780 - 76 - 72 - 64) / 9 });
+  });
+  test("a day never gets narrower than 40 px", () => {
+    expect(fit(400, 12)).toEqual({ named: false, dayWidth: 40 });
   });
 });

@@ -1,5 +1,5 @@
 import type { Overview } from "../../data/trip.ts";
-import { Icon, Kicker } from "../../components/index.ts";
+import { Kicker } from "../../components/index.ts";
 import { Markdown } from "../board/Markdown.tsx";
 import { stopName } from "../route/RouteTimeline.tsx";
 import styles from "./LegNotes.module.css";
@@ -38,16 +38,17 @@ export function LegNotes({
 }) {
   const name = `${stopName(overview, leg.fromStopId)} → ${stopName(overview, leg.toStopId)}`;
   return (
-    <section className={styles.notes} aria-label={`Notes for ${name}`}>
+    <section
+      className={title ? `${styles.notes} ${styles.titled}` : styles.notes}
+      aria-label={`Notes for ${name}`}
+    >
       {title ? (
         <h3 className={styles.title}>
           {name}
           {leg.selected && <span className={styles.option}> {leg.selected.title}</span>}
         </h3>
       ) : (
-        <Kicker>
-          <Icon name="sticky_note_2" size={14} /> Notes
-        </Kicker>
+        <Kicker>Notes</Kicker>
       )}
       <Markdown source={leg.notes} />
     </section>

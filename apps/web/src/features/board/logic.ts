@@ -104,7 +104,7 @@ export function toggle<T>(list: readonly T[], value: T): T[] {
 }
 
 /** A day an Idea can go on. */
-export type BoardDay = { date: string; dayNumber: number; isTravelDay: boolean };
+export type { ChoiceDay as BoardDay } from "../day/DayChoice.tsx";
 
 const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
 const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] as const;

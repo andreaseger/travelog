@@ -251,7 +251,7 @@ export function AddPlaceField({
           }}
           onKeyDown={onKeyDown}
         />
-        <IconButton icon="edit_note" label="New Idea" onClick={() => onForm(query)} />
+        <IconButton icon="edit_note" label="New Idea" className={styles.form} onClick={() => onForm(query)} />
       </div>
       {expanded && (
         <div className={styles.results}>
@@ -295,6 +295,7 @@ export function AddPlaceField({
                     ) : (
                       (day || days.length > 0) && (
                         <Button
+                          variant="text"
                           icon="add"
                           busy={busy === row.key}
                           aria-expanded={day ? undefined : chosen}

@@ -97,6 +97,8 @@ export type VisitRowProps = {
   /** Estimated arrival `HH:MM`, or the Anchor's fixed time. */
   time?: string;
   category: IdeaCategory;
+  /** The category in words, for its icon. */
+  categoryLabel?: string;
   name: string;
   local?: LocalName;
   meta?: ReactNode;
@@ -121,6 +123,7 @@ export type VisitRowProps = {
 export function VisitRow({
   time,
   category,
+  categoryLabel,
   name,
   local,
   meta,
@@ -190,7 +193,7 @@ export function VisitRow({
           // With a tick button at the other end one tick is enough.
           name={done && !tick ? "check" : ideaCategoryIcons[category]}
           className={styles.icon}
-          label={done && !tick ? "Done" : undefined}
+          label={done && !tick ? "Done" : categoryLabel}
         />
       }
       title={title}
@@ -215,31 +218,49 @@ export function VisitRow({
 export type HopMode = keyof typeof transportIcons;
 
 /**
- * The travel between two Day Plan entries: mode and duration, `≈` for an estimate,
- * and an optional action such as Change.
+ * The travel between two Day Plan entries: how, as an icon, and how long, `≈` for an estimate. With
+ * `onChange` the line is a button with a small arrow that leads to the choices.
  */
 export function HopRow({
   mode,
+  how,
   text,
   estimate,
-  action,
+  onChange,
   plain,
 }: {
   mode: HopMode;
+  /** The way of travel in words, for the icon: "By transit". */
+  how: string;
   text: string;
   estimate?: boolean;
-  action?: ReactNode;
+  onChange?: () => void;
   /** Without the indent of a Day Plan, e.g. in Next up. */
   plain?: boolean;
 }) {
+  const line = (
+    <>
+      {estimate && <span title="Estimate">≈ </span>}
+      {text}
+    </>
+  );
   return (
     <div className={plain ? `${styles.hop} ${styles.plainHop}` : styles.hop}>
-      <Icon name={transportIcons[mode]} size={18} className={styles.hopIcon} />
-      <span className={styles.hopText}>
-        {estimate && <span title="Estimate">≈ </span>}
-        {text}
-      </span>
-      {action}
+      <Icon name={transportIcons[mode]} size={18} className={styles.hopIcon} label={how} />
+      {onChange ? (
+        <button
+          type="button"
+          className={styles.hopButton}
+          aria-label={`${how}, ${text}: change`}
+          data-tip="Change how you get there"
+          onClick={onChange}
+        >
+          <span>{line}</span>
+          <Icon name="expand_more" size={16} />
+        </button>
+      ) : (
+        <span>{line}</span>
+      )}
     </div>
   );
 }

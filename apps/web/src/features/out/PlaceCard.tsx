@@ -9,7 +9,7 @@ import {
 } from "../../components/index.ts";
 import type { Idea } from "../../data/board.ts";
 import { useMapLinks } from "../../lib/mapApp.ts";
-import { PlaceHours } from "../board/IdeaDetail.tsx";
+import { usePlaceHours } from "../board/IdeaDetail.tsx";
 import { categoryLabel, type DayContext } from "../day/context.ts";
 import { DayGrid } from "../day/MoveSheet.tsx";
 import { formatDistance, formatDuration, type VisitItem } from "../day/plan.ts";
@@ -43,6 +43,7 @@ export function PlaceCard({
   onShowDriver: () => void;
 }) {
   const maps = useMapLinks();
+  const hours = usePlaceHours(idea);
   const at = positionOf(idea);
   // In a straight line, like the list; the way there is the map app's to find.
   const meters = from && at ? distanceMeters(from.at, at) : null;
@@ -107,10 +108,10 @@ export function PlaceCard({
         )}
       </section>
       {idea.notes && <p className={styles.notes}>{idea.notes}</p>}
-      {idea.placeRef && (
+      {hours && (
         <dl className={styles.hours}>
           <dt>Opening hours</dt>
-          <PlaceHours idea={idea} />
+          <dd>{hours}</dd>
         </dl>
       )}
       <LinkButton variant="text" icon="open_in_new" {...maps.place(idea)}>

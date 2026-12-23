@@ -137,12 +137,12 @@ test("one place hides its local name", async ({ page }) => {
   const { tripId } = await signInWithDemoTrip(page);
   const { path } = await stopPath(page, tripId, "Osaka");
   await page.goto(path);
-  const title = page.getByRole("heading", { level: 1, name: /^Osaka/ });
-  await expect(title).toHaveText("Osaka 大阪");
+  const title = page.getByRole("heading", { level: 1, name: /Osaka/ });
+  await expect(title).toHaveText(/Osaka 大阪$/);
   const form = page.getByRole("form", { name: "Local name of Osaka" });
   await form.getByRole("checkbox", { name: /Hide this local name/ }).check();
   await form.getByRole("button", { name: "Save local name" }).click();
-  await expect(title).toHaveText("Osaka");
+  await expect(title).toHaveText(/Osaka$/);
   await expect(form.getByLabel("Local name", { exact: true })).toHaveValue("大阪");
 });
 
@@ -209,10 +209,17 @@ test("a new country's currency is offered once: accepted for its Stops, or turne
   page,
 }) => {
   const { tripId } = await signInWithDemoTrip(page);
-  await page.goto(`/trips/${tripId}/route`);
   const offer = page.getByRole("status").filter({ hasText: "?" });
+  // The Route says its Conflict first: one banner at a time. A Stop asks about its own country.
+  await page.goto(`/trips/${tripId}/route`);
+  await expect(page.getByText("1 Conflict")).toBeVisible();
+  await expect(offer).toHaveCount(0);
+  await page.goto((await stopPath(page, tripId, "Seoul")).path);
   await expect(offer).toContainText("Use South Korean won in Seoul and Busan?");
   await offer.getByRole("button", { name: "Yes" }).click();
+  await expect(offer).toHaveCount(0);
+  const { path } = await stopPath(page, tripId, "Osaka");
+  await page.goto(path);
   await expect(offer).toContainText("Use Japanese yen in Osaka, Kyoto and Tokyo?");
   await offer.getByRole("button", { name: "No thanks" }).click();
   await expect(offer).toHaveCount(0);
@@ -222,7 +229,7 @@ test("a new country's currency is offered once: accepted for its Stops, or turne
     )
     .toEqual(["EUR", "EUR", "EUR", "KRW", "KRW"]);
   await page.reload();
-  await expect(page.getByRole("list", { name: /Route/ }).first()).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: /Osaka/ })).toBeVisible();
   await expect(offer).toHaveCount(0);
 });
 

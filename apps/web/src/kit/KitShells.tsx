@@ -28,7 +28,7 @@ import {
 } from "./fixtures.ts";
 import styles from "./kit.module.css";
 
-const hops = ["8 min walk", "18 min by metro", "10 min walk"];
+const hops = ["8 min", "18 min", "10 min"];
 
 function DayPlan({ selected, onSelect }: { selected: string | null; onSelect: (id: string) => void }) {
   return (
@@ -37,7 +37,7 @@ function DayPlan({ selected, onSelect }: { selected: string | null; onSelect: (i
       <p className={`${styles.plain} ${styles.muted}`}>Tokyo · Day 21 · 4 Visits · ends 18:40</p>
       <div className={styles.gap} />
       <VisitRow time="09:00" category="stay" name="Leave Ryokan, Asakusa" meta="Asakusa" />
-      <HopRow mode="walk" text="12 min walk" />
+      <HopRow mode="walk" how="Walk" text="12 min" />
       {visits.map((v, i) => (
         <div key={v.id}>
           <VisitRow
@@ -51,7 +51,9 @@ function DayPlan({ selected, onSelect }: { selected: string | null; onSelect: (i
             selected={selected === v.id}
             onSelect={() => onSelect(v.id)}
           />
-          {hops[i] && <HopRow mode={i === 1 ? "metro" : "walk"} text={hops[i]!} />}
+          {hops[i] && (
+            <HopRow mode={i === 1 ? "metro" : "walk"} how={i === 1 ? "By transit" : "Walk"} text={hops[i]!} />
+          )}
         </div>
       ))}
     </div>
@@ -159,7 +161,7 @@ function Today() {
         <p className={styles.plain} lang="ja">
           浅草寺
         </p>
-        <HopRow mode="walk" text="12 min from the ryokan" plain />
+        <HopRow mode="walk" how="Walk" text="12 min from the ryokan" plain />
         <div className={styles.nextActions}>
           <Button variant="primary" size="large">
             Navigate

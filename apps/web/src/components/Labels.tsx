@@ -78,7 +78,15 @@ export function StopNumber({ stop, label }: { stop: number; label?: string }) {
 
 export type IdeaCategory = keyof typeof ideaCategoryIcons;
 
-/** The category of an Idea or Visit as a bare icon. */
-export function CategoryIcon({ category, size = 20 }: { category: IdeaCategory; size?: number }) {
-  return <Icon name={ideaCategoryIcons[category]} size={size} className={styles.category} />;
+/** The category of an Idea or Visit as a bare icon, with its name where nothing else says it. */
+export function CategoryIcon({
+  category,
+  size = 20,
+  label,
+}: {
+  category: IdeaCategory;
+  size?: number;
+  label?: string;
+}) {
+  return <Icon name={ideaCategoryIcons[category]} size={size} className={styles.category} label={label} />;
 }

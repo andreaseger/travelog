@@ -1,18 +1,22 @@
 import { useEffect, useRef } from "react";
 import {
   Button,
-  IconButton,
-  Kicker,
+  DetailActions,
+  DetailHead,
+  Details,
+  DetailSection,
+  Facts,
   LinkButton,
-  CategoryIcon,
-  PlaceName,
+  MarkShape,
   PriorityText,
   Segmented,
   Select,
+  separated,
   TextField,
   type IdeaCategory,
   type Priority,
 } from "../../components/index.ts";
+import { ideaCategoryIcons } from "../../design/tokens.ts";
 import { useUpdateEntry, type DayPlan } from "../../data/day.ts";
 import { categoryLabel, type DayContext } from "./context.ts";
 import { HopLine, warningFor } from "./DayPlanList.tsx";
@@ -24,7 +28,6 @@ import { visitCurrency } from "../price.ts";
 import { PriceField } from "../PriceField.tsx";
 import { useDraft } from "../useDraft.ts";
 import styles from "./day.module.css";
-import { Separated } from "../../components/Separated.tsx";
 
 const statusOptions = [
   { value: "planned", label: "Planned" },
@@ -49,11 +52,10 @@ export function VisitDetail({
   plan: DayPlan;
   ctx: DayContext;
   actions: DayActions;
-  /** Opened from a Hop's Change: focus the Hop fields. */
+  /** Opened from a Hop's small arrow: focus the Hop fields. */
   focusHop?: boolean;
   /** Shows the Idea itself, to edit it or plan it once more. */
   onOpenIdea?: () => void;
-  /** Left out inside a sheet, which has its own close button. */
   onClose?: () => void;
 }) {
   const maps = useMapLinks();
@@ -84,82 +86,78 @@ export function VisitDetail({
   };
 
   return (
-    <div className={onClose ? `${styles.detail} ${styles.detailPane}` : styles.detail}>
-      {onClose && (
-        <div className={styles.detailHead}>
-          <Kicker>Visit</Kicker>
-          <IconButton icon="close" label="Close details" onClick={onClose} />
-        </div>
-      )}
-      <div className={styles.detailTitle}>
-        <CategoryIcon category={idea.category as IdeaCategory} />
-        <div>
-          <h2 className={styles.paneTitle}>
-            <PlaceName name={idea.name} local={ctx.localOf(idea)} />
-          </h2>
-          <p className={styles.muted}>
-            <Separated
-              parts={[
-                categoryLabel(idea.category),
-                <span key="time" className={styles.mono}>
-                  {item.arrive}–{item.leave}
-                </span>,
-                formatDuration(entry.durationMin ?? idea.durationMin),
-              ]}
-            />
-          </p>
-        </div>
-      </div>
-      <div className={styles.chipRow}>
-        <PriorityText priority={idea.priority as Priority} />
-      </div>
-      {warning && <p className={styles.warning}>{warning}</p>}
-      {idea.notes && <p className={styles.notes}>{idea.notes}</p>}
-      {idea.address && <p className={styles.muted}>{idea.address}</p>}
-
-      <Segmented
-        label="Status"
-        options={statusOptions}
-        value={entry.status}
-        onChange={(status) => actions.status(item, status)}
+    <Details>
+      <DetailHead
+        icon={ideaCategoryIcons[idea.category as IdeaCategory]}
+        kind={separated(["Visit", categoryLabel(idea.category)])}
+        title={idea.name}
+        local={ctx.localOf(idea)}
+        onClose={onClose}
+      />
+      <Facts
+        facts={[
+          {
+            label: "Time",
+            value: (
+              <>
+                <strong>
+                  {item.arrive} – {item.leave}
+                </strong>
+                {warning && (
+                  <p className={styles.warning}>
+                    <MarkShape status="conflict" size={11} />
+                    {warning}
+                  </p>
+                )}
+              </>
+            ),
+          },
+          { label: "Priority", value: <PriorityText priority={idea.priority as Priority} /> },
+          idea.address && { label: "Address", value: idea.address },
+          idea.notes && { label: "Notes", value: <span className={styles.notes}>{idea.notes}</span> },
+        ]}
       />
 
-      <div className={styles.fieldPair}>
-        <TextField
-          label="Anchor time"
-          type="time"
-          value={anchor}
-          hint="A fixed time, such as a booking"
-          onChange={(event) => setAnchor(event.target.value)}
-          onBlur={saveAnchor}
-          onKeyDown={(event) => event.key === "Enter" && saveAnchor()}
+      <DetailSection label="Status and times">
+        <Segmented
+          label="Status"
+          options={statusOptions}
+          value={entry.status}
+          onChange={(status) => actions.status(item, status)}
         />
-        <TextField
-          label="Duration"
-          type="number"
-          inputMode="numeric"
-          min={0}
-          value={duration}
-          placeholder={String(idea.durationMin)}
-          suffix="min"
-          hint={`The Idea says ${formatDuration(idea.durationMin)}`}
-          onChange={(event) => setDuration(event.target.value)}
-          onBlur={saveDuration}
-          onKeyDown={(event) => event.key === "Enter" && saveDuration()}
-        />
-      </div>
+        <div className={styles.fieldPair}>
+          <TextField
+            label="Anchor time"
+            type="time"
+            value={anchor}
+            hint="A fixed time, such as a booking"
+            onChange={(event) => setAnchor(event.target.value)}
+            onBlur={saveAnchor}
+            onKeyDown={(event) => event.key === "Enter" && saveAnchor()}
+          />
+          <TextField
+            label="Duration"
+            type="number"
+            inputMode="numeric"
+            min={0}
+            value={duration}
+            placeholder={String(idea.durationMin)}
+            suffix="min"
+            hint={`The Idea says ${formatDuration(idea.durationMin)}`}
+            onChange={(event) => setDuration(event.target.value)}
+            onBlur={saveDuration}
+            onKeyDown={(event) => event.key === "Enter" && saveDuration()}
+          />
+          <PriceField
+            price={entry.price}
+            currency={entry.currency}
+            newCurrency={visitCurrency(ctx.overview, ctx.date, idea)}
+            onCommit={save}
+          />
+        </div>
+      </DetailSection>
 
-      <div className={styles.fieldPair}>
-        <PriceField
-          price={entry.price}
-          currency={entry.currency}
-          newCurrency={visitCurrency(ctx.overview, ctx.date, idea)}
-          onCommit={save}
-        />
-      </div>
-
-      <section className={styles.detailSection} aria-label="Hop to here">
-        <h3 className={styles.sectionTitle}>Hop to here</h3>
+      <DetailSection title="Hop to here">
         {item.hop ? (
           <HopLine hop={item.hop} plain />
         ) : (
@@ -191,41 +189,44 @@ export function VisitDetail({
           />
         </div>
         {(entry.hopMode || entry.hopMinutes != null) && (
-          <Button variant="text" icon="restart_alt" onClick={() => save({ hopMode: null, hopMinutes: null })}>
-            Use the travel time estimate
-          </Button>
+          <div className={styles.textActions}>
+            <Button variant="text" onClick={() => save({ hopMode: null, hopMinutes: null })}>
+              Back to the estimate
+            </Button>
+          </div>
         )}
-      </section>
+      </DetailSection>
 
-      <section className={styles.detailSection} aria-label="Move to another day">
-        <h3 className={styles.sectionTitle}>Move to another day</h3>
+      <DetailSection title="Move to another day">
         <DayGrid
           days={ctx.stopDays}
           ctx={ctx}
           current={ctx.date}
           onPick={(date) => actions.moveTo(item, date)}
         />
-        <Button icon="event" onClick={() => actions.openMove(item)}>
-          Move to…
-        </Button>
-      </section>
+        <div className={styles.textActions}>
+          <Button variant="text" onClick={() => actions.openMove(item)}>
+            Another day…
+          </Button>
+          <Button variant="text" onClick={() => actions.remove(item)}>
+            Remove from {ctx.dayName(ctx.date).split(" · ")[0]}
+          </Button>
+        </div>
+      </DetailSection>
 
-      <div className={styles.detailActions}>
-        <LinkButton variant="primary" icon="open_in_new" {...maps.place(idea)} fullWidth>
-          Open in {maps.name}
+      <DetailActions>
+        <LinkButton variant="text" icon="open_in_new" {...maps.place(idea)}>
+          {maps.name}
         </LinkButton>
-        <Button icon="fullscreen" fullWidth onClick={() => actions.showDriver(item)}>
+        <Button variant="text" icon="fullscreen" onClick={() => actions.showDriver(item)}>
           Show driver
         </Button>
         {onOpenIdea && (
-          <Button icon="lightbulb" fullWidth onClick={onOpenIdea}>
-            Idea: hours, notes, edit
+          <Button variant="text" icon="lightbulb" onClick={onOpenIdea}>
+            Open the Idea
           </Button>
         )}
-        <Button variant="danger" icon="event_busy" fullWidth onClick={() => actions.remove(item)}>
-          Remove from {ctx.dayName(ctx.date).split(" · ")[0]}
-        </Button>
-      </div>
-    </div>
+      </DetailActions>
+    </Details>
   );
 }

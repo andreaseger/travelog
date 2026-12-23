@@ -1,18 +1,26 @@
 /* Ideas, a Destination's sections and the Inbox. Tokens only: see docs/design/design-language.md. */
 
 .pane {
+  --row-bleed: var(--pane-pad);
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-  padding: var(--space-4);
+  padding: var(--space-4) var(--pane-pad);
 }
 .narrow {
   max-width: 720px;
 }
 @media (max-width: 599.98px) {
   .pane {
-    padding: var(--space-4) var(--space-4) var(--space-8);
+    margin: 0 calc(-1 * var(--pane-pad));
+    padding: 0 var(--pane-pad) var(--space-8);
   }
+}
+.quiet {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
 }
 .section {
   display: flex;
@@ -24,7 +32,11 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
-  min-height: var(--target-min);
+  min-height: 44px;
+}
+/* The icon lines up with the edge, not its larger target. */
+.sectionHead > button:last-child {
+  margin-right: -8px;
 }
 .muted {
   color: var(--muted);
@@ -37,25 +49,12 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Destination header */
-.header {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-.titleLine {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
+/* The Inbox's heading */
 .title {
   margin: 0;
   font-size: var(--text-h1);
   line-height: var(--leading-h1);
   font-weight: 600;
-}
-.local {
-  font-weight: 400;
 }
 .meta {
   margin: 0;
@@ -63,17 +62,6 @@
   font-size: var(--text-small);
   line-height: var(--leading-small);
 }
-.outings {
-  margin: 0;
-  font-size: var(--text-small);
-  line-height: var(--leading-small);
-  font-weight: 600;
-}
-.link {
-  color: var(--ink);
-  text-underline-offset: 3px;
-}
-
 /* Search and filters */
 .tools {
   display: flex;
@@ -87,7 +75,22 @@
   border: 0;
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2);
+  gap: 0 var(--space-1);
+  /* The words of the first one line up with the heading. */
+  margin-left: -10px;
+}
+.filters {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding-bottom: var(--space-3);
+}
+.filters > button {
+  margin-left: -8px;
+}
+.count {
+  color: var(--muted);
+  font-weight: 400;
 }
 
 /* Idea rows. The hovered row (from the map) gets the same tint as a hovered row. */
@@ -98,45 +101,11 @@
   padding: 0;
   list-style: none;
 }
-.hovered::before {
-  content: "";
-  position: absolute;
-  inset: 0 calc(-1 * var(--space-3));
-  z-index: -1;
-  background: var(--panel);
+.hovered {
+  background: var(--row-hover);
 }
-.trailing {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-}
-.badges {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: var(--space-1);
-}
-/* A Visit badge: "D21". Mono, like every day number, on a small ink outline. */
-.badge {
-  display: inline-flex;
-  align-items: center;
-  height: 20px;
-  padding: 0 5px;
-  border: var(--hairline) solid var(--rule);
-  border-radius: var(--radius);
-  font-size: 12px;
-  line-height: 16px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-.badgeDone {
-  background: var(--ink);
-  color: var(--ground);
-}
-.badgeSkipped {
-  border-color: var(--muted);
-  color: var(--muted);
-  text-decoration: line-through;
+.showAll {
+  margin-left: -8px;
 }
 
 /* Notes */
@@ -197,165 +166,32 @@
   align-items: center;
   gap: var(--space-2);
 }
-.mapHint {
-  padding: var(--space-1) var(--space-2);
-  border: var(--hairline) solid var(--rule);
-  border-radius: var(--radius);
-  background: var(--ground);
-  font-size: var(--text-small);
-  line-height: var(--leading-small);
-  font-weight: 600;
-}
-
-/* Idea detail */
-.detailHead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-.detailTitle {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-}
-.detailName {
-  margin: 0;
-  font-size: var(--text-h2);
-  line-height: var(--leading-h2);
-  font-weight: 600;
-}
-.chipLine {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-}
-.facts {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: var(--space-2) var(--space-3);
-  margin: 0;
-  font-size: var(--text-small);
-  line-height: var(--leading-small);
-}
-.facts dt {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  color: var(--muted);
-  font-weight: 600;
-}
-.facts dd {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-.notes {
-  margin: 0;
-  white-space: pre-wrap;
-}
-.linkList {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-/* A link that looks like a secondary button: Open in Google Maps. */
-.linkButton {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
-  min-height: var(--target-min);
-  padding: 0 var(--space-4);
+/* Like the zoom control: what floats on the map stands on ground. */
+.mapTools > button {
   border: var(--hairline) solid var(--line);
-  border-radius: var(--radius);
   background: var(--ground);
-  color: var(--ink);
-  font-size: 15px;
-  line-height: 20px;
-  font-weight: 600;
-  text-decoration: none;
-  white-space: nowrap;
 }
-.linkButton:hover {
+.mapTools > button:hover {
   background: var(--panel);
+}
+.mapTools > button[aria-pressed="true"] {
   border-color: var(--ink);
-}
-
-/* "Add to a day": the Stop's days as a grid of square buttons. */
-.days {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.day {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-  width: 100%;
-  min-height: 52px;
-  padding: var(--space-1) var(--space-2);
-  border: var(--hairline) solid var(--line);
-  border-radius: var(--radius);
-  background: var(--ground);
-  color: var(--ink);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.day:hover {
-  background: var(--panel);
-  border-color: var(--ink);
-}
-.day[aria-pressed="true"] {
   background: var(--ink);
-  border-color: var(--ink);
   color: var(--ground);
 }
-.dayNumber {
-  font-size: var(--text-body);
-  line-height: var(--leading-body);
-  font-weight: 600;
+.mapHint {
+  padding: var(--space-2) var(--space-3);
+  border: var(--hairline) solid var(--line);
+  border-radius: var(--radius);
+  background: var(--ground);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
 }
-.dayDate {
-  font-size: 12px;
-  line-height: 16px;
-  font-weight: 600;
+.notes {
+  white-space: pre-wrap;
 }
-.dayMark {
-  position: absolute;
-  top: 3px;
-  right: 3px;
-}
-/* A Travel Day: dashed, like anything not fully the Stop's own. */
-.travel {
-  border-style: dashed;
-}
-.legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-3);
-  margin: 0;
-  color: var(--muted);
-  font-size: 12px;
-  line-height: 16px;
-}
-.legend span {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
+.detailForm {
+  padding: 0 var(--pane-pad) var(--space-5);
 }
 
 /* Idea form */
@@ -434,8 +270,17 @@
 }
 .formActions {
   display: flex;
-  justify-content: flex-end;
   gap: var(--space-2);
+}
+.formActions > :first-child {
+  flex: 1;
+}
+.formError {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 0;
+  color: var(--problem);
 }
 
 /* Inbox */

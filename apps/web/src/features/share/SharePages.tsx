@@ -24,7 +24,7 @@ import {
 } from "../../data/share.ts";
 import { useScriptFonts } from "../../design/fonts.ts";
 import { font, transportIcons } from "../../design/tokens.ts";
-import { HopLine, RideRow, SegmentTile } from "../day/DayPlanList.tsx";
+import { HopLine, RideRow, SegmentIcon } from "../day/DayPlanList.tsx";
 import { formatDate, formatDuration, plural } from "../route/format.ts";
 import { legSummary, modeWords, rideEnds, segmentsOfRide, stopoverText } from "../route/timeline.ts";
 import { SharedDayMap, SharedRouteMap } from "./ShareMap.tsx";
@@ -391,7 +391,7 @@ function ItemRow({ item, lang }: { item: SharedItem; lang: string }) {
     return (
       <ListRow
         leading={<span className={styles.mono}>{item.kind === "arrival" ? s.arriveTime : s.departTime}</span>}
-        media={<SegmentTile mode={s.mode} />}
+        media={<SegmentIcon mode={s.mode} />}
         title={item.kind === "arrival" ? `Arrive · ${s.toName}` : service || `${s.fromName} → ${s.toName}`}
         meta={
           <span className={styles.mono}>

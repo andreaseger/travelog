@@ -57,7 +57,7 @@ test("Conflicts are fixed from the To-dos: take off and undo, a day trip, a Leg 
   ).toBeVisible();
 
   await page.goto(`/trips/${tripId}/stops/${osaka}?day=${date}`);
-  await expect(page.getByText("Day trip · Nagano")).toBeVisible();
+  await expect(page.getByText("Day trip to Nagano")).toBeVisible();
 });
 
 test("a Leg's notes are written in its details and read on the Travel Day", async ({ page }) => {

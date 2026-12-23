@@ -8,6 +8,7 @@ export {
   type IconButtonProps,
   type LinkButtonProps,
 } from "./Button.tsx";
+export { DetailActions, DetailHead, Details, DetailSection, Facts, PaneHead, type Fact } from "./Details.tsx";
 export { Dialog, type DialogProps } from "./Dialog.tsx";
 export { EmptyState } from "./EmptyState.tsx";
 export { Select, TextArea, TextField } from "./Field.tsx";

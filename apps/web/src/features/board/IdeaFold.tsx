@@ -36,7 +36,7 @@ export function IdeaFold({
   return (
     <section className={styles.fold} aria-label={title}>
       <button type="button" className={styles.head} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-        <Icon name={open ? "expand_more" : "chevron_right"} size={20} />
+        <Icon name={open ? "expand_more" : "chevron_right"} size={20} className={styles.arrow} />
         <span className={styles.text}>
           <span className={styles.title}>
             {stop !== undefined && <StopNumber stop={stop} />}
@@ -48,7 +48,7 @@ export function IdeaFold({
         </span>
       </button>
       {actions && <div className={styles.actions}>{actions}</div>}
-      {open && <div className={styles.body}>{children}</div>}
+      {open && <div>{children}</div>}
     </section>
   );
 }

@@ -82,12 +82,15 @@ export function TripFrame(props: TripFrameProps) {
   // Offered where the route is planned, not on the settings pages or out and about.
   const planning =
     props.view && !pathname.endsWith("/settings") && (!props.phone || props.phone.tab === "route");
-  const banner = (
-    <>
-      {planning && overview?.suggestion && <Suggestion tripId={tripId} overview={overview} />}
-      {props.banner}
-    </>
-  );
+  // Inside a Stop only when it is about that Stop.
+  const pageStop = overview?.stops.find((s) => s.id === props.stopId);
+  const suggested =
+    overview?.suggestion &&
+    (!pageStop || overview.suggestion.destinations.some((d) => d.id === pageStop.destinationId));
+  // One at a time: what the page has to say comes first.
+  const banner =
+    props.banner ??
+    (planning && overview && suggested ? <Suggestion tripId={tripId} overview={overview} /> : undefined);
   const today = todayIso(overview);
   // Place names in local script need their Noto face; load the ones this Trip uses.
   useScriptFonts(
@@ -130,7 +133,7 @@ export function TripFrame(props: TripFrameProps) {
 
   const here = overview && currentStop(overview);
   // The Stop on screen, else where the Trip is.
-  const stop = overview?.stops.find((x) => x.id === props.stopId) ?? here;
+  const stop = pageStop ?? here;
   return (
     <DesktopShell
       title={overview?.trip.name ?? "Trip"}

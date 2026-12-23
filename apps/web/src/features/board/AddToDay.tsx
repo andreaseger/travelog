@@ -1,5 +1,6 @@
-import { Button, Icon, Menu, type MenuItem } from "../../components/index.ts";
+import { Button, Menu, type MenuItem } from "../../components/index.ts";
 import type { Idea, Visit } from "../../data/board.ts";
+import { DayChoice } from "../day/DayChoice.tsx";
 import { shortDate, type BoardDay } from "./logic.ts";
 import styles from "./Board.module.css";
 
@@ -11,63 +12,38 @@ export const dayName = (day: { dayNumber: number | null; date: string }) =>
 export const dayOfMonth = (date: string) => shortDate(date).replace(/ \w+$/, "");
 
 /**
- * Every day it can go on as a square button: pressed where the Idea already has a Visit (pressing
- * it again removes that Visit), Travel Days dashed.
+ * Every day it can go on, side by side: pressed where the Idea already has a Visit (pressing it again
+ * removes that Visit).
  */
 export function AddToDayGrid({
   idea,
   days,
+  today,
   onAdd,
   onRemove,
 }: {
   idea: Idea;
   days: readonly BoardDay[];
+  today: string;
   onAdd: (date: string) => void;
   onRemove: (visit: Visit) => void;
 }) {
   if (!days.length)
-    return (
-      <p className={`${styles.muted} ${styles.small}`}>
-        No Stop is near it yet, so there are no days to put it on.
-      </p>
-    );
+    return <p className={styles.quiet}>No Stop is near it yet, so there are no days to put it on.</p>;
+  const visitOn = (date: string) => idea.visits.find((v) => v.date === date);
   return (
-    <>
-      <ul className={styles.days} aria-label={`Add ${idea.name} to a day`}>
-        {days.map((day) => {
-          const visit = idea.visits.find((v) => v.date === day.date);
-          const label = `${dayName(day)}${day.isTravelDay ? ", Travel Day" : ""}`;
-          return (
-            <li key={day.date}>
-              <button
-                type="button"
-                className={`${styles.day} ${day.isTravelDay ? styles.travel : ""}`}
-                aria-pressed={!!visit}
-                aria-label={label}
-                title={visit ? `${label}: added. Press to remove` : label}
-                onClick={() => (visit ? onRemove(visit) : onAdd(day.date))}
-              >
-                <span className={styles.dayNumber}>D{day.dayNumber}</span>
-                <span className={styles.dayDate}>{dayOfMonth(day.date)}</span>
-                {visit ? (
-                  <Icon name="check" size={16} className={styles.dayMark} />
-                ) : (
-                  day.isTravelDay && <Icon name="luggage" size={16} className={styles.dayMark} />
-                )}
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-      <p className={styles.legend}>
-        <span>
-          <Icon name="luggage" size={16} /> Travel Day
-        </span>
-        <span>
-          <Icon name="check" size={16} /> Added
-        </span>
-      </p>
-    </>
+    <DayChoice
+      label={`Add ${idea.name} to a day`}
+      days={days}
+      today={today}
+      nameOf={dayName}
+      chosen={(date) => !!visitOn(date)}
+      onPick={(date) => {
+        const visit = visitOn(date);
+        if (visit) onRemove(visit);
+        else onAdd(date);
+      }}
+    />
   );
 }
 
@@ -86,7 +62,12 @@ export function AddToDayButton({
 }) {
   if (day)
     return (
-      <Button icon="add" aria-label={`Add ${idea.name} to ${shortDate(day)}`} onClick={() => onAdd(day)}>
+      <Button
+        variant="text"
+        icon="add"
+        aria-label={`Add ${idea.name} to ${shortDate(day)}`}
+        onClick={() => onAdd(day)}
+      >
         {dayOfMonth(day)}
       </Button>
     );
@@ -94,8 +75,8 @@ export function AddToDayButton({
   const items: MenuItem[] = days.map((d) => ({
     id: d.date,
     label: `${dayName(d)}${d.isTravelDay ? " · Travel Day" : ""}`,
-    icon: d.isTravelDay ? "luggage" : "event",
+    icon: d.isTravelDay ? "train" : "event",
     onSelect: () => onAdd(d.date),
   }));
-  return <Menu label={`Add ${idea.name} to a day`} icon="add" text="Day" items={items} />;
+  return <Menu label={`Add ${idea.name} to a day`} icon="add" text="Day" variant="text" items={items} />;
 }

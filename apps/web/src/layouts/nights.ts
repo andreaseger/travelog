@@ -72,3 +72,34 @@ export function fitNames(stops: readonly StopWidths[], width: number): { named: 
   }
   return fit;
 }
+
+/** Inside a Stop, in px: the block of All, the narrowest a day gets, and a day with all its words. */
+const ALL = 64;
+const DAY = 40;
+const FULL_DAY = 60;
+
+/**
+ * How wide each day of a Stop gets in `width` px, and whether the Stops beside it have room for their
+ * names. The days come first: the names go before a day gets too narrow for its words.
+ */
+export function fitDays({
+  width,
+  days,
+  all,
+  neighbours,
+}: {
+  width: number;
+  days: number;
+  /** Whether All stands before the days. */
+  all: boolean;
+  /** What the previous and next Stop need, with their names and without. */
+  neighbours: readonly { named: number; bare: number }[];
+}): { dayWidth: number; named: boolean } {
+  const dayWidth = (which: "named" | "bare") => {
+    const beside = neighbours.reduce((sum, n) => sum + n[which] + STOP_GAP, 0);
+    const free = width - beside - (all ? ALL + STOP_GAP : 0) - STOP_GAP * Math.max(0, days - 1);
+    return free / Math.max(1, days);
+  };
+  const named = dayWidth("named") >= FULL_DAY;
+  return { named, dayWidth: Math.max(DAY, dayWidth(named ? "named" : "bare")) };
+}

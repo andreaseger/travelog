@@ -139,6 +139,10 @@
   padding: var(--space-3) var(--pane-pad) var(--space-5);
   overscroll-behavior: contain;
 }
+/* Up to the edges: what is in it brings its own room. */
+.bare {
+  padding: 0 0 var(--space-5);
+}
 
 @keyframes rise {
   from {
