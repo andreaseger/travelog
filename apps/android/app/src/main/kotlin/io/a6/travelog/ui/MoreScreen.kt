@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -32,7 +33,9 @@ fun MoreScreen(scope: TripScope) {
     val context = LocalContext.current
     val answer by app.answer(Paths.todos(scope.tripId), Todos.serializer(), Todos::with)
     val writes by app.writes.collectAsStateWithLifecycle()
+    val refused by app.refused.collectAsStateWithLifecycle()
     val session by app.session.collectAsStateWithLifecycle()
+    val unsent = writes.size + refused.size + app.unreadable
     var leaving by remember { mutableStateOf(false) }
 
     fun signOut() {
@@ -50,6 +53,31 @@ fun MoreScreen(scope: TripScope) {
                         leading = { Symbol(R.drawable.ic_cloud_upload, tint = palette.muted) },
                         trailing = { Action("Discard", weight = Weight.TEXT) { app.discard(write) } },
                     )
+                }
+            }
+            if (refused.isNotEmpty() || app.unreadable > 0) {
+                item("refused") {
+                    Title("Not saved")
+                    if (app.unreadable > 0) {
+                        Quiet(
+                            "${plural(app.unreadable, "change")} from another version of the app. It is kept for that one.",
+                            Modifier.padding(horizontal = Side),
+                        )
+                    }
+                }
+                items(refused, key = { it.write.key }) { kept ->
+                    // To copy what was typed.
+                    SelectionContainer {
+                        ListRow(
+                            kept.write.words,
+                            meta =
+                                (kept.write as? Write.AddToInbox)
+                                    ?.run { listOfNotNull(item.url, item.text) }
+                                    ?.joinToString("\n"),
+                            problem = kept.refused,
+                            trailing = { Action("Discard", weight = Weight.TEXT) { app.discard(kept) } },
+                        )
+                    }
                 }
             }
             item("todos") {
@@ -126,7 +154,7 @@ fun MoreScreen(scope: TripScope) {
                 ListRow(
                     "Sign out",
                     meta = session?.user?.email,
-                    onClick = { if (writes.isEmpty()) signOut() else leaving = true },
+                    onClick = { if (unsent == 0) signOut() else leaving = true },
                 )
                 Quiet("Version ${BuildConfig.VERSION_NAME}", Modifier.padding(Side))
             }
@@ -138,7 +166,7 @@ fun MoreScreen(scope: TripScope) {
             confirmButton = { Action("Sign out", weight = Weight.TEXT, onClick = ::signOut) },
             dismissButton = { Action("Cancel", weight = Weight.TEXT) { leaving = false } },
             title = { Text("Sign out and lose changes?") },
-            text = { Text("${plural(writes.size, "change")} haven't been sent yet. Signing out deletes them.") },
+            text = { Text("Only this phone has ${plural(unsent, "change")}. Signing out deletes what isn't sent.") },
             containerColor = palette.ground,
         )
     }

@@ -109,8 +109,9 @@ fun languageAt(
     city: String? = null,
 ): String? {
     trip.destinations.find { it.id == keptWith }?.let { return it.lang }
+    if (at == null) return city
     val near = trip.destinations.filter { it.at != null }.minByOrNull { kmBetween(at, it.at) }
-    return if (at != null && near != null && isWithinReach(at, null, near)) near.lang else city ?: near?.lang
+    return if (near != null && isWithinReach(at, null, near)) near.lang else city ?: near?.lang
 }
 
 /**

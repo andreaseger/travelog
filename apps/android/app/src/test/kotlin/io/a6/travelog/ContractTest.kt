@@ -4,6 +4,7 @@ import io.a6.travelog.data.DayPlan
 import io.a6.travelog.data.Entry
 import io.a6.travelog.data.Idea
 import io.a6.travelog.data.InboxItem
+import io.a6.travelog.data.Outbox
 import io.a6.travelog.data.Overview
 import io.a6.travelog.data.StopDetail
 import io.a6.travelog.data.Todos
@@ -19,6 +20,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 /** The app's half of the contract with the server; the other is apps/server/test/android-api.test.ts. */
@@ -89,7 +91,14 @@ class ContractTest {
                 }
             }
         assertEquals(strict.parseToJsonElement(fixture("writes")), JsonArray(sent))
-        // And they survive being kept on disk.
-        assertEquals(writes, strict.decodeFromString<List<Write>>(strict.encodeToString<List<Write>>(writes)))
+        // An outbox kept by an earlier version. A new field of a model in it needs a default, or an update of
+        // the app sets the changes on the phone aside. Add changes to outbox.json, never alter them.
+        val kept = strict.parseToJsonElement(fixture("outbox")) as JsonArray
+        assertEquals(writes, kept.map { checkNotNull(Outbox.readOne(it)).write })
+    }
+
+    @Test
+    fun `one change that can't be read doesn't take the others with it`() {
+        assertNull(Outbox.readOne(strict.parseToJsonElement("""{"write":{"type":"from the future"}}""")))
     }
 }

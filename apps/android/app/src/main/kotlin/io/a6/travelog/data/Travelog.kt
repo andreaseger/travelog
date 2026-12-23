@@ -3,6 +3,7 @@ package io.a6.travelog.data
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
+import android.os.SystemClock
 import android.util.Log
 import androidx.core.content.edit
 import io.a6.travelog.BuildConfig
@@ -73,14 +74,26 @@ class Travelog(
     /** The server no longer takes the session; everything stays until the same person signs in again. */
     val signedOut: StateFlow<Boolean> = _signedOut
 
-    private val _writes = MutableStateFlow(outbox.read())
+    private val _writes = MutableStateFlow(emptyList<Write>())
+
+    /** The changes on their way. */
     val writes: StateFlow<List<Write>> = _writes
+
+    private val _refused = MutableStateFlow(emptyList<Kept>())
+
+    /** The changes the server didn't take, until they are discarded: what was typed isn't lost. */
+    val refused: StateFlow<List<Kept>> = _refused
+
+    /** How many changes only another version of the app can read. */
+    val unreadable get() = outbox.unreadable.size
 
     private val _online = MutableStateFlow(true)
     val online: StateFlow<Boolean> = _online
 
-    private val _fit = MutableStateFlow(Fit.OK)
-    val fit: StateFlow<Fit> = _fit
+    private val _fit = MutableStateFlow<Fit?>(null)
+
+    /** Null until the server has said it. */
+    val fit: StateFlow<Fit?> = _fit
 
     private val _tripId = MutableStateFlow(prefs.getString(TRIP, null))
 
@@ -91,10 +104,15 @@ class Travelog(
     val messages = messageChannel.receiveAsFlow()
 
     init {
+        val (refused, waiting) = outbox.read().partition { it.refused != null }
+        _refused.value = refused
+        _writes.value = waiting.map { it.write }
         context.getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(
             object : ConnectivityManager.NetworkCallback() {
                 override fun onAvailable(network: Network) {
-                    scope.launch { resume() }
+                    // What was missed meanwhile.
+                    val back = !_online.value
+                    scope.launch { resume(all = back) }
                 }
 
                 override fun onLost(network: Network) {
@@ -161,14 +179,26 @@ class Travelog(
                 answered(e.status)
                 if (e.status == 404) forget(path)
                 fail(path, e.message ?: "Error")
-                return true
+                return !e.passes
             }
         answered(200)
         if (session != this.session.value || (stored[path] ?: 0) > ticket) return true
         stored[path] = ticket
         copiesLoaded.update { it + (path to Loaded(answer.body, pending = false)) }
-        withContext(Dispatchers.IO) { copies.write(path, answer.body) }
+        withContext(Dispatchers.IO) {
+            try {
+                copies.write(path, answer.body)
+            } catch (e: IOException) {
+                // The phone is full. The screens have the answer all the same.
+                Log.w(TAG, "No copy of $path", e)
+            }
+        }
         return true
+    }
+
+    /** [refresh] for a screen, which doesn't wait for it. */
+    fun fetch(path: String) {
+        scope.launch { refresh(path) }
     }
 
     private fun answered(status: Int) {
@@ -194,18 +224,37 @@ class Travelog(
         prefs.edit { putString(TRIP, tripId) }
     }
 
-    /** Fetches what the phone needs of a Trip offline: everything but the Day Plans far from today. */
-    suspend fun keep(tripId: String) {
-        if (!refresh(Paths.trip(tripId))) return
-        val overview = copiesLoaded.value[Paths.trip(tripId)]?.value ?: return
-        val trip = runCatching { json.decodeFromString<Overview>(overview) }.getOrNull() ?: return
+    private val keeping = Mutex()
+    private var keptTrip: String? = null
+    private var keptAt = 0L
+
+    /**
+     * Fetches what the phone needs of a Trip offline: everything but the Day Plans far from today. Unless it
+     * is for [all] of it, once in ten minutes is enough: the screens fetch what they show by themselves.
+     */
+    suspend fun keep(
+        tripId: String,
+        all: Boolean = false,
+    ) = keeping.withLock {
+        val recent = tripId == keptTrip && SystemClock.elapsedRealtime() - keptAt < KEEP_MS
+        if (recent && !all) return@withLock
+        if (fetchAll(tripId)) {
+            keptTrip = tripId
+            keptAt = SystemClock.elapsedRealtime()
+        }
+    }
+
+    private suspend fun fetchAll(tripId: String): Boolean {
+        if (!refresh(Paths.trip(tripId))) return false
+        val overview = copiesLoaded.value[Paths.trip(tripId)]?.value ?: return false
+        val trip = runCatching { json.decodeFromString<Overview>(overview) }.getOrNull() ?: return false
         val today = Clock.now(trip)
         val stops = trip.stops.filter { it.departDate >= today.date }.take(2)
         val paths =
             listOf(Paths.ideas(tripId), Paths.inbox(tripId), Paths.todos(tripId)) +
                 offlineDates(trip, today.date).map { Paths.day(tripId, it) } +
                 stops.map { Paths.stop(tripId, it.id) }
-        for (path in paths) if (!refresh(path)) return
+        return paths.all { refresh(it) }
     }
 
     // Writing
@@ -224,9 +273,22 @@ class Travelog(
         scope.launch { saveOutbox() }
     }
 
+    fun discard(refused: Kept) {
+        _refused.update { it - refused }
+        scope.launch { saveOutbox() }
+    }
+
     private val saving = Mutex()
 
-    private suspend fun saveOutbox() = saving.withLock { withContext(Dispatchers.IO) { outbox.write(_writes.value) } }
+    private suspend fun saveOutbox() =
+        saving.withLock {
+            try {
+                withContext(Dispatchers.IO) { outbox.write(_refused.value + _writes.value.map { Kept(it) }) }
+            } catch (e: IOException) {
+                Log.w(TAG, "Outbox", e)
+                say("The phone is full. Keep Travelog open until your changes are sent.")
+            }
+        }
 
     /** Sends what is waiting, oldest first, until it is all there or the server can't be reached. */
     private suspend fun send(): Unit =
@@ -234,6 +296,9 @@ class Travelog(
             while (true) {
                 val session = session.value ?: return
                 val write = _writes.value.firstOrNull() ?: return
+                // A server that has moved on could refuse or misread it: then it waits for the update.
+                if (_fit.value == null) checkFit(session)
+                if (_fit.value != Fit.OK) return
                 val (method, path, body) = write.request.run { Triple(method, path, body) }
                 try {
                     api.send(session.server, method, path, body, session.cookie, write.key)
@@ -244,10 +309,9 @@ class Travelog(
                     return
                 } catch (e: HttpError) {
                     answered(e.status)
-                    // Signed out, or the server is in trouble: neither is the change's fault.
-                    if (e.status == 401 || e.status == 429 || e.status >= 500) return
+                    if (e.passes) return
                     // What was to be removed is gone already: nothing to tell.
-                    if (e.status != 404 || write !is Write.RemoveVisit) say("Not saved: ${write.words}. ${e.message}")
+                    if (e.status != 404 || write !is Write.RemoveVisit) refuse(write, e.message.orEmpty())
                 }
                 // The change stays on top until the server's own version of it is here.
                 for (changed in write.touches) if (!refresh(changed)) return
@@ -256,16 +320,31 @@ class Travelog(
             }
         }
 
+    private suspend fun refuse(
+        write: Write,
+        reason: String,
+    ) {
+        _refused.update { it + Kept(write, reason) }
+        _writes.update { it - write }
+        saveOutbox()
+        say("Not saved: ${write.words}. It is under More.")
+    }
+
     /** Back in front, or back online. */
-    suspend fun resume() {
+    private suspend fun resume(all: Boolean = false) {
         val session = session.value ?: return
         checkFit(session)
         send()
-        tripId.value?.let { keep(it) }
+        tripId.value?.let { keep(it, all) }
+    }
+
+    fun start() {
+        scope.launch { resume() }
     }
 
     fun retry() {
-        scope.launch { resume() }
+        scope.launch { resume(all = true) }
+        if (tripId.value == null) fetch(Paths.TRIPS)
     }
 
     private suspend fun checkFit(session: Session) {
@@ -331,7 +410,7 @@ class Travelog(
         }
         _session.value = session
         _signedOut.value = false
-        resume()
+        resume(all = true)
     }
 
     fun signOut() {
@@ -352,8 +431,10 @@ class Travelog(
         _session.value = null
         _tripId.value = null
         _signedOut.value = false
+        _fit.value = null
         _writes.value = emptyList()
-        saveOutbox()
+        _refused.value = emptyList()
+        saving.withLock { withContext(Dispatchers.IO) { outbox.clear() } }
         copiesLoaded.value = emptyMap()
         withContext(Dispatchers.IO) { copies.clear() }
     }
@@ -367,6 +448,7 @@ class Travelog(
         private const val SERVER = "server"
         private const val VERIFIER = "verifier"
         private const val TRIP = "trip"
+        private const val KEEP_MS = 10 * 60_000L
 
         /** Whether app and server understand each other; null when the answer isn't Travelog's. */
         fun fitOf(health: String): Fit? {

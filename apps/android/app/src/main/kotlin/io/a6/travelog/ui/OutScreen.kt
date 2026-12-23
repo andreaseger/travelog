@@ -164,7 +164,7 @@ fun OutScreen(
                 path = if (path.isEmpty()) emptyList() else route,
                 selected = selectedId,
                 fit = fit,
-                fitKey = listOf(date, look, look > 0 && you != null),
+                fitKey = listOf(date, look, look > 0 && you != null, plan.value != null),
                 onSelect = { id ->
                     if (id ==
                         "stay"

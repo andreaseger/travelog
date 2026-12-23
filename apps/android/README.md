@@ -25,7 +25,7 @@ app/src/main/kotlin/io/a6/travelog
 app/src/main/assets   Map styles, written by the web's tests (bun run test:web -u)
 ```
 
-**To read a new field or send a new change:** add it to `Models.kt` or `Write.kt` and to the examples in `apps/server/test/android-api`. Tests on both sides then hold the server to it.
+**To read a new field or send a new change:** add it to `Models.kt` or `Write.kt` and to the examples in `apps/server/test/android-api`. Tests on both sides then hold the server to it. Give a new field a default if a waiting change contains it (`Entry`, `Place`, `InboxItem`): the test with `outbox.json` says so.
 
 **In Compose code, never leave a loop with `continue` or `break`:** it compiles and then crashes. Filter first.
 

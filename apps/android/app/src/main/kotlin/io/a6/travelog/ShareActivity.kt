@@ -29,9 +29,12 @@ class ShareActivity : ComponentActivity() {
         }
     }
 
+    /** Styled text is no String. */
+    private fun textOf(extra: String) = intent.getCharSequenceExtra(extra)?.toString()
+
     private suspend fun save(): String {
         val shared =
-            sharedItem(intent.getStringExtra(Intent.EXTRA_SUBJECT), intent.getStringExtra(Intent.EXTRA_TEXT))
+            sharedItem(textOf(Intent.EXTRA_SUBJECT), textOf(Intent.EXTRA_TEXT))
                 ?: return "The share had no link or text"
         val tripId = travelog.tripId.value ?: return "Open a Trip in Travelog once, then share again"
         val trip = travelog.observe(Paths.trip(tripId), Overview.serializer()).first().value

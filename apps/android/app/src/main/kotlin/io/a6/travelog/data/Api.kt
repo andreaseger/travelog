@@ -23,11 +23,22 @@ val json =
         encodeDefaults = true
     }
 
-/** The server answered, but not with what was asked for. No answer at all is an [IOException]. */
+/** Travelog answered, but not with what was asked for. No answer at all is an [IOException]. */
 class HttpError(
     val status: Int,
     message: String,
-) : Exception(message)
+) : Exception(message) {
+    /** Signed out, too many requests, or the server is in trouble: the same may work later. */
+    val passes get() = status == 401 || status == 429 || status >= 500
+}
+
+/**
+ * Something else answered in Travelog's place, such as the sign-in page of a proxy, a Wi-Fi's start page or a
+ * gateway without a server behind it. That says nothing about a change or a copy, so it counts as no answer.
+ */
+class NotTravelog(
+    status: Int,
+) : IOException("Not an answer of Travelog ($status)")
 
 /** Where to ask, and as whom. */
 @Serializable
@@ -52,6 +63,9 @@ class Api {
             // Out and about a connection often is there in name only: say so soon.
             .connectTimeout(8, TimeUnit.SECONDS)
             .readTimeout(20, TimeUnit.SECONDS)
+            // Travelog never redirects the API, and the cookie is for no other host.
+            .followRedirects(false)
+            .followSslRedirects(false)
             .build()
 
     suspend fun get(
@@ -83,14 +97,25 @@ class Api {
         return withContext(Dispatchers.IO) {
             client.newCall(request.build()).execute().use { response ->
                 val text = response.body?.string().orEmpty()
-                if (!response.isSuccessful) throw HttpError(response.code, messageOf(text) ?: "Error ${response.code}")
+                val isJson = response.body?.contentType()?.subtype == "json"
+                if (!response.isSuccessful) {
+                    throw HttpError(
+                        response.code,
+                        messageOf(text.takeIf { isJson }) ?: throw NotTravelog(response.code),
+                    )
+                }
+                if (!isJson && response.code != 204) throw NotTravelog(response.code)
                 val session = response.headers("Set-Cookie").firstOrNull { "session_token=" in it }
                 Answer(text, session?.substringBefore(';'))
             }
         }
     }
 
-    private fun messageOf(body: String) = runCatching { json.decodeFromString<ErrorBody>(body) }.getOrNull()?.text
+    /** What went wrong in the server's words; null when they aren't Travelog's. */
+    private fun messageOf(body: String?): String? {
+        val error = body?.let { runCatching { json.decodeFromString<ErrorBody>(it) }.getOrNull() } ?: return null
+        return error.text ?: "The server doesn't take it".takeIf { error.error != null }
+    }
 
     @Serializable
     private data class ErrorBody(

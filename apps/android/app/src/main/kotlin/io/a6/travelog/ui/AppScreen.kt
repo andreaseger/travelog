@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -71,7 +73,10 @@ fun <T> Travelog.answer(
     of: DeserializationStrategy<T>,
     change: ((T, Write) -> T)? = null,
 ): State<Loaded<T>> {
-    LaunchedEffect(path) { refresh(path) }
+    LifecycleStartEffect(path) {
+        fetch(path)
+        onStopOrDispose {}
+    }
     val flow: Flow<Loaded<T>> =
         remember(path) { observe(path, of).let { if (change == null) it else it.with(writes, change) } }
     return key(path) { flow.collectAsStateWithLifecycle(Loaded()) }
@@ -110,7 +115,7 @@ fun AppScreen(app: Travelog) {
                 return@Column
             }
             when (fit) {
-                Fit.OK -> Unit
+                Fit.OK, null -> Unit
                 Fit.UPDATE_APP -> Banner("This app is too old for the server. Install the newest one.", problem = true)
                 Fit.UPDATE_SERVER -> Banner("The server is too old for this app. Update it.", problem = true)
             }
@@ -297,6 +302,7 @@ fun TopBar(
 private fun SyncMark(app: Travelog) {
     val online by app.online.collectAsStateWithLifecycle()
     val writes by app.writes.collectAsStateWithLifecycle()
+    val refused by app.refused.collectAsStateWithLifecycle()
     val tripId by app.tripId.collectAsStateWithLifecycle()
     // Read again whenever the connection changes: then it was synced until just now.
     val synced by produceState<String?>(null, online, tripId) {
@@ -325,6 +331,10 @@ private fun SyncMark(app: Travelog) {
             waiting > 0 -> {
                 Symbol(R.drawable.ic_cloud_upload, size = 20.dp, tint = palette.muted)
                 Quiet("$waiting waiting")
+            }
+
+            refused.isNotEmpty() -> {
+                Problem("${refused.size} not saved")
             }
 
             else -> {
@@ -361,15 +371,17 @@ private fun TripsScreen(app: Travelog) {
 
         else -> {
             val today = LocalDate.now().toString()
-            for (trip in list.sortedWith(compareBy({ it.endDate < today }, { it.startDate }))) {
-                ListRow(
-                    trip.name,
-                    meta = "${rangeText(trip.startDate, trip.endDate)} ${trip.endDate.take(4)}",
-                    faded = trip.endDate < today,
-                    onClick = { app.open(trip.id) },
-                )
+            val sorted = list.sortedWith(compareBy({ it.endDate < today }, { it.startDate }))
+            LazyColumn(Modifier.fillMaxSize().navigationBarsPadding()) {
+                items(sorted, key = { it.id }) { trip ->
+                    ListRow(
+                        trip.name,
+                        meta = "${rangeText(trip.startDate, trip.endDate)} ${trip.endDate.take(4)}",
+                        faded = trip.endDate < today,
+                        onClick = { app.open(trip.id) },
+                    )
+                }
             }
         }
     }
-    LaunchedEffect(Unit) { app.refresh(Paths.TRIPS) }
 }

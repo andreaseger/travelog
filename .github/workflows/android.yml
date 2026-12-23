@@ -6,6 +6,7 @@ on:
     branches: [main, dev]
     paths: &paths
       - apps/android/**
+      - "!apps/android/README.md"
       # What the app and the server agree on.
       - apps/server/test/android-api/**
       - .github/workflows/android.yml
@@ -50,10 +51,16 @@ jobs:
           month="$(date -u +%Y.%-m)" patch=0
           while git rev-parse --quiet --verify "refs/tags/android-$month.$patch" >/dev/null; do patch=$((patch + 1)); done
           echo "version=$month.$patch" >> "$GITHUB_OUTPUT"
+          last="$(git describe --tags --match 'android-*' --abbrev=0 2>/dev/null || true)"
+          echo "last=$last" >> "$GITHUB_OUTPUT"
+          if [ -n "$last" ] && git diff --quiet "$last" HEAD -- . ':!README.md' ':!app/src/test'; then
+            echo "unchanged=true" >> "$GITHUB_OUTPUT"
+            echo "No release: the app is the same as in $last" | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
       # In the environment of this job only, and never on a pull request.
       - name: Signing key
         id: signing
-        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push' && steps.version.outputs.unchanged != 'true'
         env:
           KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
           PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -81,10 +88,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.version.outputs.version }}
+          LAST: ${{ steps.version.outputs.last }}
         run: |
           apk="$RUNNER_TEMP/travelog-$VERSION.apk"
           cp app/build/outputs/apk/release/app-release.apk "$apk"
           # Not "latest": that is the server's release.
           gh release create "android-$VERSION" "$apk" --target "$GITHUB_SHA" --latest=false \
             --title "Android app $VERSION" --generate-notes \
-            --notes-start-tag "$(git describe --tags --match 'android-*' --abbrev=0 2>/dev/null || git rev-list --max-parents=0 HEAD | tail -1)"
+            ${LAST:+--notes-start-tag "$LAST"}

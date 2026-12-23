@@ -17,7 +17,8 @@ android {
     defaultConfig {
         applicationId = "io.a6.travelog"
         minSdk = 33
-        targetSdk = 37
+        // 37 blocks servers on the home network until the app has asked for the permission.
+        targetSdk = 36
         versionName = appVersion ?: "dev"
         // 2026.12.3 -> 20261203
         versionCode =
