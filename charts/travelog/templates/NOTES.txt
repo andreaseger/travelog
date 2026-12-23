@@ -1,0 +1,19 @@
+Travelog: {{ include "travelog.baseUrl" . }}
+{{- if not .Values.ingress.enabled }}
+
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "travelog.fullname" . }} 3000:{{ .Values.service.port }}
+{{- end }}
+{{- if not .Values.existingSecret }}
+{{- if not (or .Values.env.ALLOWED_EMAILS .Values.secretEnv.ALLOWED_EMAILS) }}
+
+WARNING: env.ALLOWED_EMAILS is not set: anyone with an email address can sign in.
+{{- end }}
+{{- if not (or .Values.secretEnv.SMTP_URL .Values.env.SMTP_URL) }}
+
+secretEnv.SMTP_URL is not set, so sign-in links are only printed in the log:
+
+  kubectl -n {{ .Release.Namespace }} logs deploy/{{ include "travelog.fullname" . }}
+{{- end }}
+{{- end }}
+
+The volume claim and the Secret made by this chart stay after helm uninstall.
