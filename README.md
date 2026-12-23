@@ -100,6 +100,8 @@ helm upgrade --install travelog charts/travelog -n travelog -f travelog-values.y
 
 All settings are in [charts/travelog/values.yaml](charts/travelog/values.yaml).
 
+The chart is also published as `oci://ghcr.io/andreaseger/charts/travelog`, private like the image. It has a version of its own: raise `version` in `Chart.yaml` with every change to the chart, or CI fails. A push to `main` publishes a new version once the tests are green (`chart.yml`) and tags the commit `chart-0.1.0`; the app's version doesn't change with it.
+
 ### Back up, upgrade, go back
 
 Everything is in one SQLite database (Documents stay in Paperless). Stop the container and copy the files `travelog.sqlite*` from the data volume, for example with `podman volume export travelog-data -o travelog-backup.tar`.
