@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button, EmptyState, Loading, SectionTitle } from "../../components/index.ts";
+import { Button, EmptyState, Loading, Menu, SectionTitle, type MenuItem } from "../../components/index.ts";
 import { useDestination, type Idea } from "../../data/board.ts";
 import type { Overview } from "../../data/trip.ts";
 import type { LatLng } from "../../map/index.ts";
@@ -86,6 +86,13 @@ export function IdeasPane({
       const text = placeText(overview, place) ?? (city !== area.name ? city : undefined);
       const unvisited =
         area.destinationId !== null && !overview.stops.some((s) => s.destinationId === area.destinationId);
+      const makeStop = () => onMakeStop(stopPosition(overview, place), area.key);
+      // The next step while there is no route; later something you do now and then.
+      const asButton = !hasStops && place.kind !== "in";
+      const menu: MenuItem[] =
+        hasStops && place.kind !== "in"
+          ? [{ id: "stop", label: "Make it a Stop", icon: "add_location_alt", onSelect: makeStop }]
+          : [];
       return (
         <IdeaFold
           key={area.key}
@@ -94,28 +101,27 @@ export function IdeasPane({
           meta={own && fromName === area.name ? undefined : text}
           ideas={list}
           defaultOpen={open(group)}
+          menu={menu.length > 0 && <Menu label={`More for ${area.name}`} items={menu} />}
           actions={
-            <>
-              {place.kind !== "in" && (
-                <Button
-                  icon="add_location_alt"
-                  aria-label={`Make ${area.name} a Stop`}
-                  onClick={() => onMakeStop(stopPosition(overview, place), area.key)}
-                >
-                  Make it a Stop
-                </Button>
-              )}
-              {from && (
-                <Button
-                  variant="text"
-                  icon="arrow_forward"
-                  aria-label={`Plan ${area.name} from ${fromName}`}
-                  onClick={() => onPlanFrom(from.id)}
-                >
-                  Plan from {fromName}
-                </Button>
-              )}
-            </>
+            (asButton || from) && (
+              <>
+                {asButton && (
+                  <Button icon="add_location_alt" aria-label={`Make ${area.name} a Stop`} onClick={makeStop}>
+                    Make it a Stop
+                  </Button>
+                )}
+                {from && (
+                  <Button
+                    variant="text"
+                    icon="arrow_forward"
+                    aria-label={`Plan ${area.name} from ${fromName}`}
+                    onClick={() => onPlanFrom(from.id)}
+                  >
+                    Plan from {fromName}
+                  </Button>
+                )}
+              </>
+            )
           }
         >
           {list.length > 0 && rows(`Ideas in ${area.name}`, list, daysNear(overview, area))}

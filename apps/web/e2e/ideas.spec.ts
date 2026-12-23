@@ -101,4 +101,13 @@ test("removing a Stop keeps its Ideas on the Trip, by area in the Ideas view", a
     .getByRole("region", { name: "Sokcho", exact: true });
   await expect(group).toContainText(/\d+ km from Seoul/);
   await expect(group.getByRole("list", { name: "Ideas in Sokcho" })).toContainText("Ulsanbawi Rock");
+
+  // With a route, making it a Stop is in the area's menu.
+  await expect(group.getByRole("button", { name: "Make Sokcho a Stop" })).toHaveCount(0);
+  await group.getByRole("button", { name: "More for Sokcho" }).press("Enter");
+  await expect(page.getByRole("menuitem", { name: "Make it a Stop" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(
+    page.getByRole("form", { name: "New Stop" }).getByRole("combobox", { name: "Destination" }),
+  ).toHaveValue("Sokcho");
 });

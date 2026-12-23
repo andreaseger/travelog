@@ -4,6 +4,18 @@
   padding: 0 var(--row-bleed, 0px);
   border-top: var(--hairline) solid var(--line);
 }
+.fold[data-menu] {
+  position: relative;
+}
+.fold[data-menu] > .head {
+  padding-right: calc(var(--row-bleed, 0px) + var(--control));
+}
+/* On the line of the name, its icon in line with the marks below. */
+.menu {
+  position: absolute;
+  top: calc((var(--target-min) - var(--control)) / 2);
+  right: calc(var(--row-bleed, 0px) - 8px);
+}
 .head {
   display: flex;
   align-items: flex-start;
