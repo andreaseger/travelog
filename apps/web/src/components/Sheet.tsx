@@ -132,7 +132,9 @@ export function Sheet({
         {actions}
         {onClose && <IconButton icon="close" label="Close" tooltip={false} onClick={onClose} />}
       </header>
-      <div className={styles.content}>{children}</div>
+      <div className={styles.content} data-under-line="">
+        {children}
+      </div>
     </div>
   );
 

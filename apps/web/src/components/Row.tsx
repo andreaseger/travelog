@@ -105,7 +105,7 @@ export type VisitRowProps = {
   anchor?: boolean;
   /** The time just changed (a reorder moved it); marked for a few seconds. */
   timeChanged?: boolean;
-  /** Shown instead of the meta line, in red: "Arrives 10 min before it closes". */
+  /** Shown instead of `meta`, in red: "Arrives 10 min before it closes". */
   warning?: string;
   /** An offline edit that the server doesn't have yet. */
   waiting?: boolean;
@@ -148,26 +148,29 @@ export function VisitRow({
       <PlaceName name={name} local={local} />
     </span>
   );
-  const metaLine = warning ? (
+  const says = warning ? (
     <span className={styles.warning}>
       <MarkShape status="conflict" size={11} />
       {warning}
     </span>
+  ) : skipped ? (
+    "Skipped"
   ) : (
-    (meta || waiting || skipped || state === "nextUp") && (
-      <Separated
-        parts={[
-          state === "nextUp" && <span className={styles.now}>Next up</span>,
-          skipped ? "Skipped" : meta,
-          waiting && (
-            <span className={styles.waiting}>
-              <Icon name="cloud_upload" size={16} />
-              waiting
-            </span>
-          ),
-        ]}
-      />
-    )
+    meta
+  );
+  const metaLine = (says || waiting || state === "nextUp") && (
+    <Separated
+      parts={[
+        state === "nextUp" && <span className={styles.now}>Next up</span>,
+        says,
+        waiting && (
+          <span className={styles.waiting}>
+            <Icon name="cloud_upload" size={16} />
+            waiting
+          </span>
+        ),
+      ]}
+    />
   );
   const tick = onToggleDone && (
     <IconButton

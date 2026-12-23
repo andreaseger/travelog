@@ -36,6 +36,7 @@ import {
 } from "../components/index.ts";
 import { useScriptFonts } from "../design/fonts.ts";
 import { colour, ideaCategoryIcons } from "../design/tokens.ts";
+import { categoryLabels } from "../features/board/logic.ts";
 import { MapView } from "../map/MapView.tsx";
 import { MarkerView } from "../map/MarkerView.tsx";
 import { dayLines, dayMarkers, routeLines, routeMarkers, markerStates, visits } from "./fixtures.ts";
@@ -218,7 +219,7 @@ function FoundationSections() {
           <StatusMark status="conflict" word />
         </Specimen>
       </Section>
-      <Section id="icons" title="Icons" note="Material Symbols Sharp, weight 400, never on a tile">
+      <Section id="icons" title="Icons" note="Material Symbols Sharp, weight 300, never on a tile">
         <div className={styles.row}>
           {(Object.keys(ideaCategoryIcons) as IdeaCategory[]).map((category) => (
             <CategoryIcon key={category} category={category} />
@@ -307,7 +308,7 @@ function FieldSection() {
         <Select label="Category" icon="temple_buddhist" defaultValue="temple">
           {Object.keys(ideaCategoryIcons).map((key) => (
             <option key={key} value={key}>
-              {key}
+              {categoryLabels[key as IdeaCategory]}
             </option>
           ))}
         </Select>
@@ -470,7 +471,7 @@ function StateSections() {
   return (
     <>
       <Section id="sync" title="Sync, top right" note="Always in the same place. The normal case is silent.">
-        <ul className={styles.list}>
+        <ul className={styles.list} data-under-line="">
           {(
             [
               [{ kind: "synced", at: "08:12" }, "All saved. The time is in the tooltip."],
@@ -501,7 +502,7 @@ function StateSections() {
         </div>
       </Section>
       <Section id="loading" title="Loading" note="Shown after 0.3 s. No shimmer.">
-        <div className={styles.list}>
+        <div className={styles.list} data-under-line="">
           <Loading />
         </div>
       </Section>
@@ -528,7 +529,7 @@ function RowsSection() {
   return (
     <Section id="rows" title="Rows" note="A hairline between them. Selected is on panel.">
       <div className={styles.columns}>
-        <div className={styles.list}>
+        <div className={styles.list} data-under-line="">
           <h3 className={styles.caption}>A day</h3>
           <VisitRow time="09:00" category="stay" name="Leave Namba Lantern Inn" meta="Namba, Chuo-ku" />
           <HopRow mode="metro" text="26 min" estimate />
@@ -571,7 +572,7 @@ function RowsSection() {
           />
           <VisitRow time="11:35" category="shopping" name="Kappabashi" meta="45 min" waiting />
         </div>
-        <div className={styles.list}>
+        <div className={styles.list} data-under-line="">
           <h3 className={styles.caption}>Ideas, Stays and Legs</h3>
           <ListRow
             media={<CategoryIcon category="temple" />}
@@ -617,7 +618,7 @@ function ReorderSection() {
       title="Dragging"
       note="By the handle, by long-press on touch, or with the keyboard: Space lifts, arrows move, Space drops, Esc cancels."
     >
-      <div className={styles.list} data-testid="reorder-list">
+      <div className={styles.list} data-under-line="" data-testid="reorder-list">
         <SortableList
           label="Day Plan, Tue 21 Apr"
           items={order.map((id) => byId.get(id)!)}
@@ -674,7 +675,7 @@ function MapSections() {
         ))}
       </div>
       <div className={styles.mapPair}>
-        <ul className={styles.mapList} aria-label="Day 21 Visits">
+        <ul className={styles.mapList} data-under-line="" aria-label="Day 21 Visits">
           {visits.map((v, i) => (
             <li key={v.id}>
               <VisitRow
@@ -703,7 +704,7 @@ function MapSections() {
         </div>
       </div>
       <div className={styles.mapPair}>
-        <ul className={styles.mapList} aria-label="Legs">
+        <ul className={styles.mapList} data-under-line="" aria-label="Legs">
           {routeLines.map((l) => (
             <li key={l.id}>
               <ListRow

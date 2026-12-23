@@ -11,6 +11,12 @@
   padding: var(--space-2) var(--row-bleed, 0px);
   border-top: var(--hairline) solid var(--line);
 }
+/* A list that starts right under a line (a sheet's header, a frame) needs no second one. */
+[data-under-line] > .row:first-child,
+[data-under-line] > :first-child > .row:first-child,
+[data-under-line] > :first-child > :first-child > .row:first-child {
+  border-top-color: transparent;
+}
 /* Each row is its own stacking context, so a row's open menu would sit under the rows after it. */
 .row:has([aria-haspopup="menu"][aria-expanded="true"]) {
   z-index: var(--z-dialog);

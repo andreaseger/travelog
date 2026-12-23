@@ -13,11 +13,11 @@ export type IconProps = {
   label?: string;
 };
 
-/** A Material Symbols Sharp glyph at weight 400, in the colour of its text and never on a tile. */
+/** A Material Symbols Sharp glyph, thin (300) or filled (400), in the colour of its text and never on a tile. */
 export function Icon({ name, filled = false, size = 20, className, label }: IconProps) {
   const style = {
     fontSize: size,
-    fontVariationSettings: `"FILL" ${filled ? 1 : 0}, "wght" 400`,
+    fontVariationSettings: `"FILL" ${filled ? 1 : 0}, "wght" ${filled ? 400 : 300}`,
   } satisfies CSSProperties;
   return (
     <span

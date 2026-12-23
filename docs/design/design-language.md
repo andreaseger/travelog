@@ -93,7 +93,7 @@ Five shapes, 10 px, at the right edge of a row, in one column:
 
 ## Icons and words
 
-Material Symbols Sharp, weight 400, 20 px (18 beside small text, 24 on the phone), in ink or muted and **never on a tile**. Filled only on map markers and in the selected phone tab.
+Material Symbols Sharp, weight 300 (400 when filled), 20 px (18 beside small text, 24 on the phone), in ink or muted and **never on a tile**. Filled only on map markers and in the selected phone tab.
 
 An icon stands alone when it repeats down a list or everyone knows it, and then always has a tooltip (hover after 0.4 s, at once on keyboard focus) and an accessible name:
 

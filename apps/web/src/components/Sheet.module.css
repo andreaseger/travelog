@@ -54,7 +54,7 @@
 }
 .bottom {
   width: 100%;
-  border-bottom: 0;
+  border-width: var(--hairline) 0 0;
   border-radius: var(--radius) var(--radius) 0 0;
   padding-bottom: env(safe-area-inset-bottom);
   transition: height var(--dur-panel) var(--ease-enter);

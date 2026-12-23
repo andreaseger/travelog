@@ -38,7 +38,7 @@ A Stop's colour is best resolved in one place: `data-stops="coloured"` on `<html
 
 ## Steps
 
-1. **Foundation:** `tokens.css`, `tokens.ts`, `base.css`, fonts. `@fontsource-variable/inter` replaces both Overpass packages; drop the middle-dot workaround. Use the `opsz` cut if its size is fine for the precache. Icons at weight 400. `theme-color` in `index.html` once per colour scheme, matching `--ground`; `vite.config.ts` too.
+1. **Foundation:** `tokens.css`, `tokens.ts`, `base.css`, fonts. `@fontsource-variable/inter` replaces both Overpass packages; drop the middle-dot workaround. Use the `opsz` cut if its size is fine for the precache. Icons at weight 300, filled ones at 400. `theme-color` in `index.html` once per colour scheme, matching `--ground`; `vite.config.ts` too.
 2. **Components and `/kit`:** the boards Controls, Menus, States.
    - `StatusChip` → a mark (`StatusMark`) with an optional word; add "No booking needed" as a circle with a tick.
    - `PriorityChip` → text. `Pictogram` → a bare icon. `StopCode` → the plain number. `LabelTab` → a normal heading; its `now` variant → blue text.
