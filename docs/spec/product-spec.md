@@ -32,7 +32,7 @@ On the trip, the phone opens on **Today**, works offline for reading, and saves 
 ```
 Trip ── starts/ends at Home
  ├─ Idea (location? · kept with a Destination? · category · priority · duration · opening hours · notes · links)  ← ADR 0006
- ├─ Destination (city/area; notes and reach)                     ← ADR 0001
+ ├─ Destination (city/area; notes, reach, currency)               ← ADR 0001
  ├─ Stop (Destination, arrive date, depart date)     ← ordered; Seoul can appear twice
  │   └─ Stay (0..n; check-in/out time, address, booking status, price, attachments)
  ├─ Leg (from Stop → to Stop)
@@ -52,11 +52,24 @@ Rules worth spelling out:
 
 - **Days are derived** from the Trip's dates, so they never drift. A Day knows its Stop or Stops from the arrival and departure dates. A **Travel Day** is a Day on which a selected Leg Option has a Segment.
 - **An Idea can be scheduled more than once.** It stays an Idea, with "Day 5" badges. Removing a Visit never deletes it, nor does deleting a Stop or Destination.
-- **An Idea belongs to the Trip and its spot on the map** ([ADR 0006](../adr/0006-ideas-belong-to-the-trip-and-the-map.md)). In the city means within 20 km of the Destination; near means within its reach, 130 km unless changed. "Keep with Kyoto" counts an Idea as in Kyoto wherever it is.
+- **An Idea belongs to the Trip and its spot on the map** ([ADR 0006](../adr/0006-ideas-belong-to-the-trip-and-the-map.md)). In the city means within 20 km of the Destination; near means within its reach, 130 km unless changed (for all Trips, the Trip or the Destination). "Keep with Kyoto" counts an Idea as in Kyoto wherever it is.
 - **Day Trips and Stopovers** follow from the Visits. A day with Visits outside the city says "Day trip · Mutianyu"; on a Travel Day, Visits away from both cities say "Stopover · Himeji", also in the opposite direction. A Stopover can also be set on the Leg before anything is planned there; it and Visits within 20 km of it are one Stopover. An area is named after a known city only if an Idea lies within 10 km of it, otherwise after its most important Idea (Shirakawa-go, not Nanto). The airport or station of the day's Leg is neither. A Visit beyond the reach is a Conflict until you say it is a day trip.
 - **Times:** every time is stored as local time plus an IANA time zone, taken from the place's coordinates. Segments show both ends ("dep 19:25 VIE · arr 14:15+1 ICN").
 - **Booking Status:** idea → planned → booked (→ cancelled), on Leg Options and Stays. A Leg Option can also be **No booking needed** (the ticket is bought on the spot): it counts as settled, asks for no booking and causes no Conflict.
-- **Costs:** a price and currency on Stays, Leg Options and Visits. The Trip total is in EUR, converted at the exchange rate for that date.
+- **Costs:** a price and currency on Stays, Leg Options and Visits. A new price starts in the currency set for its place (a Leg Option's is that of the Stop it leaves); any price can use another, and changing the setting never changes a price. Totals are in the Trip's currency for totals, converted at the exchange rate for that date. A price in another currency has about how much that is next to it ("¥1,280 · ≈ €8"), also while typing and offline, at the latest known rate; without a rate nothing is shown.
+- **Settings inherit** (decision 84): all Trips → Trip → Stop. Each level stores only what differs, says where a value comes from, and can go back to the one above.
+
+| Setting | All Trips | Trip | Stop |
+| --- | --- | --- | --- |
+| Day trip distance (reach) | x | x | x |
+| Currency for new prices | x | x | x |
+| Currency for totals | x | x | |
+| Local names (languages to show) | x | x | |
+| When days start (a single day can differ) | x | x | |
+| Home | x | x | |
+
+- **Local names** appear only if their language is switched on for the Trip; the names are kept regardless. One place can have its own text or be hidden. Show driver, address cards and copied addresses always use the local name.
+- **Suggestion:** for the first country on the route whose names or currency aren't set, the Trip asks once ("Show Japanese names and use yen in Osaka?"). Nothing changes without a yes, and a no is remembered.
 
 ## 3. Level 1: Route
 
@@ -109,7 +122,7 @@ The second tab of the Route level (Route, Ideas, To-dos, Notes; on the phone Rou
 - **One search and add field**, always there. It finds your own Ideas first, in the city, then near it, then in the rest of the Trip, each saying where it is; then new places, which are saved where they are. On a day the main action is "+ Fri 10", which creates the Idea if it is new and schedules it in one go; "Idea only" is the second. On All it is "+ Day", then the day. An Idea that is on a day already says which. Arrows and Enter work; Enter takes the main action. A name with no fitting place becomes an Idea without one, kept with this Destination, and the full form (pin on the map, category, notes, pasted map link) is one step away.
 - **All:** the Ideas without a day (by priority, each with "+ Day"), then each day in short with its Visits, then the Stays, notes, To-dos and Delete Destination.
 - **Groups of Ideas:** "Ideas in Osaka", then **Near Osaka** by area with the distance (close small ones open, another Stop's own city folded under its name), then **On the way to Kyoto** when that is no flight. On a Travel Day the other Stop's Ideas are offered too. Those planned from another Stop fold away ("Planned in Kyoto").
-- **Reach:** "Within 130 km" opens quick choices (city only, 50, 100, 200, 300) and a free value; the map draws the ring meanwhile. It is saved for the Destination.
+- **Reach:** "Within 130 km" opens quick choices (city only, 50, 100, 200, 300) and a free value; the map draws the ring meanwhile. It is saved for the Destination, says where its value comes from, and can go back to the Trip's.
 - **A day:** its Day Plan (section 5), and below it the Ideas without a day, each with "+ Fri 10".
 - **Filters** fold behind one button: priority, category, Ideas without a place ("try sannakji").
 - **Idea details:** name (your own wording, or the place's), where it is, category, priority (must / want / maybe), estimated duration, opening hours, your notes and links, its days, "Keep with Osaka", and "open in Google Maps".
@@ -163,6 +176,7 @@ The second tab of the Route level (Route, Ideas, To-dos, Notes; on the phone Rou
 ## 8. Sharing and access
 
 - **Login:** built-in passkeys, with an email magic link as a fallback, sent through plain SMTP (settings via environment variables, any existing mail provider). The app can be exposed publicly (for example through Tailscale Funnel or an ingress).
+- **Settings** (`/settings`): yours (name, map app on this device, passkeys, devices signed in) and the defaults for all Trips. Passkeys can be added, renamed and removed; the sign-in link by email always works, so nobody locks themselves out. The defaults belong to the instance: anyone `ALLOWED_EMAILS` lets in may change them, a Co-editor who was only invited to a Trip may not. **Trip settings** are open to Co-editors, except who has access, which is the Owner's.
 - **Roles:** Owner and Co-editor. Edits merge field by field, and only a clash on the very same field is resolved by "last write wins". A plain history of changes ("changed by Agent", "changed by Andreas · phone") makes merges easy to trace.
 - **Share link:** read-only and revocable. It shows the route, dates, Day Plans and the map; it hides booking references, tickets, costs, seats and room details.
 - **ICS feed:** a secret calendar URL per Trip containing the Segments and Stay check-ins and check-outs, so the phone and watch calendars pick them up.
@@ -170,8 +184,8 @@ The second tab of the Route level (Route, Ideas, To-dos, Notes; on the phone Rou
 ## 9. MCP server (MVP)
 
 - Uses OAuth on top of the app's own login. Each token is limited to **read-only** or **read + write**. **Delete is off by default** and can be switched on per token.
-- **Read tools:** list Trips; get a Trip's overview; get a Stop, Destination, Day Plan, To-dos or Inbox.
-- **Write tools:** create or update Legs, Leg Options (for the whole Leg or one Ride) and Segments; set a Stopover on a Leg or go direct; Stays; Ideas; Visits and Day Plan order; moving or removing several Visits at once; accepting a far Visit as a day trip; the reach of a Destination; To-dos; Inbox items (including turning one into an Idea).
+- **Read tools:** list Trips; get a Trip's overview; its settings, with where each value comes from; get a Stop, Destination, Day Plan, To-dos or Inbox.
+- **Write tools:** create or update Legs, Leg Options (for the whole Leg or one Ride) and Segments; set a Stopover on a Leg or go direct; Stays; Ideas; Visits and Day Plan order; moving or removing several Visits at once; accepting a far Visit as a day trip; the settings of a Trip and of a Stop (not the defaults for all Trips); To-dos; Inbox items (including turning one into an Idea).
 - Writes are idempotent (the client supplies a key), and every change is recorded as made by the agent.
 - Main uses:
   - **Bookings in:** the agent reads a confirmation email or PDF and writes Segments and Stays with Booking Status "booked".
@@ -189,7 +203,7 @@ The second tab of the Route level (Route, Ideas, To-dos, Notes; on the phone Rou
 | Navigating | The phone's own map app: Google Maps links (`maps/dir/?api=1`), Apple Maps, Amap or Android's `geo:` | Picked per device under More (decision 79). |
 | Export | KML → Google My Maps | One layer per Day or per Destination. Another app can't create Google Maps saved lists. |
 | Time zones | Offline lookup from coordinates | IANA zone per place. |
-| Exchange rates | ECB rates (Frankfurter) | For the EUR total. |
+| Exchange rates | ECB rates (Frankfurter) | For totals, and about how much a price in another currency is. |
 | Calendar | ICS feed | |
 | Email (magic link) | Plain SMTP | Settings via environment variables; works with any existing mail provider. |
 | Leg Options and bookings | Via the agent (Rome2Rio connector, confirmation emails) | No transport search inside the app: Amadeus Self-Service shut down in 2026 and Google Flights has no API. |
@@ -217,7 +231,7 @@ The second tab of the Route level (Route, Ideas, To-dos, Notes; on the phone Rou
 - **Installable app that works offline**, following §6.
 - **Layouts:** desktop and tablet for planning (with touch drag-and-drop on a tablet), the phone for the trip.
 - **Hosting:** self-hosted on k8s (home server or cloud) as one container with one replica; see ADR 0003.
-- **Defaults:** English, metric, 24-hour clock, EUR, place names in English plus local script.
+- **Defaults:** English, metric, 24-hour clock, EUR, place names in English; local names once their language is switched on.
 - **Privacy:** Google sees only search and route requests. Booking data stays on your server.
 
 ## 13. Open questions
