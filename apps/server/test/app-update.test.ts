@@ -19,7 +19,8 @@ function gitHub(releases: unknown[]) {
   const seen: { url: string; token: string | null }[] = [];
   const fetchFn = (async (input: string, init?: RequestInit) => {
     seen.push({ url: input, token: new Headers(init?.headers).get("authorization") });
-    if (input === `${API}?per_page=100`) return Response.json(releases);
+    const page = /\?per_page=100&page=(\d+)$/.exec(input)?.[1];
+    if (page) return Response.json(releases.slice((Number(page) - 1) * 100, Number(page) * 100));
     if (input === SIGNED) return new Response("apk");
     if (input.startsWith(`${API}/assets/`))
       return new Response(null, { status: 302, headers: { location: SIGNED } });
@@ -46,10 +47,17 @@ test("offers the newest release of the app, not the server's, and passes its APK
   expect(await apk.text()).toBe("apk");
   // The list is asked for once, and the token stays with GitHub's API.
   expect(seen).toEqual([
-    { url: `${API}?per_page=100`, token: "Bearer secret" },
+    { url: `${API}?per_page=100&page=1`, token: "Bearer secret" },
     { url: `${API}/assets/3`, token: "Bearer secret" },
     { url: SIGNED, token: null },
   ]);
+});
+
+test("finds the app behind any number of the server's releases", async () => {
+  const servers = Array.from({ length: 100 }, (_, i) => release(`v2027.1.${i}`, i));
+  const { appReleases } = gitHub([...servers, release("android-2026.12.1", 200)]);
+  expect(await appReleases.newest()).toMatchObject({ version: "2026.12.1" });
+  expect(await gitHub(servers).appReleases.newest()).toBeNull();
 });
 
 test("only for who is signed in, and no update without a token", async () => {
@@ -60,7 +68,7 @@ test("only for who is signed in, and no update without a token", async () => {
   expect((await call("ana", "GET", "/android/apk")).status).toBe(404);
 });
 
-test("GitHub in trouble is no error for the app, and is left alone for a while", async () => {
+test("GitHub in trouble is not the same as no update, and is left alone for a while", async () => {
   const warn = spyOn(console, "warn").mockImplementation(() => {});
   try {
     let now = 0;
@@ -78,8 +86,9 @@ test("GitHub in trouble is no error for the app, and is left alone for a while",
       },
       () => now,
     );
-    expect(await Promise.all([update.newest(), update.newest()])).toEqual([null, null]);
-    expect(await update.newest()).toBeNull();
+    const both = await Promise.allSettled([update.newest(), update.newest()]);
+    expect(both.map((r) => r.status)).toEqual(["rejected", "rejected"]);
+    expect(await update.newest().catch((e) => e.status)).toBe(503);
     expect(asked).toBe(1);
     works = true;
     now += 5 * 60_000;

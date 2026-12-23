@@ -10,11 +10,13 @@ import io.a6.travelog.rules.isNewer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.SerializationException
 import java.io.File
 import java.io.IOException
 
@@ -36,8 +38,11 @@ class Updater(
     private val context: Context,
     private val scope: CoroutineScope,
     private val api: Api,
+    /** Hears the status of a refused request, such as 401. */
+    private val onRefused: (Int) -> Unit,
 ) {
     private val folder = File(context.cacheDir, "updates")
+    private var checking: Job? = null
     private var download: Job? = null
 
     private val _update = MutableStateFlow<Update?>(null)
@@ -45,23 +50,37 @@ class Updater(
     /** Null when there is none, as far as is known. */
     val update: StateFlow<Update?> = _update
 
-    suspend fun check(session: Session) {
-        val latest =
-            try {
-                json.decodeFromString<AppUpdate>(api.get(session.server, Paths.UPDATE, session.cookie).body).latest
-            } catch (e: Exception) {
-                // No connection, or a server from before there were updates: nothing to tell.
-                if (e !is IOException && e !is HttpError && e !is IllegalArgumentException) throw e
-                Log.i(TAG, "No word on updates: $e")
-                return
+    fun check(session: Session) {
+        if (checking?.isActive == true) return
+        checking =
+            scope.launch {
+                val latest =
+                    try {
+                        latest(session)
+                    } catch (e: Exception) {
+                        // No connection, a server from before there were updates, or one that can't say now:
+                        // what is known stays.
+                        if (e !is IOException && e !is HttpError && e !is IllegalArgumentException) throw e
+                        Log.i(TAG, "No word on updates: $e")
+                        return@launch
+                    }
+                ensureActive()
+                if (download?.isActive == true) return@launch
+                if (latest == null) {
+                    _update.value = null
+                    removeFiles()
+                } else if (_update.value?.release != latest) {
+                    _update.value = Update(latest)
+                }
             }
-        if (download?.isActive == true) return
-        if (latest == null || !isNewer(latest.version, BuildConfig.VERSION_NAME)) {
-            clear()
-        } else if (_update.value?.release != latest) {
-            _update.value = Update(latest)
-        }
     }
+
+    /** The newest version when it is newer than this one. */
+    private suspend fun latest(session: Session) =
+        json
+            .decodeFromString<AppUpdate>(api.get(session.server, Paths.UPDATE, session.cookie).body)
+            .latest
+            ?.takeIf { isNewer(it.version, BuildConfig.VERSION_NAME) }
 
     /** Downloads the update if it isn't here yet, and hands it to Android. */
     fun install(session: Session) {
@@ -74,13 +93,24 @@ class Updater(
             scope.launch {
                 val result =
                     try {
-                        Update(wanted.release, apk = fetch(session, wanted.release))
+                        // The server gives out the newest one, which may be another by now.
+                        val release = latest(session) ?: wanted.release
+                        _update.value = Update(release, progress = 0)
+                        Update(release, apk = fetch(session, release))
                     } catch (e: IOException) {
                         Log.w(TAG, "Update", e)
                         Update(wanted.release, problem = "The download stopped. Try again.")
                     } catch (e: HttpError) {
-                        Update(wanted.release, problem = e.message)
+                        ensureActive()
+                        onRefused(e.status)
+                        // Signed out: the app says so by itself.
+                        Update(wanted.release, problem = e.message.takeIf { e.status != 401 })
+                    } catch (e: SerializationException) {
+                        Log.w(TAG, "Update", e)
+                        Update(wanted.release, problem = "The server answered with something else than expected.")
                     }
+                // Signed out meanwhile.
+                ensureActive()
                 _update.value = result
                 result.apk?.let(::open)
             }
@@ -120,10 +150,13 @@ class Updater(
     }
 
     suspend fun clear() {
+        checking?.cancel()
         download?.cancel()
         _update.value = null
-        withContext(Dispatchers.IO) { folder.deleteRecursively() }
+        removeFiles()
     }
+
+    private suspend fun removeFiles() = withContext(Dispatchers.IO) { folder.deleteRecursively() }
 
     private companion object {
         const val TAG = "Travelog"

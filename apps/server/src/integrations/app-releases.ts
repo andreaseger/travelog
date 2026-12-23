@@ -6,6 +6,7 @@ import { type AppRelease, type AppReleases, IntegrationError } from "./types.ts"
 
 const REPOSITORY = "https://api.github.com/repos/andreaseger/travelog";
 const TAG = /^android-(\d+)\.(\d+)\.(\d+)$/;
+const PAGE = 100;
 const DOWNLOAD_TIMEOUT_MS = 15_000;
 
 type Release = {
@@ -23,6 +24,25 @@ function rankOf(tag: string): number | null {
   return (year * 100 + month) * 100 + patch;
 }
 
+function newestOf(releases: Release[]): AppRelease | null {
+  let newest: AppRelease | null = null;
+  let best = 0;
+  for (const release of releases) {
+    const rank = rankOf(release.tag_name);
+    if (rank === null || release.draft || release.prerelease || rank <= best) continue;
+    const apk = release.assets.find((a) => a.name.endsWith(".apk") && a.state === "uploaded");
+    if (!apk) continue;
+    best = rank;
+    newest = {
+      version: release.tag_name.slice("android-".length),
+      assetId: apk.id,
+      size: apk.size,
+      sha256: apk.digest?.startsWith("sha256:") ? apk.digest.slice("sha256:".length) : null,
+    };
+  }
+  return newest;
+}
+
 export function createAppReleases(
   token: string,
   userAgent: string,
@@ -35,26 +55,17 @@ export function createAppReleases(
   };
   return {
     async newest() {
-      const releases = await fetchJson<Release[]>(fetchFn, "GitHub", `${REPOSITORY}/releases?per_page=100`, {
-        headers: { ...headers, accept: "application/vnd.github+json" },
-      });
-      let newest: (AppRelease & { rank: number }) | null = null;
-      for (const release of releases) {
-        const rank = rankOf(release.tag_name);
-        if (rank === null || release.draft || release.prerelease || rank <= (newest?.rank ?? 0)) continue;
-        const apk = release.assets.find((a) => a.name.endsWith(".apk") && a.state === "uploaded");
-        if (!apk) continue;
-        newest = {
-          rank,
-          version: release.tag_name.slice("android-".length),
-          assetId: apk.id,
-          size: apk.size,
-          sha256: apk.digest?.startsWith("sha256:") ? apk.digest.slice("sha256:".length) : null,
-        };
+      // The server's releases are in the same list, newest first.
+      for (let page = 1; ; page++) {
+        const releases = await fetchJson<Release[]>(
+          fetchFn,
+          "GitHub",
+          `${REPOSITORY}/releases?per_page=${PAGE}&page=${page}`,
+          { headers: { ...headers, accept: "application/vnd.github+json" } },
+        );
+        const found = newestOf(releases);
+        if (found || releases.length < PAGE) return found;
       }
-      if (!newest) return null;
-      const { rank: _, ...release } = newest;
-      return release;
     },
 
     async download({ assetId }) {
