@@ -57,6 +57,8 @@ export function createDocuments(deps: { db: Db; config: Config; paperless: Paper
   const { db, config, paperless } = deps;
   const { document, documentUpload, documentDismissal, paperlessConnection, paperlessTripTag } = schema;
   const once = shareRunning();
+  // E2E tests put a document in and look for it at once.
+  const freshMs = config.E2E ? 0 : FRESH_MS;
   const publicUrl = config.PAPERLESS_PUBLIC_URL ?? config.PAPERLESS_URL ?? null;
   const openUrl = (paperlessId: number) => publicUrl && `${publicUrl}/documents/${paperlessId}/details`;
 
@@ -268,7 +270,7 @@ export function createDocuments(deps: { db: Db; config: Config; paperless: Paper
   /** What is new with the travel tag and not linked yet. Paperless failing leaves the last answer. */
   const refreshNews = () =>
     once("news", async () => {
-      if (Date.now() < Math.max(news.at + FRESH_MS, pausedUntil)) return;
+      if (Date.now() < Math.max(news.at + freshMs, pausedUntil)) return;
       try {
         const { tags, main } = await connect();
         if (!main) throw new IntegrationError(noMainTag);

@@ -33,6 +33,8 @@ export default defineConfig({
       GOOGLE_MAPS_API_KEY: "",
       GOOGLE_SERVER_API_KEY: "",
       OPEN_DATA: "0",
+      // A made-up Paperless (fakePaperless); this user may search it.
+      PAPERLESS_USER: "paperless@example.com",
     },
   },
 });

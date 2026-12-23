@@ -623,6 +623,33 @@ function RowsSection() {
             trailing={<StatusMark status="planned" tip="Planned, not booked yet" />}
           />
         </div>
+        <div className={styles.list} data-under-line="">
+          <h3 className={styles.caption}>Documents</h3>
+          <ListRow
+            media={<Icon name="description" />}
+            title="Booking confirmation Lantern Inn"
+            meta="PDF · 2 pages · 3 Dec"
+            onSelect={() => setSelected("confirmation")}
+            selected={selected === "confirmation"}
+            trailing={
+              <>
+                <Icon name="download_done" size={18} label="Kept on this phone" />
+                <IconButton icon="more_horiz" label="Actions for Booking confirmation Lantern Inn" />
+              </>
+            }
+          />
+          <ListRow
+            media={<Icon name="progress_activity" />}
+            title="Way in from the station"
+            meta="Paperless is reading it…"
+          />
+          <ListRow
+            media={<Icon name="image" />}
+            title="Rail pass"
+            meta={<span className={styles.problem}>Paperless couldn&apos;t read this file.</span>}
+            trailing={<IconButton icon="close" label="Take Rail pass off the list" />}
+          />
+        </div>
       </div>
     </Section>
   );
