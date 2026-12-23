@@ -334,32 +334,130 @@ test("phone: a Visit opens in a sheet and moves to another day", async ({ page }
   await expect(sheet.getByRole("button", { name: /^Day 24 / })).toHaveAttribute("aria-pressed", "true");
 });
 
-test("add a Stay in the Stop view: the Stop's dates on one line, check-in 14:00, check-out 10:00", async ({
-  page,
-}) => {
+test("desktop: the Stay's marker opens its details: status, notes, edit and back", async ({ page }, info) => {
+  desktopOnly(info.project.name);
+  const { tripId, today } = await signInWithDemoTrip(page);
+  await openStop(page, tripId, "Osaka", today);
+  const details = page.getByRole("region", { name: "Details", exact: true });
+  const marker = page.getByRole("region", { name: "Map of Osaka" }).getByRole("button", { name: /^Namba/ });
+  const heading = details.getByRole("heading", { level: 2 });
+  await marker.click();
+  await expect(heading).toHaveText("Namba Lantern Inn");
+  await expect(details).toContainText(/Stay · 7\snights in Osaka/);
+  await expect(details).toContainText(/from\s15:00/);
+  await expect(details).toContainText(/¥16,000 a night/);
+  await expect(marker).toHaveAttribute("aria-pressed", "true");
+  const leave = page.getByRole("button", { name: "Leave Namba Lantern Inn" });
+  await expect(leave).toHaveAttribute("aria-current", "true");
+
+  // One detail at a time; Escape closes it.
+  await page
+    .getByRole("button", { name: /^Teamwork okonomiyaki dinner/ })
+    .first()
+    .click();
+  await expect(heading).toHaveText("Teamwork okonomiyaki dinner");
+  await expect(leave).not.toHaveAttribute("aria-current");
+  await leave.click();
+  await expect(heading).toHaveText("Namba Lantern Inn");
+  await page.keyboard.press("Escape");
+  await expect(details).toBeHidden();
+  await leave.click();
+
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await details.getByRole("button", { name: "Copy the booking reference" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Booking reference copied" })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("DEMO-OSA-3307");
+
+  await details.getByRole("button", { name: "Planned" }).click();
+  await details.getByRole("button", { name: "Edit notes" }).click();
+  await details.getByLabel("Notes about this Stay").last().fill("Ring the **blue** bell");
+  await details.getByRole("button", { name: "Save notes" }).click();
+  await expect(details.getByRole("strong").filter({ hasText: "blue" })).toBeVisible();
+
+  // The address has it: a reload shows the same, saved.
+  await page.reload();
+  await expect(details.getByRole("button", { name: "Planned" })).toHaveAttribute("aria-pressed", "true");
+  await expect(details.getByRole("strong").filter({ hasText: "blue" })).toBeVisible();
+
+  await details.getByRole("button", { name: "Edit", exact: true }).click();
+  const form = details.getByRole("form", { name: "Edit Namba Lantern Inn" });
+  await form.getByLabel("Booking reference").fill("DEMO-OSA-9999");
+  await form.getByRole("button", { name: "Save Stay" }).click();
+  await expect(form).toBeHidden();
+  await expect(details).toContainText("DEMO-OSA-9999");
+
+  // Deleted and brought back, notes and all.
+  await details.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(details).toBeHidden();
+  await page.getByRole("status").getByRole("button", { name: "Undo" }).click();
+  await leave.click();
+  await expect(details.getByRole("strong").filter({ hasText: "blue" })).toBeVisible();
+});
+
+test("phone: a Stay opens as a sheet from its row, its marker and Today", async ({ page }, info) => {
+  phoneOnly(info.project.name);
+  const { tripId } = await signInWithDemoTrip(page);
+  await openStop(page, tripId, "Osaka");
+  const sheet = page.getByRole("dialog", { name: "Namba Lantern Inn" });
+  const row = page.getByRole("region", { name: "Stays" }).getByRole("button", { name: "Namba Lantern Inn" });
+  await row.click();
+  await expect(sheet).toContainText("beside the lift");
+  // What is shown to a driver closes on its own, back to the sheet.
+  await sheet.getByRole("button", { name: "Show driver" }).click();
+  await expect(page.getByRole("dialog", { name: /^Show driver/ })).toContainText("Namba, Chuo-ku, Osaka");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: /^Show driver/ })).toBeHidden();
+  await sheet.getByRole("button", { name: "Close details" }).click();
+  await expect(sheet).toBeHidden();
+
+  await page.getByRole("button", { name: "Map", exact: true }).click();
+  await page
+    .getByRole("region", { name: "Map of Osaka" })
+    .getByRole("button", { name: /^Namba Lantern Inn/ })
+    .click();
+  await expect(sheet).toBeVisible();
+
+  await page.goto(`/trips/${tripId}/today`);
+  await page.getByRole("button", { name: "Back at Namba Lantern Inn" }).click();
+  await expect(sheet).toContainText("DEMO-OSA-3307");
+});
+
+test("add a Stay in the Stop view: the form, then its details", async ({ page, isMobile }) => {
   const { tripId } = await signInWithDemoTrip(page);
   await openStop(page, tripId, "Osaka");
   const stays = page.getByRole("region", { name: "Stays" });
-  await expect(stays.getByRole("article", { name: "Namba Lantern Inn" })).toBeVisible();
-
   await stays.getByRole("button", { name: "Add a Stay" }).click();
-  const form = stays.getByRole("form", { name: "New Stay" });
+  const pane = (name: string) =>
+    isMobile
+      ? page.getByRole("dialog", { name })
+      : page.getByRole("region", { name: "Details", exact: true });
+  const form = pane("New Stay").getByRole("form", { name: "New Stay" });
   // The calendar stays folded until Change: the Stop's 7 nights are already filled in.
   await expect(form.getByText(/^\w{3} \d+ \w+ → \w{3} \d+ \w+ · 7\u00a0nights$/)).toBeVisible();
   await expect(form.getByRole("grid")).toHaveCount(0);
   await expect(form.getByLabel("Check-in time")).toHaveValue("14:00");
   await expect(form.getByLabel("Check-out time")).toHaveValue("10:00");
-  await form.getByRole("combobox", { name: "Name" }).fill("Hotel Ukiyo");
+  await form.getByRole("combobox", { name: "Name" }).fill("harbour");
+  await form.getByRole("option", { name: /^Harbour Light Hotel/ }).click();
   await form.getByRole("button", { name: "Add Stay" }).click();
 
-  const added = stays.getByRole("article", { name: "Hotel Ukiyo" });
-  await expect(added).toContainText(/14:00 → .*10:00/);
-  await expect(added.getByRole("img", { name: "Planned" })).toBeVisible();
+  // What its place is known for comes along; there is no row for what isn't known.
+  const details = pane("Harbour Light Hotel");
+  await expect(details.getByRole("heading", { name: "Harbour Light Hotel" })).toBeVisible();
+  await expect(details).toContainText("港の灯ホテル");
+  await expect(details.getByRole("link", { name: "+81 6 0000 0000" })).toBeVisible();
+  await expect(details).toContainText(/until\s10:00/);
+  await expect(details.getByText("Booking reference")).toBeHidden();
 
-  // Editing keeps its own dates and times; Change opens the calendar.
-  await added.getByRole("button", { name: "Edit Hotel Ukiyo" }).click();
-  const edit = stays.getByRole("form", { name: "Edit Hotel Ukiyo" });
+  // Editing keeps its own dates and times; Change opens the calendar, Cancel leads back.
+  await details.getByRole("button", { name: "Edit", exact: true }).click();
+  const edit = details.getByRole("form", { name: "Edit Harbour Light Hotel" });
   await expect(edit.getByLabel("Check-in time")).toHaveValue("14:00");
   await edit.getByRole("button", { name: /^Change check-in and check-out/ }).click();
   await expect(edit.getByRole("grid").first()).toBeVisible();
+  await edit.getByRole("button", { name: "Cancel", exact: true }).click();
+  await details.getByRole("button", { name: "Close details" }).click();
+
+  const added = stays.getByRole("listitem").filter({ hasText: "Harbour Light Hotel" });
+  await expect(added.getByRole("img", { name: "Planned" })).toBeVisible();
 });

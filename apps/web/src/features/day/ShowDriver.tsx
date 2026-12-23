@@ -32,6 +32,8 @@ export function ShowDriver({ place, onClose }: { place: DriverPlace | null; onCl
       aria-label={place ? `Show driver: ${place.name}` : "Show driver"}
       onCancel={(event) => {
         event.preventDefault();
+        // React passes it on to the sheet this was opened from, which would close too.
+        event.stopPropagation();
         onClose();
       }}
     >

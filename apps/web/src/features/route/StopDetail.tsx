@@ -36,7 +36,7 @@ export function StopDetail({
   onDeleted,
   onInsertStop,
   onOpen,
-  stay,
+  returnTo,
 }: {
   tripId: string;
   overview: Overview;
@@ -48,8 +48,8 @@ export function StopDetail({
   /** Opens the new-Stop form at a 0-based position. */
   onInsertStop?: (position: number) => void;
   onOpen: OpenRoute;
-  /** The Stay whose form is open to change its dates, or "new". */
-  stay?: string;
+  /** The Stay whose details, or "new" whose form, it is back from. */
+  returnTo?: string | null;
 }) {
   const toast = useToast();
   const navigate = useNavigate();
@@ -219,12 +219,10 @@ export function StopDetail({
       />
 
       <StopStays
-        tripId={tripId}
         overview={overview}
         stop={stop}
-        mutations={mutations}
-        edit={stay}
-        onEdited={() => onOpen({ stop: stop.id })}
+        onOpen={(stay) => onOpen({ stop: stop.id, stay })}
+        returnTo={returnTo}
       />
 
       {editable && (

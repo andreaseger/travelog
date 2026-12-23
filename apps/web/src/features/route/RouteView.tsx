@@ -25,6 +25,7 @@ import { useRouteMutations, type RouteMutations } from "../../data/route.ts";
 import { useOverview, type Overview } from "../../data/trip.ts";
 import { useScriptFonts } from "../../design/fonts.ts";
 import { font } from "../../design/tokens.ts";
+import { useEscape } from "../../lib/useEscape.ts";
 import { useIsPhone } from "../../lib/useMediaQuery.ts";
 import type { MapViewProps } from "../../map/index.ts";
 import { useIdeaPanel } from "../board/useIdeaPanel.tsx";
@@ -43,6 +44,7 @@ import type { OpenRoute } from "./GeneratedTodo.tsx";
 import { LegDetail } from "./LegDetail.tsx";
 import { RouteMap } from "./RouteMap.tsx";
 import { RouteTimeline, destinationName, stopName, type RouteSelection } from "./RouteTimeline.tsx";
+import { StayPanel, stayTitle, stopOfStay } from "./StayPanel.tsx";
 import { StopDetail } from "./StopDetail.tsx";
 import { conflictText, legRoute, offRouteLegs } from "./timeline.ts";
 import { openTodoCount, TodoPanel, TODOS_ID } from "./TodoPanel.tsx";
@@ -55,8 +57,10 @@ export type RouteTab = "route" | "ideas" | "todos" | "notes";
 export type RouteSearch = {
   stop?: string;
   leg?: string;
-  /** With `stop`: open this Stay's form to change its dates, or a new one ("new"). */
+  /** With `stop`: this Stay's details, or the form for a new one ("new"). */
   stay?: string;
+  /** With `stay`: its form, with the calendar open to change its dates. */
+  stayDates?: boolean;
   /** Open the new-Stop form at this 0-based position. */
   add?: number;
   /** With `add`: the area of Ideas the new Stop is for. */
@@ -79,6 +83,7 @@ export function validateRouteSearch(search: Record<string, unknown>): RouteSearc
     stop: str(search.stop),
     leg: str(search.leg),
     stay: str(search.stay),
+    stayDates: search.stayDates === true ? true : undefined,
     add: Number.isInteger(add) && add >= 0 ? add : undefined,
     area: str(search.area),
     dates: search.dates === true ? true : undefined,
@@ -172,12 +177,16 @@ function LoadedRoute({ tripId, search, setSearch, overview }: RouteViewProps & {
    */
   const pick = (s: NonNullable<RouteSelection>) => {
     panel.dismiss();
+    setLastStay(null);
     if (s.type === "stop" && picked.current === s.id) return void navigate(stopLink(tripId, overview, s.id));
     picked.current = s.type === "stop" ? s.id : undefined;
     select(s);
   };
+  /** The Stay the Stop's details are back from. */
+  const [lastStay, setLastStay] = useState<string | null>(null);
   const open: OpenRoute = (to) => {
     panel.dismiss();
+    setLastStay(null);
     setSearch({ tab: search.tab, ...to });
   };
   const close = () => open({});
@@ -225,6 +234,7 @@ function LoadedRoute({ tripId, search, setSearch, overview }: RouteViewProps & {
   const detailProps = { tripId, overview, mutations, onOpen: open, onDeleted: close };
   let detail: React.ReactNode = null;
   let detailTitle = "";
+  let escape = close;
   if (panel.content) {
     detailTitle = panel.title;
     detail = isPhone ? panel.content : panel.pane;
@@ -263,14 +273,34 @@ function LoadedRoute({ tripId, search, setSearch, overview }: RouteViewProps & {
     );
   } else if (selected?.type === "stop" && overview.stops.some((s) => s.id === selected.id)) {
     const stop = overview.stops.find((s) => s.id === selected.id)!;
-    detailTitle = `Stop ${stop.number}`;
-    detail = (
+    const stay =
+      search.stay === "new" || stopOfStay(overview, search.stay)?.id === stop.id ? search.stay : undefined;
+    const back = () => {
+      open({ stop: stop.id });
+      setLastStay(stay ?? null);
+    };
+    detailTitle = stay ? stayTitle(overview, stay) : `Stop ${stop.number}`;
+    if (stay) escape = back;
+    detail = stay ? (
+      <StayPanel
+        tripId={tripId}
+        overview={overview}
+        mutations={mutations}
+        open={stay}
+        stop={stop}
+        pickDates={search.stayDates}
+        onDatesDone={() => open({ stop: stop.id, stay })}
+        onOpen={(id) => open({ stop: stop.id, stay: id })}
+        onBack={back}
+        onClose={close}
+      />
+    ) : (
       <StopDetail
         key={stop.id}
         {...detailProps}
         stopId={stop.id}
         onInsertStop={insertStop}
-        stay={search.stay}
+        returnTo={lastStay}
         editable={!isPhone}
         onClose={close}
       />
@@ -290,6 +320,8 @@ function LoadedRoute({ tripId, search, setSearch, overview }: RouteViewProps & {
       />
     );
   }
+
+  useEscape(detail ? escape : null);
 
   const routeList = (
     <RouteList

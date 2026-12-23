@@ -50,39 +50,46 @@
   background: var(--panel-hover);
 }
 
-/* A Stay in its list. */
-.row {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
+/* The Stays of a Stop. */
+.stays {
+  display: contents;
 }
-.icon {
-  color: var(--muted);
-}
-.text {
-  flex: 1;
-  min-width: 0;
-}
-.text p {
+.list {
   margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.why {
+  color: var(--problem);
+}
+
+/* Check-in and check-out side by side. */
+.ends {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+  margin: 0;
+}
+.ends dt {
   color: var(--muted);
   font-size: var(--text-small);
   line-height: var(--leading-small);
-  font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
 }
-.name {
+.ends dd {
   margin: 0;
-  font-size: var(--text-body);
-  line-height: var(--leading-body);
-  font-weight: 600;
-  overflow-wrap: anywhere;
 }
-.actions {
+
+/* A value with its copy button, which is larger than the line it stands in. */
+.copyable {
   display: flex;
-  align-items: center;
-  margin: -8px 0;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
 }
-.actions > :last-child {
-  margin-left: var(--space-1);
+.copyable > :first-child {
+  min-width: 0;
+}
+.copyable > button {
+  flex-shrink: 0;
+  margin: -8px -8px -8px 0;
 }

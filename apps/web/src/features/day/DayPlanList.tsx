@@ -154,7 +154,19 @@ export function RideRow({
 }
 
 /** Leaving the Stay, check-out, check-in or coming back: derived from the Stays, never dragged. */
-function StayRow({ item, time, warning }: { item: PlanItem; time: string; warning?: string }) {
+function StayRow({
+  item,
+  time,
+  warning,
+  selected,
+  onSelect,
+}: {
+  item: PlanItem;
+  time: string;
+  warning?: string;
+  selected?: boolean;
+  onSelect?: (stayId: string) => void;
+}) {
   if (!("stay" in item)) return null;
   const stay = item.stay;
   const title =
@@ -177,6 +189,8 @@ function StayRow({ item, time, warning }: { item: PlanItem; time: string; warnin
       media={<CategoryIcon category="stay" />}
       title={title}
       meta={warning ? <span className={styles.warning}>{warning}</span> : meta}
+      selected={selected}
+      onSelect={onSelect && (() => onSelect(stay.id))}
     />
   );
 }
@@ -192,6 +206,10 @@ export type DayPlanListProps = {
   nextUpKey?: string | null;
   selectedId?: string | null;
   onSelect?: (key: string) => void;
+  /** The Stay whose details are open. */
+  selectedStayId?: string | null;
+  /** Makes the rows of the Stay framing the day open its details. */
+  onSelectStay?: (stayId: string) => void;
   /** Desktop: a Hop's small arrow opens the entry's detail at its Hop. */
   onChangeHop?: (key: string) => void;
   /** A row dropped away from the list: on a day in the strip or pager. */
@@ -215,6 +233,8 @@ export function DayPlanList({
   nextUpKey,
   selectedId,
   onSelect,
+  selectedStayId,
+  onSelectStay,
   onChangeHop,
   onDropOnDay,
   onDragChange,
@@ -318,7 +338,16 @@ export function DayPlanList({
     const warning = warningFor(preview ?? plan, item);
     if (item.kind === "segment" || item.kind === "arrival") return <SegmentRow item={item} time={time} />;
     if (item.kind === "ride") return <RideRow ride={item.ride} time={time} />;
-    if (!isEntry(item)) return <StayRow item={item} time={time} warning={warning} />;
+    if (!isEntry(item))
+      return (
+        <StayRow
+          item={item}
+          time={time}
+          warning={warning}
+          selected={"stay" in item && item.stay.id === selectedStayId}
+          onSelect={onSelectStay}
+        />
+      );
     const { entry } = item;
     const actionsFor = `Actions for ${visitName(item)}`;
     const menu = phone ? (

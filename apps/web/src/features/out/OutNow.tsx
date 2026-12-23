@@ -33,6 +33,7 @@ import { destinationOfStop } from "../nearness.ts";
 import { mapFallback } from "../route/RouteMap.tsx";
 import { TripFrame } from "../TripFrame.tsx";
 import { aroundYou, nearby, type Spot } from "./nearby.ts";
+import { StaySheet } from "../route/StayPanel.tsx";
 import { PlaceCard } from "./PlaceCard.tsx";
 import { QuickAdd } from "./QuickAdd.tsx";
 import { useMyLocation } from "./useMyLocation.ts";
@@ -76,6 +77,7 @@ export function OutNow({ ctx }: { ctx: DayContext }) {
   const [detent, setDetent] = useState<SheetDetent>("half");
   const [picked, setPicked] = useState<"day" | "nearby" | null>(null);
   const [adding, setAdding] = useState(false);
+  const [stayId, setStayId] = useState<string | null>(null);
   const [driver, setDriver] = useState<DriverPlace | null>(null);
   /** What the map was last asked to show, besides the day. */
   const [look, setLook] = useState<{ key: number; at: readonly string[] } | null>(null);
@@ -242,6 +244,7 @@ export function OutNow({ ctx }: { ctx: DayContext }) {
             const visit = visits.find((v) => v.key === id);
             if (visit) select(visit.entry.ideaId);
             else if (id.startsWith("idea:")) select(id.slice("idea:".length));
+            else if (id.startsWith("stay:")) setStayId(id.slice("stay:".length));
           }}
           fitTo={look?.at ?? (dayMarkers.length > 0 ? dayMarkers : undefined)}
           fitKey={`${date}:${look?.key ?? 0}`}
@@ -332,6 +335,7 @@ export function OutNow({ ctx }: { ctx: DayContext }) {
           }}
         />
       )}
+      <StaySheet tripId={tripId} overview={ctx.overview} open={stayId} onClose={() => setStayId(null)} />
       <ShowDriver place={driver} onClose={() => setDriver(null)} />
       {pager.sheet}
     </>

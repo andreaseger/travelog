@@ -1,5 +1,5 @@
 import { kmBetween, positionOf } from "@travelog/domain/rules";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate, type LinkProps } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
 import {
   CategoryIcon,
@@ -20,6 +20,7 @@ import { useWaitingIds } from "../../data/offline.ts";
 import { useRouteMutations } from "../../data/route.ts";
 import { useSetStopSettings } from "../../data/settings.ts";
 import type { Overview } from "../../data/trip.ts";
+import { useEscape } from "../../lib/useEscape.ts";
 import { useIsPhone } from "../../lib/useMediaQuery.ts";
 import { MapView } from "../../map/index.ts";
 import { dayOfMonth } from "../board/AddToDay.tsx";
@@ -55,6 +56,7 @@ import {
 import { formatDateRange, plural } from "../route/format.ts";
 import { mapFallback } from "../route/RouteMap.tsx";
 import { StopSettings } from "../settings/StopSettings.tsx";
+import { StayPanel, stayTitle, stopOfStay, type OpenStay } from "../route/StayPanel.tsx";
 import { StopStays } from "../route/StopStays.tsx";
 import { TripFrame } from "../TripFrame.tsx";
 import { tripClock } from "../tripClock.ts";
@@ -81,6 +83,7 @@ export function StopPage({
   stop,
   day,
   idea,
+  stay: stayInAddress,
 }: {
   tripId: string;
   overview: Overview;
@@ -89,6 +92,8 @@ export function StopPage({
   day?: string;
   /** The Idea to open with. */
   idea?: string;
+  /** The Stay whose details are open, or "new" for the form that adds one. */
+  stay?: OpenStay;
 }) {
   const navigate = useNavigate();
   const isPhone = useIsPhone();
@@ -121,6 +126,17 @@ export function StopPage({
   /** The reach being tried out, drawn on the map; null while its control is closed. */
   const [reachDraft, setReachDraft] = useState<number | null>(null);
 
+  // One that was deleted has nothing to show.
+  const stay = stayInAddress === "new" || stopOfStay(overview, stayInAddress) ? stayInAddress : undefined;
+  /** The Stop on a day or on All, with this Stay open. It stays open from day to day. */
+  const scopeLink = (to: string | undefined, open = stay) => {
+    const link = stopLink(tripId, overview, stop.id, to ?? null);
+    return open ? { ...link, search: { ...link.search, stay: open } } : link;
+  };
+  const showStay = (open: OpenStay | undefined) =>
+    void navigate({ ...scopeLink(day, open), search: { day, stay: open }, replace: true });
+  const closeStay = () => stay && showStay(undefined);
+
   const position = positionOf(destination);
   const addIdea = (idea: Idea, date: string) => replan.planFor(idea, null, date);
   const panel = useIdeaPanel({
@@ -132,7 +148,10 @@ export function StopPage({
     day,
     replan,
     selectedId,
-    onSelect: setSelectedId,
+    onSelect: (id) => {
+      if (id) closeStay();
+      setSelectedId(id);
+    },
     near: position,
     daysFor: () => days,
     mainFor: (idea) => {
@@ -150,19 +169,27 @@ export function StopPage({
   // A Visit's details belong to its day; an Idea's stay open while you look at other days.
   const planItems = plan?.items.filter(isEntry) ?? [];
   const visit =
-    visitState && visitState.date === day && !panel.content
+    visitState && visitState.date === day && !panel.content && !stay
       ? planItems.find((i) => i.key === visitState.key)
       : undefined;
   const nextUp = plan && day === today ? pickNextUp(plan.items, nowMinutes(ctx.timeZone)) : null;
   const close = () => {
     setVisit(null);
     panel.close();
+    closeStay();
+  };
+  const openStay = (id: OpenStay) => {
+    if (id === stay && !panel.content) return close();
+    setVisit(null);
+    panel.close();
+    showStay(id);
   };
   const openVisit = (key: string, date: string, hop?: boolean) => {
     panel.close();
+    closeStay();
     setVisit({ key, date, hop });
   };
-  const goScope = (to: string | undefined) => void navigate(stopLink(tripId, overview, stop.id, to ?? null));
+  const goScope = (to: string | undefined) => void navigate(scopeLink(to));
 
   // What the list shows: the Ideas in the city, near it and on the way to the next Stop.
   const around = stopIdeas(overview, stop, ideas, areas);
@@ -284,7 +311,10 @@ export function StopPage({
       onAddIdea={addIdea}
       onAddNew={panel.addNew}
       onShow={(idea) => panel.open(idea.id)}
-      onForm={(start) => panel.openNew(start)}
+      onForm={(start) => {
+        closeStay();
+        panel.openNew(start);
+      }}
     />
   );
   const dayTrips = days.flatMap((d) =>
@@ -301,6 +331,8 @@ export function StopPage({
           search={search}
           nextUpKey={nextUp?.key}
           selectedId={visit?.key ?? null}
+          selectedStayId={stay}
+          onSelectStay={openStay}
           onSelect={(key, hop) => (visit?.key === key && !hop ? close() : openVisit(key, day, hop))}
           onDragChange={setDragging}
           onDropIdea={(id) => {
@@ -326,7 +358,7 @@ export function StopPage({
                 ...dayTrips.map(({ outing, date }) => (
                   <span key={date + outing.area.key}>
                     {outingKind(outing.kind)}{" "}
-                    <Link {...stopLink(tripId, overview, stop.id, date)} aria-label={outingWords(outing)}>
+                    <Link {...scopeLink(date)} aria-label={outingWords(outing)}>
                       {outing.area.name}
                     </Link>
                   </span>
@@ -419,7 +451,7 @@ export function StopPage({
             key={d.date}
             day={d}
             today={today}
-            link={stopLink(tripId, overview, stop.id, d.date)}
+            link={scopeLink(d.date)}
             visits={visitsOn(filterIdeas(onDays, filter), d.date)}
             hidden={activeFilters(filter) > 0}
             outings={(outings.get(d.date) ?? []).map(outingWords)}
@@ -442,7 +474,7 @@ export function StopPage({
       })}
       {!day && (
         <div className={styles.about}>
-          <StopStays tripId={tripId} overview={overview} stop={stop} mutations={mutations} />
+          <StopStays overview={overview} stop={stop} open={stay} onOpen={openStay} />
           {detailQuery.data && (
             <>
               <DestinationNotes tripId={tripId} destination={detailQuery.data} />
@@ -465,6 +497,16 @@ export function StopPage({
     ) : (
       panel.pane
     )
+  ) : stay ? (
+    <StayPanel
+      tripId={tripId}
+      overview={overview}
+      mutations={mutations}
+      open={stay}
+      stop={stop}
+      onOpen={showStay}
+      onClose={close}
+    />
   ) : plan && visit?.entry.idea ? (
     <VisitDetail
       key={visit.key}
@@ -479,6 +521,8 @@ export function StopPage({
       onClose={close}
     />
   ) : null;
+
+  useEscape(detail ? close : null);
 
   const data = stopMapData({
     id: stop.id,
@@ -507,7 +551,7 @@ export function StopPage({
         fitTo={data.fitTo}
         fitKey={data.fitKey}
         fallback={mapFallback(overview, destination.id)}
-        selectedId={visit?.key ?? markerOf(panel.picked?.id)}
+        selectedId={visit?.key ?? markerOf(panel.picked?.id) ?? (stay ? `stay:${stay}` : null)}
         hoveredId={markerOf(hovered)}
         onMarkerHover={(id) =>
           setHovered(
@@ -518,9 +562,16 @@ export function StopPage({
         }
         onMarkerClick={(id) => {
           if (id.startsWith("idea:")) panel.open(id.slice("idea:".length));
+          else if (id.startsWith("stay:")) openStay(id.slice("stay:".length));
           else if (day && planItems.some((i) => i.key === id)) openVisit(id, day);
         }}
-        onMapClick={panel.onMapClick}
+        onMapClick={
+          panel.onMapClick &&
+          ((at) => {
+            closeStay();
+            panel.onMapClick!(at);
+          })
+        }
       />
       <div className={board.mapTools}>
         {panel.pinTool}
@@ -587,7 +638,13 @@ export function StopPage({
             <Sheet
               open={detail !== null}
               onClose={close}
-              title={panel.content ? panel.title : (visit?.entry.idea?.name ?? "")}
+              title={
+                panel.content
+                  ? panel.title
+                  : stay
+                    ? stayTitle(overview, stay)
+                    : (visit?.entry.idea?.name ?? "")
+              }
               bare={!panel.editing}
             >
               {detail}
@@ -666,7 +723,7 @@ function DayInShort({
 }: {
   day: Overview["days"][number];
   today: string;
-  link: ReturnType<typeof stopLink>;
+  link: LinkProps;
   visits: { idea: Idea; visit: Idea["visits"][number] }[];
   /** A filter is on, so `visits` may leave some out. */
   hidden: boolean;

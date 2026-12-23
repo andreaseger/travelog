@@ -9,6 +9,7 @@ import { type DayContext } from "./context.ts";
 import { OutingsLine } from "./OutingsLine.tsx";
 import { LegNotes, legWithNotes, UntimedLegNotes } from "./LegNotes.tsx";
 import { DayPlanList, DayTotals } from "./DayPlanList.tsx";
+import { StaySheet } from "../route/StayPanel.tsx";
 import { dropDateAt } from "./dropDate.ts";
 import { AllDaysSheet } from "./MoveSheet.tsx";
 import { NextUpVisit, TicketCard } from "./NextUpCard.tsx";
@@ -76,6 +77,7 @@ export function PhoneDay({ ctx }: { ctx: DayContext }) {
   const actions = useDayActions(ctx, plan);
   const go = usePhoneDayNavigation(ctx);
   const pager = usePhonePager(ctx, go);
+  const [stayId, setStayId] = useState<string | null>(null);
   const isToday = date === ctx.today;
   const dayLabel = ctx.dayName(date).split(" · ")[0]!;
 
@@ -109,6 +111,7 @@ export function PhoneDay({ ctx }: { ctx: DayContext }) {
         phone
         nextUpKey={next?.key}
         onDropOnDay={onDropOnDay}
+        onSelectStay={setStayId}
         label={label}
       />
     );
@@ -148,6 +151,7 @@ export function PhoneDay({ ctx }: { ctx: DayContext }) {
           </details>
         )}
         {actions.overlays}
+        <StaySheet tripId={tripId} overview={ctx.overview} open={stayId} onClose={() => setStayId(null)} />
         {pager.sheet}
       </div>
     );

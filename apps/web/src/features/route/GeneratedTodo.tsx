@@ -105,7 +105,7 @@ function RouteFixes({ tripId, overview, todo, onOpen, here }: RowProps) {
         <Action
           key="stay"
           variant={booked ? "text" : "secondary"}
-          onClick={() => onOpen({ stop: owner.id, stay: id })}
+          onClick={() => onOpen({ stop: owner.id, stay: id, stayDates: true })}
         >
           Change the Stay's dates
         </Action>
