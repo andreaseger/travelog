@@ -26,7 +26,7 @@ export function markerName(marker: MapMarker, selected: boolean) {
   if (marker.kind === "cluster") parts.push(`${marker.number ?? 0} Ideas`);
   else if (marker.kind !== "you")
     parts.push(marker.number ? `${kindName[marker.kind]} ${marker.number}` : kindName[marker.kind]);
-  if (marker.booked) parts.push("booked");
+  if (marker.unbooked) parts.push("not booked yet");
   if (selected) parts.push("selected");
   return parts.join(", ");
 }
@@ -67,7 +67,7 @@ export function MarkerView({
         styles[kind],
         when && styles[when],
         marker.faded && styles.faded,
-        (marker.open || (kind === "stay" && !marker.booked)) && styles.open,
+        (marker.open || marker.unbooked) && styles.open,
         selected && styles.selected,
         hovered && !selected && styles.hovered,
       ]

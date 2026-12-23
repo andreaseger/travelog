@@ -44,8 +44,8 @@ export type MapMarker = {
   nights?: number;
   /** When a Visit starts, "10:57": after its name. */
   time?: string;
-  /** A Stay with a booking: filled. Any other is an outline, also where nothing says if it is booked. */
-  booked?: boolean;
+  /** A Stay that isn't booked yet: an outline. One that nothing is said about is filled, as on a Share link. */
+  unbooked?: boolean;
   /** Behind you (grey), or where you are (blue): for a Stop, a Stopover, a Visit or (grey) a Stay. */
   when?: "past" | "now";
   /** Material Symbols name for the pictogram, usually from `ideaCategoryIcons`. */

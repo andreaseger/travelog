@@ -137,7 +137,7 @@ const ideas: MapMarker[] = [
 export function dayMarkers(order: readonly string[] = visits.map((v) => v.id)): MapMarker[] {
   const byId = new Map(visits.map((v) => [v.id, v]));
   return [
-    { id: "stay", kind: "stay", label: stay.name, booked: true, position: stay.position },
+    { id: "stay", kind: "stay", label: stay.name, position: stay.position },
     ...order.map((id, index): MapMarker => {
       const v = byId.get(id)!;
       return {
@@ -279,13 +279,18 @@ export const markerStates: MapMarker[] = [
     position: { lat: 0, lng: 0 },
   },
   { id: "m-selected", kind: "visit", label: "Selected", icon: "restaurant", position: { lat: 0, lng: 0 } },
-  { id: "m-stay", kind: "stay", label: "Stay, booked", booked: true, position: { lat: 0, lng: 0 } },
-  { id: "m-stay-planned", kind: "stay", label: "Stay, planned", position: { lat: 0, lng: 0 } },
+  { id: "m-stay", kind: "stay", label: "Stay, booked", position: { lat: 0, lng: 0 } },
+  {
+    id: "m-stay-planned",
+    kind: "stay",
+    label: "Stay, planned",
+    unbooked: true,
+    position: { lat: 0, lng: 0 },
+  },
   {
     id: "m-stay-past",
     kind: "stay",
     label: "Stay behind you",
-    booked: true,
     when: "past",
     position: { lat: 0, lng: 0 },
   },

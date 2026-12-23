@@ -17,7 +17,7 @@ export const stayMarker = (
   kind: "stay",
   position,
   label: stay.name,
-  booked: stay.bookingStatus === "booked",
+  unbooked: stay.bookingStatus !== undefined && stay.bookingStatus !== "booked",
   when: past ? "past" : undefined,
 });
 
