@@ -1,0 +1,122 @@
+[
+  {
+    "write": {
+      "type": "add",
+      "key": "k",
+      "tripId": "{trip}",
+      "date": "{date}",
+      "entryId": "{entry}",
+      "idea": {
+        "id": "{idea}",
+        "destinationId": null,
+        "name": "Arashiyama Bamboo Grove",
+        "localName": "嵐山竹林",
+        "localNameHidden": false,
+        "category": "park",
+        "priority": "must",
+        "durationMin": 90,
+        "placeRef": null,
+        "lat": 35.017,
+        "lng": 135.6713,
+        "address": null,
+        "notes": "",
+        "links": []
+      }
+    },
+    "refused": null
+  },
+  {
+    "write": {
+      "type": "status",
+      "key": "k",
+      "tripId": "{trip}",
+      "date": "{date}",
+      "entryId": "{entry}",
+      "name": "Ramen",
+      "status": "done"
+    },
+    "refused": null
+  },
+  {
+    "write": {
+      "type": "order",
+      "key": "k",
+      "tripId": "{trip}",
+      "date": "{date}",
+      "ids": [
+        "{entry}"
+      ]
+    },
+    "refused": null
+  },
+  {
+    "write": {
+      "type": "move",
+      "key": "k",
+      "tripId": "{trip}",
+      "from": "{date}",
+      "to": "{other}",
+      "entry": {
+        "id": "{entry}",
+        "note": null,
+        "status": "planned",
+        "durationMin": null,
+        "idea": {
+          "id": "{idea}",
+          "destinationId": null,
+          "name": "Arashiyama Bamboo Grove",
+          "localName": "嵐山竹林",
+          "localNameHidden": false,
+          "category": "park",
+          "priority": "must",
+          "durationMin": 90,
+          "placeRef": null,
+          "lat": 35.017,
+          "lng": 135.6713,
+          "address": null,
+          "notes": "",
+          "links": []
+        }
+      }
+    },
+    "refused": null
+  },
+  {
+    "write": {
+      "type": "remove",
+      "key": "k",
+      "tripId": "{trip}",
+      "date": "{other}",
+      "entryId": "{entry}",
+      "name": "Ramen"
+    },
+    "refused": null
+  },
+  {
+    "write": {
+      "type": "inbox",
+      "key": "k",
+      "tripId": "{trip}",
+      "item": {
+        "id": "{item}",
+        "url": "https://example.com/ramen",
+        "title": "Ramen",
+        "text": null,
+        "destinationHintId": "{destination}",
+        "convertedIdeaId": null
+      }
+    },
+    "refused": null
+  },
+  {
+    "write": {
+      "type": "todo",
+      "key": "k",
+      "tripId": "{trip}",
+      "todoId": "{todo}",
+      "title": "Tickets",
+      "done": true
+    },
+    "refused": null
+  }
+]

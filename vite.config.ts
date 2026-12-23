@@ -13,12 +13,14 @@ export default defineConfig({
       "apps/server/data/**",
       // Go templates, not YAML yet.
       "charts/*/templates/**",
+      // Its own tools format it; the map styles in it are generated.
+      "apps/android/**",
     ],
   },
   lint: {
     plugins: ["typescript", "unicorn", "oxc", "import"],
     options: { typeAware: true, typeCheck: true },
-    ignorePatterns: ["**/routeTree.gen.ts", "**/drizzle/**", "**/dist/**"],
+    ignorePatterns: ["**/routeTree.gen.ts", "**/drizzle/**", "**/dist/**", "apps/android/**"],
     overrides: [{ files: ["apps/web/**"], plugins: ["react", "jsx-a11y"] }],
   },
 });

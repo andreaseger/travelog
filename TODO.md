@@ -10,6 +10,8 @@ Working list. The first release is PR #1 (`dev` → `main`). Andreas drops issue
 
 ## Next
 
+- [ ] **Android app, next steps** (ADR 0009), after trying it: Documents and tickets, Inbox item → Idea, New find with place search, reordering by dragging, Amap and `geo:`, sending waiting changes in the background. Then take the PWA away.
+- [ ] Android app: make the signing key and set the two secrets (`apps/android/README.md`), so CI releases it.
 - [ ] **Wikivoyage as a source of Ideas**: "Suggest Ideas" on a Destination, from its see/do/eat/drink/sleep listings (coordinates, local names, often hours; Xi'an has 103, Nara 54). CC BY-SA: keep with credit. Big cities are split into district pages; the API rate-limits quick requests.
 - [ ] **Out now, next steps** after trying it: the next ticket on a Travel Day, reordering the day there, today's opening hours in the list.
 - [ ] Ideas from OpenStreetMap open in Google Maps as a bare pin (Google's links take a spot or a name, not both); Apple Maps, Amap and `geo:` links carry the name.

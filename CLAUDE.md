@@ -20,6 +20,7 @@ mise pins Bun and Node (`mise.toml`); run `mise install` once. Use `mise exec --
 | Signed-in screenshots of the demo Trip                                       | `BASE_URL=http://localhost:3100 E2E_LOGIN=1 bun apps/web/scripts/shot.ts /trips/:trip/route` (server with `E2E=1`; `:trip` becomes the seeded Trip's id; `WIDTH=800` adds a tablet shot) |
 | Real-size Trips exported from TREK (personal, `.data/trek`, gitignored)      | `bun apps/server/scripts/seed-trek.ts --user <email> [--db path]`; running it again replaces them                                                                                        |
 | Container                                                                    | `podman build -t travelog -f Containerfile .`                                                                                                                                            |
+| Android app: check (format, lint, unit tests), build, install on a phone     | `mise run check`, `mise run build`, `mise run install` in `apps/android`                                                                                                                 |
 | New migration after a schema change                                          | `cd packages/domain && bunx drizzle-kit generate --name <what>`                                                                                                                          |
 
 ## Layout
@@ -27,6 +28,7 @@ mise pins Bun and Node (`mise.toml`); run `mise install` once. Use `mise exec --
 ```
 packages/domain   Drizzle schema (src/schema), relations, openDb(), pure domain rules shared by server and web
 apps/server       Hono app. createApp({ db, config }) in src/app.ts; main.ts wires Bun.serve
+apps/android      Native Android app (Kotlin, Compose) for the phone; own tools and CI, see its README
 apps/web          React SPA: TanStack Router (file routes in src/routes), TanStack Query, design tokens in src/design
 ```
 
@@ -39,6 +41,7 @@ apps/web          React SPA: TanStack Router (file routes in src/routes), TanSta
 - Dates are `YYYY-MM-DD`, times `HH:MM` local plus an IANA zone, money integer minor units plus currency.
 - Places: routes and services use only `PlaceProvider` (`apps/server/src/integrations/types.ts`); `RoutesProvider` works the same for travel times, `TransitLinesProvider` for subway and tram lines (`services/transit-cache.ts`), `MapView` for the map; which source answers is decided in `place-stack.ts`, storage in `services/place-cache.ts` (ADR 0005). Tests and e2e never reach real sources (`OPEN_DATA=0`); e2e searches find `E2E_PLACES` and e2e exchange rates are `E2E_RATES`, every city's lines `E2E_TRANSIT_LINES` (`fakes.ts`).
 - Pages share frames: inside a Trip `TripFrame` (top bar with the night bar, or the phone's tabs), outside it `PageShell`, both settings pages `SettingsLayout`. The state of a Stay or Leg Option is a `StatusMark`, never a chip with words. A Stop's colour comes only from `useLook()` / `--stop` (a personal setting, off by default); maps get theirs from `lineStyle.ts`. The map's own ground is `openStyle.ts`: greys, or natural colours and public transport when picked on this device (`src/lib/mapLayers.ts`); draw map colours with `mapColour(look)`, not `colour[mode]`.
+- The Android app is released on its own (ADR 0009), so an older one must keep working. `apps/server/test/android-api/*.json` holds what it reads and sends; if `android-api.test.ts` fails, keep the old field or raise the number in `apps/server/src/api-version.ts`. Changing the map style (`openStyle.ts`) needs `bun run test:web -u`, which writes it into the app.
 - Ids are text and may be created by the client (`crypto.randomUUID()`).
 - Style only with the CSS variables from `apps/web/src/design/tokens.css`; follow `docs/design/design-language.md` (Quiet: more ink means more certain; blue only for now, red only for a problem; hairlines and space instead of boxes, no shadows; 2 px ink only for focus, selection and dragging; at most one black button per screen; icons alone need a tooltip and an accessible name). `/kit` shows every component; use those before writing new ones.
 

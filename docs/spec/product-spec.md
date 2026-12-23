@@ -154,6 +154,8 @@ The second tab of the Route level (Route, Ideas, To-dos, Notes; on the phone Rou
 
 ## 6. On the trip: phone
 
+The phone side exists twice for now: as the installable web app and as a **native Android app** ([ADR 0009](../adr/0009-native-android-app.md)), which is to replace it. This section describes the web app; what the native app lacks so far is listed in the ADR.
+
 **Today** (the home screen while a Trip is under way):
 - A header with the date, Stop, Day number and tonight's Stay.
 - **Next up:** the next entry, large, with its estimated time, the Hop to get there, and **Navigate**, which opens the map app chosen for this device. "Skip" and "Move to another day" are in its ··· menu, the box that marks it done stays visible. What is over folds away under "Earlier today".

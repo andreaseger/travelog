@@ -1,0 +1,352 @@
+package io.a6.travelog.data
+
+import io.a6.travelog.rules.Spot
+import kotlinx.serialization.Serializable
+
+// What the app reads of the server's answers. The names and nullability are the server's; anything else it
+// sends is ignored. apps/server/test/android-api holds an example of each answer with exactly these fields:
+// a test here checks that they are all there, a test of the server that it still sends them.
+
+@Serializable
+data class Health(
+    val version: String,
+    val api: ApiVersion? = null,
+)
+
+@Serializable
+data class ApiVersion(
+    val current: Int,
+    val oldest: Int,
+)
+
+@Serializable
+data class User(
+    val id: String,
+    val email: String,
+    val name: String,
+)
+
+@Serializable
+data class TripSummary(
+    val id: String,
+    val name: String,
+    val startDate: String,
+    val endDate: String,
+)
+
+@Serializable
+data class Overview(
+    val trip: Trip,
+    val destinations: List<Destination>,
+    val stops: List<Stop>,
+    val legs: List<Leg>,
+    val days: List<TripDay>,
+)
+
+@Serializable
+data class Trip(
+    val id: String,
+    val name: String,
+    val startDate: String,
+    val endDate: String,
+    val homeName: String,
+    val homeTimeZone: String,
+    val localNames: List<String>,
+    val notes: String,
+)
+
+@Serializable
+data class Destination(
+    val id: String,
+    val name: String,
+    val localName: String?,
+    val localNameHidden: Boolean,
+    val lang: String?,
+    override val lat: Double?,
+    override val lng: Double?,
+    val timeZone: String,
+    val reachKm: Int,
+) : Spot
+
+@Serializable
+data class Stop(
+    val id: String,
+    val number: Int,
+    val destinationId: String,
+    val arriveDate: String,
+    val departDate: String,
+    val nights: Int,
+    val stays: List<StopStay>,
+)
+
+@Serializable
+data class StopStay(
+    val id: String,
+    val name: String,
+    val bookingStatus: String,
+    val checkInDate: String,
+    val checkOutDate: String,
+)
+
+/** From a Stop, or Home when it has none, to the next. */
+@Serializable
+data class Leg(
+    val id: String,
+    val fromStopId: String?,
+    val toStopId: String?,
+    val notes: String,
+    val stopovers: List<Stopover>,
+    val rides: List<Ride>,
+    val selected: SelectedOption?,
+)
+
+@Serializable
+data class Stopover(
+    val name: String,
+)
+
+@Serializable
+data class Ride(
+    val title: String?,
+    val bookingStatus: String?,
+    val modes: List<String>,
+    val segmentIds: List<String>,
+)
+
+@Serializable
+data class SelectedOption(
+    val segments: List<LegSegment>,
+)
+
+@Serializable
+data class LegSegment(
+    val id: String,
+    val departDate: String,
+    val departTime: String,
+    val arriveDate: String,
+    val arriveTime: String,
+    val arriveTz: String,
+)
+
+@Serializable
+data class TripDay(
+    val date: String,
+    val dayNumber: Int,
+    val stopIds: List<String>,
+    val isTravelDay: Boolean,
+    val visits: Int,
+)
+
+@Serializable
+data class StopDetail(
+    val id: String,
+    val destination: DestinationNotes,
+    val stays: List<Stay>,
+)
+
+@Serializable
+data class DestinationNotes(
+    val notes: String,
+)
+
+@Serializable
+data class Stay(
+    val id: String,
+    val name: String,
+    val address: String?,
+    override val lat: Double?,
+    override val lng: Double?,
+    val checkInDate: String,
+    val checkOutDate: String,
+    val checkInTime: String?,
+    val checkOutTime: String?,
+    val bookingStatus: String,
+    val bookingRef: String?,
+    val notes: String,
+) : Spot
+
+@Serializable
+data class DayPlan(
+    val date: String,
+    val items: List<PlanItem>,
+    val warnings: List<Warning>,
+)
+
+/** One line of a day. [kind] says which of the four it has: a Stay, a Segment, a Ride or an entry. */
+@Serializable
+data class PlanItem(
+    val key: String,
+    val kind: String,
+    val arrive: String,
+    val leaveMinutes: Int,
+    val hop: Hop?,
+    val anchor: String?,
+    val stay: Stay? = null,
+    val segment: Segment? = null,
+    val ride: DayRide? = null,
+    val entry: Entry? = null,
+)
+
+@Serializable
+data class Hop(
+    val mode: String,
+    val minutes: Int,
+    val meters: Double?,
+    val source: String,
+)
+
+@Serializable
+data class Warning(
+    val kind: String,
+    val key: String? = null,
+    val minutes: Double,
+)
+
+@Serializable
+data class Segment(
+    val id: String,
+    val mode: String,
+    val carrier: String?,
+    val number: String?,
+    val fromName: String,
+    val fromCode: String?,
+    val fromLat: Double?,
+    val fromLng: Double?,
+    val toName: String,
+    val toCode: String?,
+    val toLat: Double?,
+    val toLng: Double?,
+    val departDate: String,
+    val departTime: String,
+    val arriveDate: String,
+    val arriveTime: String,
+    val seat: String?,
+    val coach: String?,
+    val platform: String?,
+    val bookingRef: String?,
+    val notes: String,
+)
+
+/** A Ride without a Segment, so without times: they are estimates. */
+@Serializable
+data class DayRide(
+    val fromName: String,
+    val toName: String,
+    val toLat: Double?,
+    val toLng: Double?,
+    val modes: List<String>,
+)
+
+/** A Visit, or a note. */
+@Serializable
+data class Entry(
+    val id: String,
+    val note: String?,
+    val status: String,
+    val durationMin: Int?,
+    val idea: Place?,
+)
+
+/** An Idea as far as a Visit shows it. */
+@Serializable
+data class Place(
+    val id: String,
+    val destinationId: String?,
+    val name: String,
+    val localName: String?,
+    val localNameHidden: Boolean,
+    val category: String,
+    val priority: String,
+    val durationMin: Int,
+    val placeRef: String?,
+    override val lat: Double?,
+    override val lng: Double?,
+    val address: String?,
+    val notes: String,
+    val links: List<String>,
+) : Spot
+
+@Serializable
+data class Idea(
+    val id: String,
+    val destinationId: String?,
+    val name: String,
+    val localName: String?,
+    val localNameHidden: Boolean,
+    val category: String,
+    val priority: String,
+    val durationMin: Int,
+    val placeRef: String?,
+    override val lat: Double?,
+    override val lng: Double?,
+    val address: String?,
+    val notes: String,
+    val links: List<String>,
+    val city: City?,
+    val visits: List<Badge>,
+) : Spot {
+    val place
+        get() =
+            Place(
+                id,
+                destinationId,
+                name,
+                localName,
+                localNameHidden,
+                category,
+                priority,
+                durationMin,
+                placeRef,
+                lat,
+                lng,
+                address,
+                notes,
+                links,
+            )
+}
+
+@Serializable
+data class City(
+    val lang: String?,
+)
+
+/** That an Idea is on a day. */
+@Serializable
+data class Badge(
+    val entryId: String,
+    val date: String,
+    val status: String,
+)
+
+@Serializable
+data class InboxItem(
+    val id: String,
+    val url: String?,
+    val title: String?,
+    val text: String?,
+    val destinationHintId: String?,
+    /** Set once it has been made an Idea. */
+    val convertedIdeaId: String? = null,
+)
+
+@Serializable
+data class Todos(
+    val manual: List<Todo>,
+    val generated: List<GeneratedTodo>,
+)
+
+@Serializable
+data class Todo(
+    val id: String,
+    val title: String,
+    val notes: String,
+    val due: String?,
+    val done: Boolean,
+)
+
+@Serializable
+data class GeneratedTodo(
+    val key: String,
+    val kind: String,
+    val title: String,
+)

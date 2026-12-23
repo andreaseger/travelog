@@ -1,0 +1,135 @@
+[
+  {
+    "trip": {
+      "id": "id-1",
+      "name": "Korea → Japan",
+      "startDate": "2026-12-04",
+      "endDate": "2027-01-21",
+      "homeName": "Vienna",
+      "homeTimeZone": "Europe/Vienna",
+      "localNames": ["ko"],
+      "notes": "## Money\nT-money in Korea, Suica in Japan. Most places take cards; carry some cash for markets.\n\n## Phone\neSIM covers both countries."
+    },
+    "destinations": [
+      {
+        "id": "id-2",
+        "name": "Busan",
+        "localName": "부산",
+        "localNameHidden": false,
+        "lang": "ko",
+        "lat": 35.1796,
+        "lng": 129.0756,
+        "timeZone": "Asia/Seoul",
+        "reachKm": 130
+      }
+    ],
+    "stops": [
+      {
+        "id": "id-3",
+        "number": 1,
+        "destinationId": "id-4",
+        "arriveDate": "2026-12-05",
+        "departDate": "2026-12-17",
+        "nights": 12,
+        "stays": [
+          {
+            "id": "id-5",
+            "name": "Myeongdong Garden Hotel",
+            "bookingStatus": "booked",
+            "checkInDate": "2026-12-05",
+            "checkOutDate": "2026-12-17"
+          }
+        ]
+      }
+    ],
+    "legs": [
+      {
+        "id": "id-6",
+        "fromStopId": null,
+        "toStopId": "id-3",
+        "notes": "",
+        "stopovers": [],
+        "rides": [
+          {
+            "title": "Fly VIE → ICN",
+            "bookingStatus": "booked",
+            "modes": ["flight"],
+            "segmentIds": ["id-7"]
+          }
+        ],
+        "selected": {
+          "segments": [
+            {
+              "id": "id-7",
+              "departDate": "2026-12-04",
+              "departTime": "19:25",
+              "arriveDate": "2026-12-05",
+              "arriveTime": "14:15",
+              "arriveTz": "Asia/Seoul"
+            }
+          ]
+        }
+      },
+      {
+        "id": "id-8",
+        "fromStopId": "id-3",
+        "toStopId": "id-9",
+        "notes": "",
+        "stopovers": [],
+        "rides": [],
+        "selected": {
+          "segments": []
+        }
+      },
+      {
+        "id": "id-10",
+        "fromStopId": "id-11",
+        "toStopId": "id-12",
+        "notes": "",
+        "stopovers": [
+          {
+            "name": "Nagoya"
+          }
+        ],
+        "rides": [
+          {
+            "title": null,
+            "bookingStatus": null,
+            "modes": [],
+            "segmentIds": []
+          }
+        ],
+        "selected": {
+          "segments": []
+        }
+      },
+      {
+        "id": "id-13",
+        "fromStopId": "id-12",
+        "toStopId": null,
+        "notes": "",
+        "stopovers": [],
+        "rides": [],
+        "selected": {
+          "segments": []
+        }
+      }
+    ],
+    "days": [
+      {
+        "date": "2026-12-04",
+        "dayNumber": 1,
+        "stopIds": [],
+        "isTravelDay": true,
+        "visits": 0
+      },
+      {
+        "date": "2026-12-05",
+        "dayNumber": 2,
+        "stopIds": ["id-3"],
+        "isTravelDay": true,
+        "visits": 0
+      }
+    ]
+  }
+]

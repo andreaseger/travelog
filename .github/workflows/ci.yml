@@ -1,9 +1,12 @@
 name: CI
 
+# The Android app has a workflow of its own (android.yml).
 on:
   push:
     branches: [main, dev]
+    paths-ignore: &android ["apps/android/**", ".github/workflows/android.yml"]
   pull_request:
+    paths-ignore: *android
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -36,7 +39,7 @@ jobs:
           not_in_image=(
             '*.md' docs charts assets .github .gitignore mise.toml
             'apps/*/test/*' 'packages/*/test/*' '*.test.ts' '*.test.tsx'
-            apps/web/e2e apps/web/playwright.config.ts 'apps/*/scripts/*'
+            apps/android apps/web/e2e apps/web/playwright.config.ts 'apps/*/scripts/*'
           )
           release=true
           if [ -n "$(git tag --list 'v20*' --points-at HEAD)" ]; then

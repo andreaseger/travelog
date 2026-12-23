@@ -1,0 +1,506 @@
+package io.a6.travelog.data
+
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import android.os.SystemClock
+import android.util.Log
+import androidx.core.content.edit
+import io.a6.travelog.BuildConfig
+import io.a6.travelog.rules.Clock
+import io.a6.travelog.rules.offlineDates
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.DeserializationStrategy
+import kotlinx.serialization.SerializationException
+import java.io.File
+import java.io.IOException
+import java.util.concurrent.atomic.AtomicLong
+
+/** One of the server's answers as far as it is here. */
+data class Loaded<out T>(
+    val value: T? = null,
+    /** Why there is nothing newer. */
+    val problem: String? = null,
+    /** Neither a copy nor an answer yet. */
+    val pending: Boolean = true,
+)
+
+enum class Fit { OK, UPDATE_APP, UPDATE_SERVER }
+
+data class Message(
+    val text: String,
+    val undo: (() -> Unit)? = null,
+)
+
+/** Everything behind the screens: the session, the copies of the server's answers, and the changes on their way. */
+class Travelog(
+    private val context: Context,
+) {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val api = Api()
+    private val prefs = context.getSharedPreferences("travelog", Context.MODE_PRIVATE)
+    private val copies = Copies(File(context.filesDir, "copies"))
+    private val outbox = Outbox(File(context.filesDir, "outbox.json"))
+
+    /** One at a time, in order. */
+    private val sending = Mutex()
+    private val copiesLoaded = MutableStateFlow(emptyMap<String, Loaded<String>>())
+
+    /** Numbers the requests: an answer never replaces that of a later one. */
+    private val tickets = AtomicLong()
+    private val stored = mutableMapOf<String, Long>()
+
+    private val _session = MutableStateFlow(readSession())
+    val session: StateFlow<Session?> = _session
+
+    private val _signedOut = MutableStateFlow(false)
+
+    /** The server no longer takes the session; everything stays until the same person signs in again. */
+    val signedOut: StateFlow<Boolean> = _signedOut
+
+    private val _writes = MutableStateFlow(emptyList<Write>())
+
+    /** The changes on their way. */
+    val writes: StateFlow<List<Write>> = _writes
+
+    private val _refused = MutableStateFlow(emptyList<Kept>())
+
+    /** The changes the server didn't take, until they are discarded: what was typed isn't lost. */
+    val refused: StateFlow<List<Kept>> = _refused
+
+    /** How many changes only another version of the app can read. */
+    val unreadable get() = outbox.unreadable.size
+
+    private val _online = MutableStateFlow(true)
+    val online: StateFlow<Boolean> = _online
+
+    private val _fit = MutableStateFlow<Fit?>(null)
+
+    /** Null until the server has said it. */
+    val fit: StateFlow<Fit?> = _fit
+
+    private val _tripId = MutableStateFlow(prefs.getString(TRIP, null))
+
+    /** The Trip opened last. */
+    val tripId: StateFlow<String?> = _tripId
+
+    private val messageChannel = Channel<Message>(Channel.BUFFERED)
+    val messages = messageChannel.receiveAsFlow()
+
+    init {
+        val (refused, waiting) = outbox.read().partition { it.refused != null }
+        _refused.value = refused
+        _writes.value = waiting.map { it.write }
+        context.getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(
+            object : ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: Network) {
+                    // What was missed meanwhile.
+                    val back = !_online.value
+                    scope.launch { resume(all = back) }
+                }
+
+                override fun onLost(network: Network) {
+                    _online.value = false
+                }
+            },
+        )
+    }
+
+    fun say(
+        text: String,
+        undo: (() -> Unit)? = null,
+    ) {
+        messageChannel.trySend(Message(text, undo))
+    }
+
+    // Reading
+
+    /** An answer of the server, from its copy first. The caller decides when to [refresh] it. */
+    fun <T> observe(
+        path: String,
+        of: DeserializationStrategy<T>,
+    ): Flow<Loaded<T>> =
+        copiesLoaded
+            .map { it[path] ?: load(path) }
+            .distinctUntilChanged()
+            .map { loaded ->
+                // A copy from before an update of the app may lack something: as if there were none.
+                val value =
+                    loaded.value?.let { text ->
+                        try {
+                            json.decodeFromString(of, text)
+                        } catch (e: SerializationException) {
+                            Log.w(TAG, "Can't read $path", e)
+                            null
+                        }
+                    }
+                Loaded(value, loaded.problem, loaded.pending || (loaded.value != null && value == null))
+            }.flowOn(Dispatchers.Default)
+
+    private suspend fun load(path: String): Loaded<String> {
+        val text = withContext(Dispatchers.IO) { copies.read(path) }
+        val loaded = Loaded(text, pending = text == null)
+        // An answer that came in meanwhile wins.
+        copiesLoaded.update { if (path in it) it else it + (path to loaded) }
+        return copiesLoaded.value.getValue(path)
+    }
+
+    fun syncedAt(path: String): Long? = copies.time(path)
+
+    /** Fetches the newest answer. False when there was none and it is worth trying again later. */
+    suspend fun refresh(path: String): Boolean {
+        val session = session.value ?: return false
+        val fit = fitFor(session)
+        if (fit == null || fit == Fit.UPDATE_APP) {
+            // Too old for the server's answers: the copies are what this app can still read.
+            fail(path, if (fit == null) "No connection" else "This app is too old for the server")
+            return false
+        }
+        val ticket = tickets.incrementAndGet()
+        val answer =
+            try {
+                api.get(session.server, path, session.cookie)
+            } catch (e: IOException) {
+                Log.i(TAG, "No answer for $path: $e")
+                _online.value = false
+                fail(path, "No connection")
+                return false
+            } catch (e: HttpError) {
+                if (session != this.session.value) return false
+                answered(e.status)
+                if (e.status == 404) forget(path)
+                fail(path, e.message ?: "Error")
+                return !e.passes
+            }
+        if (session != this.session.value) return false
+        answered(200)
+        if ((stored[path] ?: 0) > ticket) return true
+        stored[path] = ticket
+        copiesLoaded.update { it + (path to Loaded(answer.body, pending = false)) }
+        withContext(Dispatchers.IO) {
+            try {
+                copies.write(path, answer.body)
+            } catch (e: IOException) {
+                // The phone is full. The screens have the answer all the same.
+                Log.w(TAG, "No copy of $path", e)
+            }
+        }
+        return true
+    }
+
+    /** [refresh] for a screen, which doesn't wait for it. */
+    fun fetch(path: String) {
+        scope.launch { refresh(path) }
+    }
+
+    private fun answered(status: Int) {
+        _online.value = true
+        _signedOut.value = status == 401
+    }
+
+    private suspend fun fail(
+        path: String,
+        problem: String,
+    ) {
+        val before = copiesLoaded.value[path] ?: load(path)
+        copiesLoaded.update { it + (path to before.copy(problem = problem, pending = false)) }
+    }
+
+    private suspend fun forget(path: String) {
+        copiesLoaded.update { it + (path to Loaded(pending = false)) }
+        withContext(Dispatchers.IO) { copies.remove(path) }
+    }
+
+    fun open(tripId: String?) {
+        _tripId.value = tripId
+        prefs.edit { putString(TRIP, tripId) }
+    }
+
+    private val keeping = Mutex()
+
+    /** The Trip, and the session it was for: signing out deletes the copies. */
+    private var kept: Pair<Session?, String>? = null
+    private var keptAt = 0L
+
+    /**
+     * Fetches what the phone needs of a Trip offline: everything but the Day Plans far from today. Unless it
+     * is for [all] of it, once in ten minutes is enough: the screens fetch what they show by themselves.
+     */
+    suspend fun keep(
+        tripId: String,
+        all: Boolean = false,
+    ) = keeping.withLock {
+        val wanted = session.value to tripId
+        val recent = wanted == kept && SystemClock.elapsedRealtime() - keptAt < KEEP_MS
+        if (recent && !all) return@withLock
+        if (fetchAll(tripId) && wanted.first == session.value) {
+            kept = wanted
+            keptAt = SystemClock.elapsedRealtime()
+        }
+    }
+
+    private suspend fun fetchAll(tripId: String): Boolean {
+        if (!refresh(Paths.trip(tripId))) return false
+        val overview = copiesLoaded.value[Paths.trip(tripId)]?.value ?: return false
+        val trip = runCatching { json.decodeFromString<Overview>(overview) }.getOrNull() ?: return false
+        val today = Clock.now(trip)
+        val stops = trip.stops.filter { it.departDate >= today.date }.take(2)
+        val paths =
+            listOf(Paths.ideas(tripId), Paths.inbox(tripId), Paths.todos(tripId)) +
+                offlineDates(trip, today.date).map { Paths.day(tripId, it) } +
+                stops.map { Paths.stop(tripId, it.id) }
+        var complete = true
+        for (path in paths) {
+            if (refresh(path)) continue
+            // One answer the server fails at doesn't keep the others from the phone.
+            if (!_online.value || _signedOut.value) return false
+            complete = false
+        }
+        return complete
+    }
+
+    // Writing
+
+    fun write(vararg changes: Write) {
+        _writes.update { it + changes }
+        scope.launch {
+            saveOutbox()
+            send()
+        }
+    }
+
+    /** Gives up on a change that is waiting. */
+    fun discard(write: Write) {
+        _writes.update { it - write }
+        scope.launch { saveOutbox() }
+    }
+
+    fun discard(refused: Kept) {
+        _refused.update { it - refused }
+        scope.launch { saveOutbox() }
+    }
+
+    private val saving = Mutex()
+
+    private suspend fun saveOutbox() =
+        saving.withLock {
+            val all = _refused.value + _writes.value.map { Kept(it) }
+            try {
+                withContext(Dispatchers.IO) { outbox.write(all) }
+            } catch (e: IOException) {
+                Log.w(TAG, "Outbox", e)
+                say("The phone is full. Keep Travelog open until your changes are sent.")
+            }
+        }
+
+    /** Sends what is waiting, oldest first, until it is all there or the server can't be reached. */
+    private suspend fun send(): Unit =
+        sending.withLock {
+            while (true) {
+                val session = session.value ?: return
+                val write = _writes.value.firstOrNull() ?: return
+                // A server that has moved on could refuse or misread it: then it waits for the update.
+                if (fitFor(session) != Fit.OK) return
+                val (method, path, body) = write.request.run { Triple(method, path, body) }
+                try {
+                    api.send(session.server, method, path, body, session.cookie, write.key)
+                    // Signed out meanwhile: nothing of it may reach whoever is next.
+                    if (session != this.session.value) return
+                    answered(200)
+                } catch (e: IOException) {
+                    Log.i(TAG, "Not sent, will try again: $e")
+                    _online.value = false
+                    return
+                } catch (e: HttpError) {
+                    if (session != this.session.value) return
+                    answered(e.status)
+                    if (e.passes) return
+                    // What was to be removed is gone already: nothing to tell.
+                    if (e.status != 404 || write !is Write.RemoveVisit) refuse(write, e.message.orEmpty())
+                }
+                // The change stays on top until the server's own version of it is here.
+                for (changed in write.touches) if (!refresh(changed)) return
+                _writes.update { it - write }
+                saveOutbox()
+            }
+        }
+
+    private suspend fun refuse(
+        write: Write,
+        reason: String,
+    ) {
+        // Discarded while it was on its way.
+        if (write !in _writes.value) return
+        _refused.update { it + Kept(write, reason) }
+        _writes.update { it - write }
+        saveOutbox()
+        say("Not saved: ${write.words}. It is under More.")
+    }
+
+    /** Back in front, or back online. */
+    private suspend fun resume(all: Boolean = false) {
+        val session = session.value ?: return
+        checkFit(session)
+        send()
+        tripId.value?.let { keep(it, all) }
+        // A screen that is open and couldn't load, such as a day far from today.
+        if (all) for ((path, loaded) in copiesLoaded.value) if (loaded.problem != null && !refresh(path)) return
+    }
+
+    fun start() {
+        scope.launch { resume() }
+    }
+
+    fun retry() {
+        scope.launch { resume(all = true) }
+        if (tripId.value == null) fetch(Paths.TRIPS)
+    }
+
+    private val fitting = Mutex()
+
+    /** Asks the server only as long as it hasn't said. */
+    private suspend fun fitFor(session: Session): Fit? {
+        fitting.withLock { if (_fit.value == null) checkFit(session) }
+        return _fit.value
+    }
+
+    private suspend fun checkFit(session: Session) {
+        val answer =
+            try {
+                api.get(session.server, "health")
+            } catch (_: IOException) {
+                _online.value = false
+                return
+            } catch (_: HttpError) {
+                return
+            }
+        if (session.server != this.session.value?.server) return
+        _online.value = true
+        fitOf(answer.body)?.let { _fit.value = it }
+    }
+
+    // Signing in and out
+
+    /** The page to open in the browser, or null when [typed] is no address. */
+    fun startSignIn(typed: String): String? {
+        val server = SignIn.serverOf(typed, allowHttp = BuildConfig.DEBUG) ?: return null
+        val verifier = SignIn.newVerifier()
+        // On disk: the browser is in front meanwhile, and Android may stop the app.
+        prefs.edit {
+            putString(SERVER, server)
+            putString(VERIFIER, verifier)
+        }
+        return SignIn.page(server, verifier, BuildConfig.DEBUG)
+    }
+
+    /** The address typed last, to start from. */
+    val lastServer get() = prefs.getString(SERVER, null).orEmpty()
+
+    fun finishSignIn(code: String) {
+        val server = prefs.getString(SERVER, null)
+        val verifier = prefs.getString(VERIFIER, null)
+        if (server == null || verifier == null) return
+        scope.launch {
+            try {
+                val body = json.parseToJsonElement("""{"code":${json.encodeToString(code)},"verifier":"$verifier"}""")
+                val answer = api.send(server, "POST", "auth/app/session", body)
+                val cookie = answer.cookie ?: throw HttpError(500, "The server sent no session")
+                signedIn(Session(server, cookie, json.decodeFromString<User>(answer.body)))
+            } catch (e: IOException) {
+                Log.w(TAG, "Sign-in", e)
+                say("$server can't be reached. Try again.")
+            } catch (e: HttpError) {
+                say(e.message ?: "That didn't work. Try again.")
+            } catch (e: SerializationException) {
+                Log.w(TAG, "Sign-in", e)
+                say("$server answered with something else than expected.")
+            }
+        }
+    }
+
+    private suspend fun signedIn(session: Session) {
+        val before = this.session.value
+        // Somebody else, or another server: nothing of the one before may show up or be sent.
+        if (before != null && (before.user.id != session.user.id || before.server != session.server)) clear()
+        prefs.edit {
+            putString(SESSION, json.encodeToString(session))
+            remove(VERIFIER)
+        }
+        _session.value = session
+        _signedOut.value = false
+        resume(all = true)
+    }
+
+    fun signOut() {
+        val session = session.value ?: return
+        scope.launch {
+            // Offline the server keeps the session until it runs out, or is ended under Settings on the web.
+            runCatching { api.send(session.server, "POST", "auth/sign-out", cookie = session.cookie) }
+                .onFailure { Log.w(TAG, "Sign-out", it) }
+        }
+        scope.launch { clear() }
+    }
+
+    private suspend fun clear() {
+        prefs.edit {
+            remove(SESSION)
+            remove(TRIP)
+        }
+        _session.value = null
+        _tripId.value = null
+        _signedOut.value = false
+        _fit.value = null
+        _writes.value = emptyList()
+        _refused.value = emptyList()
+        saving.withLock { withContext(Dispatchers.IO) { outbox.clear() } }
+        copiesLoaded.value = emptyMap()
+        withContext(Dispatchers.IO) { copies.clear() }
+    }
+
+    private fun readSession() =
+        prefs.getString(SESSION, null)?.let { runCatching { json.decodeFromString<Session>(it) }.getOrNull() }
+
+    companion object {
+        private const val TAG = "Travelog"
+        private const val SESSION = "session"
+        private const val SERVER = "server"
+        private const val VERIFIER = "verifier"
+        private const val TRIP = "trip"
+        private const val KEEP_MS = 10 * 60_000L
+
+        /** Whether app and server understand each other; null when the answer isn't Travelog's. */
+        fun fitOf(health: String): Fit? {
+            val answer = runCatching { json.decodeFromString<Health>(health) }.getOrNull() ?: return null
+            return when {
+                answer.api == null || answer.api.current < APP_API -> Fit.UPDATE_SERVER
+                answer.api.oldest > APP_API -> Fit.UPDATE_APP
+                else -> Fit.OK
+            }
+        }
+    }
+}
+
+/** The server's answer with the changes on top that it doesn't have yet. */
+fun <T> Flow<Loaded<T>>.with(
+    writes: Flow<List<Write>>,
+    change: (T, Write) -> T,
+): Flow<Loaded<T>> =
+    combine(writes) { loaded, waiting ->
+        loaded.copy(value = loaded.value?.let { waiting.fold(it, change) })
+    }

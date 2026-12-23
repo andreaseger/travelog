@@ -14,6 +14,7 @@ import { Route as KitRouteImport } from './routes/kit'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as ShareTargetRouteImport } from './routes/share-target'
+import { Route as LoginAppRouteImport } from './routes/login_.app'
 import { Route as OauthConsentRouteImport } from './routes/oauth/consent'
 import { Route as TripsTripIdRouteImport } from './routes/trips/$tripId'
 import { Route as ShareTokenIndexRouteImport } from './routes/share/$token.index'
@@ -55,6 +56,11 @@ const SettingsRoute = SettingsRouteImport.update({
 const ShareTargetRoute = ShareTargetRouteImport.update({
   id: '/share-target',
   path: '/share-target',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LoginAppRoute = LoginAppRouteImport.update({
+  id: '/login_/app',
+  path: '/login/app',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OauthConsentRoute = OauthConsentRouteImport.update({
@@ -151,6 +157,7 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/settings': typeof SettingsRoute
   '/share-target': typeof ShareTargetRoute
+  '/login/app': typeof LoginAppRoute
   '/oauth/consent': typeof OauthConsentRoute
   '/trips/$tripId': typeof TripsTripIdRouteWithChildren
   '/trips/$tripId/inbox': typeof TripsTripIdInboxRoute
@@ -175,6 +182,7 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/settings': typeof SettingsRoute
   '/share-target': typeof ShareTargetRoute
+  '/login/app': typeof LoginAppRoute
   '/oauth/consent': typeof OauthConsentRoute
   '/trips/$tripId/inbox': typeof TripsTripIdInboxRoute
   '/trips/$tripId/map': typeof TripsTripIdMapRoute
@@ -199,6 +207,7 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/settings': typeof SettingsRoute
   '/share-target': typeof ShareTargetRoute
+  '/login_/app': typeof LoginAppRoute
   '/oauth/consent': typeof OauthConsentRoute
   '/trips/$tripId': typeof TripsTripIdRouteWithChildren
   '/trips/$tripId/inbox': typeof TripsTripIdInboxRoute
@@ -225,6 +234,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/settings'
     | '/share-target'
+    | '/login/app'
     | '/oauth/consent'
     | '/trips/$tripId'
     | '/trips/$tripId/inbox'
@@ -249,6 +259,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/settings'
     | '/share-target'
+    | '/login/app'
     | '/oauth/consent'
     | '/trips/$tripId/inbox'
     | '/trips/$tripId/map'
@@ -272,6 +283,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/settings'
     | '/share-target'
+    | '/login_/app'
     | '/oauth/consent'
     | '/trips/$tripId'
     | '/trips/$tripId/inbox'
@@ -297,6 +309,7 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   SettingsRoute: typeof SettingsRoute
   ShareTargetRoute: typeof ShareTargetRoute
+  LoginAppRoute: typeof LoginAppRoute
   OauthConsentRoute: typeof OauthConsentRoute
   TripsTripIdRoute: typeof TripsTripIdRouteWithChildren
   ShareTokenIndexRoute: typeof ShareTokenIndexRoute
@@ -338,6 +351,13 @@ declare module '@tanstack/react-router' {
       path: '/share-target'
       fullPath: '/share-target'
       preLoaderRoute: typeof ShareTargetRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/login_/app': {
+      id: '/login_/app'
+      path: '/login/app'
+      fullPath: '/login/app'
+      preLoaderRoute: typeof LoginAppRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/oauth/consent': {
@@ -504,6 +524,7 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   SettingsRoute: SettingsRoute,
   ShareTargetRoute: ShareTargetRoute,
+  LoginAppRoute: LoginAppRoute,
   OauthConsentRoute: OauthConsentRoute,
   TripsTripIdRoute: TripsTripIdRouteWithChildren,
   ShareTokenIndexRoute: ShareTokenIndexRoute,

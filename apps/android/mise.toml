@@ -1,0 +1,44 @@
+# Only needed for the Android app, so not in the mise.toml at the top.
+[tools]
+java = "temurin-25"
+ktlint = "2.0.0"
+
+[env]
+# Gradle downloads the parts of the Android SDK it needs into here.
+ANDROID_HOME = "{{ get_env(name='ANDROID_HOME', default=xdg_data_home ~ '/android-sdk') }}"
+
+[tasks.licenses]
+description = "Accept the Android SDK license, so Gradle may download the SDK"
+hide = true
+run = '''
+mkdir -p "$ANDROID_HOME/licenses"
+printf '\n%s' 8933bad161af4178b1185d1a37fbf41ea5269c55 d56f5187479451eabf01fb78af6dfcb131a6481e \
+  24333f8a63b6825ea9c5514f83c2829b004d1fee > "$ANDROID_HOME/licenses/android-sdk-license"
+'''
+
+[tasks.format]
+description = "Format the Kotlin code"
+run = "ktlint --format '**/*.kt' '**/*.kts' '!**/build/**'"
+
+[tasks.check]
+description = "Formatting, Android lint and unit tests"
+depends = ["licenses"]
+run = ["ktlint '**/*.kt' '**/*.kts' '!**/build/**'", "./gradlew lintRelease testReleaseUnitTest"]
+
+[tasks.build]
+description = "Build the release APK"
+depends = ["licenses"]
+run = "./gradlew assembleRelease"
+
+[tasks.ci]
+description = "Check and build in one go, as $VERSION"
+depends = ["licenses"]
+run = """
+ktlint '**/*.kt' '**/*.kts' '!**/build/**'
+./gradlew lintRelease testReleaseUnitTest assembleRelease -PappVersion="$VERSION"
+"""
+
+[tasks.install]
+description = "Build and install the debug app on a connected device"
+depends = ["licenses"]
+run = "./gradlew installDebug"

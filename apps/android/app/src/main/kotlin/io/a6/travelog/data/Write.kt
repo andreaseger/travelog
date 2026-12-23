@@ -1,0 +1,192 @@
+package io.a6.travelog.data
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
+
+class WriteRequest(
+    val method: String,
+    val path: String,
+    val body: JsonElement? = null,
+)
+
+/**
+ * A change made on the phone. It waits in the [Outbox] until the server has it, and until then the screens
+ * show what the server last said with these changes on top (rules/Pending.kt). So offline and online are the
+ * same, and there is nothing to roll back.
+ *
+ * Sending one twice does no harm: the server knows it by its [key].
+ */
+@Serializable
+sealed interface Write {
+    val key: String
+    val tripId: String
+
+    /** In words, for the list of what is waiting. */
+    val words: String
+    val request: WriteRequest
+
+    /** What the server says differently afterwards. */
+    val touches: List<String>
+
+    @Serializable
+    @SerialName("status")
+    data class SetStatus(
+        override val key: String,
+        override val tripId: String,
+        val date: String,
+        val entryId: String,
+        val name: String,
+        val status: String,
+    ) : Write {
+        override val words get() = "$name: ${if (status == "planned") "not done" else status}"
+        override val request
+            get() =
+                WriteRequest(
+                    "PATCH",
+                    "trips/$tripId/entries/$entryId",
+                    buildJsonObject { put("status", status) },
+                )
+        override val touches get() = listOf(Paths.day(tripId, date), Paths.ideas(tripId))
+    }
+
+    @Serializable
+    @SerialName("order")
+    data class Reorder(
+        override val key: String,
+        override val tripId: String,
+        val date: String,
+        /** Every key of the day. */
+        val ids: List<String>,
+    ) : Write {
+        override val words get() = "New order on $date"
+        override val request
+            get() =
+                WriteRequest(
+                    "PUT",
+                    "trips/$tripId/days/$date/order",
+                    buildJsonObject { putJsonArray("ids") { ids.forEach { add(JsonPrimitive(it)) } } },
+                )
+        override val touches get() = listOf(Paths.day(tripId, date))
+    }
+
+    @Serializable
+    @SerialName("move")
+    data class MoveVisit(
+        override val key: String,
+        override val tripId: String,
+        val from: String,
+        val to: String,
+        val entry: Entry,
+    ) : Write {
+        override val words get() = "${entry.idea?.name ?: "Note"} moved to $to"
+        override val request
+            get() =
+                WriteRequest("POST", "trips/$tripId/entries/${entry.id}/move", buildJsonObject { put("date", to) })
+        override val touches
+            get() =
+                listOf(Paths.day(tripId, from), Paths.day(tripId, to), Paths.ideas(tripId), Paths.trip(tripId))
+    }
+
+    @Serializable
+    @SerialName("add")
+    data class AddVisit(
+        override val key: String,
+        override val tripId: String,
+        val date: String,
+        val entryId: String,
+        val idea: Place,
+    ) : Write {
+        override val words get() = "${idea.name} added to $date"
+        override val request
+            get() =
+                WriteRequest(
+                    "POST",
+                    "trips/$tripId/days/$date/entries",
+                    buildJsonObject {
+                        put("kind", "visit")
+                        put("id", entryId)
+                        put("ideaId", idea.id)
+                    },
+                )
+        override val touches get() = listOf(Paths.day(tripId, date), Paths.ideas(tripId), Paths.trip(tripId))
+    }
+
+    @Serializable
+    @SerialName("remove")
+    data class RemoveVisit(
+        override val key: String,
+        override val tripId: String,
+        val date: String,
+        val entryId: String,
+        val name: String,
+    ) : Write {
+        override val words get() = "$name taken off $date"
+        override val request get() = WriteRequest("DELETE", "trips/$tripId/entries/$entryId")
+        override val touches get() = listOf(Paths.day(tripId, date), Paths.ideas(tripId), Paths.trip(tripId))
+    }
+
+    @Serializable
+    @SerialName("inbox")
+    data class AddToInbox(
+        override val key: String,
+        override val tripId: String,
+        val item: InboxItem,
+    ) : Write {
+        override val words get() = "Inbox: ${item.title ?: item.text ?: item.url}"
+        override val request
+            get() =
+                WriteRequest(
+                    "POST",
+                    "trips/$tripId/inbox",
+                    JsonObject(
+                        (json.encodeToJsonElement(InboxItem.serializer(), item) as JsonObject) - "convertedIdeaId",
+                    ),
+                )
+        override val touches get() = listOf(Paths.inbox(tripId))
+    }
+
+    @Serializable
+    @SerialName("todo")
+    data class TickTodo(
+        override val key: String,
+        override val tripId: String,
+        val todoId: String,
+        val title: String,
+        val done: Boolean,
+    ) : Write {
+        override val words get() = "$title: ${if (done) "done" else "not done"}"
+        override val request
+            get() = WriteRequest("PATCH", "trips/$tripId/todos/$todoId", buildJsonObject { put("done", done) })
+        override val touches get() = listOf(Paths.todos(tripId))
+    }
+}
+
+/** What the app asks the server for, below `/api/`; also the names of the copies it keeps. */
+object Paths {
+    const val TRIPS = "trips"
+
+    fun trip(id: String) = "trips/$id"
+
+    fun ideas(id: String) = "trips/$id/ideas"
+
+    fun inbox(id: String) = "trips/$id/inbox"
+
+    fun todos(id: String) = "trips/$id/todos"
+
+    fun stop(
+        id: String,
+        stopId: String,
+    ) = "trips/$id/stops/$stopId"
+
+    /** With `refresh`, the server first looks up the travel times it is missing. */
+    fun day(
+        id: String,
+        date: String,
+    ) = "trips/$id/days/$date?refresh=routes"
+}

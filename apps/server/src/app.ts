@@ -4,6 +4,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import type { Db } from "@travelog/domain/db";
 import type { MemberRole } from "@travelog/domain/schema";
+import { API } from "./api-version.ts";
 import { type Auth, mcpAvailable } from "./auth/auth.ts";
 import { type Principal, requireAuth, type ResolvePrincipal } from "./auth/principal.ts";
 import { meRoutes, testLoginRoutes } from "./auth/routes.ts";
@@ -122,7 +123,13 @@ export function createApp(deps: AppDeps) {
 
   const api = new Hono<AppEnv>()
     .get("/health", (c) =>
-      c.json({ ok: true, version: deps.config.TRAVELOG_VERSION, revision: deps.config.TRAVELOG_REVISION }),
+      c.json({
+        ok: true,
+        version: deps.config.TRAVELOG_VERSION,
+        revision: deps.config.TRAVELOG_REVISION,
+        /** Whether the Android app and this server understand each other. */
+        api: API,
+      }),
     )
     // Public settings the web app needs at runtime. Nothing secret here: the Maps key is a browser key.
     .get("/config", (c) =>
