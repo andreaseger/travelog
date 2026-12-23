@@ -33,6 +33,7 @@ export type FakePlace = {
   countryCode?: string | null;
   openingHours?: OpeningHours | null;
   website?: string | null;
+  phone?: string | null;
 };
 
 export type FakePlaces = PlaceProvider & {
@@ -63,6 +64,18 @@ export const E2E_PLACES: FakePlace[] = [
     primaryType: "museum",
     address: "8 River Street, Osaka",
     countryCode: "JP",
+  },
+  {
+    ref: "google:e2e-harbour-hotel",
+    name: "Harbour Light Hotel",
+    localNames: { ja: "港の灯ホテル" },
+    location: { lat: 34.6545, lng: 135.4312 },
+    types: ["lodging", "hotel"],
+    primaryType: "hotel",
+    address: "3-4 Harbour Street, Osaka",
+    countryCode: "JP",
+    website: "https://harbour-light.example.com",
+    phone: "+81 6 0000 0000",
   },
 ];
 
@@ -131,7 +144,7 @@ export function fakePlaces(
         openingHours: p.openingHours ?? null,
         utcOffsetMinutes: null,
         website: p.website ?? null,
-        phone: null,
+        phone: p.phone ?? null,
       } satisfies PlaceDetails;
     },
     async basics(ref, options = {}) {

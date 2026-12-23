@@ -135,6 +135,8 @@ export function seedDemoTrip(db: Db, userId: string, now = new Date()) {
       price: 112_000,
       currency: "JPY",
       bookingRef: "DEMO-OSA-3307",
+      notes:
+        "Way in: exit 14 of Namba station, then left past the arcade.\n\n- The key box is **beside the lift**\n- Breakfast from 07:00 on the 2nd floor",
     });
     // The deliberate Conflict: booked from Day 25, but the Kyoto Stop now starts on Day 26.
     stay(kyotoStop, "Gion Machiya Stay", 35.0037, 135.7788, 25, 32, "booked", {

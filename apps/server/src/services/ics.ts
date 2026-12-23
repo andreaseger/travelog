@@ -80,7 +80,6 @@ export function tripCalendar(ctx: Pick<Ctx, "db">, tripId: string, baseUrl: stri
       stay.bookingRef && `Booking reference: ${stay.bookingRef}`,
       `Check-in ${stay.checkInDate}${stay.checkInTime ? ` ${stay.checkInTime}` : ""}, check-out ${stay.checkOutDate}${stay.checkOutTime ? ` ${stay.checkOutTime}` : ""}`,
       `Booking Status: ${stay.bookingStatus}`,
-      stay.notes,
     ].filter((line): line is string => Boolean(line));
     const common = {
       stamp: stay.updatedAt,
