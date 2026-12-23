@@ -83,3 +83,13 @@ fun sharedItem(
     val name = title?.trim()?.ifEmpty { null }?.takeIf { it != link && it != rest }
     return Shared(link, name, rest).takeIf { link != null || name != null || rest != null }
 }
+
+/** Whether [version] (2026.12.3) comes after the [installed] one. Never for a build that isn't a release. */
+fun isNewer(
+    version: String,
+    installed: String,
+): Boolean {
+    val (new, old) = listOf(version, installed).map { it.split(".").map { part -> part.toIntOrNull() ?: return false } }
+    if (new.size != 3 || old.size != 3) return false
+    return compareValuesBy(new, old, { it[0] }, { it[1] }, { it[2] }) > 0
+}

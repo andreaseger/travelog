@@ -19,6 +19,21 @@ data class ApiVersion(
     val oldest: Int,
 )
 
+/** The newest version of this app that the server knows of. */
+@Serializable
+data class AppUpdate(
+    val latest: Release?,
+)
+
+@Serializable
+data class Release(
+    /** As in 2026.12.3. */
+    val version: String,
+    val size: Long,
+    /** Of the APK. */
+    val sha256: String?,
+)
+
 @Serializable
 data class User(
     val id: String,

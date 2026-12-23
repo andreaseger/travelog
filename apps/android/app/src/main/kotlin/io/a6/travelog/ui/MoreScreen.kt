@@ -22,10 +22,12 @@ import io.a6.travelog.BuildConfig
 import io.a6.travelog.R
 import io.a6.travelog.data.Paths
 import io.a6.travelog.data.Todos
+import io.a6.travelog.data.Update
 import io.a6.travelog.data.Write
 import io.a6.travelog.rules.dayText
 import io.a6.travelog.rules.plural
 import io.a6.travelog.rules.with
+import java.util.Locale
 
 @Composable
 fun MoreScreen(scope: TripScope) {
@@ -35,6 +37,7 @@ fun MoreScreen(scope: TripScope) {
     val writes by app.writes.collectAsStateWithLifecycle()
     val refused by app.refused.collectAsStateWithLifecycle()
     val session by app.session.collectAsStateWithLifecycle()
+    val update by app.update.collectAsStateWithLifecycle()
     val unsent = writes.size + refused.size + app.unreadable
     var leaving by remember { mutableStateOf(false) }
 
@@ -140,6 +143,14 @@ fun MoreScreen(scope: TripScope) {
             }
             item("app") {
                 Title("Travelog")
+                update?.let {
+                    ListRow(
+                        "Version ${it.release.version} is available",
+                        meta = it.words,
+                        problem = it.problem,
+                        trailing = { Action(it.step, enabled = it.progress == null, onClick = app::installUpdate) },
+                    )
+                }
                 ListRow("All Trips", onClick = { app.open(null) })
                 ListRow(
                     "Open on the web",
@@ -171,6 +182,18 @@ fun MoreScreen(scope: TripScope) {
         )
     }
 }
+
+/** How far the update is. */
+val Update.words
+    get() =
+        when {
+            progress != null -> "Downloading, $progress %"
+            apk != null -> "Downloaded"
+            else -> "%.0f MB".format(Locale.ENGLISH, release.size / 1e6)
+        }
+
+/** What its button does. */
+val Update.step get() = if (apk != null) "Install" else "Update"
 
 @Composable
 private fun Title(text: String) = Heading(text, Modifier.padding(Side, 24.dp, Side, 8.dp))

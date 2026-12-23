@@ -17,10 +17,12 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -39,6 +41,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -92,6 +96,7 @@ private fun <T> key(
 fun AppScreen(app: Travelog) {
     val session by app.session.collectAsStateWithLifecycle()
     val fit by app.fit.collectAsStateWithLifecycle()
+    val update by app.update.collectAsStateWithLifecycle()
     val signedOut by app.signedOut.collectAsStateWithLifecycle()
     val tripId by app.tripId.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
@@ -115,9 +120,21 @@ fun AppScreen(app: Travelog) {
                 return@Column
             }
             when (fit) {
-                Fit.OK, null -> Unit
-                Fit.UPDATE_APP -> Banner("This app is too old for the server. Install the newest one.", problem = true)
-                Fit.UPDATE_SERVER -> Banner("The server is too old for this app. Update it.", problem = true)
+                Fit.OK, null -> {}
+
+                Fit.UPDATE_APP -> {
+                    val words = update?.run { problem ?: words.takeIf { progress != null } }
+                    Banner(
+                        "This app is too old for the server. ${words ?: "Install the newest one."}",
+                        update?.takeIf { it.progress == null }?.step,
+                        problem = true,
+                        onAction = app::installUpdate,
+                    )
+                }
+
+                Fit.UPDATE_SERVER -> {
+                    Banner("The server is too old for this app. Update it.", problem = true)
+                }
             }
             if (signedOut) {
                 Banner("You were signed out. What you change waits until you are back in.", "Sign in") {
@@ -170,6 +187,7 @@ private fun TripScreen(
         return
     }
     val now by rememberClock(trip)
+    val update by app.update.collectAsStateWithLifecycle()
     val scope = remember(app, trip, now) { TripScope(app, tripId, trip, now) }
     var tab by rememberSaveable { mutableStateOf(Tab.TODAY) }
     var stopId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -234,11 +252,21 @@ private fun TripScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Box(Modifier.fillMaxWidth().height(2.dp).background(if (selected) palette.ink else palette.ground))
-                    Symbol(
-                        if (selected) entry.selectedIcon else entry.icon,
-                        tint = if (selected) palette.ink else palette.muted,
-                        modifier = Modifier.padding(top = 6.dp),
-                    )
+                    Box(Modifier.padding(top = 6.dp)) {
+                        Symbol(
+                            if (selected) entry.selectedIcon else entry.icon,
+                            tint = if (selected) palette.ink else palette.muted,
+                        )
+                        if (entry == Tab.MORE && update != null) {
+                            Box(
+                                Modifier
+                                    .align(Alignment.TopEnd)
+                                    .size(6.dp)
+                                    .background(palette.ink, CircleShape)
+                                    .semantics { contentDescription = "Update available" },
+                            )
+                        }
+                    }
                     Text(
                         entry.label,
                         Modifier.padding(bottom = 8.dp),

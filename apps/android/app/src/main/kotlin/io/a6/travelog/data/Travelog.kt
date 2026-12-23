@@ -58,6 +58,11 @@ class Travelog(
     private val copies = Copies(File(context.filesDir, "copies"))
     private val outbox = Outbox(File(context.filesDir, "outbox.json"))
 
+    private val updater = Updater(context, scope, api)
+
+    /** A newer version of this app. */
+    val update: StateFlow<Update?> = updater.update
+
     /** One at a time, in order. */
     private val sending = Mutex()
     private val copiesLoaded = MutableStateFlow(emptyMap<String, Loaded<String>>())
@@ -357,10 +362,17 @@ class Travelog(
     private suspend fun resume(all: Boolean = false) {
         val session = session.value ?: return
         checkFit(session)
+        // By itself: what is waiting to be sent doesn't wait for it.
+        scope.launch { updater.check(session) }
         send()
         tripId.value?.let { keep(it, all) }
         // A screen that is open and couldn't load, such as a day far from today.
         if (all) for ((path, loaded) in copiesLoaded.value) if (loaded.problem != null && !refresh(path)) return
+    }
+
+    /** Downloads the newer version and opens Android's installer. */
+    fun installUpdate() {
+        session.value?.let(updater::install)
     }
 
     fun start() {
@@ -466,6 +478,7 @@ class Travelog(
         _tripId.value = null
         _signedOut.value = false
         _fit.value = null
+        updater.clear()
         _writes.value = emptyList()
         _refused.value = emptyList()
         saving.withLock { withContext(Dispatchers.IO) { outbox.clear() } }

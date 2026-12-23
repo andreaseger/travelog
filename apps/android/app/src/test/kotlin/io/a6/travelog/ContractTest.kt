@@ -1,5 +1,6 @@
 package io.a6.travelog
 
+import io.a6.travelog.data.AppUpdate
 import io.a6.travelog.data.DayPlan
 import io.a6.travelog.data.Entry
 import io.a6.travelog.data.Idea
@@ -59,6 +60,7 @@ class ContractTest {
         check("todos", Todos.serializer())
         check("stop", StopDetail.serializer())
         check("day", DayPlan.serializer())
+        check("update", AppUpdate.serializer())
     }
 
     @Test

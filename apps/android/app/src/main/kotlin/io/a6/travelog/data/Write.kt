@@ -170,6 +170,8 @@ sealed interface Write {
 /** What the app asks the server for, below `/api/`; also the names of the copies it keeps. */
 object Paths {
     const val TRIPS = "trips"
+    const val UPDATE = "android/latest"
+    const val APK = "android/apk"
 
     fun trip(id: String) = "trips/$id"
 
