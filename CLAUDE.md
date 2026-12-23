@@ -32,6 +32,7 @@ apps/web          React SPA: TanStack Router (file routes in src/routes), TanSta
 - The web app calls the API through the typed Hono client (`src/lib/api.ts`, `hc<AppType>`). Keep route definitions chained so `AppType` stays inferable.
 - Ideas belong to the Trip and their spot (ADR 0006): one list per Trip (`GET /trips/:id/ideas`). What is near a Stop, areas, Day Trips and Stopovers come from `packages/domain/src/rules/nearness.ts`; the web app reads them through `apps/web/src/features/nearness.ts`. Never store them; the one exception is a Stopover set on a Leg (`leg_stopover`, decision 83). Read a Leg's Stopovers and Rides from `legs[].stopovers` / `legs[].rides` (`packages/domain/src/rules/rides.ts`), not from `selectedOptionId`.
 - Settings inherit: all Trips → Trip → Stop (stored on the Destination), null = inherited. Resolve them only with `packages/domain/src/rules/settings.ts` (web: `apps/web/src/data/settings.ts`), never by reading the columns or writing a default into code. Show a local name only through `apps/web/src/features/localName.ts`; what is meant for showing to locals always uses it.
+- Documents are links to files in the user's Paperless (ADR 0008, set up in `docs/paperless.md`): `services/documents.ts` on the server, `features/documents/` in the web app. Serve a file only through a link row of a Trip (`linkOf`); anything that tells what else is in Paperless goes through `mustChoose` (only `PAPERLESS_USER`). Never log titles or the token, and keep Documents out of Share links, the ICS feed and exports. The adapter is `integrations/paperless.ts`; tests and e2e use `fakePaperless` (`fakes.ts`).
 - A price is typed in `PriceField` and shown with `PriceText` (`apps/web/src/features/PriceField.tsx`), which add "≈ €165" by themselves.
 - A time is typed in `TimeField` (`apps/web/src/components/TimeField.tsx`: 24-hour in every browser), never in a native time input.
 - Dates are `YYYY-MM-DD`, times `HH:MM` local plus an IANA zone, money integer minor units plus currency.
@@ -44,7 +45,7 @@ apps/web          React SPA: TanStack Router (file routes in src/routes), TanSta
 
 - Dev: open http://localhost:5173/login, enter any email; without `SMTP_URL` the sign-in link is printed in the server console. `DEV_LOGIN=<email>` adds a one-click button for that email to the sign-in page (refused on https or in production). Passkeys work on `localhost`.
 - Env (see `apps/server/src/config.ts`): `BASE_URL` (passkey rpID and origin; https means Secure cookies and a required `AUTH_SECRET`), `AUTH_SECRET`, `SMTP_URL`, `MAIL_FROM`, `ALLOWED_EMAILS`, `TRUST_PROXY=1` behind a reverse proxy (client IPs for sign-in rate limits from X-Forwarded-For).
-- Tests: `makeApp()` captures mail in `outbox`; the `x-test-user` header stands in for a session. E2E (`E2E=1`): `POST /api/test/login { email, name? }` sets a session cookie.
+- Tests: `makeApp()` captures mail in `outbox`; the `x-test-user` header stands in for a session. E2E (`E2E=1`): `POST /api/test/login { email, name? }` sets a session cookie. Sign in as `paperless@example.com` to search the made-up Paperless; `POST /api/test/paperless { title, text }` puts a document into it.
 - Protect a route with `beforeLoad: requireSession` from `apps/web/src/lib/auth.ts`.
 
 ## Offline (installable PWA)
@@ -53,6 +54,7 @@ apps/web          React SPA: TanStack Router (file routes in src/routes), TanSta
 - The TanStack Query cache is persisted to IndexedDB (`src/data/queryClient.ts`) and restored before the first render. Every query is kept unless excluded there (`shouldDehydrateQuery`): exclude secrets and live searches; place details are kept (ADR 0005). Opening a Trip prefetches what the phone needs offline (`src/data/prefetch.ts`).
 - Writes that must work offline (decision 35) use `defineOfflineMutation` + `useOfflineMutation` from `src/data/offline.ts` (pattern in its header): the request gets its inputs from the variables and passes `init` (the `Idempotency-Key` header) to the Hono client. Import a new defining module from `src/data/offlineWrites.ts`. Give it `touches` (the entry ids it changes) so rows show "waiting" through `useWaitingIds()` while it is queued. Everything else stays a plain `useMutation`.
 - **Changing what a cached query returns** (a field the screens read is added, renamed or reshaped) needs `CACHE_SCHEMA` in `src/data/queryClient.ts` bumped in the same change. Otherwise phones and browsers restore the old shape and the screen crashes before it refetches.
+- Files of Documents aren't in the query cache: `src/data/documentFiles.ts` keeps them in a Cache Storage of their own (`travelog-documents`), and signing out deletes it.
 - Online state is `onlineManager` (`src/data/connectivity.ts`: browser events plus requests that get no answer); the pill is `SyncStatus` in `src/features/SyncStatus.tsx`.
 
 ## Tests

@@ -34,7 +34,7 @@ Trip ── starts/ends at Home
  ├─ Idea (location? · kept with a Destination? · category · priority · duration · opening hours · notes · links)  ← ADR 0006
  ├─ Destination (city/area; notes, reach, currency)               ← ADR 0001
  ├─ Stop (Destination, arrive date, depart date)     ← ordered; Seoul can appear twice
- │   └─ Stay (0..n; check-in/out time, address, booking status, price, attachments)
+ │   └─ Stay (0..n; check-in/out time, address, booking status, price)
  ├─ Leg (from Stop → to Stop)
  │   └─ Leg Option (1..n, one selected; booking status, price)
  │       └─ Segment (1..n: flight | train | bus | ferry; carrier, number, from/to hub, local times+tz, seat, ref, ticket)
@@ -45,6 +45,7 @@ Trip ── starts/ends at Home
  │        Anchors = entries with a fixed time
  ├─ To-do (generated from gaps/Conflicts, or manual; due date may be relative)
  ├─ Inbox item (link/note waiting to become an Idea)
+ ├─ Document (link to a file in Paperless) → Stay | Leg Option | Idea | the Trip       ← ADR 0008
  └─ Notes (Trip-level markdown)
 ```
 
@@ -133,9 +134,10 @@ The second tab of the Route level (Route, Ideas, To-dos, Notes; on the phone Rou
 - **Map:** opens on the city, not on all of the reach. On a day its Visits are numbered and joined, those of other days faded, Ideas without a day outlined; too close together they become one square with a count. On All, everything with a day is filled. Clicking a marker opens its details. The view stays put from day to day, unless a day leaves the city (a Day Trip, a Travel Day). Hovering a row highlights its marker, and the reverse.
 - **Several Stops at one Destination** share its Ideas, and each shows only its own days. The header says which one this is ("second of 2 Stops here"). Ideas planned only on another one are folded under "Planned on your first Stop here" and can be added again.
 - **Stay details:** the marker, the Stay's row and the Day Plan's first and last rows open them: Booking Status (changed right there), check-in and check-out, booking reference and address to copy, price and price per night, phone and website from the place, **notes** (Markdown: the way in, the door code), its Conflict with the fix, Edit, the map app, Show driver and Delete with Undo. "+" adds a Stay in the same pane. The address keeps the open Stay (`?stay=`). The same details open on the Route inside the Stop's, and on the phone's Today and Out now.
+- **Documents** (with Paperless set up, [ADR 0008](../adr/0008-documents-live-in-paperless.md)): a section in the details of a Stay, a Leg Option and an Idea, and for the whole Trip under its notes. A row says "PDF · 2 pages · 3 Dec" and opens the file over the map (on the phone over the whole screen). "+" searches Paperless, with what may belong here first and why, or uploads a file, which Paperless then reads; dropping a file on the section uploads it too. Only the user whose Paperless it is can search; everyone else on the Trip uploads.
 - **Destination notes:** a Markdown page per Destination (transit card, tipping, local tips).
 - **To-dos** linked to this Destination or the Ideas in the city ("book teamLab: opens 60 days before").
-- **Inbox** items become Ideas from the Inbox page: the list on the left, the selected item with its note and link beside it (a sheet on the phone), and "Make it an Idea".
+- **Inbox** items become Ideas from the Inbox page: the list on the left, the selected item with its note and link beside it (a sheet on the phone), and "Make it an Idea". New documents in Paperless with the travel tag wait there too, for the user whose Paperless it is, each with where it probably belongs: link it there, somewhere else or to the whole Trip, or say that it isn't for this Trip.
 
 ## 5. Day Plans
 
@@ -156,7 +158,7 @@ The second tab of the Route level (Route, Ideas, To-dos, Notes; on the phone Rou
 - A header with the date, Stop, Day number and tonight's Stay.
 - **Next up:** the next entry, large, with its estimated time, the Hop to get there, and **Navigate**, which opens the map app chosen for this device. "Skip" and "Move to another day" are in its ··· menu, the box that marks it done stays visible. What is over folds away under "Earlier today".
 - The rest of the day as a list. The box in a row marks a Visit **done**, and not done again; **Skip** is in its ··· menu; drag to reorder.
-- On a Travel Day: the next Segment takes that place (attachment, seat, booking reference, platform note).
+- On a Travel Day: the next Segment takes that place (ticket, seat, booking reference, platform note).
 - **Show driver:** a full screen with the name in local script as large as it fits, and the address.
 - A day pager under the top bar (Today, Tomorrow, the next weekday, all days), plus swiping, to look ahead quickly.
 - **Tabs:** Today, Route, Out now, Inbox and More. More leads to the rest: To-dos, Trip notes, Ideas, sharing, Trip settings, Settings, all Trips, Sign out.
@@ -166,7 +168,7 @@ The second tab of the Route level (Route, Ideas, To-dos, Notes; on the phone Rou
 
 **Offline:**
 - Read-only access to the whole Trip: every level and all notes.
-- **Attachments have an offline budget.** By default the phone keeps the attachments for the next 7 days (tickets, booking confirmations, GPX files of planned hikes), up to 50 MB per Trip. If that's over the limit, the nearest dates win. Every other attachment shows a **Download** button, and any attachment, or all attachments of a Stop, can be pinned to **Keep offline**. The number of days and the size limit can be changed in settings.
+- **Documents have an offline budget.** The phone keeps the files needed in the next 7 days (Stays, Legs, Visits, and those of the whole Trip), up to 50 MB per Trip, the nearest dates first. Any other opens on demand and can be kept with "Keep on this phone". Signing out deletes them all.
 - The offline copy is refreshed on every sync. The phone is not expected to be offline for more than a few days in a row.
 - Three actions are queued while offline: marking done or skipped, saving to the Inbox, and reordering today's Visits. They sync when the phone reconnects.
 - The sync state is always in the same place at the top right: a muted cloud when all is synced (the time in its tooltip), words when something waits or failed ("Offline · synced 08:12", "2 waiting").
@@ -183,16 +185,16 @@ The second tab of the Route level (Route, Ideas, To-dos, Notes; on the phone Rou
 ## 8. Sharing and access
 
 - **Login:** built-in passkeys, with an email magic link as a fallback, sent through plain SMTP (settings via environment variables, any existing mail provider). The app can be exposed publicly (for example through Tailscale Funnel or an ingress).
-- **Settings** (`/settings`): yours (theme, Stops monochrome or coloured, map app and map layers on this device, name, passkeys, devices signed in), the defaults for all Trips, how to connect an agent, and the app's version and credits. **Trip settings:** the Trip's name and dates, its own defaults, people, Share link, calendar and export. Changes save by themselves and a toast says for whom ("Saved for all Trips"); only the Trip's dates have a Save button, because a new start can move everything. Passkeys can be added, renamed and removed; the sign-in link by email always works, so nobody locks themselves out. The defaults belong to the instance: anyone `ALLOWED_EMAILS` lets in may change them, a Co-editor who was only invited to a Trip may not. Trip settings are open to Co-editors, except who has access, which is the Owner's.
+- **Settings** (`/settings`): yours (theme, Stops monochrome or coloured, map app and map layers on this device, name, passkeys, devices signed in), the defaults for all Trips, whether Paperless is connected, how to connect an agent, and the app's version and credits. **Trip settings:** the Trip's name and dates, its own defaults, people, Share link, calendar and export. Changes save by themselves and a toast says for whom ("Saved for all Trips"); only the Trip's dates have a Save button, because a new start can move everything. Passkeys can be added, renamed and removed; the sign-in link by email always works, so nobody locks themselves out. The defaults belong to the instance: anyone `ALLOWED_EMAILS` lets in may change them, a Co-editor who was only invited to a Trip may not. Trip settings are open to Co-editors, except who has access, which is the Owner's.
 - **Roles:** Owner and Co-editor. Edits merge field by field, and only a clash on the very same field is resolved by "last write wins". A plain history of changes ("changed by Agent", "changed by Andreas · phone") makes merges easy to trace.
-- **Share link:** read-only and revocable. It shows the route, dates, Day Plans and the map; it hides booking references, tickets, costs, seats and room details. The route looks as in the planner, but every night is a filled block and Stays have no mark, because the link doesn't tell whether a Stay is booked.
-- **ICS feed:** a secret calendar URL per Trip containing the Segments and Stay check-ins and check-outs, so the phone and watch calendars pick them up. A Stay's notes are left out, as they may hold a door code; a Share link leaves them out too.
+- **Share link:** read-only and revocable. It shows the route, dates, Day Plans and the map; it hides booking references, Documents, costs, seats and room details. The route looks as in the planner, but every night is a filled block and Stays have no mark, because the link doesn't tell whether a Stay is booked.
+- **ICS feed:** a secret calendar URL per Trip containing the Segments and Stay check-ins and check-outs, so the phone and watch calendars pick them up. A Stay's notes are left out, as they may hold a door code; a Share link leaves them out too. Documents are in neither, nor in an export.
 
 ## 9. MCP server (MVP)
 
 - Uses OAuth on top of the app's own login. Each token is limited to **read-only** or **read + write**. **Delete is off by default** and can be switched on per token.
-- **Read tools:** list Trips; get a Trip's overview; its settings, with where each value comes from; get a Stop, Destination, Day Plan, To-dos or Inbox.
-- **Write tools:** create or update Legs, Leg Options (for the whole Leg or one Ride) and Segments; set a Stopover on a Leg or go direct; Stays; Ideas; Visits and Day Plan order; moving or removing several Visits at once; accepting a far Visit as a day trip; the settings of a Trip and of a Stop (not the defaults for all Trips); To-dos; Inbox items (including turning one into an Idea).
+- **Read tools:** list Trips; get a Trip's overview; its settings, with where each value comes from; get a Stop, Destination, Day Plan, To-dos or Inbox; list the Documents linked in a Trip and read the text of one (no search in Paperless).
+- **Write tools:** create or update Legs, Leg Options (for the whole Leg or one Ride) and Segments; set a Stopover on a Leg or go direct; Stays; Ideas; Visits and Day Plan order; moving or removing several Visits at once; accepting a far Visit as a day trip; the settings of a Trip and of a Stop (not the defaults for all Trips); To-dos; Inbox items (including turning one into an Idea); linking a document from Paperless by its number, only for the user whose Paperless it is.
 - Writes are idempotent (the client supplies a key), and every change is recorded as made by the agent.
 - Main uses:
   - **Bookings in:** the agent reads a confirmation email or PDF and writes Segments and Stays with Booking Status "booked".
@@ -213,6 +215,7 @@ The second tab of the Route level (Route, Ideas, To-dos, Notes; on the phone Rou
 | Time zones | Offline lookup from coordinates | IANA zone per place. |
 | Exchange rates | ECB rates (Frankfurter) | For totals, and about how much a price in another currency is. |
 | Calendar | ICS feed | |
+| Documents | Paperless-ngx 3.x through its API | Optional; set up as in [docs/paperless.md](../paperless.md). Files stay there ([ADR 0008](../adr/0008-documents-live-in-paperless.md)). |
 | Email (magic link) | Plain SMTP | Settings via environment variables; works with any existing mail provider. |
 | Leg Options and bookings | Via the agent (Rome2Rio connector, confirmation emails) | No transport search inside the app: Amadeus Self-Service shut down in 2026 and Google Flights has no API. |
 
@@ -235,7 +238,7 @@ The second tab of the Route level (Route, Ideas, To-dos, Notes; on the phone Rou
 
 ## 12. Non-functional requirements
 
-- **Fast on long trips:** opening a Stop or a Day must not load the whole Trip's details. Aim for under 1 second to an interactive Day Plan on a mid-range phone over 4G. The offline copy of a 51-night Trip, without attachments, should stay under about 2 MB.
+- **Fast on long trips:** opening a Stop or a Day must not load the whole Trip's details. Aim for under 1 second to an interactive Day Plan on a mid-range phone over 4G. The offline copy of a 51-night Trip, without the files of Documents, should stay under about 2 MB.
 - **Installable app that works offline**, following §6.
 - **Layouts:** desktop and tablet for planning (with touch drag-and-drop on a tablet), the phone for the trip.
 - **Hosting:** self-hosted on k8s (home server or cloud) as one container with one replica; see ADR 0003.

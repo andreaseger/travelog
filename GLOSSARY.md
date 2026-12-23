@@ -58,6 +58,10 @@ _Avoid_: Origin, base
 An accommodation booking at a Stop.
 _Avoid_: Accommodation, lodging, hotel
 
+**Document**:
+A file in the user's Paperless, such as a booking confirmation or a ticket, linked to a Stay, a Leg Option, an Idea or the whole Trip. Everyone on the Trip can open it. Taking the link away leaves the file in Paperless.
+_Avoid_: Attachment, file, upload
+
 ### Ideas and days
 
 **Idea**:
@@ -77,7 +81,7 @@ All Ideas of the Trip by Area, next to the Route. Areas no Stop reaches come fir
 _Avoid_: Pool, board, wishlist
 
 **Inbox**:
-Links and notes saved quickly, for example from the phone's share menu, that haven't been turned into Ideas yet.
+Links and notes saved quickly, for example from the phone's share menu, that haven't been turned into Ideas yet, and new Documents waiting to be linked.
 _Avoid_: Unsorted, drafts
 
 **Day Plan**:
