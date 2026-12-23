@@ -1,20 +1,24 @@
 import { Map as MapLibre, setWorkerUrl, type StyleSpecification } from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import "maplibre-gl/dist/maplibre-gl.css";
-import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { IconButton } from "../components/Button.tsx";
+import { mapColour } from "../design/tokens.ts";
+import { useMapLayers } from "../lib/mapLayers.ts";
 import { useLook } from "../lib/useMediaQuery.ts";
 import { controlsBox } from "./controlsBox.ts";
 import { groupMarkers, zoomStep } from "./groupMarkers.ts";
 import { labelSides } from "./labels.ts";
 import { stackStops } from "./stackStops.ts";
+import { MapLayers } from "./MapLayers.tsx";
 import { MarkerView } from "./MarkerView.tsx";
 import { openStyle } from "./openStyle.ts";
 import { fitPadding, fitProjection, type Bounds } from "./projection.ts";
 import type { LatLng, MapViewProps } from "./types.ts";
 import { useMapFit } from "./useMapFit.ts";
 import { useMarkerClicks } from "./useMarkerClicks.ts";
+import { useTransitLayer } from "./useTransitLayer.ts";
 import styles from "./Map.module.css";
 
 setWorkerUrl(workerUrl);
@@ -37,7 +41,10 @@ function cameraOn(bounds: Bounds, element: HTMLElement, extra: MapViewProps["fit
 export default function OpenMap({ onFail, ...props }: MapViewProps & { onFail: () => void }) {
   const { lines = [], selectedId, hoveredId, onMarkerClick, onMarkerHover, onMapClick } = props;
   const interactive = props.interactive ?? true;
-  const look = useLook();
+  const layers = useMapLayers();
+  const look = { ...useLook(), natural: layers.style === "natural" };
+  const ground = mapColour(look);
+  const transit = useTransitLayer(props.city, layers.transport, look);
   const clickMarker = useMarkerClicks(onMarkerClick);
   const fit = useMapFit(props);
   const frame = useRef<HTMLElement>(null);
@@ -63,6 +70,7 @@ export default function OpenMap({ onFail, ...props }: MapViewProps & { onFail: (
       lines,
       selectedId,
       props.markers.filter((m) => m.kind === "stop" || m.kind === "stopover").map((m) => m.label),
+      { transport: layers.transport, transitUrl: transit.url },
     ),
   );
 
@@ -186,6 +194,8 @@ export default function OpenMap({ onFail, ...props }: MapViewProps & { onFail: (
       className={props.className ? `${styles.map} ${props.className}` : styles.map}
       data-renderer="open"
       data-pick={onMapClick ? "" : undefined}
+      // Names have a halo in the colour of the land, and what is behind you a grey that shows on it.
+      style={{ "--land": ground.land, "--past": ground.past } as CSSProperties}
       {...fit.frameProps}
     >
       <div ref={canvas} className={styles.open} />
@@ -233,6 +243,7 @@ export default function OpenMap({ onFail, ...props }: MapViewProps & { onFail: (
       </p>
       {interactive && (
         <div ref={controls} className={styles.controls}>
+          <MapLayers transport={props.city ? undefined : "Railways and stations"} state={transit.state} />
           <IconButton icon="add" label="Zoom in" onClick={() => map?.zoomIn()} />
           <IconButton icon="remove" label="Zoom out" onClick={() => map?.zoomOut()} />
           <IconButton icon="fit_screen" label="Fit to the map" onClick={fit.fitAgain} />

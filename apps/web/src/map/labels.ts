@@ -30,6 +30,7 @@ export const textWidth = (text: string) =>
 export function markerRadius(marker: MapMarker, selected = false): number {
   if (marker.kind === "stop") return selected ? 14 : 12;
   if (marker.kind === "stopover") return selected ? 7 : 5;
+  if (marker.kind === "stay") return selected ? 23 : 21; // with its halo
   if (selected || marker.kind === "nextUp") return 18;
   if (marker.kind === "ideaDot") return 3;
   return 14;
@@ -40,7 +41,7 @@ function rank(marker: MapMarker, kept: boolean): number | null {
   if (kept || marker.kind === "preview") return 0;
   if (marker.kind === "stop") return 1;
   if (marker.kind === "nextUp") return 2;
-  if (marker.kind === "stopover") return 3;
+  if (marker.kind === "stopover" || marker.kind === "stay") return 3;
   if (marker.faded || marker.unnamed) return null;
   if (marker.kind === "visit" || marker.kind === "idea") return 4;
   if (marker.kind === "done") return 5;
@@ -89,7 +90,7 @@ function crosses(box: Box, a: Point, b: Point): boolean {
  * side that is free of markers, names and lines. A Stop's or a Stopover's may cross a Leg if it has
  * to, and a Visit still to come is cut to the room there is. Two names never lie over each other: the
  * less important one is left out (what you picked, then where you are, then Stops by their nights, then
- * what is next up, then places, those done last). The first few may lie over a single place's marker,
+ * what is next up, then the Stay, then places, those done last). The first few may lie over a single place's marker,
  * never over a Stop's or a group's, and none over `taken`: what lies on the map itself, such as its
  * zoom buttons, by two of its corners. A name that is left out is in the tooltip and in the list beside the map.
  */

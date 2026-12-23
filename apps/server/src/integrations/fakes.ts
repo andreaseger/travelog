@@ -13,6 +13,8 @@ import {
   type RoutePair,
   type RouteResult,
   type RoutesProvider,
+  type TransitLine,
+  type TransitLinesProvider,
 } from "./types.ts";
 
 // In-memory providers for tests (and for running the app without Google). They behave like the
@@ -206,6 +208,41 @@ export function fakeRates(rates: Record<string, number>): FakeRates {
       const out: Record<string, EurRate> = {};
       for (const c of currencies) if (rates[c]) out[c] = { rate: rates[c], date };
       return out;
+    },
+  };
+}
+
+/** The public transport of every city on the e2e server: one made-up line through Osaka. */
+export const E2E_TRANSIT_LINES: TransitLine[] = [
+  {
+    mode: "subway",
+    ref: "L",
+    name: "Lantern Line",
+    colour: "#c8102e",
+    paths: [
+      [
+        [135.4959, 34.7024],
+        [135.5023, 34.6679],
+      ],
+    ],
+  },
+];
+
+export type FakeTransitLines = TransitLinesProvider & {
+  calls: LatLng[];
+  /** Set it to have the source refuse. */
+  failing: boolean;
+};
+
+export function fakeTransitLines(lines: TransitLine[]): FakeTransitLines {
+  const calls: LatLng[] = [];
+  return {
+    calls,
+    failing: false,
+    async linesAround(at) {
+      calls.push(at);
+      if (this.failing) throw new IntegrationError("Overpass answered 504", 502, 504);
+      return lines;
     },
   };
 }

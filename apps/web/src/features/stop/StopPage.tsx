@@ -500,6 +500,7 @@ export function StopPage({
     <div className={board.mapPane}>
       <MapView
         label={`Map of ${destination.name}`}
+        city={{ tripId, destinationId: destination.id }}
         markers={[...data.markers.filter((m) => m.id !== moving), ...panel.pinMarker]}
         lines={data.lines}
         groupIdeas={data.markers.length > GROUP_FROM}

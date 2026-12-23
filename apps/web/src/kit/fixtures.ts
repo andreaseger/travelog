@@ -279,7 +279,21 @@ export const markerStates: MapMarker[] = [
     position: { lat: 0, lng: 0 },
   },
   { id: "m-selected", kind: "visit", label: "Selected", icon: "restaurant", position: { lat: 0, lng: 0 } },
-  { id: "m-stay", kind: "stay", label: "Your Stay", position: { lat: 0, lng: 0 } },
+  { id: "m-stay", kind: "stay", label: "Stay, booked", position: { lat: 0, lng: 0 } },
+  {
+    id: "m-stay-planned",
+    kind: "stay",
+    label: "Stay, planned",
+    unbooked: true,
+    position: { lat: 0, lng: 0 },
+  },
+  {
+    id: "m-stay-past",
+    kind: "stay",
+    label: "Stay behind you",
+    when: "past",
+    position: { lat: 0, lng: 0 },
+  },
   {
     id: "m-cluster",
     kind: "cluster",
@@ -312,7 +326,15 @@ export const barStops: BarStop[] = stops.map((stop, i) => {
       const date = addDays("2026-04-01", from - 1 + n);
       return {
         date,
-        bed: stop.number < 4 ? "booked" : stop.number === 4 ? "planned" : "none",
+        // One night in Busan without a Stay, behind you.
+        bed:
+          stop.number === 2 && n === 0
+            ? "none"
+            : stop.number < 4
+              ? "booked"
+              : stop.number === 4
+                ? "planned"
+                : "none",
         when: date < trip.today ? "past" : date === trip.today ? "tonight" : undefined,
         day: `${from + n} Apr`,
         link: here,

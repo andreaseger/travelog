@@ -9,7 +9,7 @@ export type LatLng = { lat: number; lng: number };
 export type MarkerKind =
   /** A Stop on the route: a tile with its number. */
   | "stop"
-  /** The Stay, where the day starts and ends: round, with a bed. */
+  /** The Stay, where the day starts and ends: round and larger, with a bed. */
   | "stay"
   /** A Stopover on a Leg: a small square on the line, without a number. */
   | "stopover"
@@ -44,7 +44,9 @@ export type MapMarker = {
   nights?: number;
   /** When a Visit starts, "10:57": after its name. */
   time?: string;
-  /** Behind you (grey), or where you are (blue): for a Stop, a Stopover or a Visit. */
+  /** A Stay that isn't booked yet: an outline. One that nothing is said about is filled, as on a Share link. */
+  unbooked?: boolean;
+  /** Behind you (grey), or where you are (blue): for a Stop, a Stopover, a Visit or (grey) a Stay. */
   when?: "past" | "now";
   /** Material Symbols name for the pictogram, usually from `ideaCategoryIcons`. */
   icon?: string;
@@ -100,6 +102,8 @@ export type MapViewProps = {
   label: string;
   markers: readonly MapMarker[];
   lines?: readonly MapLine[];
+  /** The Destination whose public transport lines it can show; without one only stations and railways do. */
+  city?: { tripId: string; destinationId: string };
   /** A selected marker gets a ring and its name; a selected Leg turns thick. */
   selectedId?: string | null;
   /** Highlighted from the list next to the map (hovering a card highlights its pin). */

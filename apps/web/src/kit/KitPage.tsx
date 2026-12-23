@@ -40,6 +40,7 @@ import {
 import { useScriptFonts } from "../design/fonts.ts";
 import { colour, ideaCategoryIcons } from "../design/tokens.ts";
 import { categoryLabels } from "../features/board/logic.ts";
+import { MapLayers } from "../map/MapLayers.tsx";
 import { MapView } from "../map/MapView.tsx";
 import { MarkerView } from "../map/MarkerView.tsx";
 import { dayLines, dayMarkers, routeLines, routeMarkers, markerStates, visits } from "./fixtures.ts";
@@ -161,6 +162,7 @@ const roles = {
   line: "Hairlines between rows and panes",
   rule: "The line under a field, what floats",
   past: "Nights, markers and lines behind you",
+  free: "Nights without a Stay, free days",
   now: "Today, Next up. Nothing else",
   problem: "Conflicts, errors, deleting",
 } satisfies Partial<Record<keyof typeof colour.light, string>>;
@@ -686,6 +688,13 @@ function MapSections() {
             {m.label}
           </div>
         ))}
+      </div>
+      <div className={styles.layers}>
+        <MapLayers state="failed" />
+        <p>
+          The first of the map's buttons: natural colours and public transport, for who wants them. Here
+          without the lines. The choice holds for every map on this device.
+        </p>
       </div>
       <div className={styles.mapPair}>
         <ul className={styles.mapList} data-under-line="" aria-label="Day 21 Visits">

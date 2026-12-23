@@ -1,0 +1,73 @@
+.wrapper {
+  position: relative;
+  display: flex;
+}
+/* Beside the buttons, so it stays on the map on a phone too. */
+.popover {
+  position: absolute;
+  top: calc(-1 * var(--hairline));
+  right: calc(100% + var(--space-2));
+  width: 232px;
+  margin: 0;
+  padding: var(--space-2) 0;
+  border: var(--hairline) solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--ground);
+  animation: enter var(--dur-fade) var(--ease-enter);
+}
+.styles {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.legend {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.choice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--control);
+  cursor: pointer;
+}
+.choice small {
+  display: block;
+  color: var(--muted);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+}
+.popover .choice {
+  padding: 6px var(--space-4);
+}
+.popover .choice:hover {
+  background: var(--row-hover);
+}
+.popover .choice:has(:focus-visible) {
+  outline: var(--ring) solid var(--ink);
+  outline-offset: calc(-1 * var(--ring));
+}
+.popover .choice input {
+  outline: none;
+}
+.popover .styles {
+  margin-bottom: var(--space-2);
+  padding-bottom: var(--space-2);
+  border-bottom: var(--hairline) solid var(--line);
+}
+.hint {
+  display: block;
+  padding: var(--space-1) var(--space-4) var(--space-1);
+  color: var(--muted);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+}
+@keyframes enter {
+  from {
+    opacity: 0;
+  }
+}

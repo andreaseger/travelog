@@ -31,7 +31,7 @@ export type BarStop = {
 
 const beds = { booked: "booked", planned: "planned", none: "no Stay booked" } as const;
 
-/** One night as a block: filled, outlined or dotted, grey when past, blue tonight. */
+/** One night as a block: filled, outlined, or light without a Stay; grey when past, blue tonight. */
 export function NightBlock({ bed, when }: Pick<Night, "bed" | "when">) {
   return <span className={styles.night} data-bed={bed} data-when={when} />;
 }
@@ -226,7 +226,7 @@ export type BarDay = {
   weekday: string;
   dayOfMonth: string;
   when?: "past" | "today";
-  /** Something is planned: the bar is filled, else dotted. */
+  /** Something is planned: the bar is filled, else light. */
   planned: boolean;
   /** One line: "Travel Day", "2 Visits", "Nara", "Free"; for today what follows "Today". */
   line: string;

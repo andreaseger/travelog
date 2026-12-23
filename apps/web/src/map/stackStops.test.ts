@@ -59,8 +59,8 @@ test("on a day the Stay stays where it is, above its Visits, which stand beside 
   expect(order(markers)).toEqual(["stay", "next", "later", "done"]);
   const stacked = stackStops(markers, 0);
   expect(stacked.get("stay")).toMatchObject({ x: 0, y: 0 });
-  // Their radiuses, 14 and 18 px, and 2 px of air.
-  expect(stacked.get("next")!.x).toBeCloseTo(34);
+  // Their radiuses, 21 px with the halo and 18 px, and 2 px of air.
+  expect(stacked.get("next")!.x).toBeCloseTo(41);
   // Picking one brings it to the top, where it stands.
   expect(order(markers, ["done"])[0]).toBe("done");
   expect(stackStops(markers, 0, ["done"]).get("done")!.x).toBe(stacked.get("done")!.x);

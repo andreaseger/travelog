@@ -10,6 +10,7 @@ import { IdeaFromPlace } from "../services/inputs.ts";
 import { checkRef, createIdeaFromPlace, requirePlaces, staySuggestions } from "../services/places.ts";
 import { knownPlaces } from "../services/place-cache.ts";
 import { withCity } from "../services/nearness.ts";
+import { transitLines } from "../services/transit-cache.ts";
 import { ctxOf } from "./middleware.ts";
 
 /** "lat,lng" → coordinates. */
@@ -130,6 +131,14 @@ export const placeIdeaRoutes = new Hono<AppEnv>()
   .get("/destinations/:id/places", (c) =>
     c.json({ places: knownPlaces(c.var.db, placeRefsNear(c.var.db, c.var.tripId, c.req.param("id"))) }),
   )
+  /**
+   * Subway, light rail, monorail and tram lines around the Destination, for the map. `lines` is null
+   * (202) while the source is still being asked, which can take a minute: ask again.
+   */
+  .get("/destinations/:id/transit-lines", async (c) => {
+    const lines = await transitLines(ctxOf(c), c.var.integrations.transit, c.var.tripId, c.req.param("id"));
+    return c.json({ lines }, lines ? 200 : 202);
+  })
   /** Hotels and other lodging near the Destination, for a Stay's name. Shown, not stored. */
   .get(
     "/destinations/:id/stay-places",

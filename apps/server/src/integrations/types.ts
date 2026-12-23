@@ -134,6 +134,25 @@ export interface RoutesProvider {
   durations(pairs: RoutePair[], mode: HopMode): Promise<(RouteResult | null)[]>;
 }
 
+export type TransitMode = "subway" | "light_rail" | "monorail" | "tram";
+
+/** A line of a city's public transport, as it is drawn on the map: one path where its tracks run side by side. */
+export type TransitLine = {
+  mode: TransitMode;
+  /** What stands on its signs, e.g. "M" or "2". */
+  ref: string | null;
+  name: string | null;
+  /** `#rrggbb`, checked. */
+  colour: string | null;
+  /** Longitude first, as in GeoJSON. */
+  paths: [number, number][][];
+};
+
+export interface TransitLinesProvider {
+  /** The lines in and around a city, for the map layer "Public transport"; none is an answer too. */
+  linesAround(at: LatLng): Promise<TransitLine[]>;
+}
+
 export type EurRate = {
   /** Units of the currency per euro. */
   rate: number;
@@ -152,6 +171,7 @@ export type Integrations = {
   /** Every source of travel times, the preferred one first: each mode goes to the first that supports it. */
   routes: RoutesProvider[];
   rates: RatesProvider | null;
+  transit: TransitLinesProvider | null;
   /** Used to follow short links (maps.app.goo.gl) even without a place provider. */
   fetch: typeof fetch;
 };

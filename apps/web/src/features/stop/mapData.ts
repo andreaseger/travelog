@@ -6,7 +6,7 @@ import { ideaCategoryIcons } from "../../design/tokens.ts";
 import type { MapLine, MapMarker } from "../../map/index.ts";
 import { ringAround } from "../../map/projection.ts";
 import { isEntry } from "../day/plan.ts";
-import { located, planMapData } from "../day/planMap.ts";
+import { located, planMapData, stayMarker } from "../day/planMap.ts";
 
 const RING_ID = "reach";
 
@@ -66,10 +66,9 @@ export function stopMapData({
   const own: string[] = [];
   for (const stay of stays) {
     const position = located(stay);
-    if (!position) continue;
+    if (!position || stay.bookingStatus === "cancelled") continue;
     own.push(`stay:${stay.id}`);
-    if (!drawn.has(`stay:${stay.id}`))
-      markers.push({ id: `stay:${stay.id}`, kind: "stay", position, label: stay.name });
+    if (!drawn.has(`stay:${stay.id}`)) markers.push(stayMarker(stay, position, stay.checkOutDate <= today));
   }
   for (const idea of ideas) {
     const position = located(idea);

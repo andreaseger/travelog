@@ -16,6 +16,7 @@
   --line: #e2e2e2;
   --rule: #858585; /* the line under a field, the outline of what floats */
   --past: #8f8f8f; /* nights, markers and lines behind you; never text */
+  --free: #dcdcdc; /* a night without a Stay, a day with nothing on it */
   --now: #2b50ff; /* today, tonight, Next up, where you are; nothing else */
   --on-now: #ffffff;
   --problem: #c4231a; /* Conflicts, errors, the step that confirms deleting */
@@ -116,6 +117,7 @@
     --line: #2c2c2c;
     --rule: #7a7a7a;
     --past: #6e6e6e;
+    --free: #3a3a3a;
     --now: #8fa2ff;
     --on-now: #101010;
     --problem: #ff7d73;
@@ -141,6 +143,7 @@
   --line: #2c2c2c;
   --rule: #7a7a7a;
   --past: #6e6e6e;
+  --free: #3a3a3a;
   --now: #8fa2ff;
   --on-now: #101010;
   --problem: #ff7d73;
@@ -172,9 +175,13 @@
 [data-stops="coloured"] [data-stop="4"] {
   --stop: var(--stop-4);
 }
+[data-stops="coloured"] [data-stop] {
+  --stop-free: color-mix(in srgb, var(--stop) 28%, var(--ground)); /* instead of --free */
+}
 /* The samples in Settings show both, whatever the page has. */
 [data-stops="monochrome"] [data-stop] {
   --stop: initial;
+  --stop-free: initial;
 }
 
 /* Phone (< 600 px): larger body text. */

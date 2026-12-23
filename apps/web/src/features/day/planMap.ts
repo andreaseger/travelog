@@ -8,6 +8,19 @@ type Located = { lat: number | null; lng: number | null };
 export const located = (p: Located | null | undefined): LatLng | null =>
   p && p.lat != null && p.lng != null ? { lat: p.lat, lng: p.lng } : null;
 
+export const stayMarker = (
+  stay: { id: string; name: string; bookingStatus?: string },
+  position: LatLng,
+  past: boolean,
+): MapMarker => ({
+  id: `stay:${stay.id}`,
+  kind: "stay",
+  position,
+  label: stay.name,
+  unbooked: stay.bookingStatus !== undefined && stay.bookingStatus !== "booked",
+  when: past ? "past" : undefined,
+});
+
 /**
  * What the map needs from a Day Plan entry. Both the planner's Day Plan and a Share link's
  * stripped-down one fit it.
@@ -21,7 +34,8 @@ export type MapPlanItem = {
   segment?: { fromLat: number | null; fromLng: number | null; toLat: number | null; toLng: number | null };
   ride?: { toLat: number | null; toLng: number | null };
   entry?: { status: string; idea: (Located & { name: string; category: string }) | null };
-  stay?: Located & { id: string; name: string };
+  /** A Share link doesn't say whether it is booked. */
+  stay?: Located & { id: string; name: string; bookingStatus?: string };
 };
 
 /**
@@ -78,7 +92,7 @@ export function planMapData(
       arrival = departure = located(item.stay);
       if (arrival && !seenStays.has(item.stay.id)) {
         seenStays.add(item.stay.id);
-        markers.push({ id: `stay:${item.stay.id}`, kind: "stay", position: arrival, label: item.stay.name });
+        markers.push(stayMarker(item.stay, arrival, past));
       }
     }
     if (item.hop && last && arrival && stop !== undefined) {

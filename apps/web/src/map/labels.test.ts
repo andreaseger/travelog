@@ -26,6 +26,11 @@ test("a name goes to the first free side: right, left, below, above", () => {
   expect(labelSides([at("a", -25), at("b", 0), at("c", 25)], 0).get("b")).toBe("below");
 });
 
+test("the Stay's name is placed before those of the places around it", () => {
+  const markers = [at("visit", 0, { kind: "visit" }), at("idea", 100), at("stay", -100, { kind: "stay" })];
+  expect([...labelSides(markers, 0).keys()]).toEqual(["stay", "visit", "idea"]);
+});
+
 test("a name stays off the lines while another side is free", () => {
   const line = (path: LatLng[]): MapLine => ({ id: "l", kind: "leg", status: "booked", path });
   const east = [
