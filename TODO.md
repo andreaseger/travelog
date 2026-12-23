@@ -8,11 +8,10 @@ Working list while the MVP is cleaned up in PR #1 (`dev` → `main`). Andreas dr
 
 ## In progress
 
-_Nothing right now._
+- [ ] **Quiet restyle**: on its own branch, merged as a whole. Plan and rules are on `t3/quiet-design-system` (`docs/design/quiet-rollout.md`); its decisions 83–85 become 85–87.
 
 ## Next
 
-- [ ] **Quiet restyle**: on its own branch, merged as a whole. Plan and rules are on `t3/quiet-design-system` (`docs/design/quiet-rollout.md`); its decisions 83–85 become 85–87.
 - [ ] **Wikivoyage as a source of Ideas**: "Suggest Ideas" on a Destination, from its see/do/eat/drink/sleep listings (coordinates, local names, often hours; Xi'an has 103, Nara 54). CC BY-SA: keep with credit. Big cities are split into district pages; the API rate-limits quick requests.
 - [ ] **Out now, next steps** after trying it: the next ticket on a Travel Day, reordering the day there, today's opening hours in the list.
 - [ ] Ideas from OpenStreetMap open in Google Maps as a bare pin (Google's links take a spot or a name, not both); Apple Maps, Amap and `geo:` links carry the name.
