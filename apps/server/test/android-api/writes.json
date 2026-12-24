@@ -118,6 +118,8 @@
     "body": { "nights": 4, "mode": "shorten" }
   },
   { "method": "PUT", "path": "trips/{newTrip}/stops/order", "body": { "ids": ["{stop}", "{otherStop}"] } },
+  { "method": "POST", "path": "trips/{newTrip}/undo", "body": { "changes": ["{undo}"] } },
+  { "method": "PUT", "path": "trips/{newTrip}/stops/order", "body": { "ids": ["{stop}", "{otherStop}"] } },
   {
     "method": "PATCH",
     "path": "trips/{newTrip}",
@@ -127,6 +129,11 @@
     "method": "PATCH",
     "path": "trips/{newTrip}",
     "body": { "startDate": "2027-03-02", "endDate": "2027-03-16" }
+  },
+  {
+    "method": "PATCH",
+    "path": "trips/{newTrip}",
+    "body": { "name": "Taiwan!", "startDate": "2027-03-02", "endDate": "2027-03-16" }
   },
   { "method": "DELETE", "path": "trips/{newTrip}/stops/{otherStop}", "body": null }
 ]

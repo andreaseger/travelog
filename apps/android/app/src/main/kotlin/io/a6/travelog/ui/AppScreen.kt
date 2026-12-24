@@ -215,8 +215,10 @@ private fun TripScreen(
         stopId = null
         tab = Tab.TODAY
     }
+    // Of a Stop that was deleted, here or elsewhere.
+    LaunchedEffect(trip.stops) { if (trip.stops.none { it.id == stopId }) stopId = null }
     pages.top?.let { (id, page) ->
-        BackHandler { pages.close() }
+        BackHandler { pages.back() }
         behind.SaveableStateProvider(id) { PageScreen(scope, page) }
         DisposableEffect(id) { onDispose { if (!pages.has(id)) behind.removeState(id) } }
         return

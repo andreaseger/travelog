@@ -76,14 +76,14 @@ fun SearchScreen(
     val coroutines = rememberCoroutineScope()
 
     var text by rememberSaveable { mutableStateOf("") }
-    // What was tapped may be sent again after a lost answer: under the same id there is still one Idea.
+    // What was tapped may be sent again after a lost answer: with the same id there is still one Idea.
     val ids = remember { mutableMapOf<IdeaSource, String>() }
     val session = rememberSaveable { newKey() }
     var adding by remember { mutableStateOf<IdeaSource?>(null) }
     var problem by remember { mutableStateOf<String?>(null) }
     var openedId by rememberSaveable { mutableStateOf<String?>(null) }
     val typed = text.trim()
-    val link = sharedItem(null, typed)?.url?.takeIf { it == typed }
+    val link = sharedItem(null, typed)?.url
     val search by app.search(
         typed.takeIf { it.length >= 2 && link == null },
         FoundPlaces.serializer(),
@@ -101,18 +101,20 @@ fun SearchScreen(
     fun add(source: IdeaSource) {
         if (adding != null) return
         adding = source
+        scope.pages.busy = true
         problem = null
         val id = ids.getOrPut(source, ::newKey)
         val keptWith = KeptWith(destination?.id).takeIf { source.name != null }
         coroutines.launch {
-            val ideasPath = Paths.ideas(scope.tripId)
-            val request = Plan.createIdea(scope.tripId, id, source, session, IdeaFields(keptWith = keptWith))
-            problem = app.change(request, touches = listOf(ideasPath))
-            if (problem == null) {
-                val made = app.last(ideasPath, ListSerializer(Idea.serializer()))?.find { it.id == id }
-                if (made != null) plan(made) else app.say("Saved as an Idea")
+            try {
+                val request = Plan.createIdea(scope.tripId, id, source, session, IdeaFields(keptWith = keptWith))
+                val made = app.keepIdea(scope.tripId, id, request, IdeaFields())
+                problem = made.problem
+                if (made.problem == null) made.idea?.let(::plan) ?: app.say("It is an Idea now, without a day")
+            } finally {
+                adding = null
+                scope.pages.busy = false
             }
-            adding = null
         }
     }
 
@@ -150,7 +152,7 @@ fun SearchScreen(
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { if (text.isEmpty()) focus.requestFocus() }
     Column(Modifier.fillMaxSize()) {
-        TopBar(app, "Add to ${page.date?.let(::dayText) ?: destination?.name ?: "the Trip"}", scope.pages::close)
+        TopBar(app, "Add to ${page.date?.let(::dayText) ?: destination?.name ?: "the Trip"}", scope.pages::back)
         TextField(
             text,
             { text = it },

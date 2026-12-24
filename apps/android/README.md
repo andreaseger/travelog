@@ -30,7 +30,7 @@ app/src/main/assets   Map styles, written by the web's tests (bun run test:web -
 
 **To read a new field or send a new change:** add it to `Models.kt`, `Write.kt` or `Plan.kt` and to the examples in `apps/server/test/android-api`. Tests on both sides then hold the server to it. Give a new field a default if a waiting change contains it (`Entry`, `Place`, `InboxItem`): the test with `outbox.json` says so.
 
-**Two ways to change something.** What you do on the way (tick, move, note) is a `Write`: it shows at once, waits without a connection, and `rules/Pending.kt` puts it on top of the server's answer. What the server has to work out, above all the route, goes through `Travelog.change` or `changeRoute` with a request from `Plan.kt`: now or not at all, and the form keeps what was typed. Whatever creates something keeps the id it made up until it worked, so trying again after a lost answer makes no second one.
+**Two ways to change something.** What you do on the way (tick, move, note) is a `Write`: it shows at once, waits without a connection, and `rules/Pending.kt` puts it on top of the server's answer. What the server has to work out, above all the route, goes through `Travelog.change` or `changeRoute` with a request from `Plan.kt`: now or not at all, and the form keeps what was typed. A form makes up the id of what it creates once: when that turns out to be there already, from a try whose answer was lost, it is brought up to date instead of made twice.
 
 **In Compose code, never leave a loop with `continue` or `break`:** it compiles and then crashes. Filter first.
 

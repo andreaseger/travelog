@@ -298,7 +298,8 @@ data class Idea(
     val notes: String,
     val links: List<String>,
     val city: City?,
-    val visits: List<Badge>,
+    /** Not in the answer to a new one. */
+    val visits: List<Badge> = emptyList(),
 ) : Spot {
     val place
         get() =

@@ -31,6 +31,9 @@ data class StopPlan(
     val problem: String?,
 )
 
+/** The route as if the Stop weren't in it. */
+fun Overview.without(id: String) = copy(stops = stops.filter { it.id != id })
+
 /** A Stop of [nights] at [position], [gap] nights after the one before it. Later Stops give way, never the Trip. */
 fun Overview.planStop(
     position: Int,
@@ -90,5 +93,3 @@ fun Overview.movedStop(
     if (from < 0 || from + by !in ids.indices) return null
     return ids.toMutableList().apply { add(from + by, removeAt(from)) }
 }
-
-fun Overview.datesOfStops() = stops.map { StopDates(it.id, it.arriveDate, it.departDate) }

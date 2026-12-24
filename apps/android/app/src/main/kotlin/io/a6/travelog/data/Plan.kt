@@ -1,6 +1,9 @@
 package io.a6.travelog.data
 
 import io.a6.travelog.rules.Spot
+import io.a6.travelog.rules.StopPlan
+import io.a6.travelog.rules.planStop
+import io.a6.travelog.rules.without
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.JsonPrimitive
@@ -55,12 +58,43 @@ data class FoundTown(
     val countryCode: String?,
 )
 
+/** The answer to a change of the route; an older server doesn't say how to undo it. */
+@Serializable
+data class RouteChanged(
+    val undo: List<String>? = null,
+)
+
 /** The dates of a Stop. */
 data class StopDates(
     val id: String,
     val arriveDate: String,
     val departDate: String,
 )
+
+/** A Stop to add, with the dates [plan] that were shown for it. */
+data class NewStop(
+    val id: String,
+    /** The Destination it is at; made from [city] when the Trip doesn't have it. */
+    val destinationId: String,
+    val city: FoundCity?,
+    val position: Int,
+    val gap: Int,
+    val nights: Int,
+    val plan: StopPlan,
+) {
+    fun planIn(trip: Overview) = trip.without(id).planStop(position, gap, nights)
+
+    /** In this order, so that no two Stops ever overlap, also when it ends half way. */
+    fun requests(
+        tripId: String,
+        trip: Overview,
+    ) = buildList {
+        val isNew = trip.destinations.none { it.id == destinationId }
+        if (isNew && city != null) add(Plan.createDestination(tripId, destinationId, city))
+        if (plan.later.isNotEmpty()) add(Plan.setStopDates(tripId, plan.later))
+        add(Plan.createStop(tripId, StopDates(id, plan.arriveDate, plan.departDate), destinationId, position))
+    }
+}
 
 /** What an Idea is made from: exactly one of the three. */
 @Serializable
@@ -70,7 +104,7 @@ data class IdeaSource(
     val name: String? = null,
 )
 
-/** The requests of planning. What creates something has its id as key: sent twice, there is still one. */
+/** The requests of planning. */
 object Plan {
     fun places(
         typed: String,
@@ -114,7 +148,6 @@ object Plan {
                 if (source.ref != null && session != null) put("session", session)
                 put(if (isPlace) fields else fields.copy(name = fields.name ?: source.name))
             },
-            id,
         )
     }
 
@@ -141,7 +174,6 @@ object Plan {
             put("ideaId", ideaId)
             put(fields)
         },
-        ideaId,
     )
 
     fun deleteInbox(
@@ -167,7 +199,6 @@ object Plan {
             put("lng", city.lng)
             put("timeZone", city.timeZone)
         },
-        id,
     )
 
     fun createStop(
@@ -185,7 +216,6 @@ object Plan {
             put("departDate", stop.departDate)
             put("position", position)
         },
-        stop.id,
     )
 
     fun setStopDates(
@@ -240,15 +270,27 @@ object Plan {
         tripId: String,
         startDate: String,
         endDate: String,
-        moveEverything: Boolean,
+        moveEverything: Boolean = false,
+        name: String? = null,
     ) = WriteRequest(
         "PATCH",
         Paths.trip(tripId),
         buildJsonObject {
+            name?.let { put("name", it) }
             put("startDate", startDate)
             put("endDate", endDate)
             if (moveEverything) put("moveEverything", true)
         },
+    )
+
+    /** Takes back a change of the route: [changes] is the `undo` it was answered with. */
+    fun undo(
+        tripId: String,
+        changes: List<String>,
+    ) = WriteRequest(
+        "POST",
+        "trips/$tripId/undo",
+        buildJsonObject { putJsonArray("changes") { changes.forEach { add(JsonPrimitive(it)) } } },
     )
 
     private fun JsonObjectBuilder.put(fields: IdeaFields) {

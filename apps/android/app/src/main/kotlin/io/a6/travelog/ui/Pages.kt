@@ -2,9 +2,11 @@ package io.a6.travelog.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import io.a6.travelog.data.IdeaSource
 import io.a6.travelog.data.json
 import kotlinx.serialization.Serializable
@@ -62,6 +64,14 @@ class Pages(
         set(value) {
             saved.value = json.encodeToString(value)
         }
+
+    /** While something is being saved the page stays, or what comes after it would be lost. */
+    var busy by mutableStateOf(false)
+
+    /** Back, by the user. */
+    fun back() {
+        if (!busy) close()
+    }
 
     val top get() = all.lastOrNull()
 

@@ -1,6 +1,6 @@
 package io.a6.travelog.ui
 
-import androidx.compose.foundation.border
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +20,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -31,7 +32,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
@@ -43,9 +43,11 @@ import io.a6.travelog.data.KeptWith
 import io.a6.travelog.data.Paths
 import io.a6.travelog.data.Plan
 import io.a6.travelog.data.Write
+import io.a6.travelog.data.json
 import io.a6.travelog.rules.dayText
 import io.a6.travelog.rules.with
 import kotlinx.coroutines.launch
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 
 val categoryNames =
@@ -68,7 +70,11 @@ val categoryNames =
 
 val priorityNames = mapOf("must" to "Must", "want" to "Want", "maybe" to "Maybe")
 
+/** What the server takes. */
+const val NAME_MAX = 200
+
 /** What is typed about an Idea, before it is saved. */
+@Serializable
 private data class IdeaDraft(
     val name: String,
     /** Null leaves it to the place. */
@@ -76,7 +82,17 @@ private data class IdeaDraft(
     val priority: String,
     val notes: String,
     val destinationId: String?,
-)
+) {
+    /** Only what is different from [before]. */
+    fun changedFrom(before: IdeaDraft) =
+        IdeaFields(
+            name = name.takeIf { it != before.name },
+            category = category.takeIf { it != before.category },
+            priority = priority.takeIf { it != before.priority },
+            notes = notes.takeIf { it != before.notes },
+            keptWith = KeptWith(destinationId).takeIf { it.id != before.destinationId },
+        )
+}
 
 /** A new Idea from what was found, with a day when it was looked for on one. */
 @Composable
@@ -101,11 +117,15 @@ fun NewIdeaScreen(
                 notes = draft.notes.ifEmpty { null },
                 keptWith = if (isPlace) null else KeptWith(draft.destinationId),
             )
-        val path = Paths.ideas(scope.tripId)
         val request = Plan.createIdea(scope.tripId, id, page.source, page.session, fields)
-        app.change(request, touches = listOf(path))?.let { return it }
-        val made = app.last(path, ListSerializer(Idea.serializer()))?.find { it.id == id }
-        if (date != null && made != null) planner.plan(made, date) else app.say("${made?.name ?: "It"} is an Idea now")
+        val made = app.keepIdea(scope.tripId, id, request, fields)
+        made.problem?.let { return it }
+        val idea = made.idea
+        when {
+            date == null -> app.say("${idea?.name ?: "It"} is an Idea now")
+            idea != null -> planner.plan(idea, date)
+            else -> app.say("It is an Idea now, without a day")
+        }
         scope.pages.closeAll()
         return null
     }
@@ -117,8 +137,8 @@ fun NewIdeaScreen(
         // The server names it from the link.
         needsName = page.source.url == null,
         save = page.date?.let { "Add to ${dayText(it)}" } ?: "Save Idea",
-        onSave = { id, draft -> save(id, draft, page.date) },
-        orElse = if (page.date == null) null else "Idea only" to { id, draft -> save(id, draft, null) },
+        onSave = { id, draft, _ -> save(id, draft, page.date) },
+        orElse = if (page.date == null) null else "Idea only" to { id, draft, _ -> save(id, draft, null) },
     )
 }
 
@@ -130,12 +150,12 @@ fun EditIdeaScreen(
     val app = scope.app
     val answer by app.answer(Paths.ideas(scope.tripId), ListSerializer(Idea.serializer()), List<Idea>::with)
     val now = answer.value?.find { it.id == id }
-    // What is changed is told from what was there when the form opened.
-    var idea by remember { mutableStateOf(now) }
-    if (idea == null) idea = now
-    val before = idea
+    // Stays while it is being deleted.
+    var seen by remember { mutableStateOf(now) }
+    if (now != null && now != seen) seen = now
+    val before = seen
     if (before == null) {
-        TopBar(app, "Edit Idea", scope.pages::close)
+        TopBar(app, "Edit Idea", scope.pages::back)
         if (answer.value == null && answer.pending) {
             Loading()
         } else {
@@ -154,20 +174,13 @@ fun EditIdeaScreen(
         isPlace = before.at != null,
         needsName = true,
         save = "Save",
-        onSave = { _, draft ->
-            val changed =
-                IdeaFields(
-                    name = draft.name.takeIf { it != before.name },
-                    category = draft.category.takeIf { it != before.category },
-                    priority = draft.priority.takeIf { it != before.priority },
-                    notes = draft.notes.takeIf { it != before.notes },
-                    keptWith = KeptWith(draft.destinationId).takeIf { it.id != before.destinationId },
-                )
+        onSave = { _, draft, from ->
+            val changed = draft.changedFrom(from)
             val problem =
                 if (changed == IdeaFields()) {
                     null
                 } else {
-                    app.change(Plan.updateIdea(scope.tripId, id, changed), touches = touches)
+                    app.change(Plan.updateIdea(scope.tripId, id, changed), touches = touches).problem
                 }
             if (problem == null) scope.pages.close()
             problem
@@ -183,7 +196,7 @@ fun EditIdeaScreen(
             },
             onClose = { deleting = false },
         ) {
-            val problem = app.change(Plan.deleteIdea(scope.tripId, id), touches = touches)
+            val problem = app.change(Plan.deleteIdea(scope.tripId, id), touches = touches).problem
             if (problem == null) {
                 app.say("${before.name} deleted")
                 scope.pages.close()
@@ -207,7 +220,7 @@ fun InboxIdeaScreen(
     if (item == null) item = answer.value?.find { it.id == itemId }
     val from = item
     if (from == null) {
-        TopBar(app, "New Idea", scope.pages::close)
+        TopBar(app, "New Idea", scope.pages::back)
         if (answer.pending) {
             Loading()
         } else {
@@ -227,7 +240,7 @@ fun InboxIdeaScreen(
                     .orEmpty()
                     .lineSequence()
                     .first()
-                    .take(200),
+                    .take(NAME_MAX),
                 "activity",
                 "want",
                 from.text.orEmpty(),
@@ -236,14 +249,12 @@ fun InboxIdeaScreen(
         isPlace = false,
         needsName = true,
         save = "Make it an Idea",
-        onSave = { id, draft ->
+        onSave = { id, draft, _ ->
             val fields =
                 draft.run { IdeaFields(name, category, priority, notes, KeptWith(destinationId)) }
-            val problem =
-                app.change(
-                    Plan.convertInbox(scope.tripId, itemId, id, fields),
-                    touches = listOf(path, Paths.ideas(scope.tripId)),
-                )
+            val request = Plan.convertInbox(scope.tripId, itemId, id, fields)
+            val touches = listOf(path, Paths.ideas(scope.tripId))
+            val problem = app.keepIdea(scope.tripId, id, request, fields, touches).problem
             if (problem == null) {
                 app.say("${draft.name} is an Idea now")
                 scope.pages.close()
@@ -256,8 +267,10 @@ fun InboxIdeaScreen(
         }
         val coroutines = rememberCoroutineScope()
         Action("Delete", weight = Weight.TEXT, enabled = !busy, label = "Delete from the Inbox") {
+            scope.pages.busy = true
             coroutines.launch {
-                val problem = app.change(Plan.deleteInbox(scope.tripId, itemId), touches = listOf(path))
+                val problem = app.change(Plan.deleteInbox(scope.tripId, itemId), touches = listOf(path)).problem
+                scope.pages.busy = false
                 if (problem == null) {
                     app.say("Deleted from the Inbox") {
                         app.write(Write.AddToInbox(newKey(), scope.tripId, from))
@@ -271,6 +284,9 @@ fun InboxIdeaScreen(
     }
 }
 
+/** Gets an id for a new Idea, what it is now and what the form started from; says what went wrong. */
+private typealias SaveIdea = suspend (id: String, IdeaDraft, from: IdeaDraft) -> String?
+
 /** The fields of an Idea. What was typed stays when saving fails. */
 @Composable
 private fun IdeaForm(
@@ -280,9 +296,8 @@ private fun IdeaForm(
     isPlace: Boolean,
     needsName: Boolean,
     save: String,
-    /** Gets an id for a new Idea and says what went wrong. */
-    onSave: suspend (id: String, IdeaDraft) -> String?,
-    orElse: Pair<String, suspend (id: String, IdeaDraft) -> String?>? = null,
+    onSave: SaveIdea,
+    orElse: Pair<String, SaveIdea>? = null,
     more: (@Composable RowScope.(busy: Boolean) -> Unit)? = null,
 ) {
     var name by rememberSaveable { mutableStateOf(start.name) }
@@ -291,31 +306,47 @@ private fun IdeaForm(
     var notes by rememberSaveable { mutableStateOf(start.notes) }
     var destinationId by rememberSaveable { mutableStateOf(start.destinationId) }
     val draft = IdeaDraft(name.trim(), category, priority, notes.trim(), destinationId)
-    // The same Idea keeps its id, so trying again after a lost answer doesn't make a second one.
-    val id = rememberSaveable(name, category, priority, notes, destinationId) { newKey() }
+    // As text, so that it is kept together with what was typed.
+    var startedFrom by rememberSaveable { mutableStateOf(json.encodeToString(start)) }
+    val from = remember(startedFrom) { json.decodeFromString<IdeaDraft>(startedFrom) }
+    // Something newer came from the server: fields that weren't touched follow it.
+    LaunchedEffect(start) {
+        if (start == from) return@LaunchedEffect
+        if (name == from.name) name = start.name
+        if (category == from.category) category = start.category
+        if (priority == from.priority) priority = start.priority
+        if (notes == from.notes) notes = start.notes
+        if (destinationId == from.destinationId) destinationId = start.destinationId
+        startedFrom = json.encodeToString(start)
+    }
+    // Trying again after a lost answer doesn't make a second one.
+    val id = rememberSaveable { newKey() }
     var picking by rememberSaveable { mutableStateOf<String?>(null) }
-    var busy by remember { mutableStateOf(false) }
+    val busy = scope.pages.busy
     var problem by rememberSaveable { mutableStateOf<String?>(null) }
     val coroutines = rememberCoroutineScope()
 
-    fun submit(how: suspend (String, IdeaDraft) -> String?) {
+    fun submit(how: SaveIdea) {
         if (needsName && draft.name.isEmpty()) {
             problem = "Give the Idea a name."
             return
         }
         problem = null
-        busy = true
+        scope.pages.busy = true
         coroutines.launch {
-            problem = how(id, draft)
-            busy = false
+            try {
+                problem = how(id, draft, from)
+            } finally {
+                scope.pages.busy = false
+            }
         }
     }
     Column(Modifier.fillMaxSize()) {
-        TopBar(scope.app, title, scope.pages::close)
+        TopBar(scope.app, title, scope.pages::back)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding()) {
             TextField(
                 name,
-                { name = it },
+                { name = it.take(NAME_MAX) },
                 Modifier.fillMaxWidth().padding(horizontal = Side, vertical = 8.dp),
                 enabled = !busy,
                 label = { Text(if (needsName) "Name" else "Name (else as in the link)") },
@@ -408,19 +439,18 @@ private fun PickSheet(
     }
 }
 
-/** One of a few, all in sight; the ink line says which. */
+/** One of a few, all in sight; the chosen one is filled. */
 @Composable
 fun Option(
     label: String,
     selected: Boolean,
     onClick: () -> Unit,
 ) {
-    val corner = RoundedCornerShape(4.dp)
     Box(
         Modifier
             .heightIn(min = 48.dp)
-            .clip(corner)
-            .border(if (selected) 2.dp else 1.dp, if (selected) palette.ink else palette.line, corner)
+            .clip(RoundedCornerShape(4.dp))
+            .background(if (selected) palette.ink else palette.panel)
             .selectable(selected, role = Role.RadioButton, onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 10.dp),
         Alignment.Center,
@@ -428,8 +458,7 @@ fun Option(
         Text(
             label,
             style = Type.body,
-            color = palette.ink,
-            fontWeight = if (selected) FontWeight.SemiBold else null,
+            color = if (selected) palette.ground else palette.ink,
         )
     }
 }
@@ -446,9 +475,9 @@ fun ConfirmDelete(
     var problem by remember { mutableStateOf<String?>(null) }
     val coroutines = rememberCoroutineScope()
     AlertDialog(
-        onDismissRequest = onClose,
+        onDismissRequest = { if (!busy) onClose() },
         confirmButton = {
-            Action(if (busy) "Deleting…" else "Delete", weight = Weight.TEXT, enabled = !busy) {
+            Action(if (busy) "Deleting…" else "Delete", weight = Weight.DANGER, enabled = !busy) {
                 busy = true
                 coroutines.launch {
                     problem = delete()
@@ -457,7 +486,7 @@ fun ConfirmDelete(
                 }
             }
         },
-        dismissButton = { Action("Cancel", weight = Weight.TEXT, onClick = onClose) },
+        dismissButton = { Action("Cancel", weight = Weight.TEXT, enabled = !busy, onClick = onClose) },
         title = { Text(title) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

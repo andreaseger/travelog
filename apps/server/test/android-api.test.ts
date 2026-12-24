@@ -126,6 +126,8 @@ test("the server still takes every change the Android app sends", async () => {
     otherStop: crypto.randomUUID(),
   };
   const writes: { method: string; path: string; body: unknown }[] = await fixture("writes");
+  const changed: unknown[] = [];
+  const made: unknown[] = [];
   for (const write of writes) {
     const filled = JSON.stringify(write).replace(/\{(\w+)\}/g, (_, name: string) => values[name]!);
     const { method, path, body } = JSON.parse(filled) as (typeof writes)[number];
@@ -133,12 +135,21 @@ test("the server still takes every change the Android app sends", async () => {
     expect({ method, path: write.path, ok: answer.status < 300, body: answer.body }).toMatchObject({
       ok: true,
     });
+    if (/stops\/.*(resize|order)$/.test(write.path)) {
+      changed.push(answer.body);
+      // A list of its own: the app sends back what it was answered with.
+      values.undo = answer.body.undo.join('","');
+    }
+    if (method === "POST" && /\/ideas(\/from-place)?$/.test(write.path)) made.push(answer.body);
   }
   const { body: after } = await call("ana", "GET", `/trips/${trip}/todos`);
   expect(after.manual.find((t: { id: string }) => t.id === values.todo).done).toBe(true);
+  expect(breaks(await fixture("changed"), changed)).toEqual([]);
+  // An Idea that was just made is put on a day without fetching the list again.
+  expect(breaks(await fixture("idea"), made)).toEqual([]);
   // The app opens the Trip by the id it made up.
   const { body: created } = await call("ana", "GET", `/trips/${values.newTrip}`);
-  expect(created.trip).toMatchObject({ name: "Taiwan", startDate: "2027-03-02", endDate: "2027-03-16" });
+  expect(created.trip).toMatchObject({ name: "Taiwan!", startDate: "2027-03-02", endDate: "2027-03-16" });
   // Its Stops moved as the app says before it sends the change (rules/Route.kt).
   expect(created.stops).toMatchObject([
     { id: values.stop, arriveDate: "2027-03-02", departDate: "2027-03-04", nights: 2 },

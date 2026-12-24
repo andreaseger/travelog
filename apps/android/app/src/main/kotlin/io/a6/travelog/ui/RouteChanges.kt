@@ -4,28 +4,29 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import io.a6.travelog.R
+import io.a6.travelog.data.Changed
 import io.a6.travelog.data.Overview
 import io.a6.travelog.data.Plan
 import io.a6.travelog.data.Stop
+import io.a6.travelog.data.Travelog
 import io.a6.travelog.data.WriteRequest
-import io.a6.travelog.rules.datesOfStops
 import io.a6.travelog.rules.dayText
 import io.a6.travelog.rules.daysBetween
 import io.a6.travelog.rules.destinationOf
 import io.a6.travelog.rules.movedStop
 import io.a6.travelog.rules.plural
 import io.a6.travelog.rules.shiftProblem
-import kotlinx.coroutines.launch
 
 private fun Overview.nameOf(stop: Stop) = destinationOf(stop)?.name ?: "This Stop"
 
@@ -45,12 +46,7 @@ fun NightsSheet(
 
     fun resize(shift: Boolean) =
         change.send(Plan.resizeStop(scope.tripId, stop.id, nights, shift)) {
-            scope.app.say("$name: ${plural(nights, "night")}") {
-                scope.app.changeRouteLater(
-                    scope.tripId,
-                    Plan.resizeStop(scope.tripId, stop.id, stop.nights, shift),
-                )
-            }
+            scope.app.say("$name: ${plural(nights, "night")}", scope.app.undoOf(scope.tripId, it))
             onClose()
         }
     Column(Modifier.padding(horizontal = Side), Arrangement.spacedBy(8.dp)) {
@@ -112,16 +108,8 @@ fun StopMenu(
     val change = rememberRouteChange(scope)
 
     fun move(ids: List<String>) {
-        val before = trip.datesOfStops()
         change.send(Plan.orderStops(scope.tripId, ids)) {
-            scope.app.say("$name moved, the dates with it") {
-                // The order alone would lay the Stops back to back, without the nights that were free.
-                scope.app.changeRouteLater(
-                    scope.tripId,
-                    Plan.orderStops(scope.tripId, before.map { it.id }),
-                    Plan.setStopDates(scope.tripId, before),
-                )
-            }
+            scope.app.say("$name moved, the dates with it", scope.app.undoOf(scope.tripId, it))
             onClose()
         }
     }
@@ -159,9 +147,9 @@ fun DeleteStop(
             "Booked Stays and Legs have to be cancelled first.",
         onClose,
     ) {
-        val problem = scope.app.changeRoute(scope.tripId, Plan.deleteStop(scope.tripId, stop.id))
-        if (problem == null) scope.app.say("$name deleted")
-        problem
+        scope.app
+            .changeRoute(scope.tripId, Plan.deleteStop(scope.tripId, stop.id), said = "$name deleted")
+            .problem
     }
 }
 
@@ -213,33 +201,41 @@ fun TripDatesChange(
 
 /** Sends one change of the route at a time and keeps why it didn't work. */
 class RouteChange(
-    private val launch: (suspend () -> Unit) -> Unit,
-    private val sendIt: suspend (WriteRequest) -> String?,
+    private val app: Travelog,
+    private val tripId: String,
 ) {
     var busy by mutableStateOf(false)
         private set
     var problem by mutableStateOf<String?>(null)
-        private set
+
+    /** Whether the sheet is still there to say what went wrong. */
+    var isShown = true
 
     fun send(
         request: WriteRequest,
-        onDone: () -> Unit,
+        onDone: (Changed) -> Unit,
     ) {
         if (busy) return
         busy = true
         problem = null
-        launch {
-            problem = sendIt(request)
+        app.finish {
+            val changed = app.changeRoute(tripId, request)
+            problem = changed.problem
             busy = false
-            if (problem == null) onDone()
+            if (changed.problem == null) {
+                onDone(changed)
+            } else if (!isShown) {
+                app.say("That didn't work: ${changed.problem}")
+            }
         }
     }
 }
 
 @Composable
 private fun rememberRouteChange(scope: TripScope): RouteChange {
-    val coroutines = rememberCoroutineScope()
-    return remember(scope.tripId) {
-        RouteChange({ coroutines.launch { it() } }) { scope.app.changeRoute(scope.tripId, it) }
-    }
+    val change = remember(scope.tripId) { RouteChange(scope.app, scope.tripId) }
+    DisposableEffect(change) { onDispose { change.isShown = false } }
+    // The route is another one now: it may have worked after all, or something else is offered.
+    LaunchedEffect(scope.trip.stops) { if (!change.busy) change.problem = null }
+    return change
 }

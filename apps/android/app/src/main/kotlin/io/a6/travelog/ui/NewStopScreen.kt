@@ -29,19 +29,25 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.a6.travelog.R
+import io.a6.travelog.data.Destination
 import io.a6.travelog.data.FoundCities
 import io.a6.travelog.data.FoundCity
+import io.a6.travelog.data.NewStop
 import io.a6.travelog.data.Plan
-import io.a6.travelog.data.StopDates
-import io.a6.travelog.data.WriteRequest
 import io.a6.travelog.data.json
+import io.a6.travelog.rules.LatLng
 import io.a6.travelog.rules.dayText
 import io.a6.travelog.rules.destinationOf
+import io.a6.travelog.rules.metersBetween
 import io.a6.travelog.rules.planStop
 import io.a6.travelog.rules.plural
+import io.a6.travelog.rules.rangeText
 import io.a6.travelog.rules.suggestedNights
+import io.a6.travelog.rules.without
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
+
+private const val SAME_CITY_M = 50_000
 
 /** Where a new Stop is: at a Destination the Trip has, or in a city that becomes one. */
 @Serializable
@@ -62,41 +68,46 @@ fun NewStopScreen(
     // As text, so it is still there when Android has stopped the app.
     var chosen by rememberSaveable { mutableStateOf<String?>(null) }
     val where = remember(chosen) { chosen?.let { json.decodeFromString<Where>(it) } }
-    var position by rememberSaveable { mutableIntStateOf(page.position.coerceIn(0, trip.stops.size)) }
-    var gap by rememberSaveable { mutableIntStateOf(0) }
-    var nights by rememberSaveable { mutableIntStateOf(trip.suggestedNights(position)) }
-    val plan = trip.planStop(position, gap, nights)
     // Trying again after a lost answer doesn't make a second one.
-    val destinationId = rememberSaveable(chosen) { newKey() }
-    val stopId = rememberSaveable(chosen, position, plan.arriveDate, plan.departDate) { newKey() }
-    var busy by remember { mutableStateOf(false) }
+    val stopId = rememberSaveable(chosen) { newKey() }
+    val newDestinationId = rememberSaveable(chosen) { newKey() }
+    // As if it weren't there, or its own nights would push the later Stops once more.
+    val route = trip.without(stopId)
+    var picked by rememberSaveable { mutableIntStateOf(page.position) }
+    val position = picked.coerceIn(0, route.stops.size)
+    var gap by rememberSaveable { mutableIntStateOf(0) }
+    var nights by rememberSaveable { mutableIntStateOf(route.suggestedNights(position)) }
+    val busy = scope.pages.busy
     var problem by rememberSaveable { mutableStateOf<String?>(null) }
     val coroutines = rememberCoroutineScope()
+    val plan = route.planStop(position, gap, nights)
+    val added = trip.stops.find { it.id == stopId }
+
+    fun done(
+        from: String,
+        to: String,
+    ) {
+        app.say("${where?.name} added, ${rangeText(from, to)}")
+        scope.pages.close()
+    }
+    // It turned out only now that an earlier try worked.
+    LaunchedEffect(added, busy) { if (added != null && !busy) done(added.arriveDate, added.departDate) }
 
     fun add(to: Where) {
-        busy = true
+        val stop = NewStop(stopId, to.destinationId ?: newDestinationId, to.city, position, gap, nights, plan)
+        scope.pages.busy = true
         problem = null
         coroutines.launch {
-            // It is there already when only the answer was lost: nothing may move for it a second time.
-            val added = trip.stops.any { it.id == stopId }
-            val requests =
-                buildList<WriteRequest> {
-                    if (to.city != null) add(Plan.createDestination(scope.tripId, destinationId, to.city))
-                    // First, so that no two Stops ever overlap.
-                    if (plan.later.isNotEmpty()) add(Plan.setStopDates(scope.tripId, plan.later))
-                    val stop = StopDates(stopId, plan.arriveDate, plan.departDate)
-                    add(Plan.createStop(scope.tripId, stop, to.destinationId ?: destinationId, position))
-                }
-            problem = if (added) null else app.changeRoute(scope.tripId, *requests.toTypedArray())
-            busy = false
-            if (problem == null) {
-                app.say("${to.name} added")
-                scope.pages.close()
+            try {
+                problem = app.addStop(scope.tripId, stop)
+                if (problem == null) done(plan.arriveDate, plan.departDate)
+            } finally {
+                scope.pages.busy = false
             }
         }
     }
     Column(Modifier.fillMaxSize()) {
-        TopBar(app, "New Stop", scope.pages::close)
+        TopBar(app, "New Stop", scope.pages::back)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding()) {
             if (where == null) {
                 CitySearch(scope, position) {
@@ -109,25 +120,25 @@ fun NewStopScreen(
             Column(Modifier.padding(Side), Arrangement.spacedBy(12.dp)) {
                 // What is behind you is no place for a new Stop, except in the gap it was opened from.
                 val places =
-                    (0..trip.stops.size).filter { i ->
-                        i == page.position || i == trip.stops.size ||
-                            (i > 0 && trip.stops[i - 1].departDate >= scope.now.date) ||
+                    (0..route.stops.size).filter { i ->
+                        i == page.position || i == route.stops.size ||
+                            (i > 0 && route.stops[i - 1].departDate >= scope.now.date) ||
                             (i == 0 && trip.trip.startDate >= scope.now.date)
                     }
-                if (trip.stops.isNotEmpty()) {
+                if (route.stops.isNotEmpty()) {
                     Quiet("Where")
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         for (i in places) {
-                            val before = trip.stops.getOrNull(i - 1)
+                            val before = route.stops.getOrNull(i - 1)
                             val label = before?.let { "After ${it.number}  ${trip.destinationOf(it)?.name}" } ?: "First"
                             Option(label, i == position) {
                                 if (busy) return@Option
-                                position = i
+                                picked = i
                                 gap = 0
-                                nights = trip.suggestedNights(i)
+                                nights = route.suggestedNights(i)
                                 problem = null
                             }
                         }
@@ -205,7 +216,9 @@ private fun CitySearch(
         )
     }
     val found = search.value
-    for (city in found?.cities.orEmpty().filter { city -> known.none { it.name == city.name } }) {
+    // There may be two of a name: Portland in Oregon, and in Maine.
+    val new = found?.cities.orEmpty().filter { city -> known.none { it.isSame(city) } }
+    for (city in new) {
         ListRow(
             placeName(city.name, city.localName),
             meta = listOfNotNull(city.region, city.country).filter { it.isNotEmpty() }.joinToString(", "),
@@ -249,6 +262,14 @@ private fun CitySearch(
             },
         )
     }
+}
+
+private fun Destination.isSame(city: FoundCity): Boolean {
+    val here = at
+    val lat = city.lat
+    val lng = city.lng
+    return name == city.name &&
+        (here == null || lat == null || lng == null || metersBetween(here, LatLng(lat, lng)) < SAME_CITY_M)
 }
 
 /** − and + around what they change; null where there is no further to go. */

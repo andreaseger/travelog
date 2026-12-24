@@ -39,7 +39,7 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.temporal.ChronoUnit
 
-/** A Trip's name and dates. It needs a connection; its Stops are planned on the web. */
+/** A Trip's name and dates. */
 @Composable
 fun NewTripScreen(
     app: Travelog,
@@ -48,8 +48,8 @@ fun NewTripScreen(
     var name by rememberSaveable { mutableStateOf("") }
     var start by rememberSaveable { mutableStateOf<String?>(null) }
     var end by rememberSaveable { mutableStateOf<String?>(null) }
-    // The same Trip keeps its id, so trying again after a lost answer doesn't make a second one.
-    val id = rememberSaveable(name.trim(), start, end) { newKey() }
+    // Keeps its id, so trying again after a lost answer doesn't make a second one.
+    val id = rememberSaveable { newKey() }
     var picking by rememberSaveable { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var problem by rememberSaveable { mutableStateOf<String?>(null) }
@@ -70,13 +70,14 @@ fun NewTripScreen(
             busy = false
         }
     }
-    BackHandler(onBack = onClose)
-    TopBar(app, "New Trip", onClose)
+    val back = { if (!busy) onClose() }
+    BackHandler(onBack = back)
+    TopBar(app, "New Trip", back)
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding()) {
         TextField(
             name,
             {
-                name = it
+                name = it.take(NAME_MAX)
                 problem = null
             },
             Modifier.fillMaxWidth().padding(horizontal = Side, vertical = 12.dp),

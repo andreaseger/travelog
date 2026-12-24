@@ -5,7 +5,9 @@ import io.a6.travelog.data.DayPlan
 import io.a6.travelog.data.Destination
 import io.a6.travelog.data.Entry
 import io.a6.travelog.data.Fit
+import io.a6.travelog.data.FoundCity
 import io.a6.travelog.data.Idea
+import io.a6.travelog.data.NewStop
 import io.a6.travelog.data.Overview
 import io.a6.travelog.data.Place
 import io.a6.travelog.data.PlanItem
@@ -125,6 +127,29 @@ class RulesTest {
         assertEquals(9, empty.freeNights(0))
         assertEquals(3, empty.suggestedNights(0))
         assertEquals("2027-01-01", empty.planStop(0, 0, 3).arriveDate)
+    }
+
+    @Test
+    fun `a new Stop is asked for in an order that never overlaps, and doesn't count itself`() {
+        val city = FoundCity("Kobe", null, null, "JP", "Japan", null, 34.69, 135.19, "Asia/Tokyo")
+        val plan = route.planStop(1, 0, 3)
+        val stop = NewStop("new", "kobe", city, 1, 0, 3, plan)
+        assertEquals(
+            listOf("trips/t/destinations", "trips/t/stops/dates", "trips/t/stops"),
+            stop.requests("t", route).map { it.path },
+        )
+        // It was added, only the answer got lost.
+        val there = route.stops[1].copy(id = "new", arriveDate = plan.arriveDate, departDate = plan.departDate)
+        val (a, b) = route.stops
+        val moved = b.copy(arriveDate = "2027-01-07", departDate = "2027-01-10")
+        val after = route.copy(stops = listOf(a, there, moved))
+        val again = stop.planIn(after)
+        assertEquals(plan.arriveDate to plan.departDate, again.arriveDate to again.departDate)
+        assertEquals(0, again.shift)
+        // The Destination is there from the first try, and nothing has to move any more.
+        val known = route.destinations.first().copy(id = "kobe")
+        val half = route.copy(stops = listOf(a, moved), destinations = route.destinations + known)
+        assertEquals(listOf("trips/t/stops"), stop.copy(plan = again).requests("t", half).map { it.path })
     }
 
     @Test

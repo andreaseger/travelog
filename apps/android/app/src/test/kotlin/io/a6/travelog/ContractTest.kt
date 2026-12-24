@@ -15,6 +15,7 @@ import io.a6.travelog.data.NewTrip
 import io.a6.travelog.data.Outbox
 import io.a6.travelog.data.Overview
 import io.a6.travelog.data.Plan
+import io.a6.travelog.data.RouteChanged
 import io.a6.travelog.data.StopDates
 import io.a6.travelog.data.StopDetail
 import io.a6.travelog.data.Todos
@@ -70,6 +71,7 @@ class ContractTest {
         check("trips", TripSummary.serializer())
         check("trip", Overview.serializer())
         check("ideas", Idea.serializer())
+        check("idea", Idea.serializer(), without = "[].visits")
         check("inbox", InboxItem.serializer())
         check("todos", Todos.serializer())
         check("stop", StopDetail.serializer())
@@ -79,6 +81,7 @@ class ContractTest {
         // Only a city that was looked up has it.
         check("cities", FoundCities.serializer(), without = "[].cities[].placeRef")
         check("city", FoundCity.serializer())
+        check("changed", RouteChanged.serializer())
     }
 
     @Test
@@ -161,8 +164,11 @@ class ContractTest {
             Plan.resizeStop("{newTrip}", "{otherStop}", 3, shift = true),
             Plan.resizeStop("{newTrip}", "{otherStop}", 4, shift = false),
             Plan.orderStops("{newTrip}", listOf("{stop}", "{otherStop}")),
+            Plan.undo("{newTrip}", listOf("{undo}")),
+            Plan.orderStops("{newTrip}", listOf("{stop}", "{otherStop}")),
             Plan.setTripDates("{newTrip}", "2027-03-02", "2027-03-15", moveEverything = true),
-            Plan.setTripDates("{newTrip}", "2027-03-02", "2027-03-16", moveEverything = false),
+            Plan.setTripDates("{newTrip}", "2027-03-02", "2027-03-16"),
+            Plan.setTripDates("{newTrip}", "2027-03-02", "2027-03-16", name = "Taiwan!"),
             Plan.deleteStop("{newTrip}", "{otherStop}"),
         )
     }

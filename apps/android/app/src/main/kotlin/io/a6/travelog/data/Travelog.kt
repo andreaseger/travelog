@@ -32,8 +32,11 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.SerializationException
+import kotlinx.serialization.builtins.ListSerializer
 import java.io.File
 import java.io.IOException
+import java.net.ConnectException
+import java.net.UnknownHostException
 import java.util.concurrent.atomic.AtomicLong
 
 /** One of the server's answers as far as it is here. */
@@ -43,6 +46,18 @@ data class Loaded<out T>(
     val problem: String? = null,
     /** Neither a copy nor an answer yet. */
     val pending: Boolean = true,
+)
+
+/** What became of a [Travelog.change]: why it didn't work, or the last answer. */
+class Changed(
+    val problem: String? = null,
+    val answer: String? = null,
+)
+
+/** What became of [Travelog.keepIdea]. */
+class KeptIdea(
+    val idea: Idea? = null,
+    val problem: String? = null,
 )
 
 enum class Fit { OK, UPDATE_APP, UPDATE_SERVER }
@@ -317,82 +332,164 @@ class Travelog(
     /**
      * Changes something the server has to work out, such as the route: now or not at all, unlike [write].
      * Sends the [requests] in order up to the first that fails, then fetches what they [touch][touches].
-     * Says why it didn't work, or null.
+     * [said] is shown when all of them worked, also when the screen that asked is gone by then.
      */
     suspend fun change(
         vararg requests: WriteRequest,
         touches: List<String>,
-    ): String? =
+        said: String? = null,
+    ): Changed =
         // Goes on when the screen that asked is left: half of it would be worse.
         scope
             .async {
-                var problem: String? = null
-                for (request in requests) if (problem == null) problem = sendNow(request)
+                var changed = Changed()
+                for (request in requests) if (changed.problem == null) changed = sendNow(request)
+                if (said != null && changed.problem == null) say(said)
                 for (path in touches) if (!refresh(path)) break
-                problem
+                changed
             }.await()
 
-    private suspend fun sendNow(request: WriteRequest): String? {
-        val session = session.value ?: return "Sign in first."
+    private suspend fun sendNow(request: WriteRequest): Changed {
+        val session = session.value ?: return Changed("Sign in first.")
         when (fitFor(session)) {
             Fit.OK -> {}
 
             Fit.UPDATE_APP -> {
-                return "This app is too old for the server."
+                return Changed("This app is too old for the server. Update the app first.")
             }
 
             Fit.UPDATE_SERVER -> {
-                return "The server is too old for this app."
+                return Changed("The server is too old for this app. Update the server first.")
             }
 
             null -> {
-                return OFFLINE
+                return Changed(OFFLINE)
             }
         }
         // What was done before it has to be there before it.
         send()
         if (_writes.value.isNotEmpty()) {
-            return if (_online.value) "Earlier changes are still waiting to be sent. Try again." else OFFLINE
+            val waiting = "Earlier changes are still waiting to be sent. Try again."
+            return Changed(if (_online.value) waiting else OFFLINE)
         }
-        try {
-            request.run { api.send(session.server, method, path, body, session.cookie, key) }
-        } catch (e: IOException) {
-            Log.i(TAG, "Not changed: $e")
-            if (session == this.session.value) _online.value = false
-            return OFFLINE
-        } catch (e: HttpError) {
-            if (session != this.session.value) return "You were signed out."
-            answered(e.status)
-            // What was to be deleted is gone already.
-            return if (e.status == 404 && request.method == "DELETE") null else e.message
-        }
-        if (session != this.session.value) return "You were signed out."
+
+        suspend fun post() = request.run { api.send(session.server, method, path, body, session.cookie, key) }
+        val answer =
+            try {
+                try {
+                    post()
+                } catch (e: ConnectException) {
+                    throw e
+                } catch (e: UnknownHostException) {
+                    throw e
+                } catch (e: IOException) {
+                    // It may have arrived and only the answer got lost: with the same key the server tells again.
+                    Log.i(TAG, "Asking again: $e")
+                    post()
+                }
+            } catch (e: IOException) {
+                Log.i(TAG, "Not changed: $e")
+                if (session == this.session.value) _online.value = false
+                return Changed(OFFLINE)
+            } catch (e: HttpError) {
+                if (session != this.session.value) return Changed(SIGNED_OUT)
+                answered(e.status)
+                // What was to be deleted is gone already.
+                return Changed(e.message.takeUnless { e.status == 404 && request.method == "DELETE" })
+            }
+        if (session != this.session.value) return Changed(SIGNED_OUT)
         answered(200)
-        return null
+        return Changed(answer = answer.body)
     }
 
     /** [change] of the route. Days, Stops and To-dos follow from it, so the phone's copies are fetched again. */
     suspend fun changeRoute(
         tripId: String,
         vararg requests: WriteRequest,
-    ): String? =
-        change(*requests, touches = listOf(Paths.trip(tripId))).also {
-            scope.launch { if (this@Travelog.tripId.value == tripId) keep(tripId, all = true) }
-        }
+        said: String? = null,
+    ): Changed =
+        scope
+            .async {
+                change(*requests, touches = listOf(Paths.trip(tripId)), said = said).also {
+                    scope.launch { if (this@Travelog.tripId.value == tripId) keep(tripId, all = true) }
+                }
+            }.await()
 
-    /** [changeRoute] without a screen that waits for it, such as for Undo. */
-    fun changeRouteLater(
+    /** What takes back a [changeRoute], or null when the server didn't say how. */
+    fun undoOf(
         tripId: String,
-        vararg requests: WriteRequest,
-    ) {
-        scope.launch { changeRoute(tripId, *requests)?.let { say("That didn't work: $it") } }
+        changed: Changed,
+    ): (() -> Unit)? {
+        val answer = changed.answer ?: return null
+        val undo = runCatching { json.decodeFromString<RouteChanged>(answer) }.getOrNull()?.undo
+        if (undo.isNullOrEmpty()) return null
+        return {
+            scope.launch {
+                changeRoute(tripId, Plan.undo(tripId, undo)).problem?.let { say("That didn't work: $it") }
+            }
+        }
     }
 
-    /** Creates a Trip and opens it, or says why not. */
+    /**
+     * Creates a Trip and opens it, or says why not. When the Trip is there already, from a try whose answer was
+     * lost, it gets the name and dates of now. The same goes for [keepIdea] and [addStop].
+     */
     suspend fun createTrip(trip: NewTrip): String? {
-        change(trip.request, touches = listOf(Paths.TRIPS))?.let { return it }
+        val touches = listOf(Paths.TRIPS)
+        change(trip.request, touches = touches).problem?.let { problem ->
+            val trips = last(Paths.TRIPS, ListSerializer(TripSummary.serializer())).orEmpty()
+            if (trips.none { it.id == trip.id }) return problem
+            val update = Plan.setTripDates(trip.id, trip.startDate, trip.endDate, name = trip.name)
+            change(update, touches = touches).problem?.let { return it }
+        }
         open(trip.id)
         return null
+    }
+
+    /** Creates the Idea [id] with [create], or brings it to [fields] when it is there already. */
+    suspend fun keepIdea(
+        tripId: String,
+        id: String,
+        create: WriteRequest,
+        fields: IdeaFields,
+        touches: List<String> = listOf(Paths.ideas(tripId)),
+    ): KeptIdea {
+        val changed = change(create, touches = touches)
+
+        fun kept() = last(Paths.ideas(tripId), ListSerializer(Idea.serializer()))?.find { it.id == id }
+        if (changed.problem == null) {
+            // The list may not have come; then the answer itself has it.
+            val answered = { changed.answer?.let { runCatching { json.decodeFromString<Idea>(it) }.getOrNull() } }
+            return KeptIdea(kept() ?: answered())
+        }
+        val idea = kept() ?: return KeptIdea(problem = changed.problem)
+        if (fields == IdeaFields()) return KeptIdea(idea)
+        val problem = change(Plan.updateIdea(tripId, id, fields), touches = touches).problem
+        return KeptIdea(kept() ?: idea, problem)
+    }
+
+    /** Adds the Stop to the route as it is now, or says why not. */
+    suspend fun addStop(
+        tripId: String,
+        stop: NewStop,
+    ): String? {
+        val path = Paths.trip(tripId)
+        // An old copy could make two Stops overlap: the server takes the dates as they are.
+        if (!refresh(path)) return OFFLINE
+
+        fun route() = last(path, Overview.serializer())
+        val now = route() ?: return OFFLINE
+        val plan = stop.planIn(now)
+        if (now.stops.any { it.id == stop.id }) return null
+        if (plan != stop.plan) return "The route has changed meanwhile. Look at the dates and add it again."
+        plan.problem?.let { return it }
+        val problem = changeRoute(tripId, *stop.requests(tripId, now).toTypedArray()).problem
+        return problem.takeUnless { route()?.stops.orEmpty().any { it.id == stop.id } }
+    }
+
+    /** Runs what belongs to a screen on, also when the screen is left meanwhile. */
+    fun finish(block: suspend () -> Unit) {
+        scope.launch(Dispatchers.Main.immediate) { block() }
     }
 
     /** Asks the server something that is of no use later, such as a search. */
@@ -641,6 +738,7 @@ class Travelog(
         private const val VERIFIER = "verifier"
         private const val TRIP = "trip"
         private const val OFFLINE = "No connection. This needs one; try again."
+        private const val SIGNED_OUT = "You were signed out."
         private const val KEEP_MS = 10 * 60_000L
 
         /** Whether app and server understand each other; null when the answer isn't Travelog's. */
