@@ -214,7 +214,12 @@ test("the server still takes every change the Android app sends", async () => {
   expect(breaks(await fixture("idea"), made)).toEqual([]);
   // The app opens the Trip by the id it made up.
   const { body: created } = await call("ana", "GET", `/trips/${values.newTrip}`);
-  expect(created.trip).toMatchObject({ name: "Taiwan!", startDate: "2027-03-02", endDate: "2027-03-16" });
+  expect(created.trip).toMatchObject({
+    name: "Taiwan!",
+    startDate: "2027-03-02",
+    endDate: "2027-03-16",
+    notes: "## Money\nCash for markets",
+  });
   // Its Stops moved as the app says before it sends the change (rules/Route.kt).
   expect(created.stops).toMatchObject([
     { id: values.stop, arriveDate: "2027-03-02", departDate: "2027-03-05", nights: 3 },

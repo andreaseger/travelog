@@ -60,6 +60,13 @@ class KeptIdea(
     val problem: String? = null,
 )
 
+/** What became of [Travelog.saveTripNotes]. */
+class SavedNotes(
+    val problem: String? = null,
+    /** The notes as somebody else has left them meanwhile. */
+    val newer: String? = null,
+)
+
 enum class Fit { OK, UPDATE_APP, UPDATE_SERVER }
 
 data class Message(
@@ -539,6 +546,24 @@ class Travelog(
         plan.problem?.let { return it }
         val problem = changeRoute(tripId, *stop.requests(tripId, now).toTypedArray()).problem
         return problem.takeUnless { route()?.stops.orEmpty().any { it.id == stop.id } }
+    }
+
+    /** Replaces the Trip notes, unless they aren't [before] any more. */
+    suspend fun saveTripNotes(
+        tripId: String,
+        before: String,
+        notes: String,
+    ): SavedNotes {
+        val path = Paths.trip(tripId)
+
+        fun now() = last(path, Overview.serializer())?.trip?.notes
+        if (!refresh(path)) return SavedNotes(copiesLoaded.value[path]?.problem.takeIf { _online.value } ?: OFFLINE)
+        val now = now() ?: return SavedNotes("This Trip isn't there any more.")
+        if (now == notes) return SavedNotes()
+        if (now != before) return SavedNotes("The notes were changed elsewhere meanwhile.", now)
+        val problem = change(Plan.setTripNotes(tripId, notes), touches = listOf(path)).problem
+        // It may have worked, and only the answer got lost.
+        return SavedNotes(problem.takeUnless { now() == notes })
     }
 
     /** Runs what belongs to a screen on, also when the screen is left meanwhile. */

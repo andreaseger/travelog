@@ -366,6 +366,11 @@ object Plan {
         },
     )
 
+    fun setTripNotes(
+        tripId: String,
+        notes: String,
+    ) = WriteRequest("PATCH", Paths.trip(tripId), buildJsonObject { put("notes", notes) })
+
     /** Takes back a change of the route: [changes] is the `undo` it was answered with. */
     fun undo(
         tripId: String,
