@@ -14,6 +14,7 @@ export * from "./resize.ts";
 export * from "./rides.ts";
 export * from "./route.ts";
 export * from "./settings.ts";
+export * from "./suggestions.ts";
 export * from "./text.ts";
 export * from "./timing.ts";
 export * from "./todos.ts";

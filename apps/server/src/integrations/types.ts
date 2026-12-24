@@ -1,3 +1,4 @@
+import type { SuggestionKind } from "@travelog/domain/rules";
 import type { HopMode } from "@travelog/domain/schema";
 
 // Our own interfaces to outside services (ADR 0002, 0005), so sources can be swapped or combined
@@ -71,6 +72,15 @@ export type PlaceDetails = PlaceBasics & {
   utcOffsetMinutes: number | null;
   website: string | null;
   phone: string | null;
+  /** From a travel guide: what it says about the place, under its licence, and where. */
+  guide?: GuideText;
+};
+
+export type GuideText = {
+  url: string;
+  description: string | null;
+  directions: string | null;
+  price: string | null;
 };
 
 /** What a pasted map link points at: a place, a spot, or both. */
@@ -151,6 +161,47 @@ export type TransitLine = {
 export interface TransitLinesProvider {
   /** The lines in and around a city, for the map layer "Public transport"; none is an answer too. */
   linesAround(at: LatLng): Promise<TransitLine[]>;
+}
+
+/** A place a travel guide lists, as plain text: somewhere to see, eat or sleep at. */
+export type GuideListing = {
+  ref: PlaceRef;
+  /** The title of the page it is on: "Xi'an", "Tokyo/Asakusa". */
+  page: string;
+  kind: SuggestionKind;
+  name: string;
+  /** Its name in another script than ours. */
+  localName: string | null;
+  /** Another name, when it has none in another script: "Kölner Dom". */
+  otherName: string | null;
+  /** The headings it stands under: "Greater Xi'an · Museums". */
+  section: string | null;
+  location: LatLng | null;
+  address: string | null;
+  directions: string | null;
+  hours: string | null;
+  price: string | null;
+  phone: string | null;
+  /** Checked: http or https. */
+  website: string | null;
+  description: string | null;
+};
+
+/** What a guide has about a place: its page and, for a big city, the pages of its districts. */
+export type Guide = { title: string; url: string; location: LatLng | null; listings: GuideListing[] };
+
+export type GuideTitle = {
+  title: string;
+  /** How far away, when that is known. */
+  km: number | null;
+};
+/** The page about a place, or, when it has none or several share the name, pages to choose from. */
+export type FoundGuide = { title: string | null; others: GuideTitle[] };
+
+export interface GuideProvider {
+  find(name: string, near: LatLng | null): Promise<FoundGuide>;
+  /** Null when there is no such page. */
+  page(title: string): Promise<Guide | null>;
 }
 
 export type EurRate = {
@@ -253,6 +304,7 @@ export type Integrations = {
   routes: RoutesProvider[];
   rates: RatesProvider | null;
   transit: TransitLinesProvider | null;
+  guides: GuideProvider | null;
   paperless: PaperlessClient | null;
   appReleases: AppReleases | null;
   /** Used to follow short links (maps.app.goo.gl) even without a place provider. */
@@ -266,6 +318,8 @@ export class IntegrationError extends Error {
     readonly status: 502 | 503 = 502,
     /** The HTTP status the provider answered with, when it answered. */
     readonly upstreamStatus?: number,
+    /** How long it asked to be left alone, when it said so. */
+    readonly retryAfterMs?: number,
   ) {
     super(message);
   }

@@ -1,5 +1,6 @@
 import { zValidator } from "@hono/zod-validator";
 import { Hono } from "hono";
+import { compress } from "hono/compress";
 import { z } from "zod";
 import type { AppEnv } from "../app.ts";
 import { timeZoneAt } from "../integrations/timezone.ts";
@@ -10,6 +11,7 @@ import { IdeaFromPlace } from "../services/inputs.ts";
 import { checkRef, createIdeaFromPlace, requirePlaces, staySuggestions } from "../services/places.ts";
 import { knownPlaces } from "../services/place-cache.ts";
 import { withCity } from "../services/nearness.ts";
+import { suggestions } from "../services/suggestions.ts";
 import { transitLines } from "../services/transit-cache.ts";
 import { ctxOf } from "./middleware.ts";
 
@@ -139,6 +141,23 @@ export const placeIdeaRoutes = new Hono<AppEnv>()
     const lines = await transitLines(ctxOf(c), c.var.integrations.transit, c.var.tripId, c.req.param("id"));
     return c.json({ lines }, lines ? 200 : 202);
   })
+  /**
+   * Places the travel guide lists in the Destination, to make Ideas of with POST /ideas/from-place.
+   * `found` is null (202) while the guide is still being asked: ask again. Without a page about the
+   * Destination `found.others` has pages to choose from, for `page`.
+   */
+  .get(
+    "/destinations/:id/suggestions",
+    // Half a megabyte for a very big city, and a third of that compressed.
+    compress(),
+    zValidator("query", z.object({ page: z.string().trim().min(1).max(255).optional() })),
+    async (c) => {
+      const { page } = c.req.valid("query");
+      const { guides } = c.var.integrations;
+      const found = await suggestions(ctxOf(c), guides, c.var.tripId, c.req.param("id"), page);
+      return c.json({ found }, found ? 200 : 202);
+    },
+  )
   /** Hotels and other lodging near the Destination, for a Stay's name. Shown, not stored. */
   .get(
     "/destinations/:id/stay-places",

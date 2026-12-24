@@ -3,9 +3,11 @@ import { createAppReleases } from "./app-releases.ts";
 import {
   E2E_APP_RELEASES,
   E2E_DOCUMENTS,
+  E2E_GUIDES,
   E2E_PLACES,
   E2E_RATES,
   E2E_TRANSIT_LINES,
+  fakeGuides,
   fakePaperless,
   fakePlaces,
   fakeRates,
@@ -20,6 +22,7 @@ import { createValhalla } from "./valhalla.ts";
 import { createPaperless } from "./paperless.ts";
 import { stackPlaces } from "./place-stack.ts";
 import type { Integrations } from "./types.ts";
+import { createWikivoyage } from "./wikivoyage.ts";
 
 export type * from "./types.ts";
 export { IntegrationError } from "./types.ts";
@@ -33,6 +36,8 @@ export function createIntegrations(config: Config, fetchFn: typeof fetch = fetch
   const google = key ? createGooglePlaces(key, fetchFn) : null;
   const userAgent = `Travelog/${config.TRAVELOG_VERSION} (self-hosted trip planner)`;
   const open = config.OPEN_DATA ? stackPlaces(createOsmPlaces(userAgent, fetchFn), google, fetchFn) : null;
+  // Fair use asks for a name of the program; this one says nothing about whose server it is.
+  const program = "trip-planner/1.0";
   return {
     places: open ?? google ?? (config.E2E ? fakePlaces(E2E_PLACES) : null),
     routes: [
@@ -41,10 +46,14 @@ export function createIntegrations(config: Config, fetchFn: typeof fetch = fetch
     ],
     rates: config.E2E ? fakeRates(E2E_RATES) : createFrankfurter(fetchFn),
     transit: config.OPEN_DATA
-      ? // Fair use asks for a name of the program; this one says nothing about whose server it is.
-        createOverpass("trip-planner/1.0", fetchFn)
+      ? createOverpass(program, fetchFn)
       : config.E2E
         ? fakeTransitLines(E2E_TRANSIT_LINES)
+        : null,
+    guides: config.OPEN_DATA
+      ? createWikivoyage(program, fetchFn)
+      : config.E2E
+        ? fakeGuides(E2E_GUIDES)
         : null,
     paperless:
       config.PAPERLESS_URL && config.PAPERLESS_TOKEN
