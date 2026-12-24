@@ -1,3 +1,4 @@
+import { isClosedOn } from "@travelog/domain/rules";
 import { useState } from "react";
 import {
   Button,
@@ -15,7 +16,7 @@ import {
 } from "../../components/index.ts";
 import type { Idea } from "../../data/board.ts";
 import { IDEA_TYPE } from "../day/DayPane.tsx";
-import { AddToDayButton } from "./AddToDay.tsx";
+import { AddToDayButton, dayOfMonth } from "./AddToDay.tsx";
 import {
   activeFilters,
   categoryLabels,
@@ -194,6 +195,7 @@ export function IdeaRows({
                   <PriorityText key="priority" priority={idea.priority} />,
                   hasPlace(idea) ? formatDuration(idea.durationMin) : "No place yet",
                   ...plannedText(idea),
+                  !!day && isClosedOn(idea.hours, day) && `closed on ${dayOfMonth(day)}`,
                 ]}
               />
             }

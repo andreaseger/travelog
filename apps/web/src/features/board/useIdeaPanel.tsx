@@ -15,6 +15,7 @@ import { dayOfMonth } from "./AddToDay.tsx";
 import { IdeaDetail } from "./IdeaDetail.tsx";
 import { IdeaForm } from "./IdeaForm.tsx";
 import type { BoardDay } from "./logic.ts";
+import { useMinute } from "../../lib/useMinute.ts";
 import styles from "./Board.module.css";
 
 const PIN_ID = "draft-pin";
@@ -59,6 +60,7 @@ export function useIdeaPanel({
   /** An Idea was added. */
   onMade?: (idea: Partial<Idea>) => void;
 }) {
+  useMinute();
   const toast = useToast();
   const isPhone = useIsPhone();
   const saveIdea = useSaveIdea(tripId);
@@ -230,7 +232,7 @@ export function useIdeaPanel({
       local={ideaLocalName(overview, picked)}
       where={whereIs(picked, areas, from)}
       days={daysFor(picked)}
-      today={tripClock(overview).date}
+      now={tripClock(overview)}
       main={mainFor?.(picked)}
       keep={keepButton(picked)}
       onAdd={(date) => replan.planFor(picked, null, date)}

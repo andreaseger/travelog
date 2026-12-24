@@ -1,3 +1,4 @@
+import { isClosedOn, type PlaceHours } from "@travelog/domain/rules";
 import { Button, SectionTitle, Select, Sheet, StopNumber } from "../../components/index.ts";
 import { stopOn } from "../TripFrame.tsx";
 import type { DayContext, TripDay } from "./context.ts";
@@ -10,16 +11,20 @@ export function DayGrid({
   days,
   ctx,
   current,
+  hours,
   onPick,
 }: {
   days: readonly TripDay[];
   ctx: DayContext;
   /** The day the Visit is on now; it can't be picked. */
   current?: string;
+  /** Of the place of the Visit. */
+  hours?: PlaceHours | null;
   onPick: (date: string) => void;
 }) {
   return (
     <DayChoice
+      hours={hours}
       days={days}
       today={ctx.today}
       nameOf={(day) => ctx.dayName(day.date)}
@@ -36,6 +41,7 @@ export function DayStrip({
   marked,
   from,
   days = ctx.overview.days,
+  hours,
   onPick,
 }: {
   ctx: DayContext;
@@ -45,6 +51,8 @@ export function DayStrip({
   marked?: string;
   from?: string;
   days?: readonly TripDay[];
+  /** Of the place that goes on a day. */
+  hours?: PlaceHours | null;
   onPick: (date: string) => void;
 }) {
   const wordOf = useDayWords(ctx);
@@ -56,6 +64,7 @@ export function DayStrip({
       today={ctx.today}
       nameOf={(day) => ctx.dayName(day.date)}
       wordOf={wordOf}
+      hours={hours}
       current={marked}
       strip={start ? { from: start } : undefined}
       onPick={onPick}
@@ -70,6 +79,7 @@ export function DayStrip({
 export function MoveSheet({
   ctx,
   name,
+  hours,
   open,
   onClose,
   onMove,
@@ -77,6 +87,8 @@ export function MoveSheet({
 }: {
   ctx: DayContext;
   name: string;
+  /** Of its place. */
+  hours?: PlaceHours | null;
   open: boolean;
   onClose: () => void;
   onMove: (date: string) => void;
@@ -87,7 +99,7 @@ export function MoveSheet({
     <Sheet title={`Move ${name} to…`} open={open} onClose={onClose}>
       <div className={styles.sheetBody}>
         <SectionTitle as="h3">Days in {place}</SectionTitle>
-        <DayGrid days={ctx.stopDays} ctx={ctx} current={ctx.date} onPick={onMove} />
+        <DayGrid days={ctx.stopDays} ctx={ctx} current={ctx.date} hours={hours} onPick={onMove} />
         <Select
           label="Another day"
           value=""
@@ -99,6 +111,7 @@ export function MoveSheet({
             .map((d) => (
               <option key={d.date} value={d.date}>
                 {ctx.dayName(d.date)}
+                {isClosedOn(hours, d.date) && " · closed"}
               </option>
             ))}
         </Select>

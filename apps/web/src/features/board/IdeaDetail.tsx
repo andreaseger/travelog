@@ -14,13 +14,15 @@ import {
   type LocalName,
 } from "../../components/index.ts";
 import type { Idea, Visit } from "../../data/board.ts";
-import { placeSourceName, usePlaceDetails, usePlacesEnabled } from "../../data/places.ts";
+import { usePlaceDetails } from "../../data/places.ts";
 import { ideaCategoryIcons } from "../../design/tokens.ts";
 import { useMapLinks } from "../../lib/mapApp.ts";
 import { AddToDayGrid, dayName } from "./AddToDay.tsx";
 import { categoryLabels, formatDuration, hasPlace, type BoardDay } from "./logic.ts";
 import { DocumentsSection } from "../documents/DocumentsSection.tsx";
 import { GuideCredit } from "../suggestions/GuideCredit.tsx";
+import { OpeningHours, useLoadHours } from "../OpeningHours.tsx";
+import type { LocalNow } from "../tripClock.ts";
 import styles from "./Board.module.css";
 
 export type IdeaDetailProps = {
@@ -31,7 +33,8 @@ export type IdeaDetailProps = {
   /** Where it is: "Nara, 30 km away". */
   where?: string | null;
   days: readonly BoardDay[];
-  today: string;
+  /** The date and time where the traveller is. */
+  now: LocalNow;
   /** What to do with it on the day shown: "Add to Fri 10" or "Move to Fri 10". */
   main?: { label: string; icon: string; onClick: () => void };
   onAdd: (date: string) => void;
@@ -42,38 +45,6 @@ export type IdeaDetailProps = {
   onDelete: () => void;
   onClose?: () => void;
 };
-
-/** Google lists opening hours from Monday. */
-const todayIndex = () => (new Date().getDay() + 6) % 7;
-
-/** Opening hours from the place's source, which our server keeps after the first lookup; nothing when there are none. */
-export function usePlaceHours(idea: Pick<Idea, "placeRef">): ReactNode {
-  const places = usePlacesEnabled();
-  const details = usePlaceDetails(idea.placeRef);
-  if (!idea.placeRef) return null;
-  const source = placeSourceName(idea.placeRef);
-  if (!details.data) {
-    if (!places.enabled) return null;
-    return (
-      <span className={styles.muted}>
-        {details.isError ? `Couldn't load from ${source}: ${details.error.message}` : "Loading…"}
-      </span>
-    );
-  }
-  const lines = details.data.openingHours?.weekdayDescriptions ?? [];
-  if (!lines.length) return null;
-  // Google gives one line per weekday; OpenStreetMap its own rules, which name no single day.
-  const today = lines.length === 7 ? todayIndex() : -1;
-  return (
-    <ul className={styles.hours} aria-label={`Opening hours from ${source}`}>
-      {lines.map((line, i) => (
-        <li key={line} aria-current={i === today ? "date" : undefined}>
-          {line}
-        </li>
-      ))}
-    </ul>
-  );
-}
 
 /** The credit in words; Wikivoyage's has links and a fact of its own (GuideCredit). */
 export const sourceCredit = (ref: string) =>
@@ -88,7 +59,7 @@ export function IdeaDetail({
   local,
   where,
   days,
-  today,
+  now,
   main,
   onAdd,
   onRemove,
@@ -99,7 +70,8 @@ export function IdeaDetail({
 }: IdeaDetailProps) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const maps = useMapLinks();
-  const hours = usePlaceHours(idea);
+  const underWay = days.some((d) => d.date <= now.date) && days.some((d) => d.date >= now.date);
+  useLoadHours(tripId, idea);
   const place = usePlaceDetails(idea.placeRef).data;
   const guide = place?.guide;
   const address = idea.address ?? place?.address;
@@ -125,7 +97,11 @@ export function IdeaDetail({
           guide?.description && { label: "About", value: guide.description },
           { label: "Priority", value: <PriorityText priority={idea.priority} /> },
           { label: "Duration", value: `About ${formatDuration(idea.durationMin)}` },
-          !!hours && { label: "Opening hours", value: hours },
+          (!!idea.hours || !!idea.placeRef) && {
+            label: "Opening hours",
+            // The usual week says enough until the Trip is under way.
+            value: <OpeningHours idea={idea} date={underWay ? now.date : null} now={now} />,
+          },
           guide?.price && { label: "Price", value: guide.price },
           {
             label: "Place",
@@ -175,7 +151,7 @@ export function IdeaDetail({
             {main.label}
           </Button>
         )}
-        <AddToDayGrid idea={idea} days={days} today={today} onAdd={onAdd} onRemove={onRemove} />
+        <AddToDayGrid idea={idea} days={days} today={now.date} onAdd={onAdd} onRemove={onRemove} />
       </DetailSection>
       <DocumentsSection tripId={tripId} ownerType="idea" ownerId={idea.id} name={idea.name} />
       {(hasPlace(idea) || keep) && (

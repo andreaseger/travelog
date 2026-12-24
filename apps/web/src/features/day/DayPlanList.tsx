@@ -31,6 +31,7 @@ import type { DayActions } from "./useDayActions.tsx";
 import { transportIcons } from "../../design/tokens.ts";
 import { plural } from "../route/format.ts";
 import { clockText, legSummary, modeWords } from "../route/timeline.ts";
+import { knownHours } from "../OpeningHours.tsx";
 import { PriceText } from "../PriceField.tsx";
 import { useMapLinks } from "../../lib/mapApp.ts";
 import styles from "./day.module.css";
@@ -77,6 +78,7 @@ export function HopLine({
 
 /** The warning on an item, in words. */
 export function warningFor(plan: DayPlan, item: PlanItem): string | undefined {
+  if (item.hoursProblem) return item.hoursProblem;
   for (const w of plan.warnings) {
     if (w.kind === "lateForAnchor" && w.key === item.key)
       return `Arrives ${formatDuration(w.minutes)} late for the ${item.anchor} Anchor`;
@@ -391,7 +393,10 @@ export function DayPlanList({
         categoryLabel={categoryLabel(idea.category)}
         name={idea.name}
         local={ctx.localOf(idea)}
-        meta={formatDuration(duration)}
+        meta={separated([
+          formatDuration(duration),
+          entry.status === "planned" && knownHours(idea.hours, ctx.date),
+        ])}
         anchor={!!item.anchor}
         warning={warning}
         waiting={waiting.has(item.key)}

@@ -31,6 +31,7 @@ import { ShowDriver, type DriverPlace } from "../day/ShowDriver.tsx";
 import { useReplan } from "../day/useReplan.ts";
 import { destinationOfStop } from "../nearness.ts";
 import { mapFallback } from "../route/RouteMap.tsx";
+import { openText } from "../OpeningHours.tsx";
 import { TripFrame } from "../TripFrame.tsx";
 import { aroundYou, nearby, type Spot } from "./nearby.ts";
 import { StaySheet } from "../route/StayPanel.tsx";
@@ -83,9 +84,10 @@ export function OutNow({ ctx }: { ctx: DayContext }) {
   const [look, setLook] = useState<{ key: number; at: readonly string[] } | null>(null);
 
   const isToday = date === ctx.today;
+  const now = { date: ctx.today, minutes: nowMinutes(ctx.timeZone) };
   const dayLabel = isToday ? "Today" : ctx.dayName(date).split(" · ")[0]!;
   const visits = plan?.items.filter(isVisit) ?? [];
-  const next = plan && isToday ? pickNextUp(plan.items, nowMinutes(ctx.timeZone)) : null;
+  const next = plan && isToday ? pickNextUp(plan.items, now.minutes) : null;
   const nextVisit =
     next?.kind === "visit" ? next : (visits.find((v) => v.entry.status === "planned") ?? null);
   const stay = plan?.items.flatMap((i) => ("stay" in i ? [i.stay] : []))[0];
@@ -151,6 +153,7 @@ export function OutNow({ ctx }: { ctx: DayContext }) {
         !done && !visit && priorityText[idea.priority],
         done && `done ${weekdayOf(done)} ${+done.slice(8, 10)}`,
         visit && `on ${weekdayOf(visit.date)} ${+visit.date.slice(8, 10)}`,
+        !done && openText(idea.hours, date, now),
         visit && waiting.has(visit.entryId) && "waiting",
       ])}
       trailing={
@@ -185,7 +188,11 @@ export function OutNow({ ctx }: { ctx: DayContext }) {
               category={idea.category}
               name={`${i + 1}. ${idea.name}`}
               local={ctx.localOf(idea)}
-              meta={formatDuration(item.entry.durationMin ?? idea.durationMin)}
+              meta={separated([
+                formatDuration(item.entry.durationMin ?? idea.durationMin),
+                status === "planned" && openText(idea.hours, date, now),
+              ])}
+              warning={item.hoursProblem ?? undefined}
               anchor={!!item.anchor}
               waiting={waiting.has(item.key)}
               state={status === "planned" ? (item.key === next?.key ? "nextUp" : "default") : status}

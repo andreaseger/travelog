@@ -145,6 +145,7 @@ export function useDayActions(ctx: DayContext, plan: DayPlan | undefined) {
       <MoveSheet
         ctx={ctx}
         name={moving ? nameOf(moving) : ""}
+        hours={moving?.entry.idea?.hours}
         open={!!moving}
         onClose={() => setMoving(null)}
         onMove={(to) => moving && moveTo(moving, to)}
