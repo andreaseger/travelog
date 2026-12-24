@@ -301,3 +301,29 @@ export const jwks = sqliteTable("jwks", {
   alg: text("alg"),
   crv: text("crv"),
 });
+
+/**
+ * An Agent token: a key a person makes in Settings for an agent that can't sign in through a
+ * browser (a headless machine), sent to /mcp as `Authorization: Bearer tlg_…`. Ours, not better-auth's.
+ * Only a hash is kept; `start` is the first characters, so the list can tell tokens apart.
+ */
+export const agentToken = sqliteTable(
+  "agent_token",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    /** The agent's name in the history, e.g. "Claude Code". */
+    name: text("name").notNull(),
+    tokenHash: text("token_hash").notNull().unique(),
+    start: text("start").notNull(),
+    canWrite: integer("can_write", { mode: "boolean" }).notNull(),
+    canDelete: integer("can_delete", { mode: "boolean" }).notNull(),
+    createdAt: createdAt(),
+    lastUsedAt: millis("last_used_at"),
+    /** Null: until revoked. */
+    expiresAt: millis("expires_at"),
+  },
+  (t) => [index("agent_token_user").on(t.userId)],
+);

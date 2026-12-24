@@ -482,3 +482,106 @@ test("Documents: linked by the user of the Paperless only, their text read by an
   expect(read).toEqual({ text: "Car 4 Seat 12A", cut: false });
   expect(call(bens, "read_document", { tripId: trip.id, id: "7" })).rejects.toThrow("not found");
 });
+
+/** tools/list straight through /mcp, for the status a client sees. */
+const listTools = (t: ReturnType<typeof makeApp>, bearer: string) =>
+  t.app.request("/mcp", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      accept: "application/json, text/event-stream",
+      authorization: `Bearer ${bearer}`,
+    },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
+  });
+
+test("an Agent token from Settings works on /mcp without OAuth, named and limited like a grant", async () => {
+  const { t, ana, trip, base, seoul } = await setup();
+  const made = await t.call(ana.userId, "POST", "/me/agent-tokens", {
+    name: "Claude Code",
+    access: "write",
+    expiresInDays: null,
+  });
+  expect(made.status).toBe(201);
+  const { token, id } = made.body;
+  expect(token).toMatch(/^tlg_/);
+
+  const client = await mcpClient(t, token);
+  expect((await call(client, "list_trips", {})).map((x: any) => x.id)).toEqual([trip.id]);
+  await call(client, "create_stay", {
+    tripId: trip.id,
+    stopId: seoul.id,
+    name: "Hotel Myeongdong",
+    checkInDate: "2027-04-01",
+    checkOutDate: "2027-04-04",
+    idempotencyKey: "stay-1",
+  });
+  const changes = (await t.call(ana.userId, "GET", `${base}/changes`)).body;
+  expect(changes.find((c: any) => c.entity === "stay")).toMatchObject({
+    actorType: "agent",
+    actorName: "Claude Code",
+    actorId: ana.userId,
+    device: "mcp",
+  });
+  const tools = (await client.listTools()).tools.map((x) => x.name);
+  expect(tools).toContain("create_stay");
+  expect(tools).not.toContain("delete_stay");
+
+  // The list never holds the secret, and says when it was last used.
+  const list = (await t.call(ana.userId, "GET", "/me/agent-tokens")).body;
+  expect(list).toEqual([
+    {
+      id,
+      name: "Claude Code",
+      start: token.slice(0, 8),
+      access: "write",
+      createdAt: expect.any(String),
+      lastUsedAt: expect.any(String),
+      expiresAt: null,
+    },
+  ]);
+  expect(JSON.stringify(list)).not.toContain(token);
+
+  // Revoked: refused like a bad OAuth token, which tells the client how to sign in instead.
+  expect((await t.call(ana.userId, "DELETE", `/me/agent-tokens/${id}`)).status).toBe(204);
+  const refused = await listTools(t, token);
+  expect(refused.status).toBe(401);
+  expect(refused.headers.get("www-authenticate")).toContain("resource_metadata=");
+});
+
+test("a read-only Agent token has no write tools; an expired or unknown one is refused", async () => {
+  const { t, ana } = await setup();
+  const read = (
+    await t.call(ana.userId, "POST", "/me/agent-tokens", { name: "Codex", access: "read", expiresInDays: 30 })
+  ).body;
+  expect(read.expiresAt).not.toBeNull();
+  const tools = (await (await mcpClient(t, read.token)).listTools()).tools;
+  expect(tools.every((x) => x.annotations?.readOnlyHint)).toBe(true);
+
+  t.db
+    .update(schema.agentToken)
+    .set({ expiresAt: new Date(Date.now() - 1000) })
+    .run();
+  expect((await listTools(t, read.token)).status).toBe(401);
+  expect((await listTools(t, "tlg_made-up")).status).toBe(401);
+});
+
+test("an Agent token stops working once its person may no longer use Travelog, and only they see it", async () => {
+  const t = makeApp({ E2E: "1", ALLOWED_EMAILS: "ana@example.com,ben@example.com" });
+  const ana = await signIn(t, "ana@example.com", "Ana");
+  const ben = await signIn(t, "ben@example.com", "Ben");
+  const { token, id } = (
+    await t.call(ana.userId, "POST", "/me/agent-tokens", {
+      name: "Agent",
+      access: "read",
+      expiresInDays: null,
+    })
+  ).body;
+  expect((await listTools(t, token)).status).toBe(200);
+
+  expect((await t.call(ben.userId, "GET", "/me/agent-tokens")).body).toEqual([]);
+  expect((await t.call(ben.userId, "DELETE", `/me/agent-tokens/${id}`)).status).toBe(404);
+
+  const without = makeApp({ E2E: "1", ALLOWED_EMAILS: "ben@example.com" }, {}, {}, t.db);
+  expect((await listTools(without, token)).status).toBe(401);
+});

@@ -5,6 +5,7 @@ import { and, asc, desc, eq, gt } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
 import type { AppEnv } from "../app.ts";
+import { AGENT_ACCESS, createAgentToken, listAgentTokens, revokeAgentToken } from "./agent-tokens.ts";
 import type { Auth } from "./auth.ts";
 import { seedDemoTrip } from "../demo.ts";
 import type { FakePaperless } from "../integrations/fakes.ts";
@@ -16,6 +17,15 @@ const LookPatch = z.strictObject({
   stopsLook: z.enum(STOPS_LOOK).optional(),
 });
 
+const NewAgentToken = z.strictObject({
+  name: z.string().trim().min(1).max(100),
+  access: z.enum(AGENT_ACCESS),
+  /** Null: until revoked. */
+  expiresInDays: z.number().int().min(1).max(3660).nullable(),
+});
+
+const ONLY_PERSON = { error: "Only a signed-in person can do this" };
+
 function lookOf(db: Db, userId: string) {
   const { theme, stopsLook } = schema.user;
   const row = db.select({ theme, stopsLook }).from(schema.user).where(eq(schema.user.id, userId)).get();
@@ -26,6 +36,7 @@ function lookOf(db: Db, userId: string) {
  * `GET /me`: who is signed in, or 401. `GET /me/passkeys`: their passkeys, without the keys.
  * `/me/look`: how the app looks to them.
  * `/me/devices`: where they are signed in, without the session tokens, and signing one out.
+ * `/me/agent-tokens`: their Agent tokens for MCP (agent-tokens.ts); the secret only in the answer to POST.
  */
 export const meRoutes = new Hono<AppEnv>()
   .get("/me/passkeys", requireAuth, (c) => {
@@ -73,6 +84,23 @@ export const meRoutes = new Hono<AppEnv>()
       .returning({ id: session.id })
       .all();
     if (gone.length === 0) return c.json({ error: "That device isn't signed in any more" }, 404);
+    return c.body(null, 204);
+  })
+  .get("/me/agent-tokens", requireAuth, (c) => {
+    const { principal, db } = c.var;
+    if (principal.kind !== "user") return c.json(ONLY_PERSON, 403);
+    return c.json(listAgentTokens(db, principal.userId));
+  })
+  .post("/me/agent-tokens", requireAuth, zValidator("json", NewAgentToken), (c) => {
+    const { principal, db } = c.var;
+    if (principal.kind !== "user") return c.json(ONLY_PERSON, 403);
+    return c.json(createAgentToken(db, principal.userId, c.req.valid("json")), 201);
+  })
+  .delete("/me/agent-tokens/:id", requireAuth, (c) => {
+    const { principal, db } = c.var;
+    if (principal.kind !== "user") return c.json(ONLY_PERSON, 403);
+    if (!revokeAgentToken(db, principal.userId, c.req.param("id")))
+      return c.json({ error: "That token is gone already" }, 404);
     return c.body(null, 204);
   })
   .get("/me/look", requireAuth, (c) => c.json(lookOf(c.var.db, c.var.principal.userId)))
