@@ -24,7 +24,6 @@ import io.a6.travelog.data.Paths
 import io.a6.travelog.data.Todos
 import io.a6.travelog.data.Update
 import io.a6.travelog.data.Write
-import io.a6.travelog.rules.dayText
 import io.a6.travelog.rules.plural
 import io.a6.travelog.rules.with
 import java.util.Locale
@@ -84,54 +83,14 @@ fun MoreScreen(scope: TripScope) {
                 }
             }
             item("todos") {
-                Title("To-dos")
-                val todos = answer.value
-                when {
-                    todos == null -> {
-                        if (answer.pending) {
-                            Loading()
-                        } else {
-                            Quiet(
-                                answer.problem.orEmpty(),
-                                Modifier.padding(horizontal = Side),
-                            )
-                        }
-                    }
-
-                    todos.manual.isEmpty() && todos.generated.isEmpty() -> {
-                        Quiet(
-                            "Nothing to do.",
-                            Modifier.padding(horizontal = Side),
-                        )
-                    }
-                }
-            }
-            answer.value?.let { todos ->
-                items(todos.generated.sortedBy { it.kind != "conflict" }, key = { it.key }) { todo ->
-                    if (todo.kind == "conflict") {
-                        ListRow(
-                            todo.title,
-                            leading = { Symbol(R.drawable.ic_warning, label = "Conflict", tint = palette.problem) },
-                        )
-                    } else {
-                        ListRow(todo.title, leading = { Symbol(R.drawable.ic_flag, tint = palette.muted) })
-                    }
-                }
-                val manual = todos.manual.sortedWith(compareBy({ it.done }, { it.due == null }, { it.due }))
-                items(manual, key = { it.id }) { todo ->
-                    ListRow(
-                        todo.title,
-                        meta =
-                            listOfNotNull(todo.due?.let { "by ${dayText(it)}" }, todo.notes.ifBlank { null })
-                                .joinToString(" · "),
-                        faded = todo.done,
-                        trailing = {
-                            DoneBox(todo.title, todo.done) {
-                                app.write(Write.TickTodo(newKey(), scope.tripId, todo.id, todo.title, it))
-                            }
-                        },
-                    )
-                }
+                Title("Planning")
+                ListRow(
+                    "To-dos",
+                    meta = answer.value?.words(scope.now.date) ?: answer.problem,
+                    leading = { Symbol(R.drawable.ic_flag, tint = palette.muted) },
+                    trailing = { Symbol(R.drawable.ic_chevron_right, Modifier.padding(12.dp), tint = palette.muted) },
+                    onClick = { scope.pages.open(Page.Todos) },
+                )
             }
             if (scope.trip.trip.notes
                     .isNotBlank()

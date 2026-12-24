@@ -407,10 +407,12 @@ class Travelog(
         tripId: String,
         vararg requests: WriteRequest,
         said: String? = null,
+        /** Also fetched before this is over. */
+        also: List<String> = emptyList(),
     ): Changed =
         scope
             .async {
-                change(*requests, touches = listOf(Paths.trip(tripId)), said = said).also {
+                change(*requests, touches = listOf(Paths.trip(tripId)) + also, said = said).also {
                     scope.launch { if (this@Travelog.tripId.value == tripId) keep(tripId, all = true) }
                 }
             }.await()
@@ -423,12 +425,19 @@ class Travelog(
         val answer = changed.answer ?: return null
         val undo = runCatching { json.decodeFromString<RouteChanged>(answer) }.getOrNull()?.undo
         if (undo.isNullOrEmpty()) return null
-        return {
+        return undoBy(tripId, Plan.undo(tripId, undo))
+    }
+
+    /** Takes back a [changeRoute] with a [request] of its own. */
+    fun undoBy(
+        tripId: String,
+        request: WriteRequest,
+    ): () -> Unit =
+        {
             scope.launch {
-                changeRoute(tripId, Plan.undo(tripId, undo)).problem?.let { say("That didn't work: $it") }
+                changeRoute(tripId, request).problem?.let { say("That didn't work: $it") }
             }
         }
-    }
 
     /**
      * Creates a Trip and opens it, or says why not. When the Trip is there already, from a try whose answer was
@@ -568,7 +577,7 @@ class Travelog(
                     answered(e.status)
                     if (e.passes) return
                     // What was to be removed is gone already: nothing to tell.
-                    if (e.status != 404 || write !is Write.RemoveVisit) refuse(write, e.message.orEmpty())
+                    if (e.status != 404 || method != "DELETE") refuse(write, e.message.orEmpty())
                 }
                 // The change stays on top until the server's own version of it is here.
                 for (changed in write.touches) if (!refresh(changed)) return

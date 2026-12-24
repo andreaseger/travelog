@@ -305,5 +305,126 @@
       }
     },
     "refused": null
+  },
+  {
+    "write": {
+      "type": "addTodo",
+      "key": "k",
+      "tripId": "{trip}",
+      "todo": {
+        "id": "{newTodo}",
+        "title": "Rail Pass",
+        "notes": "",
+        "due": "2026-11-20",
+        "done": false,
+        "linkType": "destination",
+        "linkId": "{destination}",
+        "dueDate": null,
+        "dueRelative": {
+          "days": 10,
+          "before": "trip_start"
+        }
+      }
+    }
+  },
+  {
+    "write": {
+      "type": "editTodo",
+      "key": "k",
+      "tripId": "{trip}",
+      "before": {
+        "id": "{newTodo}",
+        "title": "Rail Pass",
+        "notes": "",
+        "due": "2026-11-20",
+        "done": false,
+        "linkType": "destination",
+        "linkId": "{destination}",
+        "dueDate": null,
+        "dueRelative": {
+          "days": 10,
+          "before": "trip_start"
+        }
+      },
+      "after": {
+        "id": "{newTodo}",
+        "title": "Buy the Rail Pass",
+        "notes": "",
+        "due": "2026-11-01",
+        "done": false,
+        "linkType": "destination",
+        "linkId": "{destination}",
+        "dueDate": "2026-11-01",
+        "dueRelative": null
+      }
+    }
+  },
+  {
+    "write": {
+      "type": "editTodo",
+      "key": "k",
+      "tripId": "{trip}",
+      "before": {
+        "id": "{newTodo}",
+        "title": "Rail Pass",
+        "notes": "",
+        "due": "2026-11-20",
+        "done": false,
+        "linkType": "destination",
+        "linkId": "{destination}",
+        "dueDate": null,
+        "dueRelative": {
+          "days": 10,
+          "before": "trip_start"
+        }
+      },
+      "after": {
+        "id": "{newTodo}",
+        "title": "Rail Pass",
+        "notes": "At the station",
+        "due": null,
+        "done": false,
+        "linkType": "destination",
+        "linkId": "{destination}",
+        "dueDate": null,
+        "dueRelative": null
+      }
+    }
+  },
+  {
+    "write": {
+      "type": "addTodo",
+      "key": "k",
+      "tripId": "{trip}",
+      "todo": {
+        "id": "{otherTodo}",
+        "title": "Suica",
+        "notes": "At the airport",
+        "due": "2026-12-01",
+        "done": false,
+        "linkType": null,
+        "linkId": null,
+        "dueDate": "2026-12-01",
+        "dueRelative": null
+      }
+    }
+  },
+  {
+    "write": {
+      "type": "removeTodo",
+      "key": "k",
+      "tripId": "{trip}",
+      "todo": {
+        "id": "{otherTodo}",
+        "title": "Suica",
+        "notes": "At the airport",
+        "due": "2026-12-01",
+        "done": false,
+        "linkType": null,
+        "linkId": null,
+        "dueDate": "2026-12-01",
+        "dueRelative": null
+      }
+    }
   }
 ]

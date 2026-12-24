@@ -96,6 +96,13 @@ data class NewStop(
     }
 }
 
+/** New dates for a Stop: null leaves that end where it is. */
+data class StopEnds(
+    val id: String,
+    val arriveDate: String? = null,
+    val departDate: String? = null,
+)
+
 /** What an Idea is made from: exactly one of the three. */
 @Serializable
 data class IdeaSource(
@@ -237,6 +244,82 @@ object Plan {
         },
     )
 
+    /** Moves only the ends that are given; a neighbour gives way. */
+    fun setStopEnds(
+        tripId: String,
+        stops: List<StopEnds>,
+    ) = WriteRequest(
+        "PUT",
+        "trips/$tripId/stops/dates",
+        buildJsonObject {
+            putJsonArray("stops") {
+                for (stop in stops) {
+                    addJsonObject {
+                        put("id", stop.id)
+                        stop.arriveDate?.let { put("arriveDate", it) }
+                        stop.departDate?.let { put("departDate", it) }
+                    }
+                }
+            }
+        },
+    )
+
+    fun createLeg(
+        tripId: String,
+        id: String,
+        /** Null is Home, as [to]. */
+        from: String?,
+        to: String?,
+    ) = WriteRequest(
+        "POST",
+        "trips/$tripId/legs",
+        buildJsonObject {
+            put("id", id)
+            put("fromStopId", from)
+            put("toStopId", to)
+        },
+    )
+
+    fun deleteLeg(
+        tripId: String,
+        id: String,
+    ) = WriteRequest("DELETE", "trips/$tripId/legs/$id")
+
+    /** The Ideas of Visits stay, notes are deleted. */
+    fun removeEntries(
+        tripId: String,
+        ids: List<String>,
+    ) = WriteRequest("POST", "trips/$tripId/entries/remove", buildJsonObject { putIds(ids) })
+
+    fun moveEntries(
+        tripId: String,
+        ids: List<String>,
+        date: String,
+    ) = WriteRequest(
+        "POST",
+        "trips/$tripId/entries/move",
+        buildJsonObject {
+            putIds(ids)
+            put("date", date)
+        },
+    )
+
+    fun acceptDayTrip(
+        tripId: String,
+        ids: List<String>,
+        fromDestinationId: String,
+    ) = WriteRequest(
+        "POST",
+        "trips/$tripId/entries/day-trip",
+        buildJsonObject {
+            putIds(ids)
+            put("fromDestinationId", fromDestinationId)
+        },
+    )
+
+    private fun JsonObjectBuilder.putIds(ids: List<String>) =
+        putJsonArray("ids") { ids.forEach { add(JsonPrimitive(it)) } }
+
     /** [shift] moves the later Stops; otherwise the next one gets shorter or longer. */
     fun resizeStop(
         tripId: String,
@@ -258,7 +341,7 @@ object Plan {
     ) = WriteRequest(
         "PUT",
         "trips/$tripId/stops/order",
-        buildJsonObject { putJsonArray("ids") { ids.forEach { add(JsonPrimitive(it)) } } },
+        buildJsonObject { putIds(ids) },
     )
 
     fun deleteStop(

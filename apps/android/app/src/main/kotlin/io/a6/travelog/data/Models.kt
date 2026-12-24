@@ -2,6 +2,7 @@ package io.a6.travelog.data
 
 import io.a6.travelog.rules.Spot
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
 
 // What the app reads of the server's answers. The names and nullability are the server's; anything else it
 // sends is ignored. apps/server/test/android-api holds an example of each answer with exactly these fields:
@@ -377,8 +378,15 @@ data class Todo(
     val id: String,
     val title: String,
     val notes: String,
+    /** The day it is due, worked out from the two below. */
     val due: String?,
     val done: Boolean,
+    /** What it is about; kept, not shown. */
+    val linkType: String? = null,
+    val linkId: String? = null,
+    val dueDate: String? = null,
+    /** "10 days before day 35", as the server has it. */
+    val dueRelative: JsonElement? = null,
 )
 
 @Serializable
@@ -386,4 +394,44 @@ data class GeneratedTodo(
     val key: String,
     val kind: String,
     val title: String,
-)
+    val link: Link,
+    /** Of a Conflict about the entries of a day. */
+    val conflict: EntryConflict? = null,
+) {
+    /** What it is about: a Stop, a Stay, a Leg, a Segment, or a day by its date. */
+    @Serializable
+    data class Link(
+        val type: String,
+        val id: String,
+    )
+}
+
+/** Entries on a day that is somewhere else, and what could be done about it. */
+@Serializable
+data class EntryConflict(
+    val date: String,
+    val entries: List<Entry>,
+    val moveTo: Move?,
+    val dayTrip: DayTrip?,
+) {
+    @Serializable
+    data class Entry(
+        val id: String,
+        val name: String,
+        val kind: String,
+        /** The Stops near it. */
+        val stopIds: List<String>,
+    )
+
+    @Serializable
+    data class Move(
+        val date: String,
+        val stopId: String,
+    )
+
+    @Serializable
+    data class DayTrip(
+        val fromDestinationId: String,
+        val likely: Boolean,
+    )
+}

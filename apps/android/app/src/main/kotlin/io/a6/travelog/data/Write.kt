@@ -250,6 +250,78 @@ sealed interface Write {
             get() = WriteRequest("PATCH", "trips/$tripId/todos/$todoId", buildJsonObject { put("done", done) })
         override val touches get() = listOf(Paths.todos(tripId))
     }
+
+    @Serializable
+    @SerialName("addTodo")
+    data class AddTodo(
+        override val key: String,
+        override val tripId: String,
+        val todo: Todo,
+    ) : Write {
+        override val words get() = "To-do: ${todo.title}"
+        override val request
+            get() =
+                WriteRequest(
+                    "POST",
+                    "trips/$tripId/todos",
+                    buildJsonObject {
+                        put("id", todo.id)
+                        put("title", todo.title)
+                        putChanges(Todo(todo.id, todo.title, "", null, false), todo)
+                        todo.linkType?.let { put("linkType", it) }
+                        todo.linkId?.let { put("linkId", it) }
+                        todo.dueRelative?.let { put("dueRelative", it) }
+                    },
+                )
+        override val touches get() = listOf(Paths.todos(tripId))
+    }
+
+    /** Only what is different [after] from [before] is sent. */
+    @Serializable
+    @SerialName("editTodo")
+    data class EditTodo(
+        override val key: String,
+        override val tripId: String,
+        val before: Todo,
+        val after: Todo,
+    ) : Write {
+        override val words get() = "To-do: ${after.title}"
+        override val request
+            get() =
+                WriteRequest(
+                    "PATCH",
+                    "trips/$tripId/todos/${after.id}",
+                    buildJsonObject {
+                        putChanges(before, after)
+                        // With a date the server drops it by itself.
+                        if (before.dueRelative != null && after.dueRelative == null && after.dueDate == null) {
+                            put("dueRelative", null)
+                        }
+                    },
+                )
+        override val touches get() = listOf(Paths.todos(tripId))
+    }
+
+    @Serializable
+    @SerialName("removeTodo")
+    data class RemoveTodo(
+        override val key: String,
+        override val tripId: String,
+        val todo: Todo,
+    ) : Write {
+        override val words get() = "${todo.title} deleted"
+        override val request get() = WriteRequest("DELETE", "trips/$tripId/todos/${todo.id}")
+        override val touches get() = listOf(Paths.todos(tripId))
+    }
+}
+
+private fun JsonObjectBuilder.putChanges(
+    before: Todo,
+    after: Todo,
+) {
+    if (after.title != before.title) put("title", after.title)
+    if (after.notes != before.notes) put("notes", after.notes)
+    if (after.dueDate != before.dueDate) put("dueDate", after.dueDate)
 }
 
 private fun JsonObjectBuilder.putChanges(

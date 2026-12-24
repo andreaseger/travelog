@@ -161,14 +161,14 @@ fun TripDates(
 }
 
 // The picker counts in milliseconds at midnight UTC.
-private fun millisOf(date: String) =
+fun millisOf(date: String) =
     LocalDate
         .parse(date)
         .atStartOfDay(ZoneOffset.UTC)
         .toInstant()
         .toEpochMilli()
 
-private fun dateOf(millis: Long) =
+fun dateOf(millis: Long) =
     Instant
         .ofEpochMilli(millis)
         .atZone(ZoneOffset.UTC)
