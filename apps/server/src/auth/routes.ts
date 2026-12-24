@@ -6,7 +6,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import type { AppEnv } from "../app.ts";
 import { AGENT_ACCESS, createAgentToken, listAgentTokens, revokeAgentToken } from "./agent-tokens.ts";
-import type { Auth } from "./auth.ts";
+import { type Auth, mcpAvailable } from "./auth.ts";
 import { seedDemoTrip } from "../demo.ts";
 import type { FakePaperless } from "../integrations/fakes.ts";
 import type { PaperlessClient } from "../integrations/types.ts";
@@ -86,6 +86,10 @@ export const meRoutes = new Hono<AppEnv>()
     if (gone.length === 0) return c.json({ error: "That device isn't signed in any more" }, 404);
     return c.body(null, 204);
   })
+  // Tokens only work on /mcp; without it (see mcpAvailable) none are made.
+  .use("/me/agent-tokens/*", async (c, next) =>
+    mcpAvailable(c.var.config) ? next() : c.json({ error: "MCP is off on this server" }, 404),
+  )
   .get("/me/agent-tokens", requireAuth, (c) => {
     const { principal, db } = c.var;
     if (principal.kind !== "user") return c.json(ONLY_PERSON, 403);

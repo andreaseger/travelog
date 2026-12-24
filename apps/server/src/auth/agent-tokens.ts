@@ -87,22 +87,22 @@ export function revokeAgentToken(db: Db, userId: string, id: string) {
 export const isAgentToken = (bearer: string) => bearer.startsWith(PREFIX);
 
 /**
- * The agent behind a token: null if it is unknown, expired, or its person may no longer use Travelog
- * (the same check as for OAuth tokens). `clientKey` keeps its idempotency keys apart from others'.
+ * The agent behind a token: null if it is unknown or expired, "not allowed" if its person may no longer
+ * use Travelog (the same check as for OAuth tokens). `clientKey` keeps its idempotency keys apart.
  */
 export function agentTokenPrincipal(
   db: Db,
   config: Pick<Config, "ALLOWED_EMAILS">,
   bearer: string,
   now = new Date(),
-): { principal: Principal; clientKey: string } | null {
+): { principal: Principal; clientKey: string } | "not allowed" | null {
   const row = db
     .select()
     .from(schema.agentToken)
     .where(eq(schema.agentToken.tokenHash, hash(bearer)))
     .get();
   if (!row || (row.expiresAt && row.expiresAt <= now)) return null;
-  if (!userAllowed(db, config, row.userId)) return null;
+  if (!userAllowed(db, config, row.userId)) return "not allowed";
   if (!row.lastUsedAt || now.getTime() - row.lastUsedAt.getTime() >= TOUCH_EVERY) {
     db.update(schema.agentToken).set({ lastUsedAt: now }).where(eq(schema.agentToken.id, row.id)).run();
   }

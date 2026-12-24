@@ -107,6 +107,9 @@ function buildServer(ctx: ToolCtx, clientKey: string) {
   return server;
 }
 
+const noLongerAllowed = () =>
+  Response.json({ error: "This account can't use Travelog any more" }, { status: 403 });
+
 /** Serves one JSON-RPC request with the tools this principal may use. */
 async function serve(ctx: ToolCtx, clientKey: string, req: Request) {
   const server = buildServer(ctx, clientKey);
@@ -132,9 +135,7 @@ export function createMcpHandler(deps: { db: Db; config: Config; auth: Auth; doc
     deps.auth,
     async (req, claims) => {
       // Tokens live up to an hour: someone who lost access in the meantime is refused at once.
-      if (!userAllowed(db, deps.config, str(claims.sub))) {
-        return Response.json({ error: "This account can't use Travelog any more" }, { status: 403 });
-      }
+      if (!userAllowed(db, deps.config, str(claims.sub))) return noLongerAllowed();
       return serve({ db, documents, principal: agentPrincipal(db, claims) }, str(claims.azp), req);
     },
     {
@@ -148,6 +149,7 @@ export function createMcpHandler(deps: { db: Db; config: Config; auth: Auth; doc
     const bearer = /^Bearer\s+(\S+)$/i.exec(req.headers.get("authorization") ?? "")?.[1];
     if (bearer && isAgentToken(bearer)) {
       const found = agentTokenPrincipal(db, deps.config, bearer);
+      if (found === "not allowed") return noLongerAllowed();
       // An unknown, expired or revoked token gets the same answer as a bad OAuth token.
       if (found) return serve({ db, documents, principal: found.principal }, found.clientKey, req);
     }

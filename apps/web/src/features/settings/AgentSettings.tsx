@@ -127,15 +127,18 @@ function MakeToken({ url, onClose }: { url: string; onClose: () => void }) {
   const [access, setAccess] = useState<AgentAccess>("write");
   const [days, setDays] = useState("90");
   const made = make.data;
+  const wanted = name.trim();
+  // Closing while it is being made would lose the only chance to see it.
+  const close = () => !make.isPending && onClose();
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    const wanted = name.trim();
-    if (wanted) make.mutate({ name: wanted, access, expiresInDays: days ? Number(days) : null });
+    if (wanted && !make.isPending)
+      make.mutate({ name: wanted, access, expiresInDays: days ? Number(days) : null });
   };
   return (
     <Dialog
       open
-      onClose={onClose}
+      onClose={close}
       title={made ? `Token for ${made.name}` : "Make an Agent token"}
       actions={
         made ? (
@@ -144,8 +147,16 @@ function MakeToken({ url, onClose }: { url: string; onClose: () => void }) {
           </Button>
         ) : (
           <>
-            <Button onClick={onClose}>Cancel</Button>
-            <Button type="submit" form="make-agent-token" variant="primary" busy={make.isPending}>
+            <Button onClick={close} disabled={make.isPending}>
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              form="make-agent-token"
+              variant="primary"
+              disabled={!wanted}
+              busy={make.isPending}
+            >
               Make token
             </Button>
           </>

@@ -616,6 +616,17 @@ test("an Agent token stops working once its person may no longer use Travelog, a
   expect((await t.call(ben.userId, "GET", "/me/agent-tokens")).body).toEqual([]);
   expect((await t.call(ben.userId, "DELETE", `/me/agent-tokens/${id}`)).status).toBe(404);
 
+  // Told why, instead of a sign-in challenge it can't follow on a headless machine.
   const without = makeApp({ E2E: "1", ALLOWED_EMAILS: "ben@example.com" }, {}, {}, t.db);
-  expect((await listTools(without, token)).status).toBe(401);
+  expect((await listTools(without, token)).status).toBe(403);
+});
+
+test("no Agent tokens are made where MCP is off", async () => {
+  const t = makeApp({ BASE_URL: "http://travelog.lan:3000" });
+  const res = await t.call("ana", "POST", "/me/agent-tokens", {
+    name: "A",
+    access: "read",
+    expiresInDays: null,
+  });
+  expect(res.status).toBe(404);
 });
