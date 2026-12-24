@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cover screen widget mock-up</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:var(--font-sans,system-ui,sans-serif);font-size:14px;line-height:20px;color:var(--foreground,#111)}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;text-align:inherit;cursor:pointer}
+button:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.moments{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.moments button{min-height:40px;padding:0 12px;border:1px solid var(--border,#ccc);border-radius:4px}
+.moments button[aria-pressed=true]{background:var(--foreground,#111);color:var(--background,#fff);border-color:transparent}
+.about{color:var(--muted-foreground,#666);min-height:40px;margin:0 0 16px;max-width:60ch}
+.phone{width:100%;max-width:352px;margin:0 auto}
+.w{--g:#101010;--p:#212121;--i:#ededed;--m:#a8a8a8;--l:#2c2c2c;--r:#7a7a7a;--past:#6e6e6e;--now:#8fa2ff;--land:#1f1f1f;--sea:#141414;--road:#2c2c2c;
+ position:relative;height:339px;background:var(--g);color:var(--i);border-radius:28px;overflow:hidden;display:flex;flex-direction:column;border:1px solid var(--r)}
+.light .w{--g:#fff;--p:#f4f4f4;--i:#111;--m:#5a5a5a;--l:#e2e2e2;--r:#858585;--past:#8f8f8f;--now:#2b50ff;--land:#ededed;--sea:#fafafa;--road:#fff}
+.w svg.s{width:20px;height:20px;fill:currentColor;flex:none}
+.head{display:flex;align-items:center;justify-content:space-between;height:44px;padding:0 8px 0 20px;color:var(--m);flex:none}
+.ib{width:44px;height:44px;display:grid;place-items:center;color:var(--i)}
+.next{display:block;width:100%;padding:0 20px;flex:none}
+.now{color:var(--now);font-weight:600}
+.t{font-size:22px;line-height:28px;font-weight:600;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.t span{font-weight:400;color:var(--m);font-size:16px}
+.q{color:var(--m);display:flex;gap:6px;align-items:center}
+.big{font-size:56px;line-height:58px;font-weight:600;letter-spacing:-.02em;font-feature-settings:"tnum"}
+.btns{display:flex;gap:8px;padding:10px 20px;flex:none}
+.b{height:44px;border-radius:4px;background:var(--p);font-weight:600;padding:0 16px;display:flex;align-items:center;justify-content:center;gap:6px}
+.b.main{background:var(--i);color:var(--g);flex:1}
+.list{flex:1;overflow:auto;border-top:1px solid var(--l);scrollbar-width:none}
+.row{display:flex;align-items:center;gap:12px;width:100%;min-height:44px;padding:0 20px;border-bottom:1px solid var(--l)}
+.row time{font-feature-settings:"tnum";width:42px;flex:none}
+.row b{font-weight:600;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row.done{color:var(--m)}.row.done b{font-weight:400}
+.foot{display:flex;height:46px;border-top:1px solid var(--l);flex:none;padding:0 12px}
+.foot button{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:6px}
+.foot span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.facts{display:flex;gap:24px;padding:10px 20px 0}.facts small{display:block;color:var(--m);font-size:14px}.facts b{font-size:18px;line-height:24px}
+.sign{padding:0 20px;flex:1}.sign .jp{font-size:32px;line-height:40px;font-weight:600}.sign p{margin:8px 0 0;font-size:20px;line-height:28px}
+.map{flex:1;min-height:0;width:100%;display:block;background:var(--land)}
+.say{position:absolute;left:12px;right:12px;bottom:12px;background:var(--i);color:var(--g);padding:10px 14px;border-radius:4px}
+</style></head><body>
+<div class="moments" id="moments" role="group" aria-label="Moment"></div>
+<p class="about" id="about"></p>
+<div class="phone" id="phone"><div class="w" id="w"></div></div>
+<script>
+const I={"train": "M180,612.31L180,240Q180,193.92 205,166.27Q230,138.62 271.73,124.04Q313.46,109.46 367.69,104.73Q421.92,100 480,100Q542.15,100 596.81,104.73Q651.46,109.46 692.27,124.04Q733.08,138.62 756.54,166.27Q780,193.92 780,240L780,612.31Q780,665.92 742.96,702.96Q705.92,740 652.31,740L712.31,800L712.31,820L655.39,820L575.39,740L384.61,740L304.61,820L247.69,820L247.69,800L307.69,740Q254.08,740 217.04,702.96Q180,665.92 180,612.31ZM480,160Q368.23,160 316.92,174.04Q265.61,188.08 251.08,210.77L711.39,210.77Q698.69,186.85 647.08,173.42Q595.46,160 480,160ZM240,420L450,420L450,270.77L240,270.77L240,420ZM652.31,480L307.69,480Q279,480 259.5,480Q240,480 240,480L240,480L720,480L720,480Q720,480 700.5,480Q681,480 652.31,480ZM510,420L720,420L720,270.77L510,270.77L510,420ZM340,632.31Q362.54,632.31 377.42,617.42Q392.31,602.54 392.31,580Q392.31,557.46 377.42,542.58Q362.54,527.69 340,527.69Q317.46,527.69 302.58,542.58Q287.69,557.46 287.69,580Q287.69,602.54 302.58,617.42Q317.46,632.31 340,632.31ZM620,632.31Q642.54,632.31 657.42,617.42Q672.31,602.54 672.31,580Q672.31,557.46 657.42,542.58Q642.54,527.69 620,527.69Q597.46,527.69 582.58,542.58Q567.69,557.46 567.69,580Q567.69,602.54 582.58,617.42Q597.46,632.31 620,632.31ZM307.69,680L652.31,680Q681,680 700.5,660.5Q720,641 720,612.31L720,480L240,480L240,612.31Q240,641 259.5,660.5Q279,680 307.69,680ZM480,210.77Q595.46,210.77 647.08,210.77Q698.69,210.77 711.39,210.77L251.08,210.77Q265.61,210.77 316.92,210.77Q368.23,210.77 480,210.77Z", "check": "M382,706.15L168.62,492.77L211.38,450L382,620.62L748.62,254L791.38,296.77L382,706.15Z", "navigation": "M219.23,810L190,781.54L480,129.23L770,781.54L740.77,810L480,698.46L219.23,810ZM284,716L480,632L676,716L480,276L284,716ZM480,632L480,632L480,632L480,632L480,632Z", "directions_walk": "M293.08,910L407.77,339.08L312.69,377.08L312.69,509.61L252.69,509.61L252.69,337.77L442.38,257.15Q456.38,251.15 470.35,249.96Q484.31,248.77 497.15,252.62Q510,256.46 520.96,264.5Q531.92,272.54 539.54,285.39L573.38,339.38Q603.23,387.92 648.5,417.42Q693.77,446.92 750,449.23L750,509.23Q681.54,506.15 627.88,474.46Q574.23,442.77 535.61,390.84L504.85,543.85L590,629.23L590,910L530,910L530,662.69L432.15,579.08L355.54,910L293.08,910ZM540,213.85Q509.31,213.85 487.73,192.27Q466.15,170.69 466.15,140Q466.15,109.31 487.73,87.73Q509.31,66.15 540,66.15Q570.69,66.15 592.27,87.73Q613.85,109.31 613.85,140Q613.85,170.69 592.27,192.27Q570.69,213.85 540,213.85Z", "subway": "M100,860L100,354Q100,276.31 141.12,218.23Q182.23,160.16 255.69,130.46Q307,110.62 366.46,105.31Q425.92,100 480,100Q534.08,100 593.54,105.31Q653,110.62 704.31,130.46Q777.77,160.16 818.88,218.23Q860,276.31 860,354L860,860L100,860ZM357.08,800L601.69,800L541.69,736.92L417.08,736.92L357.08,800ZM300,524.62L660,524.62L660,360L300,360L300,524.62ZM611.61,656.92Q627,656.92 637.35,646.51Q647.69,636.1 647.69,620.7Q647.69,605.31 637.28,594.96Q626.86,584.62 611.47,584.62Q596.08,584.62 585.73,595.03Q575.38,605.44 575.38,620.84Q575.38,636.23 585.8,646.58Q596.21,656.92 611.61,656.92ZM348.53,656.92Q363.92,656.92 374.27,646.51Q384.62,636.1 384.62,620.7Q384.62,605.31 374.2,594.96Q363.79,584.62 348.39,584.62Q333,584.62 322.65,595.03Q312.31,605.44 312.31,620.84Q312.31,636.23 322.72,646.58Q333.14,656.92 348.53,656.92ZM160,800L307.69,800L307.69,780L350.46,734.92L350.46,734.92Q306.08,729.31 279.19,697.15Q252.31,665 252.31,620L252.31,360Q252.31,292.39 320.65,271.96Q389,251.54 480,251.54Q580,251.54 643.85,271.96Q707.69,292.39 707.69,360L707.69,620Q707.69,665 680.81,696.96Q653.92,728.92 609.54,734.92L609.54,734.92L652.31,780L652.31,800L800,800L800,354Q800,294 770.5,251.5Q741,209 682,186Q638,169 584.5,164.5Q531,160 480,160Q429,160 375.5,164.5Q322,169 278,186Q219,209 189.5,251.5Q160,294 160,354L160,800ZM160,800L800,800L800,800Q800,800 770.5,800Q741,800 682,800Q638,800 584.5,800Q531,800 480,800Q429,800 375.5,800Q322,800 278,800Q219,800 189.5,800Q160,800 160,800L160,800Z", "bed": "M100,740L100,420L140,420L140,240L820,240L820,420L860,420L860,740L800,740L800,660L160,660L160,740L100,740ZM510,420L760,420L760,300L510,300L510,420ZM200,420L450,420L450,300L200,300L200,420ZM160,600L800,600L800,480L160,480L160,600ZM800,600L800,600L160,600L160,600L800,600Z", "lock": "M180,860L180,340L300,340L300,260Q300,185.08 352.54,132.54Q405.08,80 480,80Q554.92,80 607.46,132.54Q660,185.08 660,260L660,340L780,340L780,860L180,860ZM240,800L720,800L720,400L240,400L240,800ZM480,670Q509.15,670 529.58,649.58Q550,629.15 550,600Q550,570.85 529.58,550.42Q509.15,530 480,530Q450.85,530 430.42,550.42Q410,570.85 410,600Q410,629.15 430.42,649.58Q450.85,670 480,670ZM360,340L600,340L600,260Q600,210 565,175Q530,140 480,140Q430,140 395,175Q360,210 360,260L360,340ZM240,800L240,400L240,400L240,800L240,800Z", "flight": "M352.69,860L352.69,813.08L430.39,755.38L430.39,528.08L100,625.77L100,564.23L430.39,368.85L430.39,149.23Q430.39,128.46 444.81,114.04Q459.23,99.62 480,99.62Q500.77,99.62 515.19,114.04Q529.61,128.46 529.61,149.23L529.61,368.85L860,564.23L860,625.77L529.61,528.08L529.61,754.61L607.31,813.08L607.31,860L480,823.08L352.69,860Z", "arrow_back": "M294.92,510L522.77,737.85L480,780L180,480L480,180L522.77,222.15L294.92,450L780,450L780,510L294.92,510Z", "route": "M210,830L210,346Q175,333.08 152.5,304.5Q130,275.92 130,240.13Q130,194.24 162.07,162.12Q194.14,130 239.95,130Q285.77,130 317.88,162.12Q350,194.24 350,240.13Q350,275.92 327.5,304.5Q305,333.08 270,346.08L270,770L450,770L450,130L750,130L750,614Q785,626.92 807.5,655.5Q830,684.08 830,719.87Q830,765.76 797.93,797.88Q765.86,830 720.05,830Q674.23,830 642.12,797.88Q610,765.76 610,719.87Q610,684.08 632.5,655Q655,625.92 690,613.92L690,190L510,190L510,830L210,830ZM240,290Q260.85,290 275.42,275.42Q290,260.85 290,240Q290,219.15 275.42,204.58Q260.85,190 240,190Q219.15,190 204.58,204.58Q190,219.15 190,240Q190,260.85 204.58,275.42Q219.15,290 240,290ZM720,770Q740.85,770 755.42,755.42Q770,740.85 770,720Q770,699.15 755.42,684.58Q740.85,670 720,670Q699.15,670 684.58,684.58Q670,699.15 670,720Q670,740.85 684.58,755.42Q699.15,770 720,770ZM240,240Q240,240 240,240Q240,240 240,240Q240,240 240,240Q240,240 240,240Q240,240 240,240Q240,240 240,240Q240,240 240,240Q240,240 240,240ZM720,720Q720,720 720,720Q720,720 720,720Q720,720 720,720Q720,720 720,720Q720,720 720,720Q720,720 720,720Q720,720 720,720Q720,720 720,720Z", "today": "M360,642.31Q321.46,642.31 294.58,615.42Q267.69,588.54 267.69,550Q267.69,511.46 294.58,484.58Q321.46,457.69 360,457.69Q398.54,457.69 425.42,484.58Q452.31,511.46 452.31,550Q452.31,588.54 425.42,615.42Q398.54,642.31 360,642.31ZM140,860L140,180L267.69,180L267.69,95.39L329.23,95.39L329.23,180L632.31,180L632.31,95.39L692.31,95.39L692.31,180L820,180L820,860L140,860ZM200,800L760,800L760,412.31L200,412.31L200,800ZM200,352.31L760,352.31L760,240L200,240L200,352.31ZM200,352.31L200,240L200,240L200,352.31L200,352.31Z"};
+const s=n=>`<svg class="s" viewBox="0 0 960 960" aria-hidden="true"><path d="${I[n]}"/></svg>`;
+const $=q=>document.querySelector(q);
+const V=[
+ {n:'Osaka Castle',l:'大阪城',t:'10:00',hop:['subway','18 min by subway'],a:'大阪市中央区大阪城1-1',x:255,y:62},
+ {n:'Kuromon Market',l:'黒門市場',t:'12:40',hop:['subway','16 min by subway'],a:'大阪市中央区日本橋2丁目',x:205,y:150},
+ {n:'Shitenno-ji',l:'四天王寺',t:'14:10',hop:['directions_walk','22 min on foot'],a:'大阪市天王寺区四天王寺1-11-18',x:262,y:208},
+ {n:'Shinsekai',l:'新世界',t:'15:45',hop:['directions_walk','14 min on foot'],a:'大阪市浪速区恵美須東',x:178,y:232},
+];
+const STAY={n:'Hotel Demo Namba',l:'ホテルデモ難波',a:'大阪市中央区難波1-2-3'};
+const KYO={n:'Demo Ryokan Gion',l:'デモ旅館 祇園',a:'京都市東山区祇園町1-2'};
+const M=[
+ {k:'Walking around',about:'A normal day in Osaka, 13:40. The bottom line always has your Stay and the next train or flight, even when that is days away.',mode:'plan',stay:STAY,trip:['train','Thu 18:24 to Kyoto'],done:2,date:'Tue 21 Apr'},
+ {k:'Train later today',about:'Same view on a travel day. The train at the bottom now says how long you have left.',mode:'plan',stay:KYO,trip:['train','18:24 · in 4 h 40'],done:2,date:'Thu 23 Apr'},
+ {k:'Train soon',about:'From about 90 minutes before departure, the train takes over the screen. The plan is one tap away.',mode:'leg',stay:KYO,date:'Thu 23 Apr',city:'Osaka',icon:'train',lab:'Leaves in 48 min',time:'18:24',from:'Shin-Osaka',to:'Kyoto',svc:'JR Special Rapid',f:[['Platform','7'],['Coach','4'],['Seat','12A']],btn:'Navigate to Shin-Osaka'},
+ {k:'On the train',about:'After departure it turns to the arrival, and what comes after it.',mode:'leg',stay:KYO,date:'Thu 23 Apr',city:'To Kyoto',icon:'train',lab:'Arrives in 14 min',time:'18:52',from:'Shin-Osaka',to:'Kyoto',svc:'JR Special Rapid',f:[['Then','Check in · Demo Ryokan Gion']],btn:'Navigate to the Stay'},
+ {k:'Flight soon',about:'Flights take over earlier, about 4 hours before departure.',mode:'leg',stay:null,date:'Sun 3 May',city:'Osaka',icon:'flight',lab:'Leaves in 3 h 10',time:'11:05',from:'KIX',to:'ICN',svc:'KE 724',f:[['Seat','31C'],['Booking','DEMO42']],btn:'Navigate to KIX'},
+ {k:'Evening',about:'Everything done: the way back to your Stay, and how tomorrow starts.',mode:'home',stay:STAY,trip:['train','Thu 18:24 to Kyoto'],date:'Tue 21 Apr'},
+];
+let m=0,done=2,view='',place=null,timer;
+function pick(i){m=i;done=M[i].done??4;view='';draw()}
+function go(v,p){view=v;place=p;draw()}
+function say(t){clearTimeout(timer);$('.say')?.remove();$('#w').insertAdjacentHTML('beforeend',`<div class="say" role="status">${t}</div>`);timer=setTimeout(()=>$('.say')?.remove(),1800)}
+function finish(){done++;if(m==1&&done>=V.length)pick(2);else draw()}
+const head=(t,btn='')=>`<div class="head"><span>${t}</span>${btn}</div>`;
+const back=`<button class="ib" aria-label="Back" onclick="go('')">${s('arrow_back')}</button>`;
+function foot(c){return `<div class="foot">${c.stay?`<button onclick="go('sign',M[m].stay)" aria-label="Your Stay: ${c.stay.n}">${s('bed')}<span>${c.stay.n}</span></button>`:''}${c.mode=='leg'?`<button onclick="go('plan')">${s('today')}<span>Day Plan</span></button>`:`<button onclick="say('Opens the Leg in the app')">${s(c.trip[0])}<span>${c.trip[1]}</span></button>`}</div>`}
+function rows(from){return V.map((v,i)=>i==from?'':`<button class="row ${i<from?'done':''}" onclick="go('sign',V[${i}])"><time>${v.t}</time><b>${v.n}</b>${i<from?s('check'):''}</button>`)}
+function draw(){
+ const c=M[m];let h;
+ $('#moments').innerHTML=M.map((x,i)=>`<button aria-pressed="${i==m}" onclick="pick(${i})">${x.k}</button>`).join('')+`<button onclick="$('#phone').classList.toggle('light')">Light / dark</button>`;
+ $('#about').textContent=c.about;
+ if(view=='sign')h=head('Show driver',back)+`<div class="sign"><div class="jp" lang="ja">${place.l}</div><p lang="ja">${place.a}</p><p class="q">${place.n}</p></div><div class="btns" style="padding-bottom:20px"><button class="b main" onclick="say('Opens Google Maps')">${s('navigation')}Navigate</button></div>`;
+ else if(view=='map')h=head('Osaka · '+c.date,back)+map();
+ else if(c.mode=='leg'&&view!='plan')h=head(`${c.city} · ${c.date}`)+`<div class="next"><div class="now">${c.lab}</div><div class="big">${c.time}</div><div class="t" style="font-size:20px">${c.from} → ${c.to}</div><div class="q">${s(c.icon)}${c.svc}</div></div><div class="facts">${c.f.map(([a,b])=>`<div><small>${a}</small><b>${b}</b></div>`).join('')}</div><div style="flex:1"></div><div class="btns"><button class="b main" onclick="say('Opens Google Maps')">${s('navigation')}${c.btn}</button></div>`+foot(c);
+ else if(c.mode=='leg')h=head(c.date,back)+(m==4?`<div class="list"><div class="row"><time>11:05</time><b>KIX → ICN</b>${s('flight')}</div></div>`:`<div class="list">${rows(4).join('')}<div class="row"><time>18:24</time><b>Shin-Osaka → Kyoto</b>${s('train')}</div><div class="row"><time>19:10</time><b>${KYO.n}</b>${s('bed')}</div></div>`);
+ else if(c.mode=='home'||done>=V.length){const st=c.mode=='home'||m==0?STAY:KYO;h=head('Osaka · '+c.date)+`<div class="next"><div class="now">Tonight</div><div class="t">${st.n}</div><div class="q" lang="ja">${st.l}</div></div><div class="btns"><button class="b main" onclick="say('Opens Google Maps')">${s('navigation')}Navigate</button><button class="b" onclick="go('sign',M[m].stay)">Show driver</button></div><div class="list"><div class="row" style="color:var(--m)">Tomorrow</div><div class="row"><time>09:30</time><b>${m==1?'Fushimi Inari':'Himeji Castle'}</b></div></div>`+foot(c)}
+ else{const v=V[done],r=rows(done);h=head('Osaka · '+c.date,`<button class="ib" aria-label="Map" onclick="go('map')">${s('route')}</button>`)+`<button class="next" onclick="go('sign',V[${done}])"><div class="now">Next up · ${v.t}</div><div class="t">${v.n} <span lang="ja">${v.l}</span></div><div class="q">${s(v.hop[0])}${v.hop[1]}</div></button><div class="btns"><button class="b main" onclick="say('Opens Google Maps')">${s('navigation')}Navigate</button><button class="b" onclick="finish()">${s('check')}Done</button></div><div class="list">${r.slice(done+1).join('')}${r.slice(0,done).reverse().join('')}</div>`+foot(c)}
+ $('#w').innerHTML=h;
+}
+function map(){return `<svg class="map" viewBox="0 0 352 295" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Map of today's Visits">
+<g stroke="var(--road)" stroke-width="5" fill="none"><path d="M0 90H352M0 180H352M0 250H352M60 0V295M140 0V295M225 0V295M310 0V295M0 20L352 130"/></g><path d="M0 40Q150 10 352 28" stroke="var(--sea)" stroke-width="16" fill="none"/>
+<path d="M95 160L${V.map(v=>v.x+' '+v.y).join('L')}L95 160" fill="none" stroke="var(--i)" stroke-width="2" stroke-dasharray="5 4"/>
+<circle cx="95" cy="160" r="11" fill="var(--i)"/><g transform="translate(87 152) scale(.0167)" fill="var(--g)"><path d="${I.bed}"/></g>
+${V.map((v,i)=>{const n=i==done,d=i<done;return `<g><rect x="${v.x-12}" y="${v.y-12}" width="24" height="24" rx="4" fill="${n?'var(--now)':d?'var(--past)':'var(--g)'}" stroke="${n||d?'none':'var(--i)'}" stroke-width="1.5"/><text x="${v.x}" y="${v.y+5}" text-anchor="middle" font-size="14" font-weight="600" fill="${n||d?'var(--g)':'var(--i)'}">${i+1}</text></g>`}).join('')}</svg>`}
+draw();
+</script></body></html>

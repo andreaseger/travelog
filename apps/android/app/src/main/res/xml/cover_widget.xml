@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The size is that of the whole cover screen, as Samsung names it. The clock of CoverWidget does the updates;
+     updatePeriodMillis is for when Android has dropped its alarm. -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/cover_description"
+    android:initialKeyguardLayout="@layout/cover_message"
+    android:initialLayout="@layout/cover_message"
+    android:minWidth="352dp"
+    android:minHeight="339dp"
+    android:previewImage="@drawable/cover_preview"
+    android:resizeMode="horizontal|vertical"
+    android:updatePeriodMillis="10800000"
+    android:widgetCategory="keyguard" />

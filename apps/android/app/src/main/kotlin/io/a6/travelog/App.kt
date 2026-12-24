@@ -2,6 +2,7 @@ package io.a6.travelog
 
 import android.app.Application
 import android.content.Context
+import io.a6.travelog.cover.CoverWidget
 import io.a6.travelog.data.Travelog
 
 class App : Application() {
@@ -11,6 +12,7 @@ class App : Application() {
     override fun onCreate() {
         super.onCreate()
         travelog = Travelog(this)
+        CoverWidget.follow(this)
     }
 }
 

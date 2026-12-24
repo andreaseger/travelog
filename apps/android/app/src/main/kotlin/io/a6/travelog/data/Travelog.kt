@@ -11,6 +11,7 @@ import io.a6.travelog.rules.Clock
 import io.a6.travelog.rules.offlineDates
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -18,8 +19,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -108,6 +111,9 @@ class Travelog(
     /** The Trip opened last. */
     val tripId: StateFlow<String?> = _tripId
 
+    /** A screen is open. */
+    private var inFront = false
+
     private val messageChannel = Channel<Message>(Channel.BUFFERED)
     val messages = messageChannel.receiveAsFlow()
 
@@ -120,7 +126,8 @@ class Travelog(
                 override fun onAvailable(network: Network) {
                     // What was missed meanwhile.
                     val back = !_online.value
-                    scope.launch { resume(all = back) }
+                    // The widget runs the app too, many times a day: that is no reason to fetch the whole Trip.
+                    scope.launch { if (inFront) resume(all = back) else send() }
                 }
 
                 override fun onLost(network: Network) {
@@ -160,6 +167,16 @@ class Travelog(
                     }
                 Loaded(value, loaded.problem, loaded.pending || (loaded.value != null && value == null))
             }.flowOn(Dispatchers.Default)
+
+    /** What the phone has of an answer now, with the changes on their way. */
+    suspend fun <T> current(
+        path: String,
+        of: DeserializationStrategy<T>,
+        change: (T, Write) -> T = { value, _ -> value },
+    ): T? = observe(path, of).with(writes, change).first().value
+
+    /** Something may look different: an answer, a change, the Trip or who is signed in. */
+    val changes: Flow<Unit> = merge(copiesLoaded, _writes, _tripId, _session).map {}
 
     private suspend fun load(path: String): Loaded<String> {
         val text = withContext(Dispatchers.IO) { copies.read(path) }
@@ -285,12 +302,15 @@ class Travelog(
 
     // Writing
 
-    fun write(vararg changes: Write) {
+    /** The job is done once the changes are in the file: from then on they aren't lost. */
+    fun write(vararg changes: Write): Job {
         _writes.update { it + changes }
+        val saved = scope.launch { saveOutbox() }
         scope.launch {
-            saveOutbox()
+            saved.join()
             send()
         }
+        return saved
     }
 
     /** Gives up on a change that is waiting. */
@@ -378,7 +398,19 @@ class Travelog(
     }
 
     fun start() {
+        inFront = true
         scope.launch { resume() }
+    }
+
+    fun stop() {
+        inFront = false
+    }
+
+    /** For the widget, without all that the screens need: sends what is waiting, then fetches [paths]. */
+    suspend fun sync(paths: List<String>) {
+        checkFit(session.value ?: return)
+        send()
+        for (path in paths) if (!refresh(path)) return
     }
 
     fun retry() {

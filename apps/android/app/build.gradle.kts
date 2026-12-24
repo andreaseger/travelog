@@ -70,6 +70,9 @@ android {
         .resources.directories
         .add("../../server/test/android-api")
 
+    // The widget is drawn in a test.
+    testOptions.unitTests.isIncludeAndroidResources = true
+
     lint {
         warningsAsErrors = true
         disable +=
@@ -92,10 +95,12 @@ dependencies {
     implementation(libs.compose.material3)
     implementation(libs.activity.compose)
     implementation(libs.lifecycle.compose)
+    implementation(libs.window)
     implementation(libs.coroutines.android)
     implementation(libs.serialization.json)
     implementation(libs.okhttp)
     implementation(libs.maplibre)
 
     testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
 }

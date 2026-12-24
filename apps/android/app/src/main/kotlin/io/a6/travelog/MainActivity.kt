@@ -26,6 +26,11 @@ class MainActivity : ComponentActivity() {
         travelog.start()
     }
 
+    override fun onStop() {
+        super.onStop()
+        travelog.stop()
+    }
+
     /** `travelog://signed-in?code=…`, from the browser. */
     private fun finishSignIn(intent: Intent) {
         val link = intent.data?.takeIf { intent.action == Intent.ACTION_VIEW && it.host == "signed-in" } ?: return
