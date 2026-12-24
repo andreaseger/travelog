@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.dp
 import io.a6.travelog.R
 import io.a6.travelog.data.Changed
 import io.a6.travelog.data.Overview
+import io.a6.travelog.data.Paths
 import io.a6.travelog.data.Plan
 import io.a6.travelog.data.Stop
 import io.a6.travelog.data.Travelog
@@ -45,9 +46,12 @@ fun NightsSheet(
     val delta = nights - stop.nights
 
     fun resize(shift: Boolean) =
-        change.send(Plan.resizeStop(scope.tripId, stop.id, nights, shift)) {
+        change.send(
+            Plan.resizeStop(scope.tripId, stop.id, nights, shift),
+            { route -> route.stops.any { it.id == stop.id && it.nights == nights } },
+        ) {
             scope.app.say("$name: ${plural(nights, "night")}", scope.app.undoOf(scope.tripId, it))
-            onClose()
+            if (change.isShown) onClose()
         }
     Column(Modifier.padding(horizontal = Side), Arrangement.spacedBy(8.dp)) {
         Heading("Nights in $name")
@@ -108,9 +112,9 @@ fun StopMenu(
     val change = rememberRouteChange(scope)
 
     fun move(ids: List<String>) {
-        change.send(Plan.orderStops(scope.tripId, ids)) {
+        change.send(Plan.orderStops(scope.tripId, ids), { route -> route.stops.map { it.id } == ids }) {
             scope.app.say("$name moved, the dates with it", scope.app.undoOf(scope.tripId, it))
-            onClose()
+            if (change.isShown) onClose()
         }
     }
     Heading(name, Modifier.padding(horizontal = Side).padding(bottom = 8.dp))
@@ -166,9 +170,12 @@ fun TripDatesChange(
     fun save(
         dates: Pair<String, String>,
         everything: Boolean,
-    ) = change.send(Plan.setTripDates(scope.tripId, dates.first, dates.second, everything)) {
+    ) = change.send(
+        Plan.setTripDates(scope.tripId, dates.first, dates.second, everything),
+        { it.trip.startDate == dates.first && it.trip.endDate == dates.second },
+    ) {
         scope.app.say("${dayText(dates.first)} – ${dayText(dates.second)}")
-        onClose()
+        if (change.isShown) onClose()
     }
     val dates = picked
     if (dates == null) {
@@ -213,6 +220,8 @@ class RouteChange(
 
     fun send(
         request: WriteRequest,
+        /** Whether the route is as wanted: it is when only the answer got lost. */
+        isDone: (Overview) -> Boolean,
         onDone: (Changed) -> Unit,
     ) {
         if (busy) return
@@ -220,9 +229,12 @@ class RouteChange(
         problem = null
         app.finish {
             val changed = app.changeRoute(tripId, request)
-            problem = changed.problem
+            val worked =
+                changed.problem == null ||
+                    app.last(Paths.trip(tripId), Overview.serializer())?.let(isDone) == true
+            problem = changed.problem.takeUnless { worked }
             busy = false
-            if (changed.problem == null) {
+            if (worked) {
                 onDone(changed)
             } else if (!isShown) {
                 app.say("That didn't work: ${changed.problem}")

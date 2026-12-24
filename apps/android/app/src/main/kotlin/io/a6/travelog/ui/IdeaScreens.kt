@@ -134,6 +134,7 @@ fun NewIdeaScreen(
         title = "New Idea",
         start = IdeaDraft(page.name, if (isPlace) null else "activity", "want", "", page.destinationId),
         isPlace = isPlace,
+        ownId = page.id,
         // The server names it from the link.
         needsName = page.source.url == null,
         save = page.date?.let { "Add to ${dayText(it)}" } ?: "Save Idea",
@@ -297,6 +298,8 @@ private fun IdeaForm(
     needsName: Boolean,
     save: String,
     onSave: SaveIdea,
+    /** The id of a new Idea that has one already. */
+    ownId: String? = null,
     orElse: Pair<String, SaveIdea>? = null,
     more: (@Composable RowScope.(busy: Boolean) -> Unit)? = null,
 ) {
@@ -320,7 +323,7 @@ private fun IdeaForm(
         startedFrom = json.encodeToString(start)
     }
     // Trying again after a lost answer doesn't make a second one.
-    val id = rememberSaveable { newKey() }
+    val id = rememberSaveable { ownId ?: newKey() }
     var picking by rememberSaveable { mutableStateOf<String?>(null) }
     val busy = scope.pages.busy
     var problem by rememberSaveable { mutableStateOf<String?>(null) }

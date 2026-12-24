@@ -24,6 +24,8 @@ sealed interface Page {
     @Serializable
     data class NewIdea(
         val source: IdeaSource,
+        /** The Idea's; the same as when it was added from the search. */
+        val id: String,
         /** Of the place, to start from. */
         val name: String,
         /** Of the search it was found with. */

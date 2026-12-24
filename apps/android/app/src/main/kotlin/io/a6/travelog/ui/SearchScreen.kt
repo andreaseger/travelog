@@ -36,6 +36,7 @@ import io.a6.travelog.data.Loaded
 import io.a6.travelog.data.Paths
 import io.a6.travelog.data.Plan
 import io.a6.travelog.data.Travelog
+import io.a6.travelog.data.json
 import io.a6.travelog.rules.dayText
 import io.a6.travelog.rules.destinationOf
 import io.a6.travelog.rules.distanceText
@@ -77,7 +78,13 @@ fun SearchScreen(
 
     var text by rememberSaveable { mutableStateOf("") }
     // What was tapped may be sent again after a lost answer: with the same id there is still one Idea.
-    val ids = remember { mutableMapOf<IdeaSource, String>() }
+    var ids by rememberSaveable { mutableStateOf("{}") }
+
+    fun idOf(source: IdeaSource): String {
+        val known = json.decodeFromString<Map<String, String>>(ids)
+        val key = json.encodeToString(source)
+        return known[key] ?: newKey().also { ids = json.encodeToString(known + (key to it)) }
+    }
     val session = rememberSaveable { newKey() }
     var adding by remember { mutableStateOf<IdeaSource?>(null) }
     var problem by remember { mutableStateOf<String?>(null) }
@@ -103,7 +110,7 @@ fun SearchScreen(
         adding = source
         scope.pages.busy = true
         problem = null
-        val id = ids.getOrPut(source, ::newKey)
+        val id = idOf(source)
         val keptWith = KeptWith(destination?.id).takeIf { source.name != null }
         coroutines.launch {
             try {
@@ -146,7 +153,12 @@ fun SearchScreen(
         meta = if (adding == source) "Saving…" else meta,
         leading = { Symbol(icon, tint = palette.muted) },
         trailing = { DayButton(name, adding != null) { add(source) } },
-        onClick = { scope.pages.open(Page.NewIdea(source, start, session, destination?.id, page.date)) },
+        onClick = {
+            // What is being saved goes on a day afterwards: nothing may leave the page before.
+            if (adding == null) {
+                scope.pages.open(Page.NewIdea(source, idOf(source), start, session, destination?.id, page.date))
+            }
+        },
     )
 
     val focus = remember { FocusRequester() }
@@ -199,8 +211,15 @@ fun SearchScreen(
                         leading = {
                             Symbol(categoryIcons[idea.category] ?: R.drawable.ic_attractions, tint = palette.muted)
                         },
-                        trailing = if (planned == null) ({ DayButton(idea.name, false) { plan(idea) } }) else null,
-                        onClick = { openedId = idea.id },
+                        trailing =
+                            if (planned ==
+                                null
+                            ) {
+                                ({ DayButton(idea.name, adding != null) { plan(idea) } })
+                            } else {
+                                null
+                            },
+                        onClick = { if (adding == null) openedId = idea.id },
                     )
                 }
             }
