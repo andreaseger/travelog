@@ -63,6 +63,26 @@ describe("hours as OpenStreetMap has them", () => {
     expect(hoursProblem(short, "2027-09-20", visit)).toBe("Closed on Mon 20 September");
   });
 
+  test("holidays the hours don't mention keep the usual hours of the season", () => {
+    // The only Thursday, 29 April, is a holiday; in May it is closed.
+    const april = placeHours(
+      { weekdayDescriptions: ["Apr 09:00-17:00"], periods: [] },
+      { countryCode: "JP", checked: "2027-04-01" },
+      { startDate: "2027-04-24", endDate: "2027-04-30" },
+    )!;
+    expect(april.text).toEqual(["Every day 09:00–17:00"]);
+  });
+
+  test("a holiday that begins the afternoon before doesn't last a day longer", () => {
+    // Ramadan Bayram in Turkey: from the day before, 9 to 11 March 2027.
+    const turkey = placeHours(
+      { weekdayDescriptions: ["Mo-Su 10:00-20:00; PH off"], periods: [] },
+      { countryCode: "TR", checked: "2027-03-01" },
+      { startDate: "2027-03-01", endDate: "2027-03-21" },
+    )!;
+    expect(turkey.days.map((d) => d.date)).toEqual(["2027-03-09", "2027-03-10", "2027-03-11"]);
+  });
+
   test("half a holiday for a part of the people closes nothing", () => {
     const china = placeHours(
       { weekdayDescriptions: ["Mo-Su 09:00-18:00; PH off"], periods: [] },
@@ -265,6 +285,23 @@ describe("on a Trip", () => {
     } finally {
       clock.mockRestore();
     }
+  });
+
+  test("a place opened while it waits isn't asked for a second time", async () => {
+    const f = await setup();
+    const refs = ["osm:a", "osm:b", "osm:c"];
+    const asked: string[] = [];
+    const places = cachedPlaces(f.db, {
+      ...f.places,
+      details: async (ref) => {
+        asked.push(ref);
+        return { ...MUSEUM, ref } as never;
+      },
+    });
+    const run = lookUpPlaces(f.db, places, refs);
+    await places.details("osm:c");
+    await run;
+    expect(asked.toSorted()).toEqual(refs);
   });
 
   test("the upkeep takes planned Visits first, and no Trip that is over", async () => {

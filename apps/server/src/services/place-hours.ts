@@ -97,6 +97,8 @@ export function lookUpPlaces(db: Db, places: PlaceProvider | null, refs: readonl
   const run = state.queue.then(async () => {
     for (const ref of missing) {
       if (Date.now() < state.pausedUntil) return;
+      // Somebody may have opened it while it waited.
+      if (knownDetails(db, [ref]).some(({ fetchedAt }) => !isStale(fetchedAt))) continue;
       try {
         // Waits also when there is an old copy, which else is answered at once and renewed behind it.
         await places.details(ref, { renew: true });

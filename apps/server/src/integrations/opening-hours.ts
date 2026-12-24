@@ -44,6 +44,7 @@ const HARMLESS = new Set<opening_hours_warning_type>([
 ]);
 const OSM_WEEKDAYS = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
 const HOLIDAY_RULE = /\bPH\b/gi;
+const saysHolidays = (value: string) => value.search(HOLIDAY_RULE) >= 0;
 
 /** The hours of a place on the days of a Trip, or null when its source has none. */
 export function placeHours(
@@ -58,8 +59,9 @@ export function placeHours(
   const later = dateRange(addDays(last, 1), addDays(last, 28));
   const dates = dateRange(trip.startDate, last);
   const holidays = holidaysOf(place.countryCode, [...dates, ...later]);
-  // A weekday that is a public holiday each time says nothing about the usual one: take the next that isn't.
-  for (const weekday of OSM_WEEKDAYS.keys()) {
+  // With hours of its own for public holidays, a weekday that is one each time doesn't tell its usual hours:
+  // take the next that isn't.
+  for (const weekday of saysHolidays(text.join("; ")) ? OSM_WEEKDAYS.keys() : []) {
     const isUsual = (d: string) => weekdayIndex(d) === weekday && !holidays.has(d);
     if (!dates.some(isUsual)) dates.push(...later.filter(isUsual).slice(0, 1));
   }
@@ -126,7 +128,7 @@ function osmDays(rules: string[], dates: string[], holidays: ReadonlySet<string>
   const value = rules.join("; ");
   // School holidays differ by region, and nobody publishes them for most countries.
   if (/\bSH\b/.test(value)) return null;
-  const hasHolidays = value.search(HOLIDAY_RULE) >= 0;
+  const hasHolidays = saysHolidays(value);
   // The library knows the public holidays of a few countries only. "PH" is read as the weekday of the
   // date when that is a holiday, else as a weekday that neither it nor the next day is.
   const parsed = new Map<number, opening_hours>();
@@ -199,11 +201,12 @@ function holidaysOf(countryCode: string | null, dates: readonly string[]): Reado
       found = new Set(
         (calendar.getHolidays(+year) || [])
           .filter((h) => h.type === "public" || h.type === "bank")
-          // Half a day is for a part of the people only, such as Youth Day in China: nothing closes.
+          // Half a day is mostly for a part of the people, such as Youth Day in China, or an afternoon off
+          // before a holiday: neither closes a place all day.
           .filter((h) => h.end.getTime() - h.start.getTime() > 12 * 3_600_000)
           .flatMap((h) => {
             const first = h.date.slice(0, 10);
-            const days = Math.ceil((h.end.getTime() - h.start.getTime()) / 86_400_000);
+            const days = Math.round((h.end.getTime() - h.start.getTime()) / 86_400_000);
             return dateRange(first, addDays(first, Math.max(0, days - 1)));
           }),
       );

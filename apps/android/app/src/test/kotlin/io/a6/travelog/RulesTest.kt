@@ -25,6 +25,7 @@ import io.a6.travelog.data.Suggestion
 import io.a6.travelog.data.Todo
 import io.a6.travelog.data.Todos
 import io.a6.travelog.data.Travelog
+import io.a6.travelog.data.Warning
 import io.a6.travelog.data.Write
 import io.a6.travelog.rules.Clock
 import io.a6.travelog.rules.IdeaFinder
@@ -53,6 +54,7 @@ import io.a6.travelog.rules.stayFix
 import io.a6.travelog.rules.suggestedNights
 import io.a6.travelog.rules.textAt
 import io.a6.travelog.rules.textOn
+import io.a6.travelog.rules.warningFor
 import io.a6.travelog.rules.with
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -156,6 +158,15 @@ class RulesTest {
         assertNull(after(old.copy(anchorTime = "10:00")))
         assertNull(after(old.copy(durationMin = 30)))
         assertEquals(item.hoursProblem, after(old.copy(hopMinutes = 5)))
+    }
+
+    @Test
+    fun `a Visit outside the opening hours still says that you arrive late`() {
+        val item = visit("a").copy(anchor = "08:00", hoursProblem = "Closed at 08:00, open 09:00–17:00")
+        val plan = day(item, visit("b")).copy(warnings = listOf(Warning("lateForAnchor", "a", 20.0)))
+        assertEquals("Closed at 08:00, open 09:00–17:00 · Arrives 20 min late for 08:00", plan.warningFor(item))
+        assertEquals("Arrives 20 min late for 08:00", plan.warningFor(item.copy(hoursProblem = null)))
+        assertNull(plan.warningFor(visit("b")))
     }
 
     @Test
