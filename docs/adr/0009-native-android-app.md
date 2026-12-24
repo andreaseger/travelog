@@ -1,6 +1,8 @@
 # A native Android app for the phone, released on its own
 
-The phone gets a native Android app in `apps/android`; the web app concentrates on planning on a desktop or tablet. The app is for the trip: Today, Route, Out now, Inbox and To-dos, all of it offline too. Planning stays on the web.
+The phone gets a native Android app in `apps/android`; the web app concentrates on planning on a desktop or tablet. The app is for the trip: Today, Route, Out now, Inbox and To-dos, all of it offline too.
+
+**The app also plans** (changed on 2026-12-24; at first planning was to stay on the web). On a trip of several weeks the phone may be the only device, and the last weeks are planned during the first. So whatever it takes to plan the rest of a Trip under way comes into the app, in the order of `TODO.md`. What is set up once, at home, stays on the web: sharing, export, passkeys and the defaults for all Trips.
 
 It is Kotlin and Compose with few libraries: OkHttp (which the map brings along anyway), kotlinx-serialization and MapLibre. There is no database, no navigation or injection library and nothing from Play Services. The last answers of the server are kept as files. Changes wait in a second file until the server has them, and are shown on top of its answers until then; times come from the server alone.
 
@@ -25,6 +27,7 @@ It is Kotlin and Compose with few libraries: OkHttp (which the map brings along 
 
 ## Consequences
 
+- **Planning screens exist twice,** on the web and in the app, and a change to one has to be thought through for the other. That is the price of planning with only a phone.
 - **Some rules exist twice:** the time where you are, what is next, what is near. They are in `rules/` in Kotlin and in `packages/domain` or the web app in TypeScript, and say so.
 - **A field the app reads can't just go.** Keep it, or raise `API.current`, and `API.oldest` once no installed app needs it.
 - **The PWA stays until the app has replaced it on a real trip.** Missing in the app so far: Documents, turning an Inbox item into an Idea, new finds with place search, reordering by dragging, other map apps than Google Maps, transit lines on the map and coloured Stops.
