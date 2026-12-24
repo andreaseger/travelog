@@ -47,7 +47,7 @@ Set these as environment variables. The full list, with notes, is in `apps/serve
 | `TRUST_PROXY=1`                                      | Set this behind a reverse proxy (an ingress or Tailscale serve), so sign-in rate limits apply per person.                                                                                   |
 | `DATABASE_PATH`                                      | Where the SQLite database lives. The container default is `/data/travelog.sqlite`.                                                                                                          |
 | `PAPERLESS_URL`, `PAPERLESS_TOKEN`, `PAPERLESS_USER` | Booking confirmations and tickets from your Paperless-ngx. Setup and the other variables: [docs/paperless.md](docs/paperless.md).                                                           |
-| `GITHUB_TOKEN`                                       | Lets the Android app update itself through the server. Which token: [apps/android/README.md](apps/android/README.md#updates).                                                               |
+| `GITHUB_TOKEN`                                       | Lets the Android app update itself through the server, and offers its APK in Settings → About. Which token: [apps/android/README.md](apps/android/README.md#updates).                       |
 
 How to get both Google keys, restricted and capped: [docs/guides/google-maps-keys.md](docs/guides/google-maps-keys.md).
 
