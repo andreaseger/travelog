@@ -12,21 +12,23 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
 
-/** A Document on its way to the phone. */
+/** A Document on its way to the phone, or why it isn't here. */
 data class Opening(
     val id: String,
     /** In percent; null when the server didn't say how big it is. */
-    val progress: Int?,
+    val progress: Int? = null,
+    val problem: String? = null,
 )
 
 /**
  * Fetches the file of a Document and hands it to an app that shows it. It stays in the cache, where Android
- * may delete it at any time, until signing out.
+ * may delete it at any time, until signing out or until its link is taken away (ADR 0008).
  */
 class DocumentFiles(
     private val context: Context,
@@ -34,7 +36,6 @@ class DocumentFiles(
     private val api: Api,
     /** Hears the status of a refused request, such as 401. */
     private val onRefused: (Session, Int) -> Unit,
-    private val say: (String) -> Unit,
 ) {
     private val folder = File(context.cacheDir, "documents")
     private var download: Job? = null
@@ -48,16 +49,16 @@ class DocumentFiles(
         tripId: String,
         document: Document,
     ) {
-        if (_opening.value?.id == document.id) return
+        if (_opening.value?.let { it.id == document.id && it.problem == null } == true) return
         download?.cancel()
-        val file = File(File(folder, document.id), fileName(document.title, extensionOf(document.mime)))
-        _opening.value = Opening(document.id, progress = null)
+        val file = File(File(File(folder, tripId), document.id), fileName(document.title, extensionOf(document.mime)))
+        _opening.value = Opening(document.id)
         download =
             scope.launch {
                 val problem =
                     try {
                         fetch(session, tripId, document, file)
-                        null
+                        show(file, document)
                     } catch (e: IOException) {
                         Log.i(TAG, "No file: $e")
                         "It couldn't be downloaded. This needs a connection; try again."
@@ -68,8 +69,7 @@ class DocumentFiles(
                     }
                 // Signed out or another one tapped meanwhile.
                 ensureActive()
-                _opening.value = null
-                if (problem == null) show(file, document) else say("${document.title}: $problem")
+                _opening.value = problem?.let { Opening(document.id, problem = it) }
             }
     }
 
@@ -81,31 +81,58 @@ class DocumentFiles(
     ) = withContext(Dispatchers.IO) {
         if (file.exists()) return@withContext
         file.parentFile?.mkdirs()
-        // Only a whole one gets the name.
-        val part = File(folder, "${document.id}.part")
+        // Only a whole one gets the name, and one that was given up may still be writing its own.
+        val part = File.createTempFile("document", ".part", folder)
         val isFile = { type: String? -> type != null && type !in PAGES }
-        api.download(session.server, Paths.file(tripId, document.id), session.cookie, part, isFile) { bytes ->
-            val size = document.size ?: return@download
-            _opening.value = Opening(document.id, (bytes * 100 / size.coerceAtLeast(1)).toInt().coerceAtMost(100))
+        try {
+            api.download(session.server, Paths.file(tripId, document.id), session.cookie, part, isFile) { bytes ->
+                val size = document.size ?: return@download
+                _opening.value = Opening(document.id, (bytes * 100 / size.coerceAtLeast(1)).toInt().coerceAtMost(100))
+            }
+            if (!part.renameTo(file)) throw IOException("Can't keep it")
+        } finally {
+            part.delete()
         }
-        if (!part.renameTo(file)) throw IOException("Can't keep it")
     }
 
+    /** Null when an app has it, or why none does. */
     private fun show(
         file: File,
         document: Document,
-    ) {
+    ): String? {
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.updates", file)
         val intent =
             Intent(Intent.ACTION_VIEW)
                 .setDataAndType(uri, document.mime)
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-        try {
+        return try {
             context.startActivity(intent)
+            null
         } catch (e: ActivityNotFoundException) {
             Log.i(TAG, "No viewer for ${document.mime}: $e")
-            say("No app on this phone shows ${document.title}")
+            "No app on this phone shows this kind of file."
         }
+    }
+
+    /** Its row is gone, and with it why it didn't work. */
+    fun forgetProblem(id: String) {
+        _opening.update { if (it?.id == id && it.problem != null) null else it }
+    }
+
+    /** Deletes the files of Documents a Trip doesn't have any more; all of them when it has none. */
+    suspend fun keepOnly(
+        tripId: String,
+        ids: Set<String>,
+    ) = deleteOthers(File(folder, tripId), ids)
+
+    /** The same for Trips the user isn't in any more. */
+    suspend fun keepOnlyTrips(ids: Set<String>) = deleteOthers(folder, ids)
+
+    private suspend fun deleteOthers(
+        folder: File,
+        names: Set<String>,
+    ) = withContext(Dispatchers.IO) {
+        for (file in folder.listFiles { it.isDirectory && it.name !in names }.orEmpty()) file.deleteRecursively()
     }
 
     suspend fun clear() {

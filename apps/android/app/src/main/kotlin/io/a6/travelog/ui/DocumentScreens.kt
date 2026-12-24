@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -49,8 +50,9 @@ private fun DocumentRow(
 ) {
     val opening by scope.app.openingDocument.collectAsStateWithLifecycle()
     val now = opening?.takeIf { it.id == document.id }
+    DisposableEffect(document.id) { onDispose { scope.app.forgetDocumentProblem(document.id) } }
     val meta =
-        if (now != null) {
+        if (now != null && now.problem == null) {
             "Downloading" + now.progress?.let { ", $it %" }.orEmpty()
         } else {
             listOfNotNull(
@@ -63,6 +65,7 @@ private fun DocumentRow(
     ListRow(
         document.title,
         meta = meta,
+        problem = now?.problem,
         leading = {
             Symbol(if (document.isImage) R.drawable.ic_image else R.drawable.ic_description, tint = palette.muted)
         },
