@@ -98,6 +98,13 @@ class RulesTest {
     }
 
     @Test
+    fun `a new start of a day leaves an end that is newer on the server`() {
+        val now = day().copy(settings = DaySettings(null, "20:00"))
+        val write = Write.SetDayTimes("k", "t", now.date, DaySettings(null, null), DaySettings("08:00", null))
+        assertEquals(DaySettings("08:00", "20:00"), now.with(write).settings)
+    }
+
+    @Test
     fun `a waiting change on top of the server's answer is the same twice as once`() {
         val before = day(frame("stay:start"), visit("a"), visit("b"), frame("stay:end"))
         val moved = before.items[1].entry!!
@@ -109,7 +116,7 @@ class RulesTest {
                 Write.MoveVisit("4", "t", before.date, "2027-01-03", moved),
                 Write.RemoveVisit("5", "t", before.date, "b", "B"),
                 Write.AddNote("6", "t", before.date, Entry("note", "Water", "planned", null, null)),
-                Write.SetDayTimes("7", "t", before.date, "08:00", null),
+                Write.SetDayTimes("7", "t", before.date, DaySettings(null, null), DaySettings("08:00", null)),
             )
         val once = writes.fold(before, DayPlan::with)
         assertEquals(listOf("stay:start", "new", "note", "stay:end"), once.items.map { it.key })

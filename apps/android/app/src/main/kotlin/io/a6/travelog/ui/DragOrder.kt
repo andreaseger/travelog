@@ -1,8 +1,14 @@
 package io.a6.travelog.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -15,14 +21,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.zIndex
+import kotlin.math.abs
 
 /** Where a row would go: right before or [after] the one with [key]. */
 data class DropSpot(
@@ -43,9 +52,17 @@ class DragOrder(
     var spot by mutableStateOf<DropSpot?>(null)
         private set
 
-    /** Of the finger, from the top of the list, and of where it took the row. */
-    private var finger by mutableFloatStateOf(0f)
-    private var grip = 0f
+    /** Of the finger, from the top of the list, and where it took the row. */
+    var finger by mutableFloatStateOf(0f)
+        private set
+    private var start = 0f
+
+    /** Holding a row still near the edge isn't meant to scroll. */
+    private var hasMoved by mutableStateOf(false)
+
+    /** How near the top or bottom the list scrolls, and how far the finger has to go before, in pixels. */
+    internal var edge = 0f
+    internal var slop = 0f
 
     internal var isRow: (String) -> Boolean = { false }
     internal var canDrop: (String, DropSpot) -> Boolean = { _, _ -> false }
@@ -59,12 +76,14 @@ class DragOrder(
         val row = rowAt(y)?.takeIf { isRow(it.key as String) } ?: return false
         dragged = row.key as String
         finger = y
-        grip = y - row.offset
+        start = y
+        hasMoved = false
         return true
     }
 
     fun move(by: Float) {
         finger += by
+        if (abs(finger - start) > slop) hasMoved = true
         look()
     }
 
@@ -84,20 +103,17 @@ class DragOrder(
         return if (key != null && to != null) key to to else null
     }
 
-    /** How far the row on the way is from its own place. */
-    fun offsetOf(key: String) = rows.firstOrNull { it.key == key }?.let { finger - grip - it.offset } ?: 0f
-
-    /** Where the line is, from the top of the row on the way, which would cover it otherwise. */
-    fun lineFromDragged(): Float? {
+    /** Where the line is, from the top of the list. */
+    fun line(): Float? {
         val to = spot ?: return null
         val row = rows.firstOrNull { it.key == to.key } ?: return null
-        return row.offset + (if (to.after) row.size else 0) - (finger - grip)
+        return row.offset + (if (to.after) row.size else 0).toFloat()
     }
 
     /** How far the finger is into the edge the list scrolls at: up is negative, 0 when there is nothing to do. */
     private fun pull(): Float {
-        if (dragged == null) return 0f
-        val (top, bottom) = list.layoutInfo.run { viewportStartOffset + EDGE to viewportEndOffset - EDGE }
+        if (dragged == null || !hasMoved) return 0f
+        val (top, bottom) = list.layoutInfo.run { viewportStartOffset + edge to viewportEndOffset - edge }
         return when {
             finger < top && list.canScrollBackward -> finger - top
             finger > bottom && list.canScrollForward -> finger - bottom
@@ -111,7 +127,7 @@ class DragOrder(
     internal suspend fun scroll() {
         while (isPulling) {
             withFrameNanos {}
-            list.scrollBy(pull().coerceIn(-EDGE, EDGE) / 6)
+            list.scrollBy(pull().coerceIn(-edge, edge) / 6)
             look()
         }
     }
@@ -133,6 +149,10 @@ fun Modifier.dragOrder(
     drag: DragOrder,
     onDrop: (String, DropSpot) -> Unit,
 ) = composed {
+    with(LocalDensity.current) {
+        drag.edge = 56.dp.toPx()
+        drag.slop = 8.dp.toPx()
+    }
     val haptics = LocalHapticFeedback.current
     val drop by rememberUpdatedState(onDrop)
     LaunchedEffect(drag.isPulling) { drag.scroll() }
@@ -152,27 +172,40 @@ fun Modifier.dragOrder(
     }
 }
 
-/** On a row: it follows the finger while it is dragged, with the line where it goes. */
-@Composable
+/** Fades the row that is dragged: what moves is its name, in the [DragOverlay]. */
 fun Modifier.dragRow(
     drag: DragOrder,
     key: String,
-): Modifier {
-    val p = palette
-    val isDragged = drag.dragged == key
-    return this
-        .zIndex(if (isDragged) 1f else 0f)
-        .graphicsLayer {
-            if (isDragged) {
-                translationY = drag.offsetOf(key)
-            }
-        }.drawWithContent {
-            if (isDragged) drawRect(p.panel)
-            drawContent()
-            val y = if (isDragged) drag.lineFromDragged() else null
-            if (y != null) drawLine(p.ink, Offset(0f, y), Offset(size.width, y), 2.dp.toPx())
-        }
-}
+) = graphicsLayer { alpha = if (drag.dragged == key) 0.4f else 1f }
 
-/** In pixels. */
-private const val EDGE = 160f
+/**
+ * Over the list: the name of the row under the finger and the line where it goes. Not part of the row, which is
+ * gone as soon as the list has scrolled away from it.
+ */
+@Composable
+fun DragOverlay(
+    drag: DragOrder,
+    nameOf: (String) -> String,
+) {
+    val key = drag.dragged ?: return
+    val p = palette
+    Box(
+        Modifier.fillMaxSize().clipToBounds().drawWithContent {
+            drawContent()
+            drag.line()?.let { drawLine(p.ink, Offset(0f, it), Offset(size.width, it), 2.dp.toPx()) }
+        },
+    ) {
+        Text(
+            nameOf(key),
+            Modifier
+                .graphicsLayer { translationY = drag.finger - size.height / 2 }
+                .fillMaxWidth()
+                .background(p.panel)
+                .padding(horizontal = Side, vertical = 16.dp),
+            p.ink,
+            style = Type.title,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}

@@ -160,44 +160,55 @@ private fun DayPage(
             Column(Modifier.dragRow(drag, item.key)) { PlanRow(scope, plan, item, actions) }
         }
     }
-    LazyColumn(
-        Modifier.fillMaxSize().dragOrder(drag) { key, spot ->
-            plan.movedNextTo(key, spot.key, spot.after)?.let(actions::reorder)
-        },
-        list,
-        userScrollEnabled = drag.dragged == null,
-    ) {
-        item("head") {
-            Column(Modifier.padding(horizontal = Side, vertical = 16.dp)) {
-                Heading(longDayText(date), style = Type.h1)
-                plan.tonight()?.let { Quiet("Tonight: ${it.name}") }
-                plan.pastEnd()?.let { Problem(it) }
+    Box(Modifier.fillMaxSize()) {
+        LazyColumn(
+            Modifier.fillMaxSize().dragOrder(drag) { key, spot ->
+                plan.movedNextTo(key, spot.key, spot.after)?.let(actions::reorder)
+            },
+            list,
+            userScrollEnabled = drag.dragged == null,
+        ) {
+            item("head") {
+                Column(Modifier.padding(horizontal = Side, vertical = 16.dp)) {
+                    Heading(longDayText(date), style = Type.h1)
+                    plan.tonight()?.let { Quiet("Tonight: ${it.name}") }
+                    plan.pastEnd()?.let { Problem(it) }
+                }
             }
-        }
-        legNotes(scope, date)
-        if (next != null) {
-            item(next.key) { Box(Modifier.dragRow(drag, next.key)) { NextUp(scope, plan, next, actions) } }
-        }
-        if (isToday && next == null && plan.items.any { it.isVisit }) {
-            item("over") { Quiet("Everything planned for today is done.", Modifier.padding(Side, 0.dp, Side, 16.dp)) }
-        }
-        // Leaving the Stay and coming back alone is no plan.
-        if (plan.items.none { it.kind != "stay" }) {
-            item("empty") { Empty("Nothing planned on this day", "Find an Idea or a new place with +.") }
-        }
-        rows(later)
-        if (earlier.isNotEmpty()) {
-            item("earlier") {
-                ListRow(
-                    "Earlier today",
-                    meta = "${earlier.size}",
-                    onClick = { showEarlier = !showEarlier },
-                    trailing = { Symbol(R.drawable.ic_chevron_right, modifier = Modifier.padding(12.dp)) },
-                )
+            legNotes(scope, date)
+            if (next != null) {
+                item(next.key) { Box(Modifier.dragRow(drag, next.key)) { NextUp(scope, plan, next, actions) } }
             }
-            if (showEarlier) rows(earlier)
+            if (isToday && next == null && plan.items.any { it.isVisit }) {
+                item("over") {
+                    Quiet("Everything planned for today is done.", Modifier.padding(Side, 0.dp, Side, 16.dp))
+                }
+            }
+            // Leaving the Stay and coming back alone is no plan.
+            if (plan.items.none { it.kind != "stay" }) {
+                item("empty") { Empty("Nothing planned on this day", "Find an Idea or a new place with +.") }
+            }
+            rows(later)
+            if (earlier.isNotEmpty()) {
+                item("earlier") {
+                    ListRow(
+                        "Earlier today",
+                        meta = "${earlier.size}",
+                        onClick = { showEarlier = !showEarlier },
+                        trailing = { Symbol(R.drawable.ic_chevron_right, modifier = Modifier.padding(12.dp)) },
+                    )
+                }
+                if (showEarlier) rows(earlier)
+            }
+            item("end") { Box(Modifier.height(32.dp)) }
         }
-        item("end") { Box(Modifier.height(32.dp)) }
+        DragOverlay(drag) { key ->
+            plan.items
+                .find { it.key == key }
+                ?.entry
+                ?.run { idea?.name ?: note }
+                .orEmpty()
+        }
     }
     actions.Overlays(plan)
 }

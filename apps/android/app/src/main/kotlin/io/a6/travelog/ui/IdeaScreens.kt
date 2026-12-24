@@ -322,6 +322,7 @@ private fun IdeaForm(
         if (destinationId == from.destinationId) destinationId = start.destinationId
         startedFrom = json.encodeToString(start)
     }
+    Unsaved(scope.pages, name != from.name || notes != from.notes)
     // Trying again after a lost answer doesn't make a second one.
     val id = rememberSaveable { ownId ?: newKey() }
     var picking by rememberSaveable { mutableStateOf<String?>(null) }

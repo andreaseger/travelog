@@ -2,6 +2,7 @@ package io.a6.travelog
 
 import io.a6.travelog.data.AppUpdate
 import io.a6.travelog.data.DayPlan
+import io.a6.travelog.data.DaySettings
 import io.a6.travelog.data.Entry
 import io.a6.travelog.data.FoundCities
 import io.a6.travelog.data.FoundCity
@@ -122,7 +123,7 @@ class ContractTest {
     }
 
     private fun dayWrites(idea: Place): List<Write> {
-        val visit = Entry("{entry}", null, "done", 45, idea, "19:00", "taxi", 10, "{destination}")
+        val visit = Entry("{entry}", null, "done", 45, idea, "19:00", "taxi", 10, "{destination}", 250000, "JPY")
         val again = visit.copy(id = "{again}", status = "planned")
         val note = Entry("{note}", "Buy water", "planned", null, null)
         return listOf(
@@ -142,7 +143,7 @@ class ContractTest {
                 again,
                 again.copy(anchorTime = null, durationMin = null, hopMode = "walk", hopMinutes = null),
             ),
-            Write.SetDayTimes("k", "{trip}", "{date}", "08:00", null),
+            Write.SetDayTimes("k", "{trip}", "{date}", DaySettings(null, "21:00"), DaySettings("08:00", "21:00")),
         )
     }
 

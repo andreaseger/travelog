@@ -155,6 +155,8 @@ test("the server still takes every change the Android app sends", async () => {
       durationMin: null,
       hopMode: "walk",
       dayTripFromId: values.destination,
+      price: 250000,
+      currency: "JPY",
     },
     { id: values.note, note: "Buy water and fruit", anchorTime: "08:30" },
   ]);

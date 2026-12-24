@@ -220,6 +220,7 @@ private fun TripScreen(
     pages.top?.let { (id, page) ->
         BackHandler { pages.back() }
         behind.SaveableStateProvider(id) { PageScreen(scope, page) }
+        AskToLeave(pages)
         DisposableEffect(id) { onDispose { if (!pages.has(id)) behind.removeState(id) } }
         return
     }

@@ -116,13 +116,20 @@ class DayActions(
         scope.app.say(if (idea != null) "${idea.name} is back with the Ideas" else "Note deleted") {
             // A new one like it: the server has forgotten the old one.
             val id = newKey()
-            scope.app.write(
+            val back =
                 if (idea != null) {
                     Write.AddVisit(newKey(), scope.tripId, date, id, idea, like = entry)
                 } else {
                     Write.AddNote(newKey(), scope.tripId, date, entry.copy(id = id))
-                },
-                Write.Reorder(newKey(), scope.tripId, date, order.map { if (it == entry.id) id else it }),
+                }
+            val status = Write.SetStatus(newKey(), scope.tripId, date, id, nameOf(item), entry.status)
+            val ids = order.map { if (it == entry.id) id else it }
+            scope.app.write(
+                *listOfNotNull(
+                    back,
+                    status.takeIf { idea != null && entry.status != "planned" },
+                    Write.Reorder(newKey(), scope.tripId, date, ids),
+                ).toTypedArray(),
             )
         }
     }

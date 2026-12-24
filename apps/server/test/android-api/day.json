@@ -118,7 +118,9 @@
           "anchorTime": null,
           "hopMode": null,
           "hopMinutes": null,
-          "dayTripFromId": null
+          "dayTripFromId": null,
+          "price": 250000,
+          "currency": "JPY"
         }
       }
     ],
@@ -222,7 +224,9 @@
           "anchorTime": null,
           "hopMode": null,
           "hopMinutes": null,
-          "dayTripFromId": null
+          "dayTripFromId": null,
+          "price": null,
+          "currency": null
         }
       },
       {
@@ -308,7 +312,9 @@
           "anchorTime": "19:00",
           "hopMode": "walk",
           "hopMinutes": 20,
-          "dayTripFromId": "id-14"
+          "dayTripFromId": "id-14",
+          "price": null,
+          "currency": null
         }
       }
     ],

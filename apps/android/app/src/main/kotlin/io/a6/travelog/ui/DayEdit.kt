@@ -26,6 +26,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import io.a6.travelog.R
 import io.a6.travelog.data.DayPlan
+import io.a6.travelog.data.DaySettings
 import io.a6.travelog.data.Entry
 import io.a6.travelog.data.Paths
 import io.a6.travelog.data.PlanItem
@@ -35,6 +36,7 @@ import io.a6.travelog.rules.durationText
 import io.a6.travelog.rules.hopText
 import io.a6.travelog.rules.minutesOf
 import io.a6.travelog.rules.with
+import java.util.Locale
 
 private val hopModes = mapOf("walk" to "Walk", "transit" to "Transit", "taxi" to "Taxi", "car" to "Car")
 
@@ -144,7 +146,7 @@ fun TimeChoice(
         onDismissRequest = onClose,
         title = {},
         confirmButton = {
-            Action("Done", weight = Weight.TEXT) { pick("%02d:%02d".format(state.hour, state.minute)) }
+            Action("Done", weight = Weight.TEXT) { pick("%02d:%02d".format(Locale.ROOT, state.hour, state.minute)) }
         },
         dismissButton = {
             if (time != null) {
@@ -182,7 +184,7 @@ fun DaySheet(
     fun save(
         startTime: String? = start,
         endTime: String? = end,
-    ) = scope.app.write(Write.SetDayTimes(newKey(), scope.tripId, date, startTime, endTime))
+    ) = scope.app.write(Write.SetDayTimes(newKey(), scope.tripId, date, plan.settings, DaySettings(startTime, endTime)))
     when (picking) {
         "start" -> TimeChoice(start, plan.start, usual, { picking = null }) { save(startTime = it) }
         "end" -> TimeChoice(end, "21:00", "Any time", { picking = null }) { save(endTime = it) }
@@ -206,6 +208,7 @@ fun NoteScreen(
     var typed by rememberSaveable { mutableStateOf<String?>(null) }
     var problem by rememberSaveable { mutableStateOf<String?>(null) }
     val text = typed ?: before?.note.orEmpty()
+    Unsaved(scope.pages, typed != null && text != before?.note.orEmpty())
 
     fun save() {
         val note = text.trim()
@@ -244,7 +247,7 @@ fun NoteScreen(
                 text,
                 {
                     typed = it.take(NOTE_MAX)
-                    problem = null
+                    problem = cutText(it, NOTE_MAX)
                 },
                 Modifier.fillMaxWidth(),
                 label = { Text("Note") },
@@ -256,6 +259,12 @@ fun NoteScreen(
         }
     }
 }
+
+/** Says so when not all of a [text] fits. */
+fun cutText(
+    text: String,
+    max: Int,
+) = "No more than ${"%,d".format(Locale.ENGLISH, max)} characters fit; the rest was cut.".takeIf { text.length > max }
 
 /** What the server takes. */
 private const val NOTE_MAX = 2000

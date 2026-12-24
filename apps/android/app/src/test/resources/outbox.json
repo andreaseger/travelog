@@ -166,7 +166,9 @@
         "anchorTime": "19:00",
         "hopMode": "taxi",
         "hopMinutes": 10,
-        "dayTripFromId": "{destination}"
+        "dayTripFromId": "{destination}",
+        "price": 250000,
+        "currency": "JPY"
       }
     },
     "refused": null
@@ -252,7 +254,9 @@
         "anchorTime": "19:00",
         "hopMode": "taxi",
         "hopMinutes": 10,
-        "dayTripFromId": "{destination}"
+        "dayTripFromId": "{destination}",
+        "price": 250000,
+        "currency": "JPY"
       },
       "after": {
         "id": "{again}",
@@ -278,7 +282,9 @@
         "anchorTime": null,
         "hopMode": "walk",
         "hopMinutes": null,
-        "dayTripFromId": "{destination}"
+        "dayTripFromId": "{destination}",
+        "price": 250000,
+        "currency": "JPY"
       }
     },
     "refused": null
@@ -289,8 +295,14 @@
       "key": "k",
       "tripId": "{trip}",
       "date": "{date}",
-      "startTime": "08:00",
-      "endTime": null
+      "before": {
+        "startTime": null,
+        "endTime": "21:00"
+      },
+      "after": {
+        "startTime": "08:00",
+        "endTime": "21:00"
+      }
     },
     "refused": null
   }

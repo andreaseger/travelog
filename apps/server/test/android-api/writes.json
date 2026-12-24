@@ -63,7 +63,9 @@
       "durationMin": 45,
       "hopMode": "taxi",
       "hopMinutes": 10,
-      "dayTripFromId": "{destination}"
+      "dayTripFromId": "{destination}",
+      "price": 250000,
+      "currency": "JPY"
     }
   },
   {
@@ -97,8 +99,7 @@
     "method": "PATCH",
     "path": "trips/{trip}/days/{date}",
     "body": {
-      "startTime": "08:00",
-      "endTime": null
+      "startTime": "08:00"
     }
   },
   {

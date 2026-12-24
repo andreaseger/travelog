@@ -58,7 +58,7 @@ fun DayPlan.with(write: Write): DayPlan =
         }
 
         is Write.SetDayTimes -> {
-            if (write.date == date) copy(settings = DaySettings(write.startTime, write.endTime)) else this
+            if (write.date == date) copy(settings = settings.with(write)) else this
         }
 
         is Write.RemoveVisit -> {
@@ -86,6 +86,14 @@ private fun PlanItem.with(write: Write.EditEntry): PlanItem {
         )
     if (changed.anchorTime == now.anchorTime) return copy(entry = changed)
     return copy(entry = changed, anchor = changed.anchorTime, arrive = changed.anchorTime ?: arrive)
+}
+
+private fun DaySettings.with(write: Write.SetDayTimes): DaySettings {
+    val (before, after) = write.before to write.after
+    return DaySettings(
+        if (after.startTime != before.startTime) after.startTime else startTime,
+        if (after.endTime != before.endTime) after.endTime else endTime,
+    )
 }
 
 private fun DayPlan.without(id: String) = copy(items = items.filter { it.key != id })

@@ -9,10 +9,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import io.a6.travelog.data.Badge
+import io.a6.travelog.data.DayPlan
 import io.a6.travelog.data.Entry
 import io.a6.travelog.data.Idea
+import io.a6.travelog.data.Paths
 import io.a6.travelog.data.Write
 import io.a6.travelog.rules.dayText
+import io.a6.travelog.rules.with
 
 /** Puts an Idea on a day, or moves the Visit it has. */
 class IdeaPlanner(
@@ -34,7 +37,15 @@ class IdeaPlanner(
         val app = scope.app
         val trip = scope.tripId
         if (planned != null) {
-            val entry = Entry(planned.entryId, null, planned.status, null, idea.place)
+            // With its times, when the day it is on is here.
+            val entry =
+                app
+                    .last(Paths.day(trip, planned.date), DayPlan.serializer())
+                    ?.let { app.writes.value.fold(it, DayPlan::with) }
+                    ?.items
+                    ?.find { it.key == planned.entryId }
+                    ?.entry
+                    ?: Entry(planned.entryId, null, planned.status, null, idea.place)
             app.write(Write.MoveVisit(newKey(), trip, planned.date, to, entry))
             app.say("${idea.name} moved to ${dayText(to)}") {
                 app.write(Write.MoveVisit(newKey(), trip, to, planned.date, entry))

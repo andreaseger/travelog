@@ -1,6 +1,9 @@
 package io.a6.travelog.ui
 
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -77,9 +80,21 @@ class Pages(
     /** While something is being saved the page stays, or what comes after it would be lost. */
     var busy by mutableStateOf(false)
 
+    /** Whether the page has something typed that going back would lose. */
+    var unsaved by mutableStateOf(false)
+
+    /** Whether to ask before that. */
+    var asking by mutableStateOf(false)
+        private set
+
     /** Back, by the user. */
     fun back() {
-        if (!busy) close()
+        if (busy) return
+        if (unsaved) asking = true else close()
+    }
+
+    fun stay() {
+        asking = false
     }
 
     val top get() = all.lastOrNull()
@@ -91,11 +106,13 @@ class Pages(
     fun has(id: String) = all.any { it.id == id }
 
     fun close() {
+        asking = false
         all = all.dropLast(1)
     }
 
     /** Back to the tabs. */
     fun closeAll() {
+        asking = false
         all = emptyList()
     }
 }
@@ -104,6 +121,30 @@ class Pages(
 fun rememberPages(): Pages {
     val saved = rememberSaveable { mutableStateOf("[]") }
     return remember(saved) { Pages(saved) }
+}
+
+/** Tells the [pages] while this form has something [typed] that isn't saved. */
+@Composable
+fun Unsaved(
+    pages: Pages,
+    typed: Boolean,
+) = DisposableEffect(typed) {
+    pages.unsaved = typed
+    onDispose { pages.unsaved = false }
+}
+
+/** Asks before a form with something typed is left. */
+@Composable
+fun AskToLeave(pages: Pages) {
+    if (!pages.asking) return
+    AlertDialog(
+        onDismissRequest = pages::stay,
+        confirmButton = { Action("Discard", weight = Weight.DANGER, onClick = pages::close) },
+        dismissButton = { Action("Keep writing", weight = Weight.TEXT, onClick = pages::stay) },
+        title = { Text("Discard what you typed?") },
+        text = { Text("It isn't saved yet.") },
+        containerColor = palette.ground,
+    )
 }
 
 @Composable

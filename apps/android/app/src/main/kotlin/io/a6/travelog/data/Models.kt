@@ -278,6 +278,9 @@ data class Entry(
     val hopMinutes: Int? = null,
     /** The Destination it was accepted as a Day Trip from. */
     val dayTripFromId: String? = null,
+    /** Set on the web; kept for Undo. In minor units. */
+    val price: Long? = null,
+    val currency: String? = null,
 )
 
 /** An Idea as far as a Visit shows it. */

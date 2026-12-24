@@ -178,15 +178,15 @@ sealed interface Write {
         override val touches get() = listOf(Paths.day(tripId, date))
     }
 
-    /** Null is as on every day of the Trip. */
+    /** Only what is different [after] from [before] is sent. */
     @Serializable
     @SerialName("day")
     data class SetDayTimes(
         override val key: String,
         override val tripId: String,
         val date: String,
-        val startTime: String?,
-        val endTime: String?,
+        val before: DaySettings,
+        val after: DaySettings,
     ) : Write {
         override val words get() = "Start and end of $date"
         override val request
@@ -195,8 +195,8 @@ sealed interface Write {
                     "PATCH",
                     "trips/$tripId/days/$date",
                     buildJsonObject {
-                        put("startTime", startTime)
-                        put("endTime", endTime)
+                        if (after.startTime != before.startTime) put("startTime", after.startTime)
+                        if (after.endTime != before.endTime) put("endTime", after.endTime)
                     },
                 )
         override val touches get() = listOf(Paths.day(tripId, date))
@@ -261,6 +261,8 @@ private fun JsonObjectBuilder.putChanges(
     if (after.durationMin != before.durationMin) put("durationMin", after.durationMin)
     if (after.hopMode != before.hopMode) put("hopMode", after.hopMode)
     if (after.hopMinutes != before.hopMinutes) put("hopMinutes", after.hopMinutes)
+    if (after.price != before.price) put("price", after.price)
+    if (after.currency != before.currency) put("currency", after.currency)
 }
 
 /** A Trip to start. Not a [Write]: the screens have nothing to show it on, so it can't wait offline. */
