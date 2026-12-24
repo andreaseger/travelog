@@ -134,6 +134,35 @@ test("a signed-out authorize request goes to the consent page, which handles sig
   expect(new URL(res.headers.get("location")!, "http://x").pathname).toBe("/oauth/consent");
 });
 
+test("clients that register a loopback or app redirect without application_type are let in", async () => {
+  const t = makeApp({ E2E: "1" });
+  const register = (redirect_uris: string[]) =>
+    t.app.request("/api/auth/oauth2/register", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ client_name: "Agent", redirect_uris, token_endpoint_auth_method: "none" }),
+    });
+  // Claude Code, Codex, Cursor, VS Code (loopback and its web redirect), claude.ai.
+  for (const uris of [
+    ["http://localhost:53682/callback"],
+    ["http://127.0.0.1:53682/callback"],
+    ["cursor://anysphere.cursor-retrieval/oauth/user-travelog/callback"],
+    ["http://127.0.0.1:33418", "https://vscode.dev/redirect"],
+    ["https://claude.ai/api/mcp/auth_callback"],
+  ]) {
+    const res = await register(uris);
+    expect({ uris, status: res.status }).toEqual({ uris, status: 201 });
+  }
+  // A web redirect over plain http stays refused.
+  expect((await register(["http://example.com/callback"])).status).toBe(400);
+
+  // And the whole flow works with a loopback redirect.
+  const ana = await signIn(t, "ana@example.com", "Ana");
+  const token = await connectAgent(t, ana.cookie, READ, "Claude Code", "http://localhost:53682/callback");
+  const client = await mcpClient(t, token.access_token);
+  expect(await call(client, "list_trips", {})).toEqual([]);
+});
+
 test("an agent reads and writes a Trip through MCP, and every change is recorded as made by it", async () => {
   const { t, ana, trip, base, seoul, leg } = await setup();
   const token = await connectAgent(t, ana.cookie, WRITE);

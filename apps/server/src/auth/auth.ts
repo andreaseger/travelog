@@ -156,6 +156,11 @@ export function createAuth({ db, config, sendMail }: AuthDeps) {
         // Claude and other MCP clients register themselves (RFC 7591); the user still has to consent.
         allowDynamicClientRegistration: true,
         allowUnauthenticatedClientRegistration: true,
+        // Claude Code, Codex and Cursor register a loopback (http://127.0.0.1:PORT) or custom-scheme
+        // redirect without saying `application_type`; such a client is native, not web.
+        clientRegistrationDefaultApplicationType: "infer",
+        // The default (5 a minute) locks out a client that retries with a changed registration.
+        rateLimit: { register: { window: 60, max: 30 } },
         refreshTokenExpiresIn: 90 * 24 * 60 * 60,
         // Runs before every token is issued, refresh included: a user who lost access gets none.
         customTokenResponseFields: ({ user }) => {
