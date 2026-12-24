@@ -161,7 +161,7 @@ fun OutScreen(
         TopBar(
             scope.app,
             "${if (date == scope.now.date) "Today" else dayText(date)} · ${here.lastOrNull()?.name ?: trip.trip.homeName}",
-        )
+        ) { IconAction(R.drawable.ic_add, "Add to ${dayText(date)}") { scope.pages.open(Page.Search(date = date)) } }
         // Half open on a table, the map stands on the upper half and the list lies on the lower one.
         val fold = rememberFold()
         var top by remember { mutableFloatStateOf(0f) }
@@ -263,8 +263,11 @@ fun OutScreen(
                             Action("Another day", Modifier.weight(1f)) { planner.choose(selected) }
                         }
                     }
-                    Action("Open in Google Maps", weight = Weight.TEXT) {
-                        context.open(placeLink(selected.name, selected.at, selected.placeRef))
+                    Row {
+                        Action("Open in Google Maps", weight = Weight.TEXT) {
+                            context.open(placeLink(selected.name, selected.at, selected.placeRef))
+                        }
+                        Action("Edit", weight = Weight.TEXT) { scope.pages.open(Page.EditIdea(selected.id)) }
                     }
                 }
                 return@Column

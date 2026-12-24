@@ -201,6 +201,7 @@ class DayActions(
                         context.open(placeLink(idea.name, idea.at, idea.placeRef))
                     }
                     Do(R.drawable.ic_local_taxi, "Show driver") { showDriver(idea) }
+                    Do(R.drawable.ic_edit, "Edit the Idea") { scope.pages.open(Page.EditIdea(idea.id)) }
                 }
                 Row(Modifier.padding(horizontal = 12.dp)) {
                     // Stays open, to go more than one place.

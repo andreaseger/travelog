@@ -1,0 +1,34 @@
+[
+  {
+    "cities": [
+      {
+        "name": "Osaka",
+        "localName": "大阪",
+        "lang": "ja",
+        "countryCode": "JP",
+        "country": "Japan",
+        "region": "Osaka",
+        "lat": 34.69379,
+        "lng": 135.50107,
+        "timeZone": "Asia/Tokyo"
+      },
+      {
+        "name": "Singapore",
+        "localName": null,
+        "lang": null,
+        "countryCode": "SG",
+        "country": "Singapore",
+        "region": null,
+        "lat": 1.28967,
+        "lng": 103.85007,
+        "timeZone": "Asia/Singapore"
+      }
+    ],
+    "places": [
+      { "ref": "google:town", "name": "Pingyao", "place": "Jinzhong, Shanxi, China", "countryCode": "CN" },
+      { "ref": "osm:n2", "name": "Somewhere", "place": null, "countryCode": null }
+    ],
+    "note": null
+  },
+  { "cities": [], "places": [], "note": "The search didn't answer: cities from the list only" }
+]

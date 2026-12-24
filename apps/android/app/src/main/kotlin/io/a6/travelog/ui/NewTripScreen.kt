@@ -123,7 +123,7 @@ fun NewTripScreen(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun TripDates(
+fun TripDates(
     start: String?,
     end: String?,
     onClose: () -> Unit,

@@ -13,6 +13,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -313,8 +314,25 @@ class Travelog(
         return saved
     }
 
-    /** Creates a Trip and opens it, or says why not. */
-    suspend fun createTrip(trip: NewTrip): String? {
+    /**
+     * Changes something the server has to work out, such as the route: now or not at all, unlike [write].
+     * Sends the [requests] in order up to the first that fails, then fetches what they [touch][touches].
+     * Says why it didn't work, or null.
+     */
+    suspend fun change(
+        vararg requests: WriteRequest,
+        touches: List<String>,
+    ): String? =
+        // Goes on when the screen that asked is left: half of it would be worse.
+        scope
+            .async {
+                var problem: String? = null
+                for (request in requests) if (problem == null) problem = sendNow(request)
+                for (path in touches) if (!refresh(path)) break
+                problem
+            }.await()
+
+    private suspend fun sendNow(request: WriteRequest): String? {
         val session = session.value ?: return "Sign in first."
         when (fitFor(session)) {
             Fit.OK -> {}
@@ -331,22 +349,80 @@ class Travelog(
                 return OFFLINE
             }
         }
+        // What was done before it has to be there before it.
+        send()
+        if (_writes.value.isNotEmpty()) {
+            return if (_online.value) "Earlier changes are still waiting to be sent. Try again." else OFFLINE
+        }
         try {
-            trip.request.run { api.send(session.server, method, path, body, session.cookie, trip.id) }
+            request.run { api.send(session.server, method, path, body, session.cookie, key) }
         } catch (e: IOException) {
-            Log.i(TAG, "Trip not created: $e")
+            Log.i(TAG, "Not changed: $e")
             if (session == this.session.value) _online.value = false
             return OFFLINE
         } catch (e: HttpError) {
-            if (session == this.session.value) answered(e.status)
-            return e.message
+            if (session != this.session.value) return "You were signed out."
+            answered(e.status)
+            // What was to be deleted is gone already.
+            return if (e.status == 404 && request.method == "DELETE") null else e.message
         }
-        if (session != this.session.value) return null
+        if (session != this.session.value) return "You were signed out."
         answered(200)
-        fetch(Paths.TRIPS)
+        return null
+    }
+
+    /** [change] of the route. Days, Stops and To-dos follow from it, so the phone's copies are fetched again. */
+    suspend fun changeRoute(
+        tripId: String,
+        vararg requests: WriteRequest,
+    ): String? =
+        change(*requests, touches = listOf(Paths.trip(tripId))).also {
+            scope.launch { if (this@Travelog.tripId.value == tripId) keep(tripId, all = true) }
+        }
+
+    /** [changeRoute] without a screen that waits for it, such as for Undo. */
+    fun changeRouteLater(
+        tripId: String,
+        vararg requests: WriteRequest,
+    ) {
+        scope.launch { changeRoute(tripId, *requests)?.let { say("That didn't work: $it") } }
+    }
+
+    /** Creates a Trip and opens it, or says why not. */
+    suspend fun createTrip(trip: NewTrip): String? {
+        change(trip.request, touches = listOf(Paths.TRIPS))?.let { return it }
         open(trip.id)
         return null
     }
+
+    /** Asks the server something that is of no use later, such as a search. */
+    suspend fun <T> ask(
+        path: String,
+        of: DeserializationStrategy<T>,
+    ): Loaded<T> {
+        val session = session.value ?: return Loaded(problem = "Sign in first.", pending = false)
+        return try {
+            val answer = api.get(session.server, path, session.cookie)
+            if (session == this.session.value) answered(200)
+            Loaded(withContext(Dispatchers.Default) { json.decodeFromString(of, answer.body) }, pending = false)
+        } catch (e: IOException) {
+            Log.i(TAG, "No answer: $e")
+            if (session == this.session.value) _online.value = false
+            Loaded(problem = OFFLINE, pending = false)
+        } catch (e: HttpError) {
+            if (session == this.session.value) answered(e.status)
+            Loaded(problem = e.message, pending = false)
+        } catch (e: SerializationException) {
+            Log.w(TAG, "Can't read an answer", e)
+            Loaded(problem = "The server answered with something else than expected.", pending = false)
+        }
+    }
+
+    /** The answer that is in memory; without what is waiting. */
+    fun <T> last(
+        path: String,
+        of: DeserializationStrategy<T>,
+    ): T? = copiesLoaded.value[path]?.value?.let { runCatching { json.decodeFromString(of, it) }.getOrNull() }
 
     /** Gives up on a change that is waiting. */
     fun discard(write: Write) {
@@ -564,7 +640,7 @@ class Travelog(
         private const val SERVER = "server"
         private const val VERIFIER = "verifier"
         private const val TRIP = "trip"
-        private const val OFFLINE = "No connection. A new Trip needs one; try again."
+        private const val OFFLINE = "No connection. This needs one; try again."
         private const val KEEP_MS = 10 * 60_000L
 
         /** Whether app and server understand each other; null when the answer isn't Travelog's. */

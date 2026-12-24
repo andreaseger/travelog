@@ -154,7 +154,7 @@ fun MoreScreen(scope: TripScope) {
                 ListRow("All Trips", onClick = { app.open(null) })
                 ListRow(
                     "Open on the web",
-                    meta = "Planning, sharing, Documents and settings",
+                    meta = "Stays, Legs, sharing, Documents and settings",
                     onClick = { session?.let { context.open("${it.server}/trips/${scope.tripId}/route".toUri()) } },
                 )
                 ListRow(

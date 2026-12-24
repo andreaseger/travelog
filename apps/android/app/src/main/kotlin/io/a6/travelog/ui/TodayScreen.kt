@@ -76,7 +76,9 @@ fun TodayScreen(
     }
     val place = trip.destinationOf(trip.stopsOn(date).lastOrNull())?.name ?: trip.trip.homeName
     Column(Modifier.fillMaxSize()) {
-        TopBar(scope.app, "${if (date == scope.now.date) "Today" else dayText(date)} · $place")
+        TopBar(scope.app, "${if (date == scope.now.date) "Today" else dayText(date)} · $place") {
+            IconAction(R.drawable.ic_add, "Add to ${dayText(date)}") { scope.pages.open(Page.Search(date = date)) }
+        }
         DayRow(days.map { it.date }, date, scope.now.date, onDate)
         Line()
         HorizontalPager(pager, Modifier.weight(1f), key = { days[it].date }) { page ->
@@ -156,7 +158,7 @@ private fun DayPage(
         }
         // Leaving the Stay and coming back alone is no plan.
         if (plan.items.none { it.kind != "stay" }) {
-            item("empty") { Empty("Nothing planned on this day", "Add something from Out now, or plan it on the web.") }
+            item("empty") { Empty("Nothing planned on this day", "Find an Idea or a new place with +.") }
         }
         rows(later)
         if (earlier.isNotEmpty()) {

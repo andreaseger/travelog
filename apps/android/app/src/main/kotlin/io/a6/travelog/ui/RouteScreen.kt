@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -11,20 +12,23 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.core.net.toUri
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.a6.travelog.R
 import io.a6.travelog.data.Idea
 import io.a6.travelog.data.Leg
 import io.a6.travelog.data.Paths
 import io.a6.travelog.data.Stop
 import io.a6.travelog.data.StopDetail
+import io.a6.travelog.rules.addDays
 import io.a6.travelog.rules.dayText
 import io.a6.travelog.rules.destinationOf
+import io.a6.travelog.rules.freeNights
 import io.a6.travelog.rules.isInCity
 import io.a6.travelog.rules.plural
 import io.a6.travelog.rules.rangeText
@@ -41,38 +45,67 @@ fun RouteScreen(
     onDay: (String) -> Unit,
 ) {
     val trip = scope.trip
-    val context = LocalContext.current
-    val session by scope.app.session.collectAsStateWithLifecycle()
+    var dating by rememberSaveable { mutableStateOf(false) }
     val today = scope.now.date
     val current = trip.stops.indexOfFirst { it.departDate >= today }
     // Opens at the Leg to the Stop you are in; two rows a Stop, with Home before them.
     val list = rememberLazyListState(if (current > 0) current * 2 + 1 else 0)
     Column(Modifier.fillMaxSize()) {
-        TopBar(scope.app, trip.trip.name)
+        TopBar(scope.app, trip.trip.name) {
+            IconAction(R.drawable.ic_add, "Add a Stop") { scope.pages.open(Page.NewStop(trip.stops.size)) }
+        }
         LazyColumn(Modifier.fillMaxSize(), list) {
-            item("home") { HomeRow(trip.trip.homeName, trip.trip.startDate) }
+            item("home") { HomeRow(trip.trip.homeName, trip.trip.startDate, "Leave home") { dating = true } }
             for (stop in trip.stops) {
                 val leg = trip.legs.find { it.toStopId == stop.id }
-                item("leg:${stop.id}") { leg?.let { LegRow(it, it.dateOr(stop.arriveDate), today, onDay) } }
+                item("leg:${stop.id}") {
+                    // Before the first Stop, a day or two on the way are no gap.
+                    if (stop.number > 1) FreeNights(scope, stop.number - 1)
+                    leg?.let { LegRow(it, it.dateOr(stop.arriveDate), today, onDay) }
+                }
                 item(stop.id) { StopRow(scope, stop) { onStop(stop.id) } }
             }
             if (trip.stops.isEmpty()) {
                 item("empty") {
-                    Empty("No Stops yet", "Plan where you go and how long you stay on the web.") {
-                        Action("Plan on the web", icon = R.drawable.ic_open_in_new) {
-                            session?.let { context.open("${it.server}/trips/${scope.tripId}/route".toUri()) }
-                        }
+                    Empty("No Stops yet", "Plan where you go and how long you stay.") {
+                        Action("Add a Stop", weight = Weight.PRIMARY) { scope.pages.open(Page.NewStop(0)) }
                     }
                 }
             }
             item("home:end") {
+                if (trip.stops.isNotEmpty()) FreeNights(scope, trip.stops.size)
                 trip.legs
                     .find { it.toStopId == null && it.fromStopId != null }
                     ?.let { LegRow(it, it.dateOr(trip.trip.endDate), today, onDay) }
-                HomeRow(trip.trip.homeName, trip.trip.endDate)
+                HomeRow(trip.trip.homeName, trip.trip.endDate, "Back home") { dating = true }
             }
         }
     }
+    if (dating) TripDatesChange(scope) { dating = false }
+}
+
+/** Nights before the Stop at [position], or before the end, that have no Stop. */
+@Composable
+private fun FreeNights(
+    scope: TripScope,
+    position: Int,
+) {
+    val nights = scope.trip.freeNights(position)
+    val from =
+        scope.trip.stops
+            .getOrNull(position - 1)
+            ?.departDate ?: return
+    if (nights == 0) return
+    ListRow(
+        "No Stop yet",
+        meta = "${rangeText(from, addDays(from, nights))} · ${plural(nights, "night")}",
+        faded = true,
+        trailing = {
+            Action("Add a Stop", weight = Weight.TEXT, icon = R.drawable.ic_add) {
+                scope.pages.open(Page.NewStop(position))
+            }
+        },
+    )
 }
 
 private fun Leg.dateOr(date: String) =
@@ -85,7 +118,17 @@ private fun Leg.dateOr(date: String) =
 private fun HomeRow(
     name: String,
     date: String,
-) = ListRow(name, meta = dayText(date), leading = { Symbol(R.drawable.ic_home, tint = palette.muted) })
+    what: String,
+    onClick: () -> Unit,
+) = ListRow(
+    name,
+    meta = "$what ${dayText(date)}",
+    leading = { Symbol(R.drawable.ic_home, tint = palette.muted) },
+    trailing = {
+        Symbol(R.drawable.ic_edit, Modifier.padding(12.dp), "Change the Trip's dates", 20.dp, palette.muted)
+    },
+    onClick = onClick,
+)
 
 @Composable
 private fun LegRow(
@@ -172,7 +215,7 @@ private fun nightsOf(
             }
         }.toList()
 
-/** One Stop: where you sleep, its days, notes, and the Ideas in the city that have no day yet. */
+/** One Stop: its nights, where you sleep, its days, notes, and the Ideas in the city that have no day yet. */
 @Composable
 fun StopScreen(
     scope: TripScope,
@@ -192,10 +235,30 @@ fun StopScreen(
             .filter { idea ->
                 destination != null && idea.visits.isEmpty() && isInCity(idea.at, idea.destinationId, destination)
             }.sortedWith(compareBy({ priorities.indexOf(it.priority) }, { it.name }))
-    val planner = rememberIdeaPlanner(scope, scope.now.date)
+    val planner =
+        rememberIdeaPlanner(scope, today.takeIf { it in stop.arriveDate..stop.departDate } ?: stop.arriveDate)
+    var nights by rememberSaveable { mutableStateOf(false) }
+    var menu by rememberSaveable { mutableStateOf(false) }
+    var deleting by rememberSaveable { mutableStateOf(false) }
+    var openedId by rememberSaveable { mutableStateOf<String?>(null) }
     Column(Modifier.fillMaxSize()) {
-        TopBar(scope.app, "${stop.number}  ${destination?.name.orEmpty()}", onBack)
+        TopBar(scope.app, "${stop.number}  ${destination?.name.orEmpty()}", onBack) {
+            IconAction(R.drawable.ic_more_horiz, "More for this Stop") { menu = true }
+        }
         LazyColumn(Modifier.fillMaxSize()) {
+            item("dates") {
+                ListRow(
+                    "${rangeText(stop.arriveDate, stop.departDate)} · ${plural(stop.nights, "night")}",
+                    trailing = {
+                        Action("Change", weight = Weight.TEXT, label = "Change the nights") { nights = true }
+                    },
+                )
+                Action(
+                    "Find or add a place",
+                    Modifier.fillMaxWidth().padding(horizontal = Side, vertical = 12.dp),
+                    icon = R.drawable.ic_search,
+                ) { scope.pages.open(Page.Search(stopId = stop.id)) }
+            }
             val detail = answer.value
             if (detail == null) {
                 item("stays") {
@@ -245,13 +308,19 @@ fun StopScreen(
                                 planner.choose(idea)
                             }
                         },
-                        onClick = { planner.choose(idea) },
+                        onClick = { openedId = idea.id },
                     )
                 }
             }
         }
     }
     planner.Overlays()
+    ideas.value?.find { it.id == openedId }?.let { idea ->
+        IdeaSheet(scope, idea, { planner.choose(idea) }) { openedId = null }
+    }
+    if (nights) NightsSheet(scope, stop) { nights = false }
+    if (menu) StopMenu(scope, stop, { menu = false }) { deleting = true }
+    DeleteStop(scope, stop.takeIf { deleting }) { deleting = false }
 }
 
 private val priorities = listOf("must", "want", "maybe")

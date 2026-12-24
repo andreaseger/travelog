@@ -3,15 +3,24 @@ package io.a6.travelog
 import io.a6.travelog.data.AppUpdate
 import io.a6.travelog.data.DayPlan
 import io.a6.travelog.data.Entry
+import io.a6.travelog.data.FoundCities
+import io.a6.travelog.data.FoundCity
+import io.a6.travelog.data.FoundPlaces
 import io.a6.travelog.data.Idea
+import io.a6.travelog.data.IdeaFields
+import io.a6.travelog.data.IdeaSource
 import io.a6.travelog.data.InboxItem
+import io.a6.travelog.data.KeptWith
 import io.a6.travelog.data.NewTrip
 import io.a6.travelog.data.Outbox
 import io.a6.travelog.data.Overview
+import io.a6.travelog.data.Plan
+import io.a6.travelog.data.StopDates
 import io.a6.travelog.data.StopDetail
 import io.a6.travelog.data.Todos
 import io.a6.travelog.data.TripSummary
 import io.a6.travelog.data.Write
+import io.a6.travelog.data.WriteRequest
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
@@ -35,11 +44,15 @@ class ContractTest {
     private fun <T> check(
         name: String,
         of: KSerializer<T>,
+        without: String? = null,
     ) {
         val examples = strict.parseToJsonElement(fixture(name)) as JsonArray
         val read = strict.decodeFromJsonElement(ListSerializer(of), examples)
         // Every field a model has is in the examples, so the server's test watches it.
-        assertEquals(paths(examples), paths(strict.encodeToJsonElement(ListSerializer(of), read)))
+        assertEquals(
+            paths(examples),
+            paths(strict.encodeToJsonElement(ListSerializer(of), read)) - setOfNotNull(without),
+        )
     }
 
     private fun paths(
@@ -62,6 +75,10 @@ class ContractTest {
         check("stop", StopDetail.serializer())
         check("day", DayPlan.serializer())
         check("update", AppUpdate.serializer())
+        check("places", FoundPlaces.serializer())
+        // Only a city that was looked up has it.
+        check("cities", FoundCities.serializer(), without = "[].cities[].placeRef")
+        check("city", FoundCity.serializer())
     }
 
     @Test
@@ -86,7 +103,7 @@ class ContractTest {
             )
         val newTrip = NewTrip("{newTrip}", "Taiwan", "2027-03-01", "2027-03-14")
         val sent =
-            (writes.map { it.request } + newTrip.request).map { request ->
+            (writes.map { it.request } + newTrip.request + planning()).map { request ->
                 buildJsonObject {
                     put("method", request.method)
                     put("path", request.path)
@@ -98,6 +115,56 @@ class ContractTest {
         // the app sets the changes on the phone aside. Add changes to outbox.json, never alter them.
         val kept = strict.parseToJsonElement(fixture("outbox")) as JsonArray
         assertEquals(writes, kept.map { checkNotNull(Outbox.readOne(it)).write })
+    }
+
+    private fun planning(): List<WriteRequest> {
+        val taipei =
+            FoundCity("Taipei", "臺北", "zh-Hant", "TW", "Taiwan", null, 25.04776, 121.53185, "Asia/Taipei")
+        val stop = StopDates("{stop}", "2027-03-01", "2027-03-04")
+        val other = StopDates("{otherStop}", "2027-03-01", "2027-03-03")
+        val moved = StopDates("{stop}", "2027-03-03", "2027-03-06")
+        val osaka = KeptWith("{destination}")
+        return listOf(
+            Plan.createIdea(
+                "{trip}",
+                "{placeIdea}",
+                IdeaSource(ref = "google:e2e-lantern-cafe"),
+                "s",
+                IdeaFields(priority = "must"),
+            ),
+            Plan.createIdea(
+                "{trip}",
+                "{linkIdea}",
+                IdeaSource(url = "https://www.google.com/maps/@34.6679,135.5023,17z"),
+                "s",
+                IdeaFields("Lanterns", "bar", notes = "In the evening"),
+            ),
+            Plan.createIdea(
+                "{trip}",
+                "{newIdea}",
+                IdeaSource(name = "Try sannakji"),
+                "s",
+                IdeaFields(keptWith = osaka),
+            ),
+            Plan.updateIdea(
+                "{trip}",
+                "{newIdea}",
+                IdeaFields(category = "food", notes = "Live octopus", keptWith = KeptWith(null)),
+            ),
+            Plan.deleteIdea("{trip}", "{newIdea}"),
+            Plan.convertInbox("{trip}", "{item}", "{inboxIdea}", IdeaFields("Ramen", "food", "want", "", osaka)),
+            Plan.deleteInbox("{trip}", "{item}"),
+            Plan.createDestination("{newTrip}", "{newDestination}", taipei),
+            Plan.createStop("{newTrip}", stop, "{newDestination}", 0),
+            Plan.setStopDates("{newTrip}", listOf(moved)),
+            Plan.createStop("{newTrip}", other, "{newDestination}", 0),
+            Plan.resizeStop("{newTrip}", "{otherStop}", 3, shift = true),
+            Plan.resizeStop("{newTrip}", "{otherStop}", 4, shift = false),
+            Plan.orderStops("{newTrip}", listOf("{stop}", "{otherStop}")),
+            Plan.setTripDates("{newTrip}", "2027-03-02", "2027-03-15", moveEverything = true),
+            Plan.setTripDates("{newTrip}", "2027-03-02", "2027-03-16", moveEverything = false),
+            Plan.deleteStop("{newTrip}", "{otherStop}"),
+        )
     }
 
     @Test

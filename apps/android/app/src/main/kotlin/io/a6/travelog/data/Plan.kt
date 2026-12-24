@@ -1,0 +1,275 @@
+package io.a6.travelog.data
+
+import io.a6.travelog.rules.Spot
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonObjectBuilder
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.addJsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
+import java.net.URLEncoder
+
+// Planning: what is searched for and what is sent for it. Unlike a [Write] it needs a connection, because the
+// server decides what else moves; see [Travelog.change].
+
+@Serializable
+data class FoundPlaces(
+    val suggestions: List<FoundPlace>,
+)
+
+@Serializable
+data class FoundPlace(
+    val ref: String,
+    val mainText: String,
+    val secondaryText: String?,
+)
+
+@Serializable
+data class FoundCities(
+    val cities: List<FoundCity>,
+    /** Smaller towns, from the place search; the rest about one comes from [Plan.city]. */
+    val places: List<FoundTown>,
+    val note: String?,
+)
+
+@Serializable
+data class FoundCity(
+    val name: String,
+    val localName: String?,
+    val lang: String?,
+    val countryCode: String,
+    val country: String,
+    val region: String?,
+    val lat: Double?,
+    val lng: Double?,
+    val timeZone: String,
+    val placeRef: String? = null,
+)
+
+@Serializable
+data class FoundTown(
+    val ref: String,
+    val name: String,
+    val place: String?,
+    val countryCode: String?,
+)
+
+/** The dates of a Stop. */
+data class StopDates(
+    val id: String,
+    val arriveDate: String,
+    val departDate: String,
+)
+
+/** What an Idea is made from: exactly one of the three. */
+@Serializable
+data class IdeaSource(
+    val ref: String? = null,
+    val url: String? = null,
+    val name: String? = null,
+)
+
+/** The requests of planning. What creates something has its id as key: sent twice, there is still one. */
+object Plan {
+    fun places(
+        typed: String,
+        session: String,
+        near: Spot?,
+    ) = "places/autocomplete?input=${enc(typed)}&session=$session" +
+        near
+            ?.at
+            ?.let { "&near=${it.lat.toBigDecimal().toPlainString()},${it.lng.toBigDecimal().toPlainString()}" }
+            .orEmpty()
+
+    fun cities(
+        typed: String,
+        session: String,
+    ) = "places/cities?q=${enc(typed)}&session=$session"
+
+    fun city(
+        town: FoundTown,
+        session: String,
+    ) = "places/cities/${enc(town.ref)}?name=${enc(town.name)}&session=$session" +
+        town.countryCode?.let { "&country=$it" }.orEmpty()
+
+    private fun enc(text: String) = URLEncoder.encode(text, "UTF-8").replace("+", "%20")
+
+    /** [session] is that of the search the place was found with. What is null, the server fills in. */
+    fun createIdea(
+        tripId: String,
+        id: String,
+        source: IdeaSource,
+        session: String? = null,
+        fields: IdeaFields = IdeaFields(),
+    ): WriteRequest {
+        val isPlace = source.ref != null || source.url != null
+        return WriteRequest(
+            "POST",
+            Paths.ideas(tripId) + if (isPlace) "/from-place" else "",
+            buildJsonObject {
+                put("id", id)
+                source.ref?.let { put("ref", it) }
+                source.url?.let { put("url", it) }
+                if (source.ref != null && session != null) put("session", session)
+                put(if (isPlace) fields else fields.copy(name = fields.name ?: source.name))
+            },
+            id,
+        )
+    }
+
+    fun updateIdea(
+        tripId: String,
+        id: String,
+        changed: IdeaFields,
+    ) = WriteRequest("PATCH", "${Paths.ideas(tripId)}/$id", buildJsonObject { put(changed) })
+
+    fun deleteIdea(
+        tripId: String,
+        id: String,
+    ) = WriteRequest("DELETE", "${Paths.ideas(tripId)}/$id")
+
+    fun convertInbox(
+        tripId: String,
+        itemId: String,
+        ideaId: String,
+        fields: IdeaFields,
+    ) = WriteRequest(
+        "POST",
+        "${Paths.inbox(tripId)}/$itemId/convert",
+        buildJsonObject {
+            put("ideaId", ideaId)
+            put(fields)
+        },
+        ideaId,
+    )
+
+    fun deleteInbox(
+        tripId: String,
+        itemId: String,
+    ) = WriteRequest("DELETE", "${Paths.inbox(tripId)}/$itemId")
+
+    fun createDestination(
+        tripId: String,
+        id: String,
+        city: FoundCity,
+    ) = WriteRequest(
+        "POST",
+        "trips/$tripId/destinations",
+        buildJsonObject {
+            put("id", id)
+            put("name", city.name)
+            put("localName", city.localName)
+            put("lang", city.lang)
+            put("countryCode", city.countryCode.ifEmpty { null })
+            put("placeRef", city.placeRef)
+            put("lat", city.lat)
+            put("lng", city.lng)
+            put("timeZone", city.timeZone)
+        },
+        id,
+    )
+
+    fun createStop(
+        tripId: String,
+        stop: StopDates,
+        destinationId: String,
+        position: Int,
+    ) = WriteRequest(
+        "POST",
+        "trips/$tripId/stops",
+        buildJsonObject {
+            put("id", stop.id)
+            put("destinationId", destinationId)
+            put("arriveDate", stop.arriveDate)
+            put("departDate", stop.departDate)
+            put("position", position)
+        },
+        stop.id,
+    )
+
+    fun setStopDates(
+        tripId: String,
+        stops: List<StopDates>,
+    ) = WriteRequest(
+        "PUT",
+        "trips/$tripId/stops/dates",
+        buildJsonObject {
+            putJsonArray("stops") {
+                for (stop in stops) {
+                    addJsonObject {
+                        put("id", stop.id)
+                        put("arriveDate", stop.arriveDate)
+                        put("departDate", stop.departDate)
+                    }
+                }
+            }
+        },
+    )
+
+    /** [shift] moves the later Stops; otherwise the next one gets shorter or longer. */
+    fun resizeStop(
+        tripId: String,
+        id: String,
+        nights: Int,
+        shift: Boolean,
+    ) = WriteRequest(
+        "POST",
+        "trips/$tripId/stops/$id/resize",
+        buildJsonObject {
+            put("nights", nights)
+            put("mode", if (shift) "shift" else "shorten")
+        },
+    )
+
+    fun orderStops(
+        tripId: String,
+        ids: List<String>,
+    ) = WriteRequest(
+        "PUT",
+        "trips/$tripId/stops/order",
+        buildJsonObject { putJsonArray("ids") { ids.forEach { add(JsonPrimitive(it)) } } },
+    )
+
+    fun deleteStop(
+        tripId: String,
+        id: String,
+    ) = WriteRequest("DELETE", "trips/$tripId/stops/$id")
+
+    fun setTripDates(
+        tripId: String,
+        startDate: String,
+        endDate: String,
+        moveEverything: Boolean,
+    ) = WriteRequest(
+        "PATCH",
+        Paths.trip(tripId),
+        buildJsonObject {
+            put("startDate", startDate)
+            put("endDate", endDate)
+            if (moveEverything) put("moveEverything", true)
+        },
+    )
+
+    private fun JsonObjectBuilder.put(fields: IdeaFields) {
+        fields.name?.let { put("name", it) }
+        fields.category?.let { put("category", it) }
+        fields.priority?.let { put("priority", it) }
+        fields.notes?.let { put("notes", it) }
+        fields.keptWith?.let { put("destinationId", it.id) }
+    }
+}
+
+/** What is said about an Idea; null isn't sent, so the server keeps or fills in its own. */
+data class IdeaFields(
+    val name: String? = null,
+    val category: String? = null,
+    val priority: String? = null,
+    val notes: String? = null,
+    val keptWith: KeptWith? = null,
+)
+
+/** The Destination an Idea without a place is kept with; none with a null [id]. */
+data class KeptWith(
+    val id: String?,
+)

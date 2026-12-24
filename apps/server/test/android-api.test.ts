@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { schema } from "@travelog/domain/db";
 import { API } from "../src/api-version.ts";
 import { seedDemoTrip } from "../src/demo.ts";
+import { E2E_PLACES, fakePlaces } from "../src/integrations/fakes.ts";
 import { makeApp } from "./helpers.ts";
 
 // The Android app is released on its own (ADR 0009), so an older one must keep working with this server.
@@ -53,7 +54,19 @@ function breaks(known: unknown, answers: unknown): string[] {
 function demo() {
   const release = { version: "2026.12.1", assetId: 1, size: 3, sha256: "ab".repeat(32) };
   const appReleases = { newest: async () => release, download: async () => new Blob(["apk"]).stream() };
-  const t = makeApp({}, {}, { appReleases });
+  const places = fakePlaces([
+    ...E2E_PLACES,
+    {
+      ref: "google:pingyao",
+      name: "Pingyao",
+      localNames: { "zh-CN": "平遥县" },
+      address: "Jinzhong, Shanxi, China",
+      countryCode: "CN",
+      location: { lat: 37.2, lng: 112.18 },
+      types: ["locality", "political"],
+    },
+  ]);
+  const t = makeApp({}, {}, { appReleases, places });
   t.db.insert(schema.user).values({ id: "ana", name: "Ana", email: "ana@example.com" }).run();
   const seeded = seedDemoTrip(t.db, "ana");
   return { ...t, trip: seeded.tripId };
@@ -75,6 +88,9 @@ test("the answers still have all the Android app reads", async () => {
     inbox: await get(`/trips/${trip}/inbox`),
     todos: [await get(`/trips/${trip}/todos`)],
     update: [await get("/android/latest")],
+    places: [await get("/places/autocomplete?input=Lantern&session=s&near=34.6,135.5")],
+    cities: await all(["/places/cities?q=Pingy&session=s", "/places/cities?q=Osa&session=s"]),
+    city: [await get("/places/cities/google%3Apingyao?name=Pingyao&session=s&country=CN")],
     stop: await all(overview.stops.map((s: { id: string }) => `/trips/${trip}/stops/${s.id}`)),
     day: await all(overview.days.map((d: { date: string }) => `/trips/${trip}/days/${d.date}`)),
   };
@@ -101,6 +117,13 @@ test("the server still takes every change the Android app sends", async () => {
     todo: todos.manual.find((t: { done: boolean }) => !t.done).id,
     destination: overview.destinations[0].id,
     newTrip: crypto.randomUUID(),
+    placeIdea: crypto.randomUUID(),
+    linkIdea: crypto.randomUUID(),
+    newIdea: crypto.randomUUID(),
+    inboxIdea: crypto.randomUUID(),
+    newDestination: crypto.randomUUID(),
+    stop: crypto.randomUUID(),
+    otherStop: crypto.randomUUID(),
   };
   const writes: { method: string; path: string; body: unknown }[] = await fixture("writes");
   for (const write of writes) {
@@ -115,7 +138,17 @@ test("the server still takes every change the Android app sends", async () => {
   expect(after.manual.find((t: { id: string }) => t.id === values.todo).done).toBe(true);
   // The app opens the Trip by the id it made up.
   const { body: created } = await call("ana", "GET", `/trips/${values.newTrip}`);
-  expect(created.trip).toMatchObject({ name: "Taiwan", startDate: "2027-03-01", endDate: "2027-03-14" });
+  expect(created.trip).toMatchObject({ name: "Taiwan", startDate: "2027-03-02", endDate: "2027-03-16" });
+  // Its Stops moved as the app says before it sends the change (rules/Route.kt).
+  expect(created.stops).toMatchObject([
+    { id: values.stop, arriveDate: "2027-03-02", departDate: "2027-03-04", nights: 2 },
+  ]);
+  const { body: planned } = await call("ana", "GET", `/trips/${trip}/ideas`);
+  const idea = (id: string) => planned.find((i: { id: string }) => i.id === id);
+  expect(idea(values.placeIdea!)).toMatchObject({ name: "Lantern Alley Café", priority: "must" });
+  expect(idea(values.linkIdea!)).toMatchObject({ name: "Lanterns", category: "bar", lat: 34.6679 });
+  expect(idea(values.inboxIdea!)).toMatchObject({ name: "Ramen", links: ["https://example.com/ramen"] });
+  expect(idea(values.newIdea!)).toBeUndefined();
 });
 
 test("the server tells the app which API it speaks", async () => {

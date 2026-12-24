@@ -8,11 +8,14 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
+import java.util.UUID
 
 class WriteRequest(
     val method: String,
     val path: String,
     val body: JsonElement? = null,
+    /** The server does what it gets twice with the same key only once. A [Write] has its own. */
+    val key: String = UUID.randomUUID().toString(),
 )
 
 /**
@@ -185,6 +188,7 @@ data class NewTrip(
                     put("startDate", startDate)
                     put("endDate", endDate)
                 },
+                id,
             )
 }
 

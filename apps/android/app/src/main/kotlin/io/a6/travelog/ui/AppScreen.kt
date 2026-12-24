@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -29,6 +30,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
@@ -36,6 +38,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -63,6 +66,7 @@ import io.a6.travelog.rules.Clock
 import io.a6.travelog.rules.rangeText
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.builtins.ListSerializer
 import java.time.Instant
@@ -83,7 +87,13 @@ fun <T> Travelog.answer(
     }
     val flow: Flow<Loaded<T>> =
         remember(path) { observe(path, of).let { if (change == null) it else it.with(writes, change) } }
-    return key(path) { flow.collectAsStateWithLifecycle(Loaded()) }
+    // What is in memory is there from the start, so a list that comes back keeps its place.
+    val start =
+        remember(path) {
+            val last = last(path, of)?.let { if (change == null) it else writes.value.fold(it, change) }
+            Loaded(last, pending = last == null)
+        }
+    return key(path) { flow.collectAsStateWithLifecycle(start) }
 }
 
 @Composable
@@ -102,7 +112,8 @@ fun AppScreen(app: Travelog) {
     val snackbar = remember { SnackbarHostState() }
     val context = LocalContext.current
     LaunchedEffect(Unit) {
-        app.messages.collect { message ->
+        // The newest replaces the one before it, and its Undo: what came after may no longer fit that.
+        app.messages.collectLatest { message ->
             val result =
                 snackbar.showSnackbar(
                     message.text,
@@ -156,6 +167,7 @@ class TripScope(
     val tripId: String,
     val trip: Overview,
     val now: Clock,
+    val pages: Pages,
 )
 
 enum class Tab(
@@ -188,7 +200,10 @@ private fun TripScreen(
     }
     val now by rememberClock(trip)
     val update by app.update.collectAsStateWithLifecycle()
-    val scope = remember(app, trip, now) { TripScope(app, tripId, trip, now) }
+    val pages = rememberPages()
+    val scope = remember(app, trip, now) { TripScope(app, tripId, trip, now, pages) }
+    // Keeps where the lists were while a page is in front of them.
+    val behind = rememberSaveableStateHolder()
     var tab by rememberSaveable { mutableStateOf(if (trip.stops.isEmpty()) Tab.ROUTE else Tab.TODAY) }
     var stopId by rememberSaveable { mutableStateOf<String?>(null) }
     // Null is today, also after midnight.
@@ -200,6 +215,12 @@ private fun TripScreen(
         stopId = null
         tab = Tab.TODAY
     }
+    pages.top?.let { (id, page) ->
+        BackHandler { pages.close() }
+        behind.SaveableStateProvider(id) { PageScreen(scope, page) }
+        DisposableEffect(id) { onDispose { if (!pages.has(id)) behind.removeState(id) } }
+        return
+    }
     BackHandler(tab != Tab.TODAY || stopId != null || picked != null) {
         when {
             stopId != null -> stopId = null
@@ -209,30 +230,32 @@ private fun TripScreen(
     }
     Column(Modifier.fillMaxSize()) {
         Box(Modifier.weight(1f).consumeWindowInsets(WindowInsets.navigationBars)) {
-            when (tab) {
-                Tab.TODAY -> {
-                    TodayScreen(scope, date, onDate = { picked = it.takeIf { day -> day != trip.dayOf(now) } })
-                }
-
-                Tab.ROUTE -> {
-                    val stop = trip.stops.find { it.id == stopId }
-                    if (stop == null) {
-                        RouteScreen(scope, onStop = { stopId = it }, onDay = ::show)
-                    } else {
-                        StopScreen(scope, stop, onBack = { stopId = null }, onDay = ::show)
+            behind.SaveableStateProvider("$tab $stopId") {
+                when (tab) {
+                    Tab.TODAY -> {
+                        TodayScreen(scope, date, onDate = { picked = it.takeIf { day -> day != trip.dayOf(now) } })
                     }
-                }
 
-                Tab.OUT -> {
-                    OutScreen(scope, date)
-                }
+                    Tab.ROUTE -> {
+                        val stop = trip.stops.find { it.id == stopId }
+                        if (stop == null) {
+                            RouteScreen(scope, onStop = { stopId = it }, onDay = ::show)
+                        } else {
+                            StopScreen(scope, stop, onBack = { stopId = null }, onDay = ::show)
+                        }
+                    }
 
-                Tab.INBOX -> {
-                    InboxScreen(scope)
-                }
+                    Tab.OUT -> {
+                        OutScreen(scope, date)
+                    }
 
-                Tab.MORE -> {
-                    MoreScreen(scope)
+                    Tab.INBOX -> {
+                        InboxScreen(scope)
+                    }
+
+                    Tab.MORE -> {
+                        MoreScreen(scope)
+                    }
                 }
             }
         }
@@ -307,6 +330,7 @@ fun TopBar(
     app: Travelog,
     title: String,
     back: (() -> Unit)? = null,
+    actions: @Composable RowScope.() -> Unit = {},
 ) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = if (back == null) Side else 4.dp, end = 8.dp),
@@ -321,6 +345,7 @@ fun TopBar(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+        actions()
         SyncMark(app)
     }
 }
