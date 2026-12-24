@@ -37,6 +37,7 @@ app/src/main/assets   Map styles, written by the web's tests (bun run test:web -
 On a Galaxy Z Flip, "Out now" is a widget that fills the cover screen: **Settings → Cover screen → Widgets**. It shows what is next today; a train, bus, ferry or drive takes over 90 minutes before it leaves, a flight 4 hours (`rules/Cover.kt`). It is there without unlocking the phone.
 
 - A widget has only a few old kinds of views and no Compose. Android draws a page over the one before, so say of everything whether it shows.
+- Android delivers a tap only once the one before is done. So a tap draws and saves, no more; what needs the network is a job (`CoverSync`).
 - `CoverWidgetTest` draws each page with Android's own code, without a phone; the pictures are in `app/build/cover`. It can't draw the map: try that on a phone.
 - Only Samsung's cover screen offers the widget (`widgetCategory="keyguard"`, `cover_widget_samsung.xml`).
 

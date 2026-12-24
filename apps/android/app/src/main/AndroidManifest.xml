@@ -75,6 +75,11 @@
                 android:resource="@xml/cover_widget_samsung" />
         </receiver>
 
+        <service
+            android:name=".cover.CoverSync"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
         <!-- Hands the APK of an update to Android's installer. -->
         <provider
             android:name="androidx.core.content.FileProvider"

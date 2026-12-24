@@ -24,6 +24,7 @@ import io.a6.travelog.data.PlanItem
 import io.a6.travelog.data.Stay
 import io.a6.travelog.rules.Cover
 import io.a6.travelog.rules.Journey
+import io.a6.travelog.rules.LatLng
 import io.a6.travelog.rules.after
 import io.a6.travelog.rules.before
 import io.a6.travelog.rules.dayText
@@ -71,15 +72,17 @@ class CoverViews(
         setOnClickPendingIntent(android.R.id.background, app())
     }
 
-    /** The map page with its picture, or why there is none. Null when [of] has shown the picture already. */
+    /** Whether [of] has the picture of the map already. */
+    fun hasMap(state: CoverState.Trip) = lastMap?.first == Screen(state).mapKey()
+
+    /** The map page with its picture, or why there is none. */
     suspend fun map(
         state: CoverState.Trip,
         options: Bundle,
-    ): RemoteViews? {
+    ): RemoteViews {
         val metrics = context.resources.displayMetrics
         val screen = Screen(state)
         val key = screen.mapKey()
-        if (lastMap?.first == key) return null
 
         fun size(
             option: String,
@@ -201,7 +204,12 @@ class CoverViews(
                 val segment = state.segment
                 head(header)
                 val minutes = minutesUntil(journey.departs, state.at)
-                setTextViewText(R.id.label, if (minutes > 0) "Leaves in ${durationText(minutes)}" else "Leaves now")
+                val date = journey.segment.departDate
+                val day = if (date == state.now.date) "" else " ${weekdayText(date)}"
+                setTextViewText(
+                    R.id.label,
+                    if (minutes > 0) "Leaves$day in ${durationText(minutes)}" else "Leaves now",
+                )
                 setTextViewText(R.id.time, journey.segment.departTime.take(5))
                 way(journey)
                 facts(
@@ -294,8 +302,10 @@ class CoverViews(
                     idea?.let { directionsLink(it.name, it.at, it.placeRef, item.hop?.mode) }
                         ?: directionsLink(name, stay?.at),
                 )
-                show(R.id.second, idea != null)
-                if (idea != null) {
+                // Not on a day that is still to come.
+                val tickable = idea != null && day.date == state.now.date
+                show(R.id.second, tickable)
+                if (tickable) {
                     val done = item.entry.status == "done"
                     button(
                         Button.SECOND,
@@ -339,7 +349,12 @@ class CoverViews(
                 )
         }
 
-        fun path() = visits().filter { it.entry?.status != "skipped" }.mapNotNull { it.entry?.idea?.at }
+        /** From the Stay and back to it, as in Out now. */
+        fun path(): List<LatLng> {
+            val stay = listOfNotNull(plan?.items?.firstNotNullOfOrNull { it.stay }?.at)
+            val path = visits().filter { it.entry?.status != "skipped" }.mapNotNull { it.entry?.idea?.at }
+            return if (path.isEmpty()) path else stay + path + stay
+        }
 
         private fun visits() = plan?.items.orEmpty().filter { it.isVisit }
 

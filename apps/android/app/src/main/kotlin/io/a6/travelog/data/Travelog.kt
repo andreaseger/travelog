@@ -11,6 +11,7 @@ import io.a6.travelog.rules.Clock
 import io.a6.travelog.rules.offlineDates
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -110,6 +111,9 @@ class Travelog(
     /** The Trip opened last. */
     val tripId: StateFlow<String?> = _tripId
 
+    /** A screen is open. */
+    private var inFront = false
+
     private val messageChannel = Channel<Message>(Channel.BUFFERED)
     val messages = messageChannel.receiveAsFlow()
 
@@ -122,7 +126,8 @@ class Travelog(
                 override fun onAvailable(network: Network) {
                     // What was missed meanwhile.
                     val back = !_online.value
-                    scope.launch { resume(all = back) }
+                    // The widget runs the app too, many times a day: that is no reason to fetch the whole Trip.
+                    scope.launch { if (inFront) resume(all = back) else send() }
                 }
 
                 override fun onLost(network: Network) {
@@ -297,12 +302,15 @@ class Travelog(
 
     // Writing
 
-    fun write(vararg changes: Write) {
+    /** The job is done once the changes are in the file: from then on they aren't lost. */
+    fun write(vararg changes: Write): Job {
         _writes.update { it + changes }
+        val saved = scope.launch { saveOutbox() }
         scope.launch {
-            saveOutbox()
+            saved.join()
             send()
         }
+        return saved
     }
 
     /** Gives up on a change that is waiting. */
@@ -390,16 +398,19 @@ class Travelog(
     }
 
     fun start() {
+        inFront = true
         scope.launch { resume() }
     }
 
-    /** As [start], for the widget: Android stops the app again as soon as it has returned. */
-    suspend fun sync() = resume()
+    fun stop() {
+        inFront = false
+    }
 
-    /** Once no change is waiting. Until then the last ones are perhaps not even in the file. */
-    suspend fun sent() {
-        writes.first { it.isEmpty() }
-        saving.withLock {}
+    /** For the widget, without all that the screens need: sends what is waiting, then fetches [paths]. */
+    suspend fun sync(paths: List<String>) {
+        checkFit(session.value ?: return)
+        send()
+        for (path in paths) if (!refresh(path)) return
     }
 
     fun retry() {

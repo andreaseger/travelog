@@ -42,6 +42,7 @@ import io.a6.travelog.rules.LatLng
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
@@ -230,15 +231,19 @@ suspend fun mapPicture(
                     .build(),
             )
         } else {
-            options.withRegion(LatLngBounds.Builder().includes(places).build()).withPadding(36, 36, 36, 36)
+            val edge = (36 * density).roundToInt()
+            options.withRegion(LatLngBounds.Builder().includes(places).build()).withPadding(edge, edge, edge, edge)
         }
         val snapshot =
-            suspendCancellableCoroutine<MapSnapshot?> { waiting ->
-                val snapshotter = MapSnapshotter(context, options)
-                waiting.invokeOnCancellation { snapshotter.cancel() }
-                snapshotter.start({ waiting.resume(it) }) { problem ->
-                    Log.i("Travelog", "No map picture: $problem")
-                    waiting.resume(null)
+            // Offline it would wait for a connection.
+            withTimeoutOrNull(PICTURE_MS) {
+                suspendCancellableCoroutine<MapSnapshot?> { waiting ->
+                    val snapshotter = MapSnapshotter(context, options)
+                    waiting.invokeOnCancellation { snapshotter.cancel() }
+                    snapshotter.start({ waiting.resume(it) }) { problem ->
+                        Log.i("Travelog", "No map picture: $problem")
+                        waiting.resume(null)
+                    }
                 }
             } ?: return@withContext null
 
@@ -256,6 +261,8 @@ suspend fun mapPicture(
         }
         picture
     }
+
+private const val PICTURE_MS = 6_000L
 
 private const val MARKERS = "trip-markers"
 private const val NAMES = "trip-names"

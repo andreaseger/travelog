@@ -28,5 +28,5 @@ It is Kotlin and Compose with few libraries: OkHttp (which the map brings along 
 - **Some rules exist twice:** the time where you are, what is next, what is near. They are in `rules/` in Kotlin and in `packages/domain` or the web app in TypeScript, and say so.
 - **A field the app reads can't just go.** Keep it, or raise `API.current`, and `API.oldest` once no installed app needs it.
 - **The PWA stays until the app has replaced it on a real trip.** Missing in the app so far: Documents, turning an Inbox item into an Idea, new finds with place search, reordering by dragging, other map apps than Google Maps, transit lines on the map and coloured Stops.
-- **Waiting changes are sent while the app is open** or when it is opened again, not in the background. The widget on a Flip's cover screen (decision 99) also sends them when it is tapped or drawn again.
+- **Waiting changes are sent while the app is open** or when it is opened again, not in the background. Only what is ticked off on the widget on a Flip's cover screen (decision 99) leaves in the background, as soon as there is a connection.
 - The phone has to run Android 13 or later.

@@ -1,6 +1,7 @@
 package io.a6.travelog
 
 import android.app.Application
+import android.app.job.JobScheduler
 import android.appwidget.AppWidgetHostView
 import android.content.Context
 import android.content.Intent
@@ -12,6 +13,7 @@ import android.view.ViewGroup
 import android.widget.ListView
 import android.widget.TextView
 import io.a6.travelog.cover.CoverState
+import io.a6.travelog.cover.CoverSync
 import io.a6.travelog.cover.CoverViews
 import io.a6.travelog.cover.CoverWidget
 import io.a6.travelog.cover.Page
@@ -317,6 +319,7 @@ class CoverWidgetTest {
     @Test
     fun `every page says what it should`() {
         val noon = "2027-04-21T04:40:00Z"
+        val first = draw("next", noon)
         assertShows(
             draw("next", noon),
             "Osaka · Wed 21 Apr",
@@ -371,10 +374,8 @@ class CoverWidgetTest {
         )
         assertShows(draw("driver-done", noon, Page.Place("2027-04-21", "castle")), "Not done")
         assertShows(draw("before", "2027-04-10T10:00:00Z"), "In 9 days", "Japan", "Starts Mon 19 Apr")
-        // The first again: all that was hidden is back.
-        val again = draw("next-again", noon)
-        assertShows(again, "22 min · 1.7 km", "Navigate", "Done", "Shinsekai")
-        assertEquals(draw("next", noon), again)
+        // The first again: nothing of the others is left, and all that was hidden is back.
+        assertEquals(first, draw("next-again", noon))
     }
 
     @Test
@@ -412,8 +413,8 @@ class CoverWidgetTest {
             Intent(context, CoverWidget::class.java).setAction(CoverWidget.TAP).putExtra(CoverWidget.GO, done.text)
         repeat(2) {
             CoverWidget().onReceive(context, tap)
-            val until = System.currentTimeMillis() + 5_000
-            while (app.writes.value.isEmpty() && System.currentTimeMillis() < until) {
+            // Long enough for the second one to do harm.
+            repeat(60) {
                 shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(10))
                 Thread.sleep(5)
             }
@@ -421,6 +422,15 @@ class CoverWidgetTest {
         // The second tap came before the widget was drawn again.
         assertEquals(listOf("Shitenno-ji: done"), app.writes.value.map { it.words })
         assertEquals("tower", next())
+        // It is sent once there is a connection, also if the app is stopped before.
+        val jobs = context.getSystemService(JobScheduler::class.java).allPendingJobs
+        assertEquals(listOf(CoverSync::class.java.name), jobs.map { it.service.className })
+        assertTrue(
+            context.filesDir
+                .resolve("outbox.json")
+                .readText()
+                .contains("temple"),
+        )
     }
 
     @Test
