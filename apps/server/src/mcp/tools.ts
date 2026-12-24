@@ -1,20 +1,28 @@
-import { outingText } from "@travelog/domain/rules";
+import { distanceMeters, guessCategory, outingText } from "@travelog/domain/rules";
 import { z } from "zod";
-import type { Ctx } from "../services/core.ts";
+import type { Integrations, LatLng } from "../integrations/types.ts";
+import { addEntries, createIdeas } from "../services/batch.ts";
+import { type CityIndex, cityFromPlace, searchCities } from "../services/cities.ts";
+import { type Ctx, DomainError } from "../services/core.ts";
 import * as days from "../services/days.ts";
 import * as ideas from "../services/ideas.ts";
 import {
   DateString,
   DayOrder,
   DaySettings,
+  DestinationCreate,
   DestinationPatch,
   DocumentLink,
+  EntriesCreate,
   EntriesDayTrip,
   EntriesMove,
   EntriesRemove,
   EntryPatch,
   IdeaCreate,
+  IdeaFromPlace,
   IdeaPatch,
+  IdeasCreate,
+  type In,
   InboxConvert,
   InboxCreate,
   InboxPatch,
@@ -27,19 +35,37 @@ import {
   SegmentPatch,
   StayCreate,
   StayPatch,
-  TripSettings,
+  StopCreate,
+  StopDates,
+  StopOrder,
+  StopPatch,
+  StopResize,
   StopoverCreate,
   StopoverRemove,
   TodoCreate,
   TodoPatch,
+  TripCreate,
+  TripPatch,
+  Undo,
   VisitCreate,
 } from "../services/inputs.ts";
+import { checkRef, createIdeaFromPlace, requirePlaces } from "../services/places.ts";
 import * as route from "../services/route.ts";
 import * as stopovers from "../services/stopovers.ts";
 import * as todos from "../services/todos.ts";
-import { outingsOf } from "../services/nearness.ts";
+import { undoChanges } from "../services/undo.ts";
+import { cityAt, outingsOf } from "../services/nearness.ts";
 import type { Documents } from "../services/documents.ts";
-import { listTrips, loadRoute, requireMember, tripOverview } from "../services/trips.ts";
+import {
+  createTrip,
+  deleteTrip,
+  listChanges,
+  listTrips,
+  loadRoute,
+  requireMember,
+  routeDays,
+  tripOverview,
+} from "../services/trips.ts";
 
 // The MCP tools. Each one checks Trip membership and calls the same service as the REST route, so
 // rules, merge behaviour and the change history are shared. Writes need trips:write and an
@@ -59,7 +85,12 @@ export type Tool = {
   documents?: boolean;
 };
 
-export type ToolCtx = Ctx & { documents: Documents | null };
+export type ToolCtx = Ctx & {
+  documents: Documents | null;
+  integrations: Integrations;
+  /** The bundled list of cities, read on first use. */
+  cities: () => CityIndex;
+};
 
 /** Shown to the agent when it connects: the conventions every tool follows. */
 export const INSTRUCTIONS = `Travelog is a planner for long multi-city trips. Vocabulary:
@@ -71,11 +102,15 @@ export const INSTRUCTIONS = `Travelog is a planner for long multi-city trips. Vo
 - Ride: a Leg with Stopovers consists of rides (first Stop → Stopover, Stopover → next Stop). A Leg Option is for the whole Leg unless its ride says which ones it is for; each ride has its own To-dos.
 - A Visit outside the city makes the day a Day Trip there; on a Travel Day it is a Stopover instead, whichever way it lies. No Destination is needed for it. A Visit beyond the reach is a Conflict until it is moved, removed or accepted with accept_day_trip.
 - Booking Status: idea | planned | booked | cancelled, and for Leg Options also noBooking ("No booking needed": travelled flexibly, the ticket is bought on the spot). Write "booked" only for confirmed bookings.
-- Settings inherit: all Trips → Trip → Stop (kept on its Destination). get_trip_overview has the values that apply (trip, and reachKm and currency of each Destination), what all Trips and the Trip set themselves (settings) and what a Destination does (own); null there means inherited. update_trip_settings and update_destination set them; null inherits again.
+- Settings inherit: all Trips → Trip → Stop (kept on its Destination). get_trip_overview has the values that apply (trip, and reachKm and currency of each Destination), what all Trips and the Trip set themselves (settings) and what a Destination does (own); null there means inherited. update_trip and update_destination set them; null inherits again.
+Building a Trip:
+- create_trip, then for each Stop in route order: search_cities, create_destination (once per city, even when it has several Stops), create_stop. The Legs between neighbouring Stops appear by themselves; each answer lists the Legs as they are now.
+- Places: search_places near a Destination (check that what it finds lies there: km is the distance from it), then create_idea_from_place, or many at once with create_ideas (lat/lng from search_places) together with their Visits. add_to_day_plan adds several Visits and notes to one date in order.
+- Batch writes and set_stop_dates return undo: the ids of their changes, which undo takes back all at once. list_changes shows the history (byMe: only yours).
 Conventions:
 - Dates are "YYYY-MM-DD" (local calendar date). Times are "HH:MM" 24-hour local time; each Segment end has its own IANA time zone (departTz/arriveTz, e.g. "Asia/Seoul").
 - Money is an integer in minor units plus an ISO 4217 currency: 12 345 KRW is price 12345 currency "KRW"; 89.50 EUR is price 8950 currency "EUR". Without a currency, a new price gets the one set for its Stop or Trip (a Leg: the Stop it leaves).
-- Ids are strings. Start with list_trips, then get_trip_overview for the ids of Stops, Destinations and Legs.
+- Ids are strings. Start with list_trips (or create_trip), then get_trip_overview for the ids of Stops, Destinations and Legs.
 - Every write takes an idempotencyKey: a fresh unique string per intended change (e.g. a UUID). Retrying with the same key returns the first result and writes nothing again. Updates change only the fields you send.
 - Every change is recorded in the Trip's history as made by you.`;
 
@@ -121,6 +156,62 @@ const remove = (name: string, title: string, description: string, what: string, 
 
 /** The Trip must be one the user is a member of; any other id is "not found". */
 const member = (ctx: Ctx, trip: string) => requireMember(ctx.db, trip, ctx.principal.userId);
+
+/** The Legs of the Trip in route order, as they are after a change to its Stops. */
+function legsNow(ctx: Ctx, trip: string) {
+  const { stops, legs } = loadRoute(ctx.db, trip);
+  const at = (stopId: string | null) => (stopId === null ? -1 : stops.findIndex((s) => s.id === stopId));
+  return legs
+    .map(({ id, fromStopId, toStopId }) => ({ id, fromStopId, toStopId }))
+    .sort((a, b) => at(a.fromStopId) - at(b.fromStopId));
+}
+
+const LEGS_CHANGE =
+  "The Legs follow the route: an empty Leg whose Stops are no longer neighbours is deleted, and every new pair of neighbours gets a new empty Leg (new id). A Leg with Leg Options, a Stopover or notes is kept even when its Stops are no longer neighbours: move it with update_leg. The answer has the Trip's Legs (legs) as they are now.";
+
+/** Most days get_day_plans returns at once. */
+const DAYS_AT_ONCE = 31;
+
+/** Day Plans of the given dates with the Day Trips and Stopovers their Visits make. */
+function dayPlans(ctx: Ctx, trip: string, dates: string[]) {
+  const outings = outingsOf(ctx.db, loadRoute(ctx.db, trip)).byDate;
+  return dates.map((date) => ({
+    ...days.getDayPlan(ctx, trip, date),
+    outings: (outings.get(date) ?? []).map(outingText),
+  }));
+}
+
+/** Only the fields that were sent: a value left out must not overwrite one looked up. */
+const sent = <T extends object>(input: T) =>
+  Object.fromEntries(Object.entries(input).filter(([, v]) => v !== undefined)) as Partial<T>;
+
+/**
+ * A new Destination given only a placeRef (from search_cities) gets its coordinates, time zone,
+ * country and local name from the place source: one lookup. What was sent wins.
+ */
+async function locatedDestination(ctx: ToolCtx, input: In<typeof DestinationCreate>) {
+  if (!input.placeRef || (input.lat != null && input.lng != null)) return input;
+  const places = requirePlaces(ctx.integrations.places);
+  checkRef(places, input.placeRef);
+  const city = await cityFromPlace(ctx.cities(), places, input.placeRef, {
+    name: input.name,
+    countryCode: input.countryCode ?? undefined,
+  });
+  return {
+    localName: city.localName,
+    lang: city.lang,
+    countryCode: city.countryCode || null,
+    timeZone: city.timeZone,
+    ...sent(input),
+    name: input.name,
+    placeRef: city.placeRef ?? input.placeRef,
+    lat: city.lat,
+    lng: city.lng,
+  };
+}
+
+const CATEGORIES =
+  "category: landmarks and historic sites (palaces, city walls, old towns) and neighbourhoods to wander are activity, unless a closer one fits (temple for a place of worship, museum for exhibits, viewpoint, photoSpot for a street or view to photograph); nature that isn't a hike (rice terraces, karst scenery, a river trip) is park or viewpoint.";
 
 /** The longest text of one Document an agent gets: enough for any booking, not for a book. */
 const TEXT_LIMIT = 30_000;
@@ -207,11 +298,160 @@ export const TOOLS: Tool[] = [
     "Get a Day Plan",
     'The Day Plan of one date: items in order (stay/checkOut/checkIn, segment, ride and overnight arrival blocks derived from the route, and visit/note entries; a ride goes to or from a Stopover and has no times yet, so it is an estimate), each with estimated arrive/leave times, the Hop leading to it, Anchors, plus warnings, travel totals and the Day Trips and Stopovers its Visits make (outings). Entry ids and block keys (e.g. "checkOut", "segment:<id>") are what reorder_day_plan takes.',
     { tripId, date: DateString.describe("YYYY-MM-DD within the Trip.") },
+    (ctx, a) => (member(ctx, a.tripId), dayPlans(ctx, a.tripId, [a.date])[0]),
+  ),
+  read(
+    "get_day_plans",
+    "Get the Day Plans of several days",
+    `The Day Plans of every day from one date to another (both included, at most ${DAYS_AT_ONCE} days), each as get_day_plan returns it, plus its settings (start and end time, notes). Dates outside the Trip are left out.`,
+    { tripId, from: DateString, to: DateString },
     (ctx, a) => {
       member(ctx, a.tripId);
-      const plan = days.getDayPlan(ctx, a.tripId, a.date);
-      const outings = outingsOf(ctx.db, loadRoute(ctx.db, a.tripId)).byDate.get(a.date) ?? [];
-      return { ...plan, outings: outings.map(outingText) };
+      const dates = routeDays(loadRoute(ctx.db, a.tripId))
+        .map((d) => d.date)
+        .filter((date) => date >= a.from && date <= a.to);
+      if (dates.length > DAYS_AT_ONCE) {
+        throw new DomainError("invalid", `At most ${DAYS_AT_ONCE} days at a time; ask for a shorter range`);
+      }
+      return dayPlans(ctx, a.tripId, dates);
+    },
+  ),
+  read(
+    "list_changes",
+    "List changes",
+    "The Trip's history, newest first: each change with its id, what it changed (entity, entityId, action create | update | delete; fields as { field: [before, after] }), who made it and when. byMe: only the changes made through this connection. Change ids are what undo takes.",
+    {
+      tripId,
+      limit: z
+        .number()
+        .int()
+        .min(1)
+        .max(500)
+        .describe("How many, newest first; 100 when left out")
+        .optional(),
+      byMe: z.boolean().optional(),
+    },
+    (ctx, a) => (
+      member(ctx, a.tripId),
+      listChanges(ctx, a.tripId, a.limit ?? 100, a.byMe ? ctx.principal : undefined)
+    ),
+  ),
+
+  // Finding places
+  read(
+    "search_cities",
+    "Search cities",
+    "Cities and towns to make a Destination from, by English or local name, biggest first: name, localName, lang, countryCode, region, lat, lng, timeZone; pass those to create_destination. When the list has no good match, places are suggestions from the place search too (ref, name, place, countryCode): pass its ref as placeRef with its name and countryCode to create_destination, which looks up the rest.",
+    { query: z.string().trim().min(1).max(100) },
+    async (ctx, a) => {
+      const found = await searchCities(ctx.cities(), ctx.integrations.places, a.query, crypto.randomUUID());
+      return { ...found, cities: found.cities.map(({ population: _p, ...city }) => city) };
+    },
+  ),
+  read(
+    "search_places",
+    "Search places",
+    "Finds places (sights, restaurants, stations, hotels…) by name, biased to a spot: near a Destination (tripId + destinationId) or near lat/lng. Each result has placeRef, name, address, lat, lng, a category guess, the city it lies in and km from the spot. Check km and city before using a result: a name can match a place far away. Make an Idea of one with create_idea_from_place (which adds the local name), or pass placeRef and lat/lng to create_ideas.",
+    {
+      query: z.string().trim().min(1).max(200),
+      tripId: tripId.optional(),
+      destinationId: id("Destination").optional(),
+      near: z
+        .object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) })
+        .describe("Where to look, when not near a Destination")
+        .optional(),
+    },
+    async (ctx, a) => {
+      const places = requirePlaces(ctx.integrations.places);
+      let near: LatLng | undefined = a.near;
+      if (a.destinationId) {
+        if (!a.tripId) throw new DomainError("invalid", "Send the tripId with the destinationId");
+        member(ctx, a.tripId);
+        const d = route.readDestination(ctx.db, a.tripId, a.destinationId);
+        if (d.lat !== null && d.lng !== null) near = { lat: d.lat, lng: d.lng };
+      }
+      const results = await places.search(a.query, near);
+      return {
+        near: near ?? null,
+        results: results.map((p) => ({
+          placeRef: p.ref,
+          name: p.name,
+          address: p.address,
+          lat: p.location?.lat ?? null,
+          lng: p.location?.lng ?? null,
+          category: guessCategory(null, p.types),
+          city: p.location ? (cityAt(p.location)?.name ?? null) : null,
+          km: near && p.location ? Math.round(distanceMeters(near, p.location) / 100) / 10 : null,
+        })),
+      };
+    },
+  ),
+
+  // The Trip, its Destinations and Stops
+  write(
+    "create_trip",
+    "Create a Trip",
+    "Creates a Trip, with you as its Owner: name, startDate and endDate (the day you leave Home and the day you are back), notes (Markdown) and its own settings (see update_trip). Stops must lie within its dates. Then add Destinations and Stops.",
+    TripCreate.shape,
+    (ctx, input) => createTrip(ctx, input),
+  ),
+  write(
+    "update_trip",
+    "Update a Trip",
+    "Changes the Trip's name, notes (Markdown; replaces the whole text), dates, or what it does differently from the defaults for all Trips: the distance for near Ideas, the currency of new prices and of totals, whose local names are shown, when days start, and Home (null inherits a setting again; a Stop's own distance and currency are set with update_destination). New dates must still hold every Stop. With moveEverything and a new startDate, everything moves by as many days instead (Stops, Stays, Segments, Day Plans; booked Stays and Leg Options stay and become Conflicts), and the endDate with it unless you send one.",
+    { tripId, ...TripPatch.shape },
+    (ctx, { tripId: t, ...patch }) => (member(ctx, t), route.updateTrip(ctx, t, patch)),
+  ),
+  write(
+    "create_destination",
+    "Create a Destination",
+    "Adds a city or area to stay in or pass through, which its Stops share: name (English), localName and lang (e.g. 北京, zh-Hans), countryCode, lat/lng; the timeZone is looked up from lat/lng when left out. Use what search_cities returns. For one of its place suggestions, send only name, countryCode and placeRef: the rest is looked up. Then create_stop for it.",
+    { tripId, ...DestinationCreate.shape },
+    async (ctx, { tripId: t, ...input }) => {
+      member(ctx, t);
+      return route.createDestination(ctx, t, await locatedDestination(ctx, input));
+    },
+  ),
+  write(
+    "create_stop",
+    "Create a Stop",
+    `Adds a Stop at a Destination: arriveDate and departDate (the day you leave; nights are the days between) within the Trip's dates, at position (0-based; the end when left out). Other Stops keep their dates, so leave no overlap. ${LEGS_CHANGE}`,
+    { tripId, ...StopCreate.shape },
+    (ctx, { tripId: t, ...input }) => {
+      member(ctx, t);
+      const stop = route.createStop(ctx, t, input);
+      return { stop, legs: legsNow(ctx, t) };
+    },
+  ),
+  write(
+    "update_stop",
+    "Update a Stop",
+    "Changes one Stop's dates or Destination and nothing else: its neighbours, Stays and Day Plans stay where they are (an overlap or gap shows as a To-do). To keep the route in step use resize_stop or set_stop_dates instead. Its Legs keep their ids.",
+    { tripId, stopId: id("Stop"), ...StopPatch.shape },
+    (ctx, { tripId: t, stopId, ...patch }) => (member(ctx, t), route.updateStop(ctx, t, stopId, patch)),
+  ),
+  write(
+    "resize_stop",
+    "Change a Stop's nights",
+    "Gives a Stop a new number of nights, keeping its arrival: with shift the later Stops move along, with shorten the next Stop takes up the difference. What isn't booked (Stays, Leg Options, Visits) moves with its Stop; booked ones stay and become Conflicts. The Trip's dates never change: a shift past its end is refused. Legs keep their ids.",
+    { tripId, stopId: id("Stop"), ...StopResize.shape },
+    (ctx, { tripId: t, stopId, ...input }) => (member(ctx, t), route.resizeTripStop(ctx, t, stopId, input)),
+  ),
+  write(
+    "set_stop_dates",
+    "Set Stops' dates",
+    "Gives Stops the dates a booking asks for (e.g. arrive in Xi'an on 19 April): only the dates you send move, a neighbour gives way where it would overlap and keeps its dates otherwise. What isn't booked moves along; the Trip's dates never change, and no Stop may lose its last night. Legs keep their ids. Returns the Stops and undo (change ids for undo).",
+    { tripId, ...StopDates.shape },
+    (ctx, { tripId: t, ...input }) => (member(ctx, t), route.setTripStopDates(ctx, t, input)),
+  ),
+  write(
+    "reorder_stops",
+    "Reorder Stops",
+    `Puts the Stops in a new order (ids: every Stop once). Each keeps its nights and the route is laid out again back to back from the first arrival; Stays that aren't booked move with their Stop. ${LEGS_CHANGE}`,
+    { tripId, ...StopOrder.shape },
+    (ctx, { tripId: t, ids }) => {
+      member(ctx, t);
+      return { stops: route.reorderTripStops(ctx, t, ids), legs: legsNow(ctx, t) };
     },
   ),
   read(
@@ -319,15 +559,6 @@ export const TOOLS: Tool[] = [
     (ctx, { tripId: t, stayId, ...patch }) => (member(ctx, t), route.updateStay(ctx, t, stayId, patch)),
   ),
 
-  // Settings that inherit
-  write(
-    "update_trip_settings",
-    "Update a Trip's settings",
-    "Sets what this Trip does differently from the defaults for all Trips: the distance for near Ideas, the currency of new prices and of totals, whose local names are shown, when days start, and Home. null inherits a setting again. A Stop's own distance and currency are set with update_destination.",
-    { tripId, ...TripSettings.shape },
-    (ctx, { tripId: t, ...patch }) => (member(ctx, t), route.updateTrip(ctx, t, patch)),
-  ),
-
   // Destinations and Ideas
   write(
     "update_destination",
@@ -342,9 +573,29 @@ export const TOOLS: Tool[] = [
   write(
     "create_idea",
     "Create an Idea",
-    'Adds an Idea to the Trip. Give it lat/lng (WGS-84) whenever you can: that is what shows it at the Stops near it; without a location, send the destinationId it belongs to. name in English, localName in local script (always send it when known: the settings of the Trip decide whether it is shown); placeRef like "google:<placeId>" when known; durationMin is the expected time spent.',
+    `Adds an Idea to the Trip. Give it lat/lng (WGS-84) whenever you can: that is what shows it at the Stops near it; without a location, send the destinationId it belongs to. name in English, localName in local script (always send it when known: the settings of the Trip decide whether it is shown); placeRef from search_places when known; durationMin is the expected time spent. ${CATEGORIES} For a place from search_places, create_idea_from_place fills in the rest.`,
     { tripId, ...IdeaCreate.shape },
     (ctx, { tripId: t, ...input }) => (member(ctx, t), ideas.createIdea(ctx, t, input)),
+  ),
+  write(
+    "create_idea_from_place",
+    "Create an Idea from a place",
+    `Adds an Idea from a place: ref (placeRef from search_places) or url (a Google Maps, Apple Maps or OpenStreetMap link; send one of the two). Name, local name, location and category come from the place; anything you send wins. ${CATEGORIES}`,
+    (({ session: _s, ...shape }) => ({ tripId, ...shape }))(IdeaFromPlace.shape),
+    (ctx, { tripId: t, ...input }) => {
+      member(ctx, t);
+      if ((input.ref === undefined) === (input.url === undefined)) {
+        throw new DomainError("invalid", "Send either ref or url");
+      }
+      return createIdeaFromPlace(ctx, ctx.integrations, t, input);
+    },
+  ),
+  write(
+    "create_ideas",
+    "Create several Ideas",
+    `Adds several Ideas at once, all or none, each as create_idea takes it and optionally with visits: the dates to schedule it on (with anchorTime, durationMin, note…, as add_visit takes them), appended to those Day Plans in the order given. Returns the new ids (ideas[].id, ideas[].visits[].id) and undo: the change ids that undo takes back. ${CATEGORIES}`,
+    { tripId, ...IdeasCreate.shape },
+    (ctx, { tripId: t, ...input }) => (member(ctx, t), createIdeas(ctx, t, input)),
   ),
   write(
     "update_idea",
@@ -374,6 +625,13 @@ export const TOOLS: Tool[] = [
       member(ctx, t),
       days.addEntry(ctx, t, date, { ...input, kind: "note" })
     ),
+  ),
+  write(
+    "add_to_day_plan",
+    "Add several entries to a Day Plan",
+    'Appends Visits ({ kind: "visit", ideaId, … }) and notes ({ kind: "note", note, … }) to one date\'s Day Plan in the order given, all or none; each as add_visit or add_note takes it. Returns the entries and undo: the change ids that undo takes back.',
+    { tripId, date: DateString, ...EntriesCreate.shape },
+    (ctx, { tripId: t, date, ...input }) => (member(ctx, t), addEntries(ctx, t, date, input)),
   ),
   write(
     "update_visit",
@@ -413,7 +671,7 @@ export const TOOLS: Tool[] = [
   write(
     "update_day_settings",
     "Update a day's settings",
-    "Sets a Day's own start time, end time or notes (null clears a time).",
+    "Sets a Day's own start time, end time or notes (Markdown, shown with the Day Plan; a theme for the day can go on its first line). null clears a time.",
     { tripId, date: DateString, ...DaySettings.shape },
     (ctx, { tripId: t, date, ...patch }) => (member(ctx, t), days.updateDaySettings(ctx, t, date, patch)),
   ),
@@ -463,7 +721,36 @@ export const TOOLS: Tool[] = [
     ),
   ),
 
+  // History
+  write(
+    "undo",
+    "Undo changes",
+    "Takes back changes by id (from the undo of a batch write or set_stop_dates, or from list_changes), newest first, all or none. A field changed again since keeps its newer value; something deleted comes back. Changes to Stops, Stays, Legs, Leg Options, Segments, Ideas, Visits and day settings can be undone; taking back an added Idea or Visit deletes it again, which needs the permission to delete. A new Trip, Destination or Stop is removed with its delete tool instead.",
+    { tripId, ...Undo.shape },
+    (ctx, { tripId: t, changes }) => {
+      member(ctx, t);
+      undoChanges(ctx, t, changes);
+      return { undone: changes.length };
+    },
+  ),
+
   // Deleting (only when the grant allows it)
+  {
+    name: "delete_trip",
+    title: "Delete a Trip",
+    description:
+      "Deletes the whole Trip with everything in it and its history. Only its Owner may. It can't be undone.",
+    access: "delete",
+    input: z.object({ tripId, idempotencyKey }),
+    run: (ctx, a) => (deleteTrip(ctx, a.tripId, member(ctx, a.tripId)), { deleted: a.tripId }),
+  } satisfies Tool,
+  remove(
+    "delete_stop",
+    "Delete a Stop",
+    `Deletes a Stop with its Stays and the Legs to and from it (with their Leg Options); the Stop before and after it get a new empty Leg between them. Refused while one of its Stays or Legs is booked. Its Destination, Ideas and Visits stay. The answer has the Trip's Legs (legs) as they are now.`,
+    "Stop",
+    (ctx, a) => (route.deleteStop(ctx, a.tripId, a.id), { deleted: a.id, legs: legsNow(ctx, a.tripId) }),
+  ),
   remove(
     "delete_leg",
     "Delete a Leg",

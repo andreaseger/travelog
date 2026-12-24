@@ -12,6 +12,7 @@ import {
 } from "@travelog/domain/rules";
 import type { MemberRole } from "@travelog/domain/schema";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import type { Principal } from "../auth/principal.ts";
 import { type Ctx, DomainError, must, notFound, type Q, recordSnapshot } from "./core.ts";
 import type { In, TripCreate } from "./inputs.ts";
 import { areasOf, outingsOf } from "./nearness.ts";
@@ -468,12 +469,17 @@ export function tripOverview(ctx: Ctx, tripId: string, role: MemberRole) {
   };
 }
 
-/** The plain history of changes, newest first. */
-export function listChanges(ctx: Ctx, tripId: string, limit: number) {
+/** The plain history of changes, newest first; with `by`, only those that principal made. */
+export function listChanges(ctx: Ctx, tripId: string, limit: number, by?: Principal) {
+  const mine = by && [
+    eq(schema.change.actorType, by.kind),
+    eq(schema.change.actorId, by.userId),
+    eq(schema.change.actorName, by.name),
+  ];
   return ctx.db
     .select()
     .from(schema.change)
-    .where(eq(schema.change.tripId, tripId))
+    .where(and(eq(schema.change.tripId, tripId), ...(mine ?? [])))
     .orderBy(desc(sql`rowid`))
     .limit(limit)
     .all();

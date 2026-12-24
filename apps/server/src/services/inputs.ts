@@ -126,14 +126,19 @@ export const StopCreate = z.object({
   destinationId: Id,
   arriveDate: DateString,
   departDate: DateString,
-  /** 0-based place in the route; the end when left out. */
-  position: z.number().int().min(0).optional(),
+  position: z.number().int().min(0).describe("0-based place in the route; the end when left out").optional(),
 });
 export const StopPatch = StopCreate.omit({ id: true, position: true }).partial();
-export const StopOrder = z.object({ ids: z.array(Id) });
+export const StopOrder = z.object({
+  ids: z.array(Id).describe("Every Stop id of the Trip, in the new order"),
+});
 export const StopResize = z.object({
-  nights: z.number().int().min(1),
-  mode: z.enum(["shift", "shorten"]),
+  nights: z.number().int().min(1).describe("The Stop's new number of nights"),
+  mode: z
+    .enum(["shift", "shorten"])
+    .describe(
+      "shift: the later Stops move by as many days; shorten: only the next Stop gives or takes the nights (the last Stop always shifts)",
+    ),
 });
 
 /** The dates bookings ask for: only the ends sent move (see `setStopDates`). */
@@ -345,6 +350,23 @@ export const NoteCreate = EntryFields.extend({
   note: z.string().min(1).max(2000),
 });
 export const EntryCreate = z.discriminatedUnion("kind", [VisitCreate, NoteCreate]);
+/** Several entries for one date, appended in this order, all or none. */
+export const EntriesCreate = z.object({ entries: z.array(EntryCreate).min(1).max(200) });
+/** Several Ideas, each with the Visits that schedule it, all or none. */
+export const IdeasCreate = z.object({
+  ideas: z
+    .array(
+      IdeaCreate.extend({
+        visits: z
+          .array(VisitCreate.omit({ kind: true, ideaId: true }).extend({ date: DateString }))
+          .max(30)
+          .describe("Visits to schedule it on, each appended to the end of its date's Day Plan")
+          .optional(),
+      }),
+    )
+    .min(1)
+    .max(200),
+});
 export const EntryPatch = EntryFields.extend({ status: z.enum(ENTRY_STATUS) }).partial();
 /** Entry ids and derived block keys ("checkOut", "segment:<id>", …) in the new order. */
 export const DayOrder = z.object({ ids: z.array(z.string().min(1)) });
@@ -358,7 +380,7 @@ export const EntriesDayTrip = z.object({
     "The Destination you make the Day Trip from; null takes the acceptance back",
   ),
 });
-/** The changes to take back, as a write that can be undone returned them. */
+/** The changes to take back, as a write that can be undone returned them, or from the history. */
 export const Undo = z.object({ changes: z.array(Id).min(1).max(5000) });
 export const DaySettings = z.object({
   startTime: TimeString.nullable().optional(),

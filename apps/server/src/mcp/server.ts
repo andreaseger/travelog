@@ -8,7 +8,8 @@ import { agentTokenPrincipal, isAgentToken } from "../auth/agent-tokens.ts";
 import { type Auth, MCP_SCOPES, mcpResource, SCOPE, userAllowed } from "../auth/auth.ts";
 import type { Principal } from "../auth/principal.ts";
 import type { Config } from "../config.ts";
-import { IntegrationError } from "../integrations/types.ts";
+import { IntegrationError, type Integrations } from "../integrations/types.ts";
+import { loadCities } from "../services/cities.ts";
 import { DomainError } from "../services/core.ts";
 import { findIdempotent, storeIdempotent } from "../services/idempotency.ts";
 import type { Documents } from "../services/documents.ts";
@@ -83,8 +84,8 @@ async function callTool(
 }
 
 /** A server with the tools this principal may use. Hidden tools can't be called either. */
-function buildServer(ctx: ToolCtx, clientKey: string) {
-  const server = new McpServer({ name: "travelog", version: "1.0.0" }, { instructions: INSTRUCTIONS });
+function buildServer(ctx: ToolCtx, clientKey: string, version: string) {
+  const server = new McpServer({ name: "travelog", version }, { instructions: INSTRUCTIONS });
   for (const tool of TOOLS) {
     if (!allowed(tool, ctx.principal) || (tool.documents && !ctx.documents)) continue;
     server.registerTool(
@@ -111,8 +112,8 @@ const noLongerAllowed = () =>
   Response.json({ error: "This account can't use Travelog any more" }, { status: 403 });
 
 /** Serves one JSON-RPC request with the tools this principal may use. */
-async function serve(ctx: ToolCtx, clientKey: string, req: Request) {
-  const server = buildServer(ctx, clientKey);
+async function serve(ctx: ToolCtx, clientKey: string, req: Request, version: string) {
+  const server = buildServer(ctx, clientKey, version);
   const transport = new WebStandardStreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
     enableJsonResponse: true,
@@ -129,14 +130,27 @@ async function serve(ctx: ToolCtx, clientKey: string, req: Request) {
  * The /mcp request handler: an Agent token made in Settings (agent-tokens.ts), or else an OAuth
  * access token, which it verifies before serving the request.
  */
-export function createMcpHandler(deps: { db: Db; config: Config; auth: Auth; documents: Documents | null }) {
-  const { db, documents } = deps;
+export function createMcpHandler(deps: {
+  db: Db;
+  config: Config;
+  auth: Auth;
+  documents: Documents | null;
+  integrations: Integrations;
+}) {
+  const { db, documents, integrations, config } = deps;
+  const answer = (principal: Principal, clientKey: string, req: Request) =>
+    serve(
+      { db, documents, integrations, cities: () => loadCities(config.CITIES_PATH), principal },
+      clientKey,
+      req,
+      config.TRAVELOG_VERSION,
+    );
   const oauth = requireMcpAuth(
     deps.auth,
     async (req, claims) => {
       // Tokens live up to an hour: someone who lost access in the meantime is refused at once.
       if (!userAllowed(db, deps.config, str(claims.sub))) return noLongerAllowed();
-      return serve({ db, documents, principal: agentPrincipal(db, claims) }, str(claims.azp), req);
+      return answer(agentPrincipal(db, claims), str(claims.azp), req);
     },
     {
       resource: mcpResource(deps.config),
@@ -151,7 +165,7 @@ export function createMcpHandler(deps: { db: Db; config: Config; auth: Auth; doc
       const found = agentTokenPrincipal(db, deps.config, bearer);
       if (found === "not allowed") return noLongerAllowed();
       // An unknown, expired or revoked token gets the same answer as a bad OAuth token.
-      if (found) return serve({ db, documents, principal: found.principal }, found.clientKey, req);
+      if (found) return answer(found.principal, found.clientKey, req);
     }
     return oauth(req);
   };

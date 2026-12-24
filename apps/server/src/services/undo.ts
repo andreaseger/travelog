@@ -1,12 +1,13 @@
 import { schema } from "@travelog/domain/db";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
-import { type Ctx, DomainError, type Entity, insertRow, must, patchRow, type Q } from "./core.ts";
+import { type Ctx, DomainError, deleteRow, type Entity, insertRow, must, patchRow, type Q } from "./core.ts";
 import { renumberDay } from "./days.ts";
-import { syncLegs } from "./route.ts";
+import { deleteIdeaRows, syncLegs } from "./route.ts";
 
 // Undo for writes that touch many rows at once: the history already has what every field was, so
 // taking back a write is applying its changes the other way round. Undoing is a change like any
-// other and lands in the history too.
+// other and lands in the history too. Taking back the creation of an Idea or a Visit deletes it again
+// (with the Visits of the Idea), so it needs the permission to delete.
 
 /** What bulk writes change or delete, by its name in the history. */
 const TABLES = {
@@ -18,8 +19,12 @@ const TABLES = {
   segment: schema.segment,
   planEntry: schema.planEntry,
   dayPlan: schema.dayPlan,
+  idea: schema.idea,
 } satisfies Partial<Record<Entity, unknown>>;
 type Undoable = keyof typeof TABLES;
+
+/** What may be created and taken back again: rows nothing else hangs on but Visits. */
+const CREATED = new Set<string>(["idea", "planEntry"]);
 
 /** One row per date: these step aside before their dates change back, so two days can swap. */
 const ONE_PER_DATE = "dayPlan";
@@ -92,8 +97,10 @@ export function undoChanges(ctx: Ctx, tripId: string, ids: string[]) {
     const misplaced = movesStops ? misplacedStops(tx, tripId) : 0;
 
     for (const { entity, entityId, action, fields } of undone) {
-      if (!(entity in TABLES) || action === "create")
+      if (!(entity in TABLES) || (action === "create" && !CREATED.has(entity)))
         throw new DomainError("invalid", "This can't be undone");
+      if (action === "create" && !ctx.principal.canDelete)
+        throw new DomainError("forbidden", "Taking back what was added deletes it, which is not allowed");
       if (action !== "update" || entity !== ONE_PER_DATE || !fields.date || aside.has(entityId)) continue;
       const row = rowOf(entity as Undoable, entityId);
       if (row?.date !== fields.date[1]) continue;
@@ -115,6 +122,23 @@ export function undoChanges(ctx: Ctx, tripId: string, ids: string[]) {
     for (const { entity, entityId, action, fields } of undone) {
       const table = TABLES[entity as Undoable];
       const before = Object.fromEntries(Object.entries(fields).map(([key, [was]]) => [key, was]));
+      if (action === "create") {
+        const row = rowOf(entity as Undoable, entityId);
+        if (!row) continue;
+        if (entity === "idea") {
+          const visits = tx
+            .select()
+            .from(schema.planEntry)
+            .where(eq(schema.planEntry.ideaId, entityId))
+            .all();
+          for (const visit of visits) days.add(visit.date);
+          deleteIdeaRows(tx, ctx, tripId, row as never);
+        } else {
+          days.add(row.date as string);
+          deleteRow(tx, ctx, tripId, "planEntry", schema.planEntry, row as never);
+        }
+        continue;
+      }
       if (action === "delete") {
         if (rowOf(entity as Undoable, entityId)) continue;
         // Its Stops are connected by a newer Leg.
