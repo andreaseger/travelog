@@ -43,6 +43,7 @@ import io.a6.travelog.data.Paths
 import io.a6.travelog.data.PlanItem
 import io.a6.travelog.data.Segment
 import io.a6.travelog.data.Stay
+import io.a6.travelog.rules.HOURS_UNKNOWN
 import io.a6.travelog.rules.LatLng
 import io.a6.travelog.rules.dayText
 import io.a6.travelog.rules.destinationOf
@@ -56,6 +57,8 @@ import io.a6.travelog.rules.nextUp
 import io.a6.travelog.rules.pastEnd
 import io.a6.travelog.rules.startOfHop
 import io.a6.travelog.rules.stopsOn
+import io.a6.travelog.rules.textAt
+import io.a6.travelog.rules.textOn
 import io.a6.travelog.rules.tonight
 import io.a6.travelog.rules.warningFor
 import io.a6.travelog.rules.weekdayText
@@ -291,15 +294,15 @@ private fun PlanRow(
 
         entry?.idea != null -> {
             val planned = entry.status == "planned"
+            val hours = entry.idea.hours.textOn(plan.date)
+            val duration = durationText(entry.durationMin ?: entry.idea.durationMin)
             ListRow(
                 placeName(entry.idea.name, local),
                 meta =
-                    if (entry.status ==
-                        "skipped"
-                    ) {
-                        "Skipped"
-                    } else {
-                        durationText(entry.durationMin ?: entry.idea.durationMin)
+                    when {
+                        entry.status == "skipped" -> "Skipped"
+                        !planned || item.hoursProblem != null || hours == HOURS_UNKNOWN -> duration
+                        else -> "$duration · $hours"
                     },
                 problem = problem.takeIf { planned },
                 faded = !planned,
@@ -378,6 +381,12 @@ private fun NextUp(
         scope.localName(idea)?.let { Text(it, style = Type.h2, fontWeight = FontWeight.Normal, color = palette.muted) }
         item.hop?.let {
             HopLine(hopText(it, plan.startOfHop(item)), it.mode, Modifier.padding(top = 8.dp))
+        }
+        if (item.hoursProblem != null) {
+            Problem(item.hoursProblem)
+        } else if (idea != null) {
+            val hours = idea.hours.textAt(plan.date, scope.now)
+            if (hours != HOURS_UNKNOWN) Quiet(hours, Modifier.padding(top = 4.dp))
         }
         if (segment != null) {
             Quiet(segmentText(segment), Modifier.padding(top = 4.dp))

@@ -76,7 +76,7 @@ fun DayPlan.startOfHop(item: PlanItem): String? =
     }
 
 fun DayPlan.warningFor(item: PlanItem): String? =
-    warnings.firstOrNull { it.key == item.key }?.let { warning ->
+    item.hoursProblem ?: warnings.firstOrNull { it.key == item.key }?.let { warning ->
         val late = durationText(warning.minutes)
         when (warning.kind) {
             "lateForAnchor" -> "Arrives $late late for ${item.anchor}"
