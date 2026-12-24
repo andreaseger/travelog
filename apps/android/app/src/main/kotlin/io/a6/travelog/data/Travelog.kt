@@ -557,12 +557,10 @@ class Travelog(
         val path = Paths.trip(tripId)
 
         fun now() = last(path, Overview.serializer())?.trip?.notes
-        if (!refresh(path)) return SavedNotes(OFFLINE)
+        if (!refresh(path)) return SavedNotes(copiesLoaded.value[path]?.problem.takeIf { _online.value } ?: OFFLINE)
         val now = now() ?: return SavedNotes("This Trip isn't there any more.")
         if (now == notes) return SavedNotes()
-        if (now != before) {
-            return SavedNotes("The notes were changed elsewhere meanwhile. Save again to replace them.", now)
-        }
+        if (now != before) return SavedNotes("The notes were changed elsewhere meanwhile.", now)
         val problem = change(Plan.setTripNotes(tripId, notes), touches = listOf(path)).problem
         // It may have worked, and only the answer got lost.
         return SavedNotes(problem.takeUnless { now() == notes })
