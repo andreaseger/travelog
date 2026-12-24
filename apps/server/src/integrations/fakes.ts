@@ -4,6 +4,7 @@ import { TYPES } from "./google-places.ts";
 import { resolveLinkWithSearch } from "./maps-link.ts";
 import {
   IntegrationError,
+  type AppReleases,
   type EurRate,
   type LatLng,
   type OpeningHours,
@@ -411,6 +412,12 @@ export function fakePaperless(start: FakeDocument[] = []): FakePaperless {
   for (const d of start) fake.add({ ...d, added: "2026-11-30T08:00:00.000Z" });
   return fake;
 }
+
+/** One release of the Android app; its "APK" is only a few letters. */
+export const E2E_APP_RELEASES: AppReleases = {
+  newest: async () => ({ version: "2026.12.4", assetId: 1, size: 12_400_000, sha256: null }),
+  download: async () => new Blob(["apk"]).stream(),
+};
 
 /** A small real PDF: the title and the text on each of its pages. */
 function fakePdf(title: string, text: string, pages: number): Uint8Array {

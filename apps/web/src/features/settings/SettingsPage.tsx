@@ -6,6 +6,7 @@ import { defaultsQuery } from "../../data/settings.ts";
 import { useOverview } from "../../data/trip.ts";
 import { PageShell } from "../../layouts/PageShell.tsx";
 import { useAppConfig } from "../../lib/config.ts";
+import { AndroidApp } from "../AndroidApp.tsx";
 import { MapAppField } from "../MapAppField.tsx";
 import { MapLayersField } from "../MapLayersField.tsx";
 import { DataCredits, ServerVersion } from "../ServerVersion.tsx";
@@ -100,6 +101,7 @@ export function SettingsPage() {
       content: (
         <>
           <ServerVersion />
+          <AndroidApp />
           <DataCredits className={styles.small} />
         </>
       ),

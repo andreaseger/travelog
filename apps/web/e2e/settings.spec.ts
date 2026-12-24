@@ -307,3 +307,17 @@ test("passkeys: add two, rename one, remove both", async ({ page, context }) => 
   await dialog.getByRole("button", { name: "Remove", exact: true }).click();
   await expect(page.getByText("You have no passkey yet.")).toBeVisible();
 });
+
+test("About offers the newest Android app to download, and its release", async ({ page }) => {
+  await signInWithDemoTrip(page);
+  await page.goto("/settings#about");
+  const about = page.getByRole("region", { name: "About" });
+  await expect(about).toContainText("Android app 2026.12.4 (12.4 MB)");
+  await expect(about.getByRole("link", { name: "Release on GitHub" })).toHaveAttribute(
+    "href",
+    /\/releases\/tag\/android-2026\.12\.4$/,
+  );
+  const download = page.waitForEvent("download");
+  await about.getByRole("link", { name: "Download APK" }).click();
+  expect((await download).suggestedFilename()).toBe("travelog-2026.12.4.apk");
+});

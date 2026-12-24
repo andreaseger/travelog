@@ -33,6 +33,8 @@ export default defineConfig({
       GOOGLE_MAPS_API_KEY: "",
       GOOGLE_SERVER_API_KEY: "",
       OPEN_DATA: "0",
+      // Nor GitHub: the Android app's release is made up (E2E_APP_RELEASES).
+      GITHUB_TOKEN: "",
       // A made-up Paperless (fakePaperless); this user may search it.
       PAPERLESS_USER: "paperless@example.com",
     },
