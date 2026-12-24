@@ -23,3 +23,7 @@ export const stayLocalName = (overview: Overview, localName: string | null, lang
 
 export const ideaLocalName = (overview: Overview, idea: Named & Placed) =>
   shown(overview, idea, languageOf(overview, idea));
+
+/** A suggested Idea's, which is no Idea yet; `lang` is spoken where it is. */
+export const suggestionLocalName = (overview: Overview, localName: string | null, lang: string | null) =>
+  shown(overview, { localName, localNameHidden: false }, lang);

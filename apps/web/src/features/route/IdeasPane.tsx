@@ -11,6 +11,7 @@ import type { IdeaPanel } from "../board/useIdeaPanel.tsx";
 import type { useReplan } from "../day/useReplan.ts";
 import { ideaLocalName } from "../localName.ts";
 import { daysNear, destinationOfStop, whereIs, type Nearness } from "../nearness.ts";
+import { SuggestIdeas } from "../suggestions/SuggestIdeas.tsx";
 import { AddPlaceField } from "../stop/AddPlaceField.tsx";
 import { ideaSections, placeText, planFrom, stopPosition, type AreaGroup } from "./ideaAreas.ts";
 import stopStyles from "../stop/Stop.module.css";
@@ -249,6 +250,7 @@ function Unvisited({
   if (!destination) return null;
   return (
     <>
+      <SuggestIdeas tripId={tripId} destination={destination} />
       <DestinationNotes tripId={tripId} destination={destination} />
       <DestinationTodos tripId={tripId} destination={destination} ideas={ideas} />
       <DeleteDestination tripId={tripId} destination={destination} overview={overview} />

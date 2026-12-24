@@ -20,6 +20,7 @@ import { useMapLinks } from "../../lib/mapApp.ts";
 import { AddToDayGrid, dayName } from "./AddToDay.tsx";
 import { categoryLabels, formatDuration, hasPlace, type BoardDay } from "./logic.ts";
 import { DocumentsSection } from "../documents/DocumentsSection.tsx";
+import { GuideCredit } from "../suggestions/GuideCredit.tsx";
 import styles from "./Board.module.css";
 
 export type IdeaDetailProps = {
@@ -74,8 +75,9 @@ export function usePlaceHours(idea: Pick<Idea, "placeRef">): ReactNode {
   );
 }
 
+/** The credit in words; Wikivoyage's has links and a fact of its own (GuideCredit). */
 export const sourceCredit = (ref: string) =>
-  ref.startsWith("osm:") ? "© OpenStreetMap contributors" : "from Google";
+  ref.startsWith("osm:") ? "© OpenStreetMap contributors" : `from ${placeSourceName(ref)}`;
 
 export const bareLink = (url: string) => url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "");
 
@@ -99,6 +101,7 @@ export function IdeaDetail({
   const maps = useMapLinks();
   const hours = usePlaceHours(idea);
   const place = usePlaceDetails(idea.placeRef).data;
+  const guide = place?.guide;
   const address = idea.address ?? place?.address;
   const website = place?.website && !idea.links.includes(place.website) ? place.website : null;
   const links = [...(website ? [website] : []), ...idea.links];
@@ -119,9 +122,11 @@ export function IdeaDetail({
       />
       <Facts
         facts={[
+          guide?.description && { label: "About", value: guide.description },
           { label: "Priority", value: <PriorityText priority={idea.priority} /> },
           { label: "Duration", value: `About ${formatDuration(idea.durationMin)}` },
           !!hours && { label: "Opening hours", value: hours },
+          guide?.price && { label: "Price", value: guide.price },
           idea.lat !== null && idea.lng !== null
             ? {
                 label: "Place",
@@ -129,10 +134,11 @@ export function IdeaDetail({
                   <>
                     {where && <p>{where}</p>}
                     {address && <p>{address}</p>}
+                    {guide?.directions && <p className={styles.quiet}>{guide.directions}</p>}
                     <p className={styles.quiet}>
                       {separated([
                         `${idea.lat.toFixed(4)}, ${idea.lng.toFixed(4)}`,
-                        place && sourceCredit(place.ref),
+                        place && !guide && sourceCredit(place.ref),
                       ])}
                     </p>
                   </>
@@ -154,6 +160,7 @@ export function IdeaDetail({
               </ul>
             ),
           },
+          guide && { label: "Source", value: <GuideCredit url={guide.url} /> },
         ]}
       />
       <DetailSection title="Put it on a day">

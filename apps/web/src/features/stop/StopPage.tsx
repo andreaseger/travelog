@@ -65,6 +65,7 @@ import { stopLink } from "./links.ts";
 import { groupIdeas, openAreas, visitsOn, whichStop } from "./logic.ts";
 import { ideaMarker, stopMapData } from "./mapData.ts";
 import { ReachControl } from "./ReachControl.tsx";
+import { SuggestIdeas } from "../suggestions/SuggestIdeas.tsx";
 import { ScopeRow } from "./ScopeRow.tsx";
 import board from "../board/Board.module.css";
 import styles from "./Stop.module.css";
@@ -367,6 +368,7 @@ export function StopPage({
             />
           </p>
           <div className={styles.search}>{search}</div>
+          <SuggestIdeas tripId={tripId} destination={destination} />
         </header>
       )}
       {via.map(({ stopover, ideas }) => {
@@ -407,6 +409,7 @@ export function StopPage({
               ? "The Ideas weren't saved for offline use. They load when you're back online."
               : null
         }
+        suggest={day && <SuggestIdeas tripId={tripId} destination={destination} />}
       >
         <IdeaRows label={`Ideas in ${destination.name}`} ideas={shown(openOwn)} {...rowProps} />
       </IdeasInCity>
@@ -667,6 +670,7 @@ function IdeasInCity({
   filter,
   onFilter,
   empty,
+  suggest,
   children,
 }: {
   name: string;
@@ -677,6 +681,8 @@ function IdeasInCity({
   onFilter: (filter: IdeaFilter) => void;
   /** Why there are none; null while they load. */
   empty: string | null;
+  /** The way to more of them, where nothing above offers it. */
+  suggest: ReactNode;
   children: ReactNode;
 }) {
   const active = activeFilters(filter);
@@ -696,7 +702,10 @@ function IdeasInCity({
         empty === null ? (
           <Loading label="Loading the Ideas…" />
         ) : (
-          <p className={styles.empty}>{empty}</p>
+          <>
+            <p className={styles.empty}>{empty}</p>
+            {suggest}
+          </>
         )
       ) : matches ? (
         children
