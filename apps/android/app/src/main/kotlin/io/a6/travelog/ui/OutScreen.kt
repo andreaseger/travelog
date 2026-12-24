@@ -31,6 +31,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,7 +39,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -158,7 +162,16 @@ fun OutScreen(
             scope.app,
             "${if (date == scope.now.date) "Today" else dayText(date)} · ${here.lastOrNull()?.name ?: trip.trip.homeName}",
         )
-        Box(Modifier.weight(1f)) {
+        // Half open on a table, the map stands on the upper half and the list lies on the lower one.
+        val fold = rememberFold()
+        var top by remember { mutableFloatStateOf(0f) }
+        val density = LocalDensity.current
+        val above = fold?.let { with(density) { (it.top - top).toDp() } }?.takeIf { it > 0.dp }
+        Box(
+            Modifier
+                .onGloballyPositioned { top = it.positionInWindow().y }
+                .then(if (above == null) Modifier.weight(1f) else Modifier.height(above)),
+        ) {
             TripMap(
                 markers = markers,
                 path = if (path.isEmpty()) emptyList() else route,
@@ -204,7 +217,7 @@ fun OutScreen(
                 }
             }
         }
-        Line()
+        if (above == null) Line() else Box(Modifier.height(with(density) { fold.height().toDp() }))
         Column(Modifier.weight(1f)) {
             if (selected != null) {
                 val item = visits.find { it.entry?.idea?.id == selected.id }
