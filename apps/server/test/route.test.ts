@@ -314,6 +314,79 @@ describe("route", () => {
     }
   });
 
+  test("a change of the route that something newer builds on can't be undone, and nothing moves", async () => {
+    const f = await routeFixture();
+    await f.call(OWNER, "PATCH", f.base, { endDate: "2027-04-14" });
+    const [seoul, busan, osaka] = [f.seoul.id, f.busan.id, f.osaka.id];
+    const order = (...ids: string[]) => f.call(OWNER, "PUT", `${f.base}/stops/order`, { ids });
+    const nights = (id: string, nights: number) =>
+      f.call(OWNER, "POST", `${f.base}/stops/${id}/resize`, { nights, mode: "shift" });
+    const undo = async (change: any) =>
+      (await f.call(OWNER, "POST", `${f.base}/undo`, { changes: change.body.undo })).status;
+    const route = async () => {
+      const { stops, legs } = (await f.call(OWNER, "GET", f.base)).body;
+      return {
+        stops: stops.map((s: any) => [s.id, s.arriveDate, s.departDate]),
+        legs: legs.map((l: any) => `${l.fromStopId}→${l.toStopId}`).sort(),
+      };
+    };
+    const refused = async (change: any) => {
+      const now = await route();
+      expect(await undo(change)).toBe(409);
+      expect(await route()).toEqual(now);
+    };
+
+    const start = await route();
+    const [first, second] = [await order(busan, seoul, osaka), await order(busan, osaka, seoul)];
+    await refused(first);
+    // Newest first works.
+    expect([await undo(second), await undo(first)]).toEqual([204, 204]);
+    expect(await route()).toEqual(start);
+
+    const longer = await nights(seoul, 6);
+    await nights(busan, 4);
+    await refused(longer);
+    await nights(busan, 2);
+    await nights(seoul, 4);
+
+    // A Stop in the nights that became free, and a Trip that ends earlier.
+    const shorter = await nights(osaka, 1);
+    const [arriveDate, departDate] = ["2027-04-08", "2027-04-09"];
+    const extra = { destinationId: f.seoulD.id, arriveDate, departDate, position: 3 };
+    const added = await f.call(OWNER, "POST", `${f.base}/stops`, extra);
+    await refused(shorter);
+    await f.call(OWNER, "DELETE", `${f.base}/stops/${added.body.id}`);
+    await f.call(OWNER, "PATCH", f.base, { endDate: "2027-04-09" });
+    await refused(shorter);
+  });
+
+  test("undoing a new order after it was put back by hand doubles no Leg", async () => {
+    const f = await routeFixture();
+    const pairs = async () =>
+      (await f.call(OWNER, "GET", f.base)).body.legs.map((l: any) => `${l.fromStopId}→${l.toStopId}`);
+    const order = (...ids: string[]) => f.call(OWNER, "PUT", `${f.base}/stops/order`, { ids });
+    const first = await order(f.osaka.id, f.busan.id, f.seoul.id);
+    await order(f.seoul.id, f.busan.id, f.osaka.id);
+    await f.call(OWNER, "POST", `${f.base}/undo`, { changes: first.body.undo });
+    const legs = await pairs();
+    expect(new Set(legs).size).toBe(legs.length);
+  });
+
+  test("undo says so when a day it would move back has a newer note", async () => {
+    const f = await routeFixture();
+    await f.call(OWNER, "PATCH", f.base, { endDate: "2027-04-12" });
+    await f.call(OWNER, "PATCH", `${f.base}/days/2027-04-08`, { notes: "Castle" });
+    const change = await f.call(OWNER, "POST", `${f.base}/stops/${f.seoul.id}/resize`, {
+      nights: 5,
+      mode: "shift",
+    });
+    await f.call(OWNER, "PATCH", `${f.base}/days/2027-04-08`, { notes: "Newer" });
+    const undone = await f.call(OWNER, "POST", `${f.base}/undo`, { changes: change.body.undo });
+    expect(undone.status).toBe(409);
+    expect((await day(f, "2027-04-09")).notes).toBe("Castle");
+    expect((await day(f, "2027-04-08")).notes).toBe("Newer");
+  });
+
   test("shortening a Stop never deletes a Visit: one left outside its Stop is a Conflict", async () => {
     const f = await routeFixture();
     const visit = await schedule(f, f.seoulD, "Gyeongbokgung", "2027-04-04");

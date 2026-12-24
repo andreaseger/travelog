@@ -24,6 +24,36 @@ type Undoable = keyof typeof TABLES;
 /** One row per date: these step aside before their dates change back, so two days can swap. */
 const ONE_PER_DATE = "dayPlan";
 
+const changedSince = () =>
+  new DomainError("conflict", "This can't be undone any more: the Trip has changed since then");
+
+/** Runs a change of rows; when something newer is in its way, it is said so. */
+function unlessTaken<T>(write: () => T): T {
+  try {
+    return write();
+  } catch (error) {
+    if (!/FOREIGN KEY|UNIQUE/i.test(`${String(error)} ${String((error as Error).cause)}`)) throw error;
+    throw changedSince();
+  }
+}
+
+/** How many Stops start before the one before them ends, or lie outside the Trip. */
+function misplacedStops(q: Q, tripId: string) {
+  const trip = must(q.select().from(schema.trip).where(eq(schema.trip.id, tripId)).get(), "Trip");
+  const stops = q
+    .select()
+    .from(schema.stop)
+    .where(eq(schema.stop.tripId, tripId))
+    .orderBy(schema.stop.position)
+    .all();
+  return stops.filter(
+    (s, i) =>
+      s.arriveDate < (stops[i - 1]?.departDate ?? trip.startDate) ||
+      s.arriveDate < trip.startDate ||
+      s.departDate > trip.endDate,
+  ).length;
+}
+
 /** Runs a write in a transaction and returns its result with the changes that undo it. */
 export function undoable<T extends object>(ctx: Ctx, write: (q: Q, ctx: Ctx) => T): T & { undo: string[] } {
   return ctx.db.transaction((tx): any => {
@@ -34,7 +64,8 @@ export function undoable<T extends object>(ctx: Ctx, write: (q: Q, ctx: Ctx) => 
 
 /**
  * Takes back the given changes of the Trip, newest first and all or nothing. A field changed again
- * since then keeps its newer value; a deleted row comes back as it was.
+ * since then keeps its newer value; a deleted row comes back as it was. The Stops only go back
+ * together: half of an old route and half of a newer one is no route, so that is refused.
  */
 export function undoChanges(ctx: Ctx, tripId: string, ids: string[]) {
   ctx.db.transaction((tx) => {
@@ -57,6 +88,8 @@ export function undoChanges(ctx: Ctx, tripId: string, ids: string[]) {
     // Which Legs a new order of the Stops adds follows from the route, so they aren't taken back one by one.
     const isAddedLeg = (c: (typeof changes)[number]) => c.entity === "leg" && c.action === "create";
     const undone = changes.filter((c) => !isAddedLeg(c));
+    const movesStops = undone.some((c) => c.entity === "stop");
+    const misplaced = movesStops ? misplacedStops(tx, tripId) : 0;
 
     for (const { entity, entityId, action, fields } of undone) {
       if (!(entity in TABLES) || action === "create")
@@ -71,29 +104,37 @@ export function undoChanges(ctx: Ctx, tripId: string, ids: string[]) {
         .run();
     }
 
+    const hasLeg = (leg: Record<string, unknown>) =>
+      tx
+        .select()
+        .from(schema.leg)
+        .where(eq(schema.leg.tripId, tripId))
+        .all()
+        .some((l) => l.fromStopId === (leg.fromStopId ?? null) && l.toStopId === (leg.toStopId ?? null));
+
     for (const { entity, entityId, action, fields } of undone) {
       const table = TABLES[entity as Undoable];
       const before = Object.fromEntries(Object.entries(fields).map(([key, [was]]) => [key, was]));
       if (action === "delete") {
         if (rowOf(entity as Undoable, entityId)) continue;
+        // Its Stops are connected by a newer Leg.
+        if (entity === "leg" && hasLeg(before)) continue;
         const values = { ...before, id: entityId, ...("tripId" in table ? { tripId } : {}) };
-        try {
-          insertRow(tx, ctx, tripId, entity as Entity, table, values as never);
-        } catch (error) {
-          if (!/FOREIGN KEY|UNIQUE/i.test(`${String(error)} ${String((error as Error).cause)}`)) throw error;
-          throw new DomainError("conflict", "This can't be undone any more: the Trip has changed since then");
-        }
+        unlessTaken(() => insertRow(tx, ctx, tripId, entity as Entity, table, values as never));
       } else {
         const found = rowOf(entity as Undoable, entityId);
-        if (!found) continue;
+        if (!found) {
+          if (entity === "stop") throw changedSince();
+          continue;
+        }
         const row = aside.has(entityId) ? { ...found, date: aside.get(entityId) } : found;
         aside.delete(entityId);
-        const patch = Object.fromEntries(
-          Object.entries(fields)
-            .filter(([key, [, after]]) => JSON.stringify(row[key] ?? null) === JSON.stringify(after))
-            .map(([key]) => [key, before[key]]),
+        const mine = Object.entries(fields).filter(
+          ([key, [, after]]) => JSON.stringify(row[key] ?? null) === JSON.stringify(after),
         );
-        patchRow(tx, ctx, tripId, entity as Entity, table, row as never, patch as never);
+        if (entity === "stop" && mine.length < Object.keys(fields).length) throw changedSince();
+        const patch = Object.fromEntries(mine.map(([key]) => [key, before[key]]));
+        unlessTaken(() => patchRow(tx, ctx, tripId, entity as Entity, table, row as never, patch as never));
       }
       if (entity === "planEntry") {
         for (const date of fields.date ?? [must(rowOf("planEntry", entityId), "Day Plan entry").date]) {
@@ -101,6 +142,8 @@ export function undoChanges(ctx: Ctx, tripId: string, ids: string[]) {
         }
       }
     }
+    // A Stop added or a Trip shortened in the meantime can be in the way too.
+    if (movesStops && misplacedStops(tx, tripId) > misplaced) throw changedSince();
     if (undone.length < changes.length) syncLegs(tx, ctx, tripId);
     // Entries added in the meantime share the day with those that came back.
     for (const date of days) renumberDay(tx, ctx, tripId, date);
