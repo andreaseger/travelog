@@ -51,6 +51,7 @@
         "stopovers": [],
         "rides": [
           {
+            "optionId": "id-90",
             "title": "Fly VIE → ICN",
             "bookingStatus": "booked",
             "modes": ["flight"],
@@ -93,6 +94,7 @@
         ],
         "rides": [
           {
+            "optionId": null,
             "title": null,
             "bookingStatus": null,
             "modes": [],

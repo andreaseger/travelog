@@ -1,0 +1,26 @@
+[
+  {
+    "documents": [
+      {
+        "id": "id-1",
+        "ownerType": "trip",
+        "ownerId": "id-2",
+        "title": "Travel insurance",
+        "mime": "application/pdf",
+        "pages": 3,
+        "size": 48213,
+        "date": "2026-11-20"
+      },
+      {
+        "id": "id-3",
+        "ownerType": "stay",
+        "ownerId": "id-4",
+        "title": "Way in",
+        "mime": "image/jpeg",
+        "pages": null,
+        "size": null,
+        "date": null
+      }
+    ]
+  }
+]

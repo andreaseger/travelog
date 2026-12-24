@@ -78,7 +78,17 @@ class ApiTest {
             status: String,
             type: String,
             body: String,
-        ) = answering(status, type, body) { Api().download(it, "x", "secret", file, told::add) }
+        ) = answering(status, type, body) {
+            Api()
+                .download(
+                    it,
+                    "x",
+                    "secret",
+                    file,
+                    { found -> found == "application/vnd.android.package-archive" },
+                    told::add,
+                )
+        }
         val sha256 = download("200 OK", "application/vnd.android.package-archive", "apk")
         assertEquals("apk", file.readText())
         assertEquals(3L, told.last())

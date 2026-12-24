@@ -10,11 +10,10 @@ Working list. The first release is PR #1 (`dev` → `main`). Andreas drops issue
 
 ## Next
 
-- [ ] **Planning in the Android app** (ADR 0009, decision 100). The measure: in week 2 of a trip, with only the phone, plan weeks 4 and 5. A new Trip, places and Ideas, Stops, Day Plans and To-dos are done and need a try on the phone. Next, in this order:
-  1. **Documents:** open them, online is enough at first.
-  2. **Trip notes:** edit them.
-  3. **After that:** Stays (add, edit, Booking Status, times, address, reference, price, notes); Legs (choose, add and edit Leg Options and Segments, book them, Stopovers last).
-  4. **Later:** Documents offline, upload and link; route map, costs, local names and currency of a Trip, Amap and `geo:`, sending waiting changes in the background. Then take the PWA away.
+- [ ] **Planning in the Android app** (ADR 0009, decision 100). The measure: in week 2 of a trip, with only the phone, plan weeks 4 and 5. A new Trip, places and Ideas, Stops, Day Plans, To-dos and opening Documents are done and need a try on the phone. Next, in this order:
+  1. **Trip notes:** edit them.
+  2. **After that:** Stays (add, edit, Booking Status, times, address, reference, price, notes); Legs (choose, add and edit Leg Options and Segments, book them, Stopovers last).
+  3. **Later:** keep Documents for offline, upload and link; route map, costs, local names and currency of a Trip, Amap and `geo:`, sending waiting changes in the background. Then take the PWA away.
   - New planning screens may need a connection; what was typed must not get lost without one.
   - Stay on the web: sharing, calendar and export, passkeys and devices, defaults for all Trips, deleting a Trip.
 - [ ] **Cover screen widget, try on the Z Flip 6** (decision 99): is it listed under Settings → Cover screen → Widgets, does it fill the screen, the map page, where Navigate opens, minutes counting down, Out now half open. Then: could it know where you are (Nearby)?

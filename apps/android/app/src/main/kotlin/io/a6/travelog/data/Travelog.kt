@@ -82,6 +82,26 @@ class Travelog(
             if (asked == session.value) answered(status)
         }
 
+    private val documentFiles =
+        DocumentFiles(context, scope, api, { asked, status ->
+            if (asked ==
+                session.value
+            ) {
+                answered(status)
+            }
+        }) { say(it) }
+
+    /** The Document that is being downloaded. */
+    val openingDocument: StateFlow<Opening?> = documentFiles.opening
+
+    /** Needs a connection the first time. */
+    fun openDocument(
+        tripId: String,
+        document: Document,
+    ) {
+        session.value?.let { documentFiles.open(it, tripId, document) }
+    }
+
     /** A newer version of this app. */
     val update: StateFlow<Update?> = updater.update
 
@@ -303,7 +323,7 @@ class Travelog(
         val today = Clock.now(trip)
         val stops = trip.stops.filter { it.departDate >= today.date }.take(2)
         val paths =
-            listOf(Paths.ideas(tripId), Paths.inbox(tripId), Paths.todos(tripId)) +
+            listOf(Paths.ideas(tripId), Paths.inbox(tripId), Paths.todos(tripId), Paths.documents(tripId)) +
                 offlineDates(trip, today.date).map { Paths.day(tripId, it) } +
                 stops.map { Paths.stop(tripId, it.id) }
         var complete = true
@@ -735,6 +755,7 @@ class Travelog(
         copiesLoaded.value = emptyMap()
         withContext(Dispatchers.IO) { copies.clear() }
         updater.clear()
+        documentFiles.clear()
     }
 
     private fun readSession() =

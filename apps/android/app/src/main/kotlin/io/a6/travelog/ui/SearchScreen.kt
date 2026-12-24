@@ -319,6 +319,7 @@ fun IdeaSheet(
             ).joinToString(" · "),
         )
     }
+    DocumentRows(scope, "idea", idea.id)
     Do(
         if (planned == null) R.drawable.ic_add else R.drawable.ic_event_repeat,
         if (planned == null) "Put on a day" else "Move to another day",

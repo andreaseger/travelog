@@ -3,6 +3,7 @@ package io.a6.travelog
 import io.a6.travelog.data.AppUpdate
 import io.a6.travelog.data.DayPlan
 import io.a6.travelog.data.DaySettings
+import io.a6.travelog.data.Documents
 import io.a6.travelog.data.Entry
 import io.a6.travelog.data.FoundCities
 import io.a6.travelog.data.FoundCity
@@ -77,6 +78,7 @@ class ContractTest {
         check("ideas", Idea.serializer())
         check("idea", Idea.serializer(), without = "[].visits")
         check("inbox", InboxItem.serializer())
+        check("documents", Documents.serializer())
         check("todos", Todos.serializer())
         check("stop", StopDetail.serializer())
         check("day", DayPlan.serializer())
