@@ -24,6 +24,7 @@ Working list. The first release is PR #1 (`dev` → `main`). Andreas drops issue
 - [ ] **Try Documents with the real Paperless** (`docs/paperless.md`): so far only tried with an empty one in a container and made-up files.
 - [ ] Documents: **share a PDF or photo to Travelog** from the phone. The share target takes links and text only (GET); files need a POST that the service worker catches, keeps and hands to the app, where you pick what it belongs to.
 - [ ] Documents: a title changed in Paperless stays old in Travelog; refresh it when the file is opened. Thumbnails, if titles aren't enough.
+- [ ] Low priority: **correct the opening hours of a place** by hand when the source's are out of date. They replace the source's everywhere (warnings, Out now, day pickers) and stay when the place is looked up again. Until then the right ones go in its notes, and the warning stays.
 - [ ] **UX pass with lessons from the TREK trial**: collect what annoyed and what to take over, then plan it.
 
 - [ ] **From the release review (23 Dec)**, none of it urgent:
