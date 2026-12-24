@@ -167,6 +167,27 @@ sealed interface Write {
     }
 }
 
+/** A Trip to start. Not a [Write]: the screens have nothing to show it on, so it can't wait offline. */
+data class NewTrip(
+    val id: String,
+    val name: String,
+    val startDate: String,
+    val endDate: String,
+) {
+    val request
+        get() =
+            WriteRequest(
+                "POST",
+                Paths.TRIPS,
+                buildJsonObject {
+                    put("id", id)
+                    put("name", name)
+                    put("startDate", startDate)
+                    put("endDate", endDate)
+                },
+            )
+}
+
 /** What the app asks the server for, below `/api/`; also the names of the copies it keeps. */
 object Paths {
     const val TRIPS = "trips"

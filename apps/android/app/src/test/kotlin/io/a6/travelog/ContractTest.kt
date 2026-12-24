@@ -5,6 +5,7 @@ import io.a6.travelog.data.DayPlan
 import io.a6.travelog.data.Entry
 import io.a6.travelog.data.Idea
 import io.a6.travelog.data.InboxItem
+import io.a6.travelog.data.NewTrip
 import io.a6.travelog.data.Outbox
 import io.a6.travelog.data.Overview
 import io.a6.travelog.data.StopDetail
@@ -83,9 +84,9 @@ class ContractTest {
                 Write.AddToInbox("k", "{trip}", item),
                 Write.TickTodo("k", "{trip}", "{todo}", "Tickets", true),
             )
+        val newTrip = NewTrip("{newTrip}", "Taiwan", "2027-03-01", "2027-03-14")
         val sent =
-            writes.map { write ->
-                val request = write.request
+            (writes.map { it.request } + newTrip.request).map { request ->
                 buildJsonObject {
                     put("method", request.method)
                     put("path", request.path)

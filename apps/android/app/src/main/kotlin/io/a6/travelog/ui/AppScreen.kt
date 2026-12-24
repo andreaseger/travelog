@@ -189,7 +189,7 @@ private fun TripScreen(
     val now by rememberClock(trip)
     val update by app.update.collectAsStateWithLifecycle()
     val scope = remember(app, trip, now) { TripScope(app, tripId, trip, now) }
-    var tab by rememberSaveable { mutableStateOf(Tab.TODAY) }
+    var tab by rememberSaveable { mutableStateOf(if (trip.stops.isEmpty()) Tab.ROUTE else Tab.TODAY) }
     var stopId by rememberSaveable { mutableStateOf<String?>(null) }
     // Null is today, also after midnight.
     var picked by rememberSaveable { mutableStateOf<String?>(null) }
@@ -381,9 +381,18 @@ private fun momentText(at: Long): String {
 @Composable
 private fun TripsScreen(app: Travelog) {
     val trips by app.answer(Paths.TRIPS, ListSerializer(TripSummary.serializer()))
-    TopBar(app, "Travelog")
-    Heading("Trips", Modifier.padding(horizontal = Side, vertical = 8.dp), Type.h1)
+    var creating by rememberSaveable { mutableStateOf(false) }
+    if (creating) {
+        NewTripScreen(app) { creating = false }
+        return
+    }
     val list = trips.value
+    TopBar(app, "Travelog")
+    Row(Modifier.fillMaxWidth().padding(start = Side, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Heading("Trips", Modifier.weight(1f).padding(vertical = 8.dp), Type.h1)
+        // Without Trips the button below says it in words.
+        if (!list.isNullOrEmpty()) IconAction(R.drawable.ic_add, "New Trip") { creating = true }
+    }
     when {
         list == null && trips.pending -> {
             Loading()
@@ -394,7 +403,9 @@ private fun TripsScreen(app: Travelog) {
         }
 
         list.isEmpty() -> {
-            Empty("No Trips yet", "Plan the first one on the web, then it shows up here.")
+            Empty("Plan your first Trip", "Start with its name and dates.") {
+                Action("New Trip", weight = Weight.PRIMARY) { creating = true }
+            }
         }
 
         else -> {

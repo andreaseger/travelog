@@ -15,6 +15,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.a6.travelog.R
 import io.a6.travelog.data.Idea
 import io.a6.travelog.data.Leg
@@ -39,6 +41,8 @@ fun RouteScreen(
     onDay: (String) -> Unit,
 ) {
     val trip = scope.trip
+    val context = LocalContext.current
+    val session by scope.app.session.collectAsStateWithLifecycle()
     val today = scope.now.date
     val current = trip.stops.indexOfFirst { it.departDate >= today }
     // Opens at the Leg to the Stop you are in; two rows a Stop, with Home before them.
@@ -51,6 +55,15 @@ fun RouteScreen(
                 val leg = trip.legs.find { it.toStopId == stop.id }
                 item("leg:${stop.id}") { leg?.let { LegRow(it, it.dateOr(stop.arriveDate), today, onDay) } }
                 item(stop.id) { StopRow(scope, stop) { onStop(stop.id) } }
+            }
+            if (trip.stops.isEmpty()) {
+                item("empty") {
+                    Empty("No Stops yet", "Plan where you go and how long you stay on the web.") {
+                        Action("Plan on the web", icon = R.drawable.ic_open_in_new) {
+                            session?.let { context.open("${it.server}/trips/${scope.tripId}/route".toUri()) }
+                        }
+                    }
+                }
             }
             item("home:end") {
                 trip.legs

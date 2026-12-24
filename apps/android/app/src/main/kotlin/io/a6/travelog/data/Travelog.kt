@@ -313,6 +313,41 @@ class Travelog(
         return saved
     }
 
+    /** Creates a Trip and opens it, or says why not. */
+    suspend fun createTrip(trip: NewTrip): String? {
+        val session = session.value ?: return "Sign in first."
+        when (fitFor(session)) {
+            Fit.OK -> {}
+
+            Fit.UPDATE_APP -> {
+                return "This app is too old for the server."
+            }
+
+            Fit.UPDATE_SERVER -> {
+                return "The server is too old for this app."
+            }
+
+            null -> {
+                return OFFLINE
+            }
+        }
+        try {
+            trip.request.run { api.send(session.server, method, path, body, session.cookie, trip.id) }
+        } catch (e: IOException) {
+            Log.i(TAG, "Trip not created: $e")
+            if (session == this.session.value) _online.value = false
+            return OFFLINE
+        } catch (e: HttpError) {
+            if (session == this.session.value) answered(e.status)
+            return e.message
+        }
+        if (session != this.session.value) return null
+        answered(200)
+        fetch(Paths.TRIPS)
+        open(trip.id)
+        return null
+    }
+
     /** Gives up on a change that is waiting. */
     fun discard(write: Write) {
         _writes.update { it - write }
@@ -529,6 +564,7 @@ class Travelog(
         private const val SERVER = "server"
         private const val VERIFIER = "verifier"
         private const val TRIP = "trip"
+        private const val OFFLINE = "No connection. A new Trip needs one; try again."
         private const val KEEP_MS = 10 * 60_000L
 
         /** Whether app and server understand each other; null when the answer isn't Travelog's. */

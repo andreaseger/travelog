@@ -100,6 +100,7 @@ test("the server still takes every change the Android app sends", async () => {
     idea: ideas.find((i: { visits: unknown[] }) => !i.visits.length).id,
     todo: todos.manual.find((t: { done: boolean }) => !t.done).id,
     destination: overview.destinations[0].id,
+    newTrip: crypto.randomUUID(),
   };
   const writes: { method: string; path: string; body: unknown }[] = await fixture("writes");
   for (const write of writes) {
@@ -112,6 +113,9 @@ test("the server still takes every change the Android app sends", async () => {
   }
   const { body: after } = await call("ana", "GET", `/trips/${trip}/todos`);
   expect(after.manual.find((t: { id: string }) => t.id === values.todo).done).toBe(true);
+  // The app opens the Trip by the id it made up.
+  const { body: created } = await call("ana", "GET", `/trips/${values.newTrip}`);
+  expect(created.trip).toMatchObject({ name: "Taiwan", startDate: "2027-03-01", endDate: "2027-03-14" });
 });
 
 test("the server tells the app which API it speaks", async () => {

@@ -19,5 +19,10 @@
       "destinationHintId": "{destination}"
     }
   },
-  { "method": "PATCH", "path": "trips/{trip}/todos/{todo}", "body": { "done": true } }
+  { "method": "PATCH", "path": "trips/{trip}/todos/{todo}", "body": { "done": true } },
+  {
+    "method": "POST",
+    "path": "trips",
+    "body": { "id": "{newTrip}", "name": "Taiwan", "startDate": "2027-03-01", "endDate": "2027-03-14" }
+  }
 ]

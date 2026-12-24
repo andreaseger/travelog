@@ -1,6 +1,6 @@
 # Travelog for Android
 
-The phone's side of Travelog: Today, Route, Out now, Inbox and To-dos, also offline. Why it is a native app and how it fits the server: [ADR 0009](../../docs/adr/0009-native-android-app.md).
+The phone's side of Travelog: Today, Route, Out now, Inbox and To-dos, also offline. A new Trip can be started here too, with its name and dates. Why it is a native app and how it fits the server: [ADR 0009](../../docs/adr/0009-native-android-app.md).
 
 ## Build and run
 
