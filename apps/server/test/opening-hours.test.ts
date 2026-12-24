@@ -156,6 +156,14 @@ describe("on a Trip", () => {
     expect(places.calls).toHaveLength(20);
     expect(new Set(places.calls.map((c) => c.arg)).size).toBe(20);
 
+    // Gone from its source: not asked for with every run, and it doesn't stop the others.
+    const h = await setup();
+    const gone = refs.slice(0, 3);
+    await lookUpPlaces(h.db, fakePlaces([], {}, "osm"), gone);
+    const later = fakePlaces(many, {}, "osm");
+    await lookUpPlaces(h.db, later, [...gone, refs[3]!]);
+    expect(later.calls.map((c) => c.arg)).toEqual([refs[3]!]);
+
     const g = await setup();
     let asked = 0;
     const refusing = {
@@ -170,7 +178,7 @@ describe("on a Trip", () => {
     expect(asked).toBe(1);
   });
 
-  test("the daily upkeep takes planned Visits first, and no Trip that is over", async () => {
+  test("the upkeep takes planned Visits first, and no Trip that is over", async () => {
     const f = await setup();
     await f.idea("Park", NO_HOURS.ref);
     const museum = await f.idea("Museum", MUSEUM.ref);

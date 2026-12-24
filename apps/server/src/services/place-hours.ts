@@ -50,11 +50,20 @@ export function withHours<T extends { placeRef: string | null }>(q: Q, trip: Tri
   }));
 }
 
-/** Lookups in the background per hour, so that a big Trip doesn't spend a day's quota of its source. */
+/** Lookups in the background per hour: a big Trip takes a few hours instead of flooding its source. */
 const PER_HOUR = 20;
 const HOUR = 3_600_000;
+/** One that is gone from its source is rarely back. */
+const GONE_MS = 7 * 24 * HOUR;
 
-type Lookups = { queue: Promise<unknown>; asked: Map<string, number>; pausedUntil: number };
+type Lookups = {
+  queue: Promise<unknown>;
+  /** When the last lookups were, for the limit. */
+  recent: number[];
+  /** By ref, from when on it may be asked for again. */
+  notBefore: Map<string, number>;
+  pausedUntil: number;
+};
 const lookups = new WeakMap<Db, Lookups>();
 
 /**
@@ -63,18 +72,27 @@ const lookups = new WeakMap<Db, Lookups>();
  */
 export function lookUpPlaces(db: Db, places: PlaceProvider | null, refs: readonly string[]): Promise<void> {
   if (!places) return Promise.resolve();
-  const state = lookups.get(db) ?? { queue: Promise.resolve(), asked: new Map(), pausedUntil: 0 };
+  const state = lookups.get(db) ?? {
+    queue: Promise.resolve(),
+    recent: [],
+    notBefore: new Map(),
+    pausedUntil: 0,
+  };
   lookups.set(db, state);
   const now = Date.now();
-  for (const [ref, at] of state.asked) if (now - at > HOUR) state.asked.delete(ref);
-  const wanted = [...new Set(refs)].filter((ref) => places.owns(ref) && !state.asked.has(ref));
+  state.recent = state.recent.filter((at) => now - at < HOUR);
+  for (const [ref, from] of state.notBefore) if (from <= now) state.notBefore.delete(ref);
+  const wanted = [...new Set(refs)].filter((ref) => places.owns(ref) && !state.notBefore.has(ref));
   const fresh = new Set(
     knownDetails(db, wanted).flatMap(({ ref, fetchedAt }) => (isStale(fetchedAt) ? [] : [ref])),
   );
   const missing = wanted
     .filter((ref) => !fresh.has(ref))
-    .slice(0, now < state.pausedUntil ? 0 : Math.max(0, PER_HOUR - state.asked.size));
-  for (const ref of missing) state.asked.set(ref, now);
+    .slice(0, now < state.pausedUntil ? 0 : Math.max(0, PER_HOUR - state.recent.length));
+  for (const ref of missing) {
+    state.recent.push(now);
+    state.notBefore.set(ref, now + HOUR);
+  }
   const run = state.queue.then(async () => {
     for (const ref of missing) {
       if (Date.now() < state.pausedUntil) return;
@@ -83,9 +101,9 @@ export function lookUpPlaces(db: Db, places: PlaceProvider | null, refs: readonl
         await places.details(ref);
       } catch (err) {
         if (isRefusal(err)) state.pausedUntil = Date.now() + REFUSAL_PAUSE_MS;
-        // One that is gone from its source is no news.
-        if (!(err instanceof IntegrationError && err.upstreamStatus === 404))
-          console.error(`Details of ${ref}: ${(err as Error).message.split("\n")[0]}`);
+        if (err instanceof IntegrationError && err.upstreamStatus === 404)
+          state.notBefore.set(ref, Date.now() + GONE_MS);
+        else console.error(`Details of ${ref}: ${(err as Error).message.split("\n")[0]}`);
       }
     }
   });
