@@ -95,15 +95,12 @@ export function StopDetail({
   const freed = plural(Math.abs(delta), "night");
 
   const resize = (mode: ResizeMode) => {
-    const before = stop.nights;
     mutations.resizeStop.mutate(
       { id: stop.id, nights, mode },
       {
-        onSuccess: () => {
+        onSuccess: ({ undo }) => {
           setDraft(null);
-          toast.undoable(`${name}: ${plural(nights, "night")}`, () =>
-            mutations.resizeStop.mutate({ id: stop.id, nights: before, mode }),
-          );
+          toast.undoable(`${name}: ${plural(nights, "night")}`, () => mutations.undo.mutate(undo));
         },
       },
     );

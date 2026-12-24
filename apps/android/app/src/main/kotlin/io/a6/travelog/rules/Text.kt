@@ -1,6 +1,8 @@
 package io.a6.travelog.rules
 
 import io.a6.travelog.data.Hop
+import io.a6.travelog.data.Idea
+import java.text.Normalizer
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -92,4 +94,24 @@ fun isNewer(
     val (new, old) = listOf(version, installed).map { it.split(".").map { part -> part.toIntOrNull() ?: return false } }
     if (new.size != 3 || old.size != 3) return false
     return compareValuesBy(new, old, { it[0] }, { it[1] }, { it[2] }) > 0
+}
+
+private val MARKS = Regex("\\p{M}+")
+
+/** Without case and accents, as somebody types it in a hurry. */
+private fun plain(text: String) =
+    Normalizer.normalize(text, Normalizer.Form.NFD).replace(MARKS, "").lowercase(Locale.ROOT)
+
+/** The Ideas with every word of [typed] in their name, local name or notes; those with it in the name first. */
+fun searchIdeas(
+    ideas: List<Idea>,
+    typed: String,
+): List<Idea> {
+    val words = plain(typed).split(Regex("\\s+")).filter { it.isNotEmpty() }
+
+    fun Idea.has(vararg texts: String?) =
+        plain(texts.joinToString(" ") { it.orEmpty() }).let { all -> words.all { it in all } }
+    return ideas
+        .filter { it.has(it.name, it.localName, it.notes) }
+        .sortedByDescending { it.has(it.name, it.localName) }
 }

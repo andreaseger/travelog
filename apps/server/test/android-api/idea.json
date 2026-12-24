@@ -1,0 +1,38 @@
+[
+  {
+    "id": "id-1",
+    "destinationId": null,
+    "name": "Arashiyama Bamboo Grove",
+    "localName": null,
+    "localNameHidden": false,
+    "category": "park",
+    "priority": "must",
+    "durationMin": 90,
+    "placeRef": "google:e2e-lantern-cafe",
+    "lat": 35.017,
+    "lng": 135.6713,
+    "address": null,
+    "notes": "",
+    "links": [],
+    "city": {
+      "lang": "ja"
+    }
+  },
+  {
+    "id": "id-1",
+    "destinationId": "osaka",
+    "name": "Arashiyama Bamboo Grove",
+    "localName": "灯",
+    "localNameHidden": false,
+    "category": "park",
+    "priority": "must",
+    "durationMin": 90,
+    "placeRef": null,
+    "lat": null,
+    "lng": null,
+    "address": null,
+    "notes": "",
+    "links": [],
+    "city": null
+  }
+]

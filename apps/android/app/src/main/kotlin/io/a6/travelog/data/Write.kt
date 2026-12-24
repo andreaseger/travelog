@@ -8,11 +8,17 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
+import java.util.UUID
 
 class WriteRequest(
     val method: String,
     val path: String,
     val body: JsonElement? = null,
+    /**
+     * The server does what it gets twice with the same key only once, and also says no again. So the key is only
+     * for sending the same again by itself; a [Write] has its own.
+     */
+    val key: String = UUID.randomUUID().toString(),
 )
 
 /**
@@ -165,6 +171,27 @@ sealed interface Write {
             get() = WriteRequest("PATCH", "trips/$tripId/todos/$todoId", buildJsonObject { put("done", done) })
         override val touches get() = listOf(Paths.todos(tripId))
     }
+}
+
+/** A Trip to start. Not a [Write]: the screens have nothing to show it on, so it can't wait offline. */
+data class NewTrip(
+    val id: String,
+    val name: String,
+    val startDate: String,
+    val endDate: String,
+) {
+    val request
+        get() =
+            WriteRequest(
+                "POST",
+                Paths.TRIPS,
+                buildJsonObject {
+                    put("id", id)
+                    put("name", name)
+                    put("startDate", startDate)
+                    put("endDate", endDate)
+                },
+            )
 }
 
 /** What the app asks the server for, below `/api/`; also the names of the copies it keeps. */

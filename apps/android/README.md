@@ -1,6 +1,6 @@
 # Travelog for Android
 
-The phone's side of Travelog: Today, Route, Out now, Inbox and To-dos, also offline. Why it is a native app and how it fits the server: [ADR 0009](../../docs/adr/0009-native-android-app.md).
+The phone's side of Travelog: Today, Route, Out now, Inbox and To-dos, also offline. You can plan here too, with a connection: start a Trip and change its dates, add, move, lengthen and delete Stops, find places and keep them as Ideas. Why it is a native app and how it fits the server: [ADR 0009](../../docs/adr/0009-native-android-app.md).
 
 ## Build and run
 
@@ -19,14 +19,18 @@ The debug app installs next to the released one, as “[debug] Travelog” with 
 
 ```
 app/src/main/kotlin/io/a6/travelog
-  data    Models (what is read), Write (what is changed), Travelog (copies, waiting changes, session)
+  data    Models (what is read), Write (changes that wait offline), Plan (searches and changes that need a
+          connection), Travelog (copies, waiting changes, session)
   rules   Pure rules, the same as in packages/domain and the web app: time, what is next, what is near
-  ui      One file per screen; Components, Theme; TripMap is all that knows the map library
+  ui      One file per screen; Pages are the screens in front of the tabs; Components, Theme; TripMap is all
+          that knows the map library
   cover   The widget for the cover screen of a Galaxy Z Flip
 app/src/main/assets   Map styles, written by the web's tests (bun run test:web -u)
 ```
 
-**To read a new field or send a new change:** add it to `Models.kt` or `Write.kt` and to the examples in `apps/server/test/android-api`. Tests on both sides then hold the server to it. Give a new field a default if a waiting change contains it (`Entry`, `Place`, `InboxItem`): the test with `outbox.json` says so.
+**To read a new field or send a new change:** add it to `Models.kt`, `Write.kt` or `Plan.kt` and to the examples in `apps/server/test/android-api`. Tests on both sides then hold the server to it. Give a new field a default if a waiting change contains it (`Entry`, `Place`, `InboxItem`): the test with `outbox.json` says so.
+
+**Two ways to change something.** What you do on the way (tick, move, note) is a `Write`: it shows at once, waits without a connection, and `rules/Pending.kt` puts it on top of the server's answer. What the server has to work out, above all the route, goes through `Travelog.change` or `changeRoute` with a request from `Plan.kt`: now or not at all, and the form keeps what was typed. A form makes up the id of what it creates once: when that turns out to be there already, from a try whose answer was lost, it is brought up to date instead of made twice.
 
 **In Compose code, never leave a loop with `continue` or `break`:** it compiles and then crashes. Filter first.
 

@@ -19,5 +19,121 @@
       "destinationHintId": "{destination}"
     }
   },
-  { "method": "PATCH", "path": "trips/{trip}/todos/{todo}", "body": { "done": true } }
+  { "method": "PATCH", "path": "trips/{trip}/todos/{todo}", "body": { "done": true } },
+  {
+    "method": "POST",
+    "path": "trips",
+    "body": { "id": "{newTrip}", "name": "Taiwan", "startDate": "2027-03-01", "endDate": "2027-03-14" }
+  },
+  {
+    "method": "POST",
+    "path": "trips/{trip}/ideas/from-place",
+    "body": { "id": "{placeIdea}", "ref": "google:e2e-lantern-cafe", "session": "s", "priority": "must" }
+  },
+  {
+    "method": "POST",
+    "path": "trips/{trip}/ideas/from-place",
+    "body": {
+      "id": "{linkIdea}",
+      "url": "https://www.google.com/maps/@34.6679,135.5023,17z",
+      "name": "Lanterns",
+      "category": "bar",
+      "notes": "In the evening"
+    }
+  },
+  {
+    "method": "POST",
+    "path": "trips/{trip}/ideas",
+    "body": { "id": "{newIdea}", "name": "Try sannakji", "destinationId": "{destination}" }
+  },
+  {
+    "method": "PATCH",
+    "path": "trips/{trip}/ideas/{newIdea}",
+    "body": { "category": "food", "notes": "Live octopus", "destinationId": null }
+  },
+  { "method": "DELETE", "path": "trips/{trip}/ideas/{newIdea}", "body": null },
+  {
+    "method": "POST",
+    "path": "trips/{trip}/inbox/{item}/convert",
+    "body": {
+      "ideaId": "{inboxIdea}",
+      "name": "Ramen",
+      "category": "food",
+      "priority": "want",
+      "notes": "",
+      "destinationId": "{destination}"
+    }
+  },
+  { "method": "DELETE", "path": "trips/{trip}/inbox/{item}", "body": null },
+  {
+    "method": "POST",
+    "path": "trips/{newTrip}/destinations",
+    "body": {
+      "id": "{newDestination}",
+      "name": "Taipei",
+      "localName": "臺北",
+      "lang": "zh-Hant",
+      "countryCode": "TW",
+      "placeRef": null,
+      "lat": 25.04776,
+      "lng": 121.53185,
+      "timeZone": "Asia/Taipei"
+    }
+  },
+  {
+    "method": "POST",
+    "path": "trips/{newTrip}/stops",
+    "body": {
+      "id": "{stop}",
+      "destinationId": "{newDestination}",
+      "arriveDate": "2027-03-01",
+      "departDate": "2027-03-04",
+      "position": 0
+    }
+  },
+  {
+    "method": "PUT",
+    "path": "trips/{newTrip}/stops/dates",
+    "body": { "stops": [{ "id": "{stop}", "arriveDate": "2027-03-03", "departDate": "2027-03-06" }] }
+  },
+  {
+    "method": "POST",
+    "path": "trips/{newTrip}/stops",
+    "body": {
+      "id": "{otherStop}",
+      "destinationId": "{newDestination}",
+      "arriveDate": "2027-03-01",
+      "departDate": "2027-03-03",
+      "position": 0
+    }
+  },
+  {
+    "method": "POST",
+    "path": "trips/{newTrip}/stops/{otherStop}/resize",
+    "body": { "nights": 3, "mode": "shift" }
+  },
+  {
+    "method": "POST",
+    "path": "trips/{newTrip}/stops/{otherStop}/resize",
+    "body": { "nights": 4, "mode": "shorten" }
+  },
+  { "method": "PUT", "path": "trips/{newTrip}/stops/order", "body": { "ids": ["{stop}", "{otherStop}"] } },
+  { "method": "POST", "path": "trips/{newTrip}/undo", "body": { "changes": ["{undo}"] } },
+  { "method": "PUT", "path": "trips/{newTrip}/stops/order", "body": { "ids": ["{stop}", "{otherStop}"] } },
+  {
+    "method": "PATCH",
+    "path": "trips/{newTrip}",
+    "body": { "startDate": "2027-03-02", "endDate": "2027-03-15", "moveEverything": true }
+  },
+  {
+    "method": "PATCH",
+    "path": "trips/{newTrip}",
+    "body": { "startDate": "2027-03-02", "endDate": "2027-03-16" }
+  },
+  {
+    "method": "PATCH",
+    "path": "trips/{newTrip}",
+    "body": { "name": "Taiwan!", "startDate": "2027-03-02", "endDate": "2027-03-16" }
+  },
+  { "method": "DELETE", "path": "trips/{newTrip}/stops/{otherStop}", "body": null }
 ]

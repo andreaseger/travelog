@@ -1,0 +1,12 @@
+[
+  {
+    "suggestions": [
+      {
+        "ref": "google:e2e-lantern-cafe",
+        "mainText": "Lantern Alley Café",
+        "secondaryText": "1-2 Lantern Alley, Osaka"
+      },
+      { "ref": "osm:n1", "mainText": "Lantern Museum", "secondaryText": null }
+    ]
+  }
+]

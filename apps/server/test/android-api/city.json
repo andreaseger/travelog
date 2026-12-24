@@ -1,0 +1,26 @@
+[
+  {
+    "name": "Pingyao",
+    "localName": "平遥县",
+    "lang": "zh-Hans",
+    "countryCode": "CN",
+    "country": "China",
+    "region": null,
+    "lat": 37.2,
+    "lng": 112.18,
+    "timeZone": "Asia/Shanghai",
+    "placeRef": "google:pingyao"
+  },
+  {
+    "name": "Somewhere",
+    "localName": null,
+    "lang": null,
+    "countryCode": "SG",
+    "country": "Singapore",
+    "region": "Region",
+    "lat": 1.5,
+    "lng": 103.5,
+    "timeZone": "Asia/Singapore",
+    "placeRef": "osm:n2"
+  }
+]

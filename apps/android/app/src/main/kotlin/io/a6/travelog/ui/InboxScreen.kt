@@ -28,7 +28,7 @@ import io.a6.travelog.rules.stopsOn
 import io.a6.travelog.rules.with
 import kotlinx.serialization.builtins.ListSerializer
 
-/** Links and notes saved on the way; they become Ideas on the web. */
+/** Links and notes saved on the way, waiting to become Ideas. */
 @Composable
 fun InboxScreen(scope: TripScope) {
     val answer by scope.app.answer(
@@ -65,7 +65,7 @@ fun InboxScreen(scope: TripScope) {
             items.isEmpty() -> {
                 Empty(
                     "The Inbox is empty",
-                    "Share a link to Travelog from any app, or note something here. It becomes an Idea on the web.",
+                    "Share a link to Travelog from any app, or note something here. Later you make it an Idea.",
                 )
             }
 
@@ -86,17 +86,15 @@ fun InboxScreen(scope: TripScope) {
                             meta =
                                 listOfNotNull(hint, site, item.text.takeIf { item.title != null })
                                     .joinToString(" · "),
-                            onClick = item.url?.let { url -> { context.open(url.toUri()) } },
+                            onClick = { scope.pages.open(Page.InboxIdea(item.id)) },
                             trailing =
-                                item.url?.let {
+                                item.url?.let { url ->
                                     {
-                                        Symbol(
+                                        IconAction(
                                             R.drawable.ic_open_in_new,
-                                            label = "Opens the link",
-                                            modifier = Modifier.padding(12.dp),
-                                            size = 20.dp,
+                                            "Open the link",
                                             tint = palette.muted,
-                                        )
+                                        ) { context.open(url.toUri()) }
                                     }
                                 },
                         )

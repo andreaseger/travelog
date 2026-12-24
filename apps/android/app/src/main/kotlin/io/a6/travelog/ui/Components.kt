@@ -84,7 +84,8 @@ fun IconAction(
     Alignment.Center,
 ) { Symbol(id, label = label, tint = tint) }
 
-enum class Weight { PRIMARY, SECONDARY, TEXT }
+/** DANGER is only for the step that confirms deleting. */
+enum class Weight { PRIMARY, SECONDARY, TEXT, DANGER }
 
 /** Primary is ink, at most one on a screen. */
 @Composable
@@ -103,12 +104,13 @@ fun Action(
         when (weight) {
             Weight.PRIMARY -> p.ink
             Weight.SECONDARY -> p.panel
-            Weight.TEXT -> Color.Transparent
+            Weight.TEXT, Weight.DANGER -> Color.Transparent
         }
     val ink =
         when {
             !enabled -> p.past
             weight == Weight.PRIMARY -> p.ground
+            weight == Weight.DANGER -> p.problem
             else -> p.ink
         }
     Row(
@@ -118,7 +120,7 @@ fun Action(
             .background(if (enabled) ground else p.panel)
             .clickable(enabled, role = Role.Button, onClick = onClick)
             .then(if (label != null) Modifier.clearAndSetSemantics { contentDescription = label } else Modifier)
-            .padding(horizontal = if (weight == Weight.TEXT) 8.dp else 16.dp, vertical = 10.dp),
+            .padding(horizontal = if (ground == Color.Transparent) 8.dp else 16.dp, vertical = 10.dp),
         Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
         Alignment.CenterVertically,
     ) {

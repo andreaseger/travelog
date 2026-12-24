@@ -336,7 +336,7 @@ function emptyLegs(q: Q, tripId: string, legs: Row<typeof schema.leg>[]): Set<st
  * in the transaction of every change to which Stops are neighbours, so a Trip from before this rule
  * gets its missing Legs the next time its route changes. Adding and removing are in the history.
  */
-function syncLegs(q: Q, ctx: Ctx, tripId: string) {
+export function syncLegs(q: Q, ctx: Ctx, tripId: string) {
   const legs = q.select().from(schema.leg).where(eq(schema.leg.tripId, tripId)).all();
   const empty = emptyLegs(q, tripId, legs);
   const { add, remove } = legChanges({ stops: stopsOf(q, tripId), legs, isEmpty: (l) => empty.has(l.id) });
@@ -535,25 +535,26 @@ export function moveDayPlans(
   }
 }
 
-/** New order of the whole route; each Stop keeps its nights (see `reorderStops`). */
+/** New order of the whole route; each Stop keeps its nights (see `reorderStops`); can be undone as one. */
 export function reorderTripStops(ctx: Ctx, tripId: string, ids: string[]) {
-  return ctx.db.transaction((tx) => {
+  return undoable(ctx, (tx, ctx) => {
     const route = loadRoute(tx, tripId);
     const result = reorderStops({ stops: route.stops, stays: route.stays, orderedIds: ids });
     if (!result.ok) throw invalid(result.error);
     applyStopChanges(tx, ctx, tripId, route, result);
     moveDayPlans(tx, ctx, tripId, route.stops, result.stops);
     syncLegs(tx, ctx, tripId);
-    return stopsOf(tx, tripId);
+    return { stops: stopsOf(tx, tripId) };
   });
 }
 
 /**
  * Changes a Stop's nights within the Trip's dates, which stay as they are; booked Stays and Legs
- * never move (see `resizeStop`).
+ * never move (see `resizeStop`). Can be undone as one: the opposite change couldn't part days that
+ * came together on one date.
  */
 export function resizeTripStop(ctx: Ctx, tripId: string, id: string, input: In<typeof StopResize>) {
-  return ctx.db.transaction((tx) => {
+  return undoable(ctx, (tx, ctx) => {
     const route = loadRoute(tx, tripId);
     getStop(tx, tripId, id);
     const result = resizeStop({

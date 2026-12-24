@@ -5,23 +5,32 @@ import io.a6.travelog.data.DayPlan
 import io.a6.travelog.data.Destination
 import io.a6.travelog.data.Entry
 import io.a6.travelog.data.Fit
+import io.a6.travelog.data.FoundCity
 import io.a6.travelog.data.Idea
+import io.a6.travelog.data.NewStop
 import io.a6.travelog.data.Overview
 import io.a6.travelog.data.Place
 import io.a6.travelog.data.PlanItem
 import io.a6.travelog.data.SignIn
+import io.a6.travelog.data.StopDates
 import io.a6.travelog.data.Travelog
 import io.a6.travelog.data.Write
 import io.a6.travelog.rules.Clock
 import io.a6.travelog.rules.LatLng
 import io.a6.travelog.rules.Shared
 import io.a6.travelog.rules.around
+import io.a6.travelog.rules.freeNights
 import io.a6.travelog.rules.isNewer
 import io.a6.travelog.rules.moved
+import io.a6.travelog.rules.movedStop
 import io.a6.travelog.rules.nextUp
+import io.a6.travelog.rules.planStop
 import io.a6.travelog.rules.rangeText
+import io.a6.travelog.rules.searchIdeas
 import io.a6.travelog.rules.sharedItem
+import io.a6.travelog.rules.shiftProblem
 import io.a6.travelog.rules.shownLocalName
+import io.a6.travelog.rules.suggestedNights
 import io.a6.travelog.rules.with
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
@@ -79,10 +88,101 @@ class RulesTest {
         }
     }
 
+    private val example =
+        Json.decodeFromString<List<Overview>>(checkNotNull(javaClass.getResource("/trip.json")).readText()).single()
+
+    /** 1–10 January: a (2nd–4th), a free night, b (5th–8th), two free nights. */
+    private val route =
+        example.copy(
+            trip = example.trip.copy(startDate = "2027-01-01", endDate = "2027-01-10"),
+            stops =
+                listOf("a" to ("02" to "04"), "b" to ("05" to "08")).map { (id, days) ->
+                    example.stops.first().copy(
+                        id = id,
+                        arriveDate = "2027-01-${days.first}",
+                        departDate = "2027-01-${days.second}",
+                    )
+                },
+        )
+
+    @Test
+    fun `a new Stop uses the free nights first and moves the later Stops only by what is missing`() {
+        assertEquals(listOf(1, 1, 2), (0..2).map(route::freeNights))
+        assertEquals(listOf(1, 1, 2), (0..2).map(route::suggestedNights))
+        val fits = route.planStop(1, 0, 1)
+        assertEquals("2027-01-04" to "2027-01-05", fits.arriveDate to fits.departDate)
+        assertEquals(emptyList<StopDates>(), fits.later)
+        val moves = route.planStop(1, 0, 3)
+        assertEquals(listOf(StopDates("b", "2027-01-07", "2027-01-10")), moves.later)
+        assertNull(moves.problem)
+        // Waiting a night before it costs a night after it.
+        assertEquals(3, route.planStop(1, 1, 3).shift)
+        assertNull(route.planStop(2, 0, 2).problem)
+        assertEquals(
+            "That is 1 night more than fit before the Trip ends on Sun 10 Jan. " +
+                "Shorten a Stop or move the Trip's end first.",
+            route.planStop(2, 0, 3).problem,
+        )
+        val empty = route.copy(stops = emptyList())
+        assertEquals(9, empty.freeNights(0))
+        assertEquals(3, empty.suggestedNights(0))
+        assertEquals("2027-01-01", empty.planStop(0, 0, 3).arriveDate)
+    }
+
+    @Test
+    fun `a new Stop is asked for in an order that never overlaps, and doesn't count itself`() {
+        val city = FoundCity("Kobe", null, null, "JP", "Japan", null, 34.69, 135.19, "Asia/Tokyo")
+        val plan = route.planStop(1, 0, 3)
+        val stop = NewStop("new", "kobe", city, 1, 0, 3, plan)
+        assertEquals(
+            listOf("trips/t/destinations", "trips/t/stops/dates", "trips/t/stops"),
+            stop.requests("t", route).map { it.path },
+        )
+        // It was added, only the answer got lost.
+        val there = route.stops[1].copy(id = "new", arriveDate = plan.arriveDate, departDate = plan.departDate)
+        val (a, b) = route.stops
+        val moved = b.copy(arriveDate = "2027-01-07", departDate = "2027-01-10")
+        val after = route.copy(stops = listOf(a, there, moved))
+        val again = stop.planIn(after)
+        assertEquals(plan.arriveDate to plan.departDate, again.arriveDate to again.departDate)
+        assertEquals(0, again.shift)
+        // The Destination is there from the first try, and nothing has to move any more.
+        val known = route.destinations.first().copy(id = "kobe")
+        val half = route.copy(stops = listOf(a, moved), destinations = route.destinations + known)
+        assertEquals(listOf("trips/t/stops"), stop.copy(plan = again).requests("t", half).map { it.path })
+    }
+
+    @Test
+    fun `Stops move no further than the Trip's end and the ends of the route`() {
+        assertNull(route.shiftProblem(route.stops[0], 2))
+        assertEquals("The Trip ends on Sun 10 Jan", route.shiftProblem(route.stops[0], 3))
+        assertEquals(listOf("b", "a"), route.movedStop("a", 1))
+        assertNull(route.movedStop("a", -1))
+        assertNull(route.movedStop("b", 1))
+    }
+
+    @Test
+    fun `Ideas are found without accents, by every word, the name first`() {
+        val ideas =
+            Json
+                .decodeFromString<List<Idea>>(checkNotNull(javaClass.getResource("/ideas.json")).readText())
+                .first()
+                .let {
+                    listOf(
+                        it.copy(id = "notes", name = "Dinner", localName = null, notes = "near Café Lantern"),
+                        it.copy(id = "name", name = "Lantern Alley Café", localName = null, notes = ""),
+                        it.copy(id = "local", name = "Museum", localName = "提灯", notes = ""),
+                    )
+                }
+
+        fun found(typed: String) = searchIdeas(ideas, typed).map { it.id }
+        assertEquals(listOf("name", "notes"), found("cafe  LANTERN"))
+        assertEquals(listOf("local"), found("提灯"))
+        assertEquals(emptyList<String>(), found("lantern museum"))
+    }
+
     @Test
     fun `now is the time where you are`() {
-        val examples = checkNotNull(javaClass.getResource("/trip.json")).readText()
-        val example = Json.decodeFromString<List<Overview>>(examples).single()
         val stop = example.stops.first().copy(arriveDate = "2027-01-02", departDate = "2027-01-05")
         val seoul = example.destinations.first().copy(id = stop.destinationId, timeZone = "Asia/Seoul")
         val trip = example.copy(stops = listOf(stop), destinations = listOf(seoul))

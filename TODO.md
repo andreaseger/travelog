@@ -10,7 +10,14 @@ Working list. The first release is PR #1 (`dev` → `main`). Andreas drops issue
 
 ## Next
 
-- [ ] **Android app, next steps** (ADR 0009), after trying it: Documents and tickets, Inbox item → Idea, New find with place search, reordering by dragging, Amap and `geo:`, sending waiting changes in the background. Then take the PWA away.
+- [ ] **Planning in the Android app** (ADR 0009, decision 100). The measure: in week 2 of a trip, with only the phone, plan weeks 4 and 5. A new Trip, places and Ideas, and Stops are done and need a try on the phone. Next, in this order:
+  1. **Day Plan and To-dos:** fixed times, durations, notes, reordering by dragging; add and edit To-dos, and the fixes for Conflicts.
+  2. **Documents:** open them, online is enough at first.
+  3. **Trip notes:** edit them.
+  4. **After that:** Stays (add, edit, Booking Status, times, address, reference, price, notes); Legs (choose, add and edit Leg Options and Segments, book them, Stopovers last).
+  5. **Later:** Documents offline, upload and link; route map, costs, local names and currency of a Trip, Amap and `geo:`, sending waiting changes in the background. Then take the PWA away.
+  - New planning screens may need a connection; what was typed must not get lost without one.
+  - Stay on the web: sharing, calendar and export, passkeys and devices, defaults for all Trips, deleting a Trip.
 - [ ] **Cover screen widget, try on the Z Flip 6** (decision 99): is it listed under Settings → Cover screen → Widgets, does it fill the screen, the map page, where Navigate opens, minutes counting down, Out now half open. Then: could it know where you are (Nearby)?
 - [ ] Android app on a **Z Fold**: two panes on the inner screen, as decision 64 has it for the web. Live notifications for trains and flights.
 - [ ] Android app: make the signing key and set the two secrets (`apps/android/README.md`), so CI releases it.
