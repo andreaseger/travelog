@@ -18,7 +18,7 @@ Working list. The first release is PR #1 (`dev` → `main`). Andreas drops issue
 - [ ] **Cover screen widget, try on the Z Flip 6** (decision 99): is it listed under Settings → Cover screen → Widgets, does it fill the screen, the map page, where Navigate opens, minutes counting down, Out now half open. Then: could it know where you are (Nearby)?
 - [ ] Android app on a **Z Fold**: two panes on the inner screen, as decision 64 has it for the web. Live notifications for trains and flights.
 - [ ] Android app: make the signing key and set the two secrets (`apps/android/README.md`), so CI releases it.
-- [ ] **Out now, next steps** after trying it: the next ticket on a Travel Day, reordering the day there, today's opening hours in the list.
+- [ ] **Out now, next steps** after trying it: the next ticket on a Travel Day, reordering the day there.
 - [ ] Ideas from OpenStreetMap open in Google Maps as a bare pin (Google's links take a spot or a name, not both); Apple Maps, Amap and `geo:` links carry the name.
 - [ ] Follow-up: **host the search data ourselves** in the cluster (Overture, only countries of interest; Japan and South Korea: 4.35M places, 260 MB before an index). One more source behind the same place search.
 - [ ] **Try Documents with the real Paperless** (`docs/paperless.md`): so far only tried with an empty one in a container and made-up files.
@@ -66,8 +66,7 @@ From the logs, reviews and our own notes. "Idea" lines are a first thought, not 
 - [ ] A flight spanning two midnights marks the day in between as a Travel Day but shows nothing on it.
 - [ ] Moving a Leg to another pair with `update_leg` leaves the old pair without a Leg until the Route next changes.
 - [ ] If adding a Stop fails after the form extended the Trip, the Trip stays extended.
-- [ ] No warning when a Visit falls outside opening hours. The hours are on the server now (`place_cache`), as text lines; this needs a small design.
-- [ ] Opening hours "today" (`IdeaDetail`) uses the device clock, not the Trip's zone.
+- [ ] Opening hours: a place whose week changes with the season during a Trip shows the most common week; the days that differ only show on those days. A bar's Thursday reads "until 24:00" when Friday has a rule of its own and OpenStreetMap leaves out that Thursday goes on until 02:00.
 
 ### Web and offline
 
@@ -123,6 +122,7 @@ The Google project is closed since 23 Dec; the app runs on open data. Only if th
 
 ## Done
 
+- **Opening hours that help** (decision 104): a Visit on a closed day or outside the hours says so, on the web and in the Android app; days to choose from say "closed"; Out now has today's hours by the clock of the Trip, also offline; what isn't known says so (`feat/opening-hours`).
 - MCP fills a Trip from nothing: `create_trip`, `update_trip` (with `moveEverything`; replaces `update_trip_settings`), `delete_trip`; `search_cities` and `create_destination` (a place ref alone is looked up); `create_stop` (in date order when no position is sent), `update_stop`, `resize_stop`, `set_stop_dates`, `reorder_stops`, `delete_stop` (those that change neighbours answer with the Legs as they are now); `search_places` near a Destination with the distance and city of each result, `create_idea_from_place`, place refs checked and located; all-or-none `create_ideas` (with Visits) and `add_to_day_plan`; one `undoId` per write that changes much, `undo` also of added Ideas and Visits (with the grant to delete, refused once someone changed them), of the Trip's dates, and refused when it would leave anything outside the Trip; `list_changes` in pages; `get_day_plans` for a range, in short. Hints say which tools only read, only add or ask outside services; arguments are strict; a retry while the first call runs waits for it, a key reused for other arguments is refused; errors never show SQL; instructions under 2048 characters. The MCP server reports Travelog's version (`mcp-tool-gaps`).
 - **Agents without a browser** (decision 102): Agent tokens in Settings → Agents for `/mcp` (named, read / change / delete, expiry, last used, revoke); clients with a loopback or app redirect (Claude Code, Codex, Cursor, T3 Code) register without `application_type`; registration allows 30 a minute (`mcp-headless-connect`).
 - **Suggest Ideas from Wikivoyage** (decision 103, ADR 0005), on the web and in the Android app: a city's listings by kind and district, added with one tap, with local name, hours and credit; what is already an Idea has a tick (`feat/wikivoyage-ideas`).

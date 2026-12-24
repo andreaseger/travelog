@@ -164,7 +164,11 @@ Prices are list prices seen on the cited pages on 2026-12-17. **⚠** marks some
 - **Exchange rates:** Frankfurter (ECB reference rates incl. JPY and KRW, free, self-hostable) ([frankfurter.dev](https://frankfurter.dev)). **Later.**
 - **Country info:** REST Countries (currency, calling code, driving side). There's no good free plug-type or visa API: plug types as a small static table, visa as a link to the official government page. Timatic/Sherpa are commercial. **Later.**
 - **Place photos:** Wikimedia Commons via Wikidata `P18` (per-image license and attribution). Unsplash API for generic city covers (hotlink plus attribution required; demo key ~50 req/h). Google photos only via Places UI Kit. **Later.**
-- **Opening hours:** OSM `opening_hours` plus the `opening_hours.js` evaluator. Google hours are Pro/Enterprise SKUs and can't be stored. **Later.**
+- **Opening hours:** OSM `opening_hours` plus the `opening_hours.js` evaluator. Google hours are Pro/Enterprise SKUs and can't be stored. **Done** (decision 102).
+  - Checked on 24 Dec 2026 with every named place in the middle of four cities (Overpass): sights, and what else has `opening_hours`. Read without guessing, and used by the app: Xi'an 337 of 365, Tokyo 3,525 of 3,565, Seoul 776 of 812, Osaka 1,144 of 1,196; together **97 %** of 5,938. The rest is free text ("by appointment", "평일 13:00~23:00"), a likely slip (`10:00-7:00`), or can be read in two ways; it is shown as written.
+  - Few **sights** have any: Xi'an 19 of 144, Tokyo 181 of 609, Seoul 65 of 549, Osaka 35 of 298. "Hours unknown" is the usual answer for them.
+  - The evaluator knows public holidays of some countries only and fails on `PH` in Korea, so holidays come from `date-holidays` (Korea, China, Japan, Taiwan, Vietnam, Thailand and Hong Kong looked right for 2027; Laos has none).
+  - Licences: `opening_hours.js` LGPL-3.0, `date-holidays` ISC and its data CC BY-SA 4.0. Both unchanged and on the server only, where they add about 3 MB.
 
 ---
 
