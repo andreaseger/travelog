@@ -1,5 +1,6 @@
 package io.a6.travelog.ui
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.DashPathEffect
@@ -7,6 +8,7 @@ import android.graphics.Paint
 import android.graphics.PointF
 import android.graphics.RectF
 import android.graphics.Typeface
+import android.util.Log
 import android.view.View
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -34,13 +37,20 @@ import androidx.core.graphics.createBitmap
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import io.a6.travelog.R
 import io.a6.travelog.rules.LatLng
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 import org.maplibre.android.MapLibre
+import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLngBounds
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
+import org.maplibre.android.snapshotter.MapSnapshot
+import org.maplibre.android.snapshotter.MapSnapshotter
 import org.maplibre.android.style.expressions.Expression.get
 import org.maplibre.android.style.expressions.Expression.literal
 import org.maplibre.android.style.expressions.Expression.product
@@ -66,6 +76,7 @@ import org.maplibre.geojson.Feature
 import org.maplibre.geojson.FeatureCollection
 import org.maplibre.geojson.LineString
 import org.maplibre.geojson.Point
+import kotlin.coroutines.resume
 import kotlin.math.roundToInt
 import org.maplibre.android.geometry.LatLng as MapLatLng
 
@@ -83,7 +94,7 @@ data class Marker(
 
 /**
  * The map: OpenStreetMap drawn by MapLibre, in the web's grey style (ADR 0005, 0009). This file is all that
- * knows MapLibre; another map would be another version of this one function.
+ * knows MapLibre; another map would be another version of this function and of [mapPicture].
  *
  * It shows all of [fit] whenever [fitKey] changes, and otherwise stays where you moved it.
  */
@@ -148,12 +159,7 @@ fun TripMap(
     }
     LaunchedEffect(map, p) {
         style = null
-        val json =
-            context.assets
-                .open(if (p.dark) "map-dark.json" else "map-light.json")
-                .reader()
-                .use { it.readText() }
-        map?.setStyle(Style.Builder().fromJson(json)) { style = it.apply { addTrip(p) } }
+        map?.setStyle(Style.Builder().fromJson(context.mapStyle(p))) { style = it.apply { addTrip(p) } }
     }
     LaunchedEffect(style, markers, path, selected) {
         val current = style?.takeIf { it.isFullyLoaded || it.getSource(MARKERS) != null } ?: return@LaunchedEffect
@@ -179,7 +185,7 @@ fun TripMap(
     Box(modifier) {
         AndroidView({ view }, Modifier.fillMaxSize().semantics { contentDescription = "Map" })
         Text(
-            "© OpenMapTiles © OpenStreetMap",
+            stringResource(R.string.map_credit),
             Modifier.align(Alignment.BottomStart).padding(4.dp),
             palette.muted,
             fontSize = 11.sp,
@@ -187,6 +193,69 @@ fun TripMap(
         )
     }
 }
+
+private fun Context.mapStyle(p: Palette) =
+    assets.open(if (p.dark) "map-dark.json" else "map-light.json").reader().use { it.readText() }
+
+/**
+ * The same map as a still picture, for a widget. Null when it can't be drawn, such as offline in a place that
+ * was never on the map.
+ */
+suspend fun mapPicture(
+    context: Context,
+    markers: List<Marker>,
+    path: List<LatLng>,
+    p: Palette,
+    width: Int,
+    height: Int,
+): Bitmap? =
+    withContext(Dispatchers.Main) {
+        val places = markers.map { MapLatLng(it.at.lat, it.at.lng) }.distinct()
+        if (places.isEmpty()) return@withContext null
+        MapLibre.getInstance(context)
+        val density = context.resources.displayMetrics.density
+        val options =
+            MapSnapshotter
+                .Options((width / density).roundToInt(), (height / density).roundToInt())
+                .withPixelRatio(density)
+                .withStyleBuilder(Style.Builder().fromJson(context.mapStyle(p)))
+                .withLogo(false)
+                .withAttribution(false)
+        if (places.size == 1) {
+            options.withCameraPosition(
+                CameraPosition
+                    .Builder()
+                    .target(places[0])
+                    .zoom(13.0)
+                    .build(),
+            )
+        } else {
+            options.withRegion(LatLngBounds.Builder().includes(places).build()).withPadding(36, 36, 36, 36)
+        }
+        val snapshot =
+            suspendCancellableCoroutine<MapSnapshot?> { waiting ->
+                val snapshotter = MapSnapshotter(context, options)
+                waiting.invokeOnCancellation { snapshotter.cancel() }
+                snapshotter.start({ waiting.resume(it) }) { problem ->
+                    Log.i("Travelog", "No map picture: $problem")
+                    waiting.resume(null)
+                }
+            } ?: return@withContext null
+
+        fun spot(at: LatLng) = snapshot.pixelForLatLng(MapLatLng(at.lat, at.lng))
+        val picture = snapshot.bitmap.copy(Bitmap.Config.ARGB_8888, true)
+        val canvas = Canvas(picture)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        paint.color = p.ink.toArgb()
+        paint.strokeWidth = 1.5f * density
+        for ((a, b) in path.map(::spot).zipWithNext()) canvas.drawLine(a.x, a.y, b.x, b.y, paint)
+        for (marker in markers.sortedBy { it.pin }) {
+            val pin = drawPin(marker.pin, marker.number, selected = false, p, density)
+            val at = spot(marker.at)
+            canvas.drawBitmap(pin, at.x - pin.width / 2, at.y - pin.height / 2, null)
+        }
+        picture
+    }
 
 private const val MARKERS = "trip-markers"
 private const val NAMES = "trip-names"

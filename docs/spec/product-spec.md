@@ -165,6 +165,7 @@ The phone side exists twice for now: as the installable web app and as a **nativ
 - A day pager under the top bar (Today, Tomorrow, the next weekday, all days), plus swiping, to look ahead quickly.
 - **Tabs:** Today, Route, Out now, Inbox and More. More leads to the rest: To-dos, Trip notes, Ideas, sharing, Trip settings, Settings, all Trips, Sign out.
 - **Out now** is the map of where you are, with a sheet that switches between the Day Plan and what is nearby; done places come last.
+- **On the cover screen of a Galaxy Z Flip** (native app only) a widget shows what is next today, and the next train or flight once it is close (decision 99).
 
 **Inbox:** the installed app appears in the phone's share menu. Sharing a link or text saves it to the Inbox with the current Destination as a hint. On the desktop or by the agent, it is later turned into an Idea; a Destination is optional.
 

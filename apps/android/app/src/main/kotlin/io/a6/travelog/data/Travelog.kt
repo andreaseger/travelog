@@ -18,8 +18,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -160,6 +162,16 @@ class Travelog(
                     }
                 Loaded(value, loaded.problem, loaded.pending || (loaded.value != null && value == null))
             }.flowOn(Dispatchers.Default)
+
+    /** What the phone has of an answer now, with the changes on their way. */
+    suspend fun <T> current(
+        path: String,
+        of: DeserializationStrategy<T>,
+        change: (T, Write) -> T = { value, _ -> value },
+    ): T? = observe(path, of).with(writes, change).first().value
+
+    /** Something may look different: an answer, a change, the Trip or who is signed in. */
+    val changes: Flow<Unit> = merge(copiesLoaded, _writes, _tripId, _session).map {}
 
     private suspend fun load(path: String): Loaded<String> {
         val text = withContext(Dispatchers.IO) { copies.read(path) }
@@ -379,6 +391,15 @@ class Travelog(
 
     fun start() {
         scope.launch { resume() }
+    }
+
+    /** As [start], for the widget: Android stops the app again as soon as it has returned. */
+    suspend fun sync() = resume()
+
+    /** Once no change is waiting. Until then the last ones are perhaps not even in the file. */
+    suspend fun sent() {
+        writes.first { it.isEmpty() }
+        saving.withLock {}
     }
 
     fun retry() {

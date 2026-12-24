@@ -22,12 +22,23 @@ app/src/main/kotlin/io/a6/travelog
   data    Models (what is read), Write (what is changed), Travelog (copies, waiting changes, session)
   rules   Pure rules, the same as in packages/domain and the web app: time, what is next, what is near
   ui      One file per screen; Components, Theme; TripMap is all that knows the map library
+  cover   The widget for the cover screen of a Galaxy Z Flip
 app/src/main/assets   Map styles, written by the web's tests (bun run test:web -u)
 ```
 
 **To read a new field or send a new change:** add it to `Models.kt` or `Write.kt` and to the examples in `apps/server/test/android-api`. Tests on both sides then hold the server to it. Give a new field a default if a waiting change contains it (`Entry`, `Place`, `InboxItem`): the test with `outbox.json` says so.
 
 **In Compose code, never leave a loop with `continue` or `break`:** it compiles and then crashes. Filter first.
+
+## The cover screen
+
+![The widget: what is next, a train, on the train, tonight, Show driver](../../docs/design/flip-cover-widget.png)
+
+On a Galaxy Z Flip, "Out now" is a widget that fills the cover screen: **Settings → Cover screen → Widgets**. It shows what is next today; a train, bus, ferry or drive takes over 90 minutes before it leaves, a flight 4 hours (`rules/Cover.kt`). It is there without unlocking the phone.
+
+- A widget has only a few old kinds of views and no Compose. Android draws a page over the one before, so say of everything whether it shows.
+- `CoverWidgetTest` draws each page with Android's own code, without a phone; the pictures are in `app/build/cover`. It can't draw the map: try that on a phone.
+- Only Samsung's cover screen offers the widget (`widgetCategory="keyguard"`, `cover_widget_samsung.xml`).
 
 ## Updates
 

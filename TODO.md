@@ -11,6 +11,8 @@ Working list. The first release is PR #1 (`dev` → `main`). Andreas drops issue
 ## Next
 
 - [ ] **Android app, next steps** (ADR 0009), after trying it: Documents and tickets, Inbox item → Idea, New find with place search, reordering by dragging, Amap and `geo:`, sending waiting changes in the background. Then take the PWA away.
+- [ ] **Cover screen widget, try on the Z Flip 6** (decision 99): is it listed under Settings → Cover screen → Widgets, does it fill the screen, the map page, where Navigate opens, minutes counting down, Out now half open. Then: could it know where you are (Nearby)?
+- [ ] Android app on a **Z Fold**: two panes on the inner screen, as decision 64 has it for the web. Live notifications for trains and flights.
 - [ ] Android app: make the signing key and set the two secrets (`apps/android/README.md`), so CI releases it.
 - [ ] **Wikivoyage as a source of Ideas**: "Suggest Ideas" on a Destination, from its see/do/eat/drink/sleep listings (coordinates, local names, often hours; Xi'an has 103, Nara 54). CC BY-SA: keep with credit. Big cities are split into district pages; the API rate-limits quick requests.
 - [ ] **Out now, next steps** after trying it: the next ticket on a Travel Day, reordering the day there, today's opening hours in the list.

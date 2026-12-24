@@ -2,4 +2,9 @@
 <resources>
     <string name="app_name">Travelog</string>
     <string name="share_label">Travelog Inbox</string>
+    <string name="cover_label">Out now</string>
+    <string name="cover_description">What is next today, and your next train or flight</string>
+    <string name="cover_back">Back</string>
+    <string name="cover_opening">Travelog</string>
+    <string name="map_credit">© OpenMapTiles © OpenStreetMap</string>
 </resources>
