@@ -24,7 +24,7 @@ export function AndroidApp() {
         Android app {latest.version} <span className={styles.muted}>({megabytes(latest.size)})</span>
       </p>
       <div className={styles.actions}>
-        <LinkButton href="/api/android/apk" download icon="download">
+        <LinkButton href={`/api/android/apk?version=${latest.version}`} download icon="download">
           Download APK
         </LinkButton>
         <LinkButton

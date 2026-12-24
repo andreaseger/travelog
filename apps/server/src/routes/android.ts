@@ -12,7 +12,8 @@ export const androidRoutes = new Hono<AppEnv>()
   })
   .get("/apk", async (c) => {
     const { appUpdate } = c.var;
-    const release = await appUpdate?.newest();
+    // The web app names the version its button stands for; the Android app doesn't.
+    const release = await appUpdate?.newest(c.req.query("version"));
     if (!appUpdate || !release) throw new DomainError("notFound", "There is no app to download");
     return c.body(await appUpdate.download(release), 200, {
       "content-type": "application/vnd.android.package-archive",

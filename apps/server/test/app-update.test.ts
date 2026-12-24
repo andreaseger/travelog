@@ -54,6 +54,61 @@ test("offers the newest release of the app, not the server's, and passes its APK
   ]);
 });
 
+test("a download from the web app gets the newest release, never an older one than was shown", async () => {
+  const warn = spyOn(console, "warn").mockImplementation(() => {});
+  try {
+    let now = 0;
+    let asked = 0;
+    let newest = "2026.12.9";
+    let works = true;
+    const update = createAppUpdate(
+      {
+        async newest() {
+          asked++;
+          if (!works) throw new Error("GitHub answered 500");
+          return { version: newest, assetId: 1, size: 3, sha256: null };
+        },
+        download: async () => new Blob([]).stream(),
+      },
+      () => now,
+    );
+    await update.newest();
+    newest = "2026.12.10";
+    // The page still shows the old one, as the server knows it: too soon to ask, then asked again.
+    expect(await update.newest("2026.12.9")).toMatchObject({ version: "2026.12.9" });
+    expect(asked).toBe(1);
+    now += 60_000;
+    expect(await update.newest()).toMatchObject({ version: "2026.12.9" });
+    expect(await update.newest("2026.12.9")).toMatchObject({ version: "2026.12.10" });
+    expect(asked).toBe(2);
+    // A page that is behind costs no further lookup; one that is ahead does, at once.
+    await update.newest("2026.12.9");
+    expect(asked).toBe(2);
+    newest = "2026.12.11";
+    expect(await update.newest("2026.12.11")).toMatchObject({ version: "2026.12.11" });
+    // GitHub in trouble: what is known will do, unless it is older than what was shown.
+    works = false;
+    now += 60_000;
+    expect(await update.newest("2026.12.11")).toMatchObject({ version: "2026.12.11" });
+    expect(await update.newest("2026.12.12").catch((e) => e.status)).toBe(503);
+    expect(asked).toBe(4);
+  } finally {
+    warn.mockRestore();
+  }
+});
+
+test("the web app's download names the version it shows", async () => {
+  const releases = [release("android-2026.12.2", 2)];
+  const { appReleases } = gitHub(releases);
+  const { app, as, call } = makeApp({}, {}, { appReleases });
+  await call("ana", "GET", "/android/latest");
+  releases.unshift(release("android-2026.12.3", 3));
+  const nameOf = async (path: string) =>
+    (await app.request(path, as("ana"))).headers.get("content-disposition");
+  expect(await nameOf("/api/android/apk")).toContain("travelog-2026.12.2.apk");
+  expect(await nameOf("/api/android/apk?version=2026.12.3")).toContain("travelog-2026.12.3.apk");
+});
+
 test("finds the app behind any number of the server's releases", async () => {
   const servers = Array.from({ length: 100 }, (_, i) => release(`v2027.1.${i}`, i));
   const { appReleases } = gitHub([...servers, release("android-2026.12.1", 200)]);
