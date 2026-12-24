@@ -384,5 +384,12 @@
     "body": {
       "ids": ["{extra}"]
     }
+  },
+  {
+    "method": "PATCH",
+    "path": "trips/{newTrip}",
+    "body": {
+      "notes": "## Money\nCash for markets"
+    }
   }
 ]

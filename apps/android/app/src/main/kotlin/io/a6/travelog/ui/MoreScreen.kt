@@ -1,6 +1,7 @@
 package io.a6.travelog.ui
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -13,6 +14,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -100,12 +102,19 @@ fun MoreScreen(scope: TripScope) {
                     )
                 }
             }
-            if (scope.trip.trip.notes
-                    .isNotBlank()
-            ) {
-                item("notes") {
-                    Title("Trip notes")
-                    Notes(scope.trip.trip.notes, Modifier.padding(horizontal = Side))
+            item("notes") {
+                val notes = scope.trip.trip.notes
+                Row(Modifier.padding(top = 12.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Heading("Trip notes", Modifier.weight(1f).padding(horizontal = Side))
+                    IconAction(
+                        if (notes.isBlank()) R.drawable.ic_add else R.drawable.ic_edit,
+                        if (notes.isBlank()) "Add Trip notes" else "Edit the Trip notes",
+                    ) { scope.pages.open(Page.TripNotes) }
+                }
+                if (notes.isBlank()) {
+                    Quiet("What you want to have at hand all the way.", Modifier.padding(horizontal = Side))
+                } else {
+                    Notes(notes, Modifier.padding(horizontal = Side))
                 }
             }
             item("app") {

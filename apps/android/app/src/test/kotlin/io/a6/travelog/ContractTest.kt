@@ -173,6 +173,7 @@ class ContractTest {
             Plan.acceptDayTrip("{trip}", listOf("{again}"), "{destination}"),
             Plan.moveEntries("{trip}", listOf("{note}"), "{other}"),
             Plan.removeEntries("{trip}", listOf("{extra}")),
+            Plan.setTripNotes("{newTrip}", "## Money\nCash for markets"),
         )
 
     private fun planning(): List<WriteRequest> {

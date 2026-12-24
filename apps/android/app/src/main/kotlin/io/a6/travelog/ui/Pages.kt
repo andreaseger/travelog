@@ -65,6 +65,9 @@ sealed interface Page {
     @Serializable
     data object Documents : Page
 
+    @Serializable
+    data object TripNotes : Page
+
     /** A new To-do, or one that is there. */
     @Serializable
     data class EditTodo(
@@ -171,6 +174,7 @@ fun PageScreen(
     is Page.Note -> NoteScreen(scope, page)
     is Page.NewStop -> NewStopScreen(scope, page)
     is Page.Documents -> DocumentsScreen(scope)
+    is Page.TripNotes -> TripNotesScreen(scope)
     is Page.Todos -> TodosScreen(scope)
     is Page.EditTodo -> EditTodoScreen(scope, page.id)
 }
