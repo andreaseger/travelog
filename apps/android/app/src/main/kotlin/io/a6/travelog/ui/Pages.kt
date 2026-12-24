@@ -24,6 +24,14 @@ sealed interface Page {
         val date: String? = null,
     ) : Page
 
+    /** What the travel guide lists in a Destination. */
+    @Serializable
+    data class Suggestions(
+        val destinationId: String,
+        /** A page of the guide picked by hand. */
+        val title: String? = null,
+    ) : Page
+
     @Serializable
     data class NewIdea(
         val source: IdeaSource,
@@ -168,6 +176,7 @@ fun PageScreen(
     page: Page,
 ) = when (page) {
     is Page.Search -> SearchScreen(scope, page)
+    is Page.Suggestions -> SuggestionsScreen(scope, page)
     is Page.NewIdea -> NewIdeaScreen(scope, page)
     is Page.EditIdea -> EditIdeaScreen(scope, page.id)
     is Page.InboxIdea -> InboxIdeaScreen(scope, page.itemId)

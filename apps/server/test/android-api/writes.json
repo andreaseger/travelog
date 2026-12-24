@@ -188,6 +188,15 @@
     }
   },
   {
+    "method": "POST",
+    "path": "trips/{trip}/ideas/from-place",
+    "body": {
+      "id": "{guideIdea}",
+      "ref": "wikivoyage:Osaka#see/Moon Bridge",
+      "destinationId": "{destination}"
+    }
+  },
+  {
     "method": "PATCH",
     "path": "trips/{trip}/ideas/{newIdea}",
     "body": {

@@ -20,6 +20,7 @@ import io.a6.travelog.data.SignIn
 import io.a6.travelog.data.Stop
 import io.a6.travelog.data.StopDates
 import io.a6.travelog.data.StopStay
+import io.a6.travelog.data.Suggestion
 import io.a6.travelog.data.Todo
 import io.a6.travelog.data.Todos
 import io.a6.travelog.data.Travelog
@@ -30,6 +31,7 @@ import io.a6.travelog.rules.Shared
 import io.a6.travelog.rules.around
 import io.a6.travelog.rules.fixesFor
 import io.a6.travelog.rules.freeNights
+import io.a6.travelog.rules.groupSuggestions
 import io.a6.travelog.rules.isNewer
 import io.a6.travelog.rules.legFix
 import io.a6.travelog.rules.moved
@@ -39,6 +41,7 @@ import io.a6.travelog.rules.nextUp
 import io.a6.travelog.rules.planStop
 import io.a6.travelog.rules.rangeText
 import io.a6.travelog.rules.searchIdeas
+import io.a6.travelog.rules.searchSuggestions
 import io.a6.travelog.rules.sharedItem
 import io.a6.travelog.rules.shiftProblem
 import io.a6.travelog.rules.shownLocalName
@@ -438,6 +441,57 @@ class RulesTest {
             "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
             SignIn.challengeOf("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"),
         )
+    }
+
+    private fun suggestion(
+        name: String,
+        district: String? = null,
+        section: String? = null,
+        description: String? = null,
+        localName: String? = null,
+    ) = Suggestion(
+        ref = "wikivoyage:Tokyo#see/$name",
+        kind = "see",
+        name = name,
+        localName = localName,
+        category = "temple",
+        district = district,
+        section = section,
+        description = description,
+        address = null,
+        directions = null,
+        hours = null,
+        price = null,
+        phone = null,
+        website = null,
+        url = "https://en.wikivoyage.org/wiki/Tokyo",
+        lat = null,
+        lng = null,
+        km = null,
+        ideaId = null,
+    )
+
+    @Test
+    fun `suggestions are found by words in any order, names first`() {
+        val list =
+            listOf(
+                suggestion("Kappabashi", description = "Kitchen street near Sensō-ji temple"),
+                suggestion("Sensō-ji", district = "Asakusa", localName = "浅草寺"),
+            )
+
+        fun names(typed: String) = searchSuggestions(list, typed).map { it.name }
+        assertEquals(listOf("Sensō-ji", "Kappabashi"), names("senso"))
+        assertEquals(listOf("Sensō-ji"), names("asakusa senso"))
+        assertEquals(listOf("Sensō-ji"), names("浅草"))
+        assertEquals(emptyList<String>(), names("castle"))
+    }
+
+    @Test
+    fun `suggestions stand by district in a big city, else by heading`() {
+        fun titles(vararg list: Suggestion) = groupSuggestions(list.toList(), "Tokyo").map { it.title to it.list.size }
+        val museum = suggestion("A", section = "Museums")
+        assertEquals(listOf("Museums" to 2, null to 1), titles(museum, suggestion("B"), museum))
+        assertEquals(listOf("Tokyo" to 1, "Ueno" to 1), titles(museum, suggestion("C", district = "Ueno")))
     }
 
     @Test

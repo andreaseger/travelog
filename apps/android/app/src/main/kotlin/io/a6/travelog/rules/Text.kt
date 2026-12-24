@@ -107,11 +107,14 @@ fun searchIdeas(
     ideas: List<Idea>,
     typed: String,
 ): List<Idea> {
-    val words = plain(typed).split(Regex("\\s+")).filter { it.isNotEmpty() }
-
-    fun Idea.has(vararg texts: String?) =
-        plain(texts.joinToString(" ") { it.orEmpty() }).let { all -> words.all { it in all } }
+    val has = matcher(typed)
     return ideas
-        .filter { it.has(it.name, it.localName, it.notes) }
-        .sortedByDescending { it.has(it.name, it.localName) }
+        .filter { has(listOf(it.name, it.localName, it.notes)) }
+        .sortedByDescending { has(listOf(it.name, it.localName)) }
+}
+
+/** Whether every word of [typed] is in some texts. */
+internal fun matcher(typed: String): (List<String?>) -> Boolean {
+    val words = plain(typed).split(Regex("\\s+")).filter { it.isNotEmpty() }
+    return { texts -> plain(texts.joinToString(" ") { it.orEmpty() }).let { all -> words.all { it in all } } }
 }

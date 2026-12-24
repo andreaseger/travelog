@@ -369,6 +369,16 @@ object Paths {
     const val TRIPS = "trips"
     const val UPDATE = "android/latest"
     const val APK = "android/apk"
+    const val CONFIG = "config"
+
+    /** What a place's source says about it. */
+    fun place(ref: String) = "places/${Plan.enc(ref)}"
+
+    /** The same of all places in and near a Destination, as far as the server has it. */
+    fun places(
+        id: String,
+        destinationId: String,
+    ) = "trips/$id/destinations/$destinationId/places"
 
     fun trip(id: String) = "trips/$id"
 

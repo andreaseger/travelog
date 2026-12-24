@@ -1,0 +1,20 @@
+[
+  {
+    "places": [
+      {
+        "ref": "wikivoyage:Osaka/Minami#see/Lantern Museum",
+        "openingHours": {
+          "weekdayDescriptions": ["09:30-17:00"]
+        },
+        "phone": "+81 6 0000 0000",
+        "website": "https://lanterns.example.com/",
+        "guide": {
+          "url": "https://en.wikivoyage.org/wiki/Osaka/Minami#Lantern_Museum",
+          "description": "How lanterns are made.",
+          "directions": "Next to the canal",
+          "price": "¥600"
+        }
+      }
+    ]
+  }
+]

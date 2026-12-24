@@ -82,7 +82,7 @@ import kotlin.math.roundToInt
 import org.maplibre.android.geometry.LatLng as MapLatLng
 
 /** How a marker is drawn; later ones lie on top. */
-enum class Pin { DONE, IDEA, PLANNED, STAY, OPEN_STAY, NEXT, YOU }
+enum class Pin { SUGGESTION, DONE, IDEA, PLANNED, STAY, OPEN_STAY, NEXT, YOU }
 
 data class Marker(
     val id: String,
@@ -173,7 +173,7 @@ fun TripMap(
                 Feature.fromGeometry(marker.at.point).apply {
                     addStringProperty(ID, marker.id)
                     addStringProperty(IMAGE, image)
-                    addStringProperty(NAME, if (marker.pin == Pin.DONE && marker.id != selected) "" else marker.name)
+                    addStringProperty(NAME, if (marker.pin in QUIET_PINS && marker.id != selected) "" else marker.name)
                     addNumberProperty(ORDER, if (marker.id == selected) 100 else marker.pin.ordinal)
                 }
             }
@@ -264,6 +264,9 @@ suspend fun mapPicture(
 
 private const val PICTURE_MS = 6_000L
 
+/** Without their name on the map. */
+private val QUIET_PINS = setOf(Pin.DONE, Pin.SUGGESTION)
+
 private const val MARKERS = "trip-markers"
 private const val NAMES = "trip-names"
 private const val PATH = "trip-path"
@@ -347,7 +350,7 @@ private fun drawPin(
     canvas.scale(density, density)
     val middle = box / 2
     val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    val round = stay || pin == Pin.YOU
+    val round = stay || pin == Pin.YOU || pin == Pin.SUGGESTION
 
     fun shape(
         inset: Float,
@@ -376,6 +379,13 @@ private fun drawPin(
                 shape(0f, p.now.copy(alpha = 0.2f).toArgb())
                 shape(side / 2 - 8, ground)
                 shape(side / 2 - 6, p.now.toArgb())
+                null
+            }
+
+            // Not an Idea yet: a small dot.
+            Pin.SUGGESTION -> {
+                shape(side / 2 - 6, ground)
+                shape(side / 2 - 4.5f, (if (selected) p.ink else p.past).toArgb())
                 null
             }
 

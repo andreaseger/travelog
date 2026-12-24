@@ -144,7 +144,8 @@ fun Quiet(
     text: String,
     modifier: Modifier = Modifier,
     color: Color = palette.muted,
-) = Text(text, modifier, color, style = Type.small)
+    maxLines: Int = Int.MAX_VALUE,
+) = Text(text, modifier, color, overflow = TextOverflow.Ellipsis, maxLines = maxLines, style = Type.small)
 
 /** A line of a list: something small at the left, a title and one more line, something at the right. */
 @Composable
@@ -152,6 +153,7 @@ fun ListRow(
     title: AnnotatedString,
     modifier: Modifier = Modifier,
     meta: String? = null,
+    metaLines: Int = Int.MAX_VALUE,
     problem: String? = null,
     faded: Boolean = false,
     line: Boolean = true,
@@ -172,7 +174,7 @@ fun ListRow(
             leading?.invoke()
             Column(Modifier.weight(1f)) {
                 Text(title, style = Type.title, color = if (faded) palette.muted else palette.ink)
-                if (!meta.isNullOrEmpty()) Quiet(meta)
+                if (!meta.isNullOrEmpty()) Quiet(meta, maxLines = metaLines)
                 if (problem != null) Problem(problem)
             }
             trailing?.invoke(this)
@@ -186,6 +188,7 @@ fun ListRow(
     title: String,
     modifier: Modifier = Modifier,
     meta: String? = null,
+    metaLines: Int = Int.MAX_VALUE,
     problem: String? = null,
     faded: Boolean = false,
     onClick: (() -> Unit)? = null,
@@ -195,6 +198,7 @@ fun ListRow(
     AnnotatedString(title),
     modifier,
     meta,
+    metaLines,
     problem,
     faded,
     onClick = onClick,

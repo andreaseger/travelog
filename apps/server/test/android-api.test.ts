@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { schema } from "@travelog/domain/db";
 import { API } from "../src/api-version.ts";
 import { seedDemoTrip } from "../src/demo.ts";
-import { E2E_PLACES, fakePaperless, fakePlaces } from "../src/integrations/fakes.ts";
+import { E2E_GUIDES, E2E_PLACES, fakeGuides, fakePaperless, fakePlaces } from "../src/integrations/fakes.ts";
 import { makeApp } from "./helpers.ts";
 
 // The Android app is released on its own (ADR 0009), so an older one must keep working with this server.
@@ -66,11 +66,15 @@ function demo() {
       types: ["locality", "political"],
     },
   ]);
+  const guides = fakeGuides(E2E_GUIDES, [
+    { title: "Osaka", km: 12.5 },
+    { title: "Osaka (Texas)", km: null },
+  ]);
   const paperless = fakePaperless([
     { id: 1, title: "Travel insurance", pages: 3, date: "2026-11-20" },
     { id: 2, title: "Way in", mime: "image/jpeg" },
   ]);
-  const t = makeApp({ PAPERLESS_USER: "ana@example.com" }, {}, { appReleases, places, paperless });
+  const t = makeApp({ PAPERLESS_USER: "ana@example.com" }, {}, { appReleases, places, paperless, guides });
   t.db.insert(schema.user).values({ id: "ana", name: "Ana", email: "ana@example.com" }).run();
   const seeded = seedDemoTrip(t.db, "ana");
   return { ...t, trip: seeded.tripId };
@@ -108,7 +112,16 @@ test("the answers still have all the Android app reads", async () => {
   const all = (paths: string[]) => Promise.all(paths.map(get));
   const todos = await get(`/trips/${trip}/todos`);
   expect(todos.generated.filter((t: { conflict?: object }) => t.conflict)).toHaveLength(1);
+  // What the travel guide lists; one of them is an Idea already, whose details the app keeps.
+  const ref = "wikivoyage:Osaka/Minami#see/Lantern Museum";
+  await call("ana", "POST", `/trips/${trip}/ideas/from-place`, { ref });
+  const near = (what: string) =>
+    all(destinations.map((d: { id: string }) => `/trips/${trip}/destinations/${d.id}/${what}`));
   const answers = {
+    config: [await get("/config")],
+    suggestions: await near("suggestions"),
+    place: [await get(`/places/${encodeURIComponent(ref)}`)],
+    known: await near("places"),
     trips: await get("/trips"),
     trip: [overview],
     ideas: await get(`/trips/${trip}/ideas`),
@@ -150,6 +163,7 @@ test("the server still takes every change the Android app sends", async () => {
     placeIdea: crypto.randomUUID(),
     linkIdea: crypto.randomUUID(),
     newIdea: crypto.randomUUID(),
+    guideIdea: crypto.randomUUID(),
     inboxIdea: crypto.randomUUID(),
     newDestination: crypto.randomUUID(),
     stop: crypto.randomUUID(),
@@ -229,6 +243,7 @@ test("the server still takes every change the Android app sends", async () => {
   expect(idea(values.placeIdea!)).toMatchObject({ name: "Lantern Alley Café", priority: "must" });
   expect(idea(values.linkIdea!)).toMatchObject({ name: "Lanterns", category: "bar", lat: 34.6679 });
   expect(idea(values.inboxIdea!)).toMatchObject({ name: "Ramen", links: ["https://example.com/ramen"] });
+  expect(idea(values.guideIdea!)).toMatchObject({ name: "Moon Bridge", localName: "月の橋" });
   expect(idea(values.newIdea!)).toBeUndefined();
 });
 
