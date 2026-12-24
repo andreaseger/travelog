@@ -6,8 +6,11 @@ const RETRY_MS = 5 * 60_000;
 
 /** The newest Android app, asked for once an hour, or five minutes after a failure, at most. */
 export type AppUpdate = {
-  /** Null when there is none. Fails when GitHub doesn't say and nothing is known from before. */
-  newest(): Promise<AppRelease | null>;
+  /**
+   * Null when there is none. Fails when GitHub doesn't say and nothing is known from before. With the
+   * version somebody was shown, GitHub is asked again when that isn't the one known here.
+   */
+  newest(shown?: string): Promise<AppRelease | null>;
   download(release: AppRelease): Promise<ReadableStream<Uint8Array>>;
 };
 
@@ -32,8 +35,9 @@ export function createAppUpdate(releases: AppReleases, now: () => number = Date.
   }
 
   return {
-    async newest() {
-      if (now() >= askAgainAt) {
+    async newest(shown) {
+      const outdated = shown !== undefined && !failed && known?.version !== shown;
+      if (outdated || now() >= askAgainAt) {
         asking ??= ask().finally(() => (asking = null));
         await asking;
       }

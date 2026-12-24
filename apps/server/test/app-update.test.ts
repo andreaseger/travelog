@@ -54,6 +54,20 @@ test("offers the newest release of the app, not the server's, and passes its APK
   ]);
 });
 
+test("downloads the version that was shown, even when a newer one came out since the last look", async () => {
+  const releases = [release("android-2026.12.2", 2)];
+  const { appReleases, seen } = gitHub(releases);
+  const { app, as, call } = makeApp({}, {}, { appReleases });
+  await call("ana", "GET", "/android/latest");
+  releases.unshift(release("android-2026.12.3", 3));
+  const nameOf = async (path: string) =>
+    (await app.request(path, as("ana"))).headers.get("content-disposition");
+  expect(await nameOf("/api/android/apk")).toContain("travelog-2026.12.2.apk");
+  expect(await nameOf("/api/android/apk?version=2026.12.3")).toContain("travelog-2026.12.3.apk");
+  expect(await nameOf("/api/android/apk?version=2026.12.3")).toContain("travelog-2026.12.3.apk");
+  expect(seen.filter((r) => r.url.includes("?per_page")).length).toBe(2);
+});
+
 test("finds the app behind any number of the server's releases", async () => {
   const servers = Array.from({ length: 100 }, (_, i) => release(`v2027.1.${i}`, i));
   const { appReleases } = gitHub([...servers, release("android-2026.12.1", 200)]);
