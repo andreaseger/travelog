@@ -418,8 +418,7 @@ describe("route", () => {
     expect(outside).toEqual({
       status: 400,
       body: {
-        error:
-          "A Stop must be within the Trip's dates (2027-04-01 to 2027-04-10); change the Trip's dates first",
+        error: "A Stop must be within the Trip's dates (1 Apr to 10 Apr); change the Trip's dates first",
       },
     });
     const longer = { departDate: "2027-04-12" };
@@ -429,7 +428,7 @@ describe("route", () => {
       status: 400,
       body: {
         error:
-          "The Stops run from 2027-04-01 to 2027-04-10, so the Trip must start by 2027-04-01 and end on 2027-04-10 or later. Move or shorten the Stops first.",
+          "The Stops run from 1 Apr to 10 Apr, so the Trip must start by 1 Apr and end on 10 Apr or later. Move or shorten the Stops first.",
       },
     });
     // Adding or changing a Stop never moves the Trip's dates.
