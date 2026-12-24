@@ -80,8 +80,8 @@ export function nowText(hours: PlaceHours | null | undefined, date: string, minu
   if (today.open.length === 0) return "Closed today";
   if (today.open.some(isAllDay)) return "Open 24 hours";
   const now = today.open.find(([from, to]) => from <= minutes && minutes < to);
-  if (now) return `Open until ${clock(now[1])}`;
   const next = today.open.find(([from]) => from > minutes);
+  if (now) return `Open until ${clock(now[1])}${next ? `, again from ${clock(next[0])}` : ""}`;
   return next ? `Opens at ${clock(next[0])}` : `Closed since ${clock(today.open.at(-1)![1])}`;
 }
 

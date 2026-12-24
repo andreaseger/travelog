@@ -55,7 +55,7 @@ fun PlaceHours?.textAt(
     return when {
         open.isEmpty() -> "Closed today"
         open.any(::isAllDay) -> "Open 24 hours"
-        span != null -> "Open until ${clock(span[1])}"
+        span != null -> "Open until ${clock(span[1])}" + next?.let { ", again from ${clock(it[0])}" }.orEmpty()
         next != null -> "Opens at ${clock(next[0])}"
         else -> "Closed since ${clock(open.last()[1])}"
     }
