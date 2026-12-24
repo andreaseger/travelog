@@ -50,8 +50,9 @@ export function cachedGuides(db: Db, provider: GuideProvider): KeptGuides {
   ): Promise<T> {
     const row = read(key);
     const age = row ? Date.now() - Date.parse(row.fetchedAt) : 0;
+    if (!row) return fetchFor(key, ask, keep);
     // That there is nothing may be wrong tomorrow, and the user has no other way to ask again.
-    if (!row || (age > DAY && isEmpty(row.data as T))) return fetchFor(key, ask, keep);
+    if (age > DAY && isEmpty(row.data as T)) return fetchFor(key, ask, keep).catch(() => row.data as T);
     if (age > RENEW_AFTER_DAYS * DAY)
       fetchFor(key, ask, keep).catch((err) => console.error(`Renewing ${key}: ${(err as Error).message}`));
     return row.data as T;

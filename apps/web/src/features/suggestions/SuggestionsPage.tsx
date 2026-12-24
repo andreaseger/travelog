@@ -190,9 +190,24 @@ export function SuggestionsPage({
           </div>
         )}
       </header>
-      {/* Without the Ideas everything would look new. */}
-      {!found || ideas.isPending ? (
+      {!found ? (
         <Waiting query={query} online={online} />
+      ) : !ideas.data ? (
+        // Without them everything would look new.
+        ideas.isError ? (
+          <EmptyState
+            title="The Trip's Ideas didn't load"
+            actions={
+              <Button icon="refresh" busy={ideas.isFetching} onClick={() => void ideas.refetch()}>
+                Try again
+              </Button>
+            }
+          >
+            {ideas.error.message}
+          </EmptyState>
+        ) : (
+          <Loading label="Loading the Trip's Ideas…" rows={8} />
+        )
       ) : !found.page ? (
         <OtherPages name={destination.name} asked={page} others={found.others} onPick={goPage} />
       ) : !all.length ? (

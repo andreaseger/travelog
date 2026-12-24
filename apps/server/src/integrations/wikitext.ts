@@ -191,12 +191,15 @@ function inBrackets(text: string): { name: string; local: string } | null {
 
 /**
  * "云居寺 Yúnjūsì", "四川美术馆 (sì chuān měi shù guǎn)": what follows in the Latin alphabet says it again.
- * A brand in front stays.
+ * A brand stays: in front, or in capitals behind ("银河 SOHO").
  */
-const unsaid = (local: string) =>
-  /^(.*(?!\p{Script=Latin})\p{L}[)）]?)(?:\s+|\s?[(（])[\p{Script=Latin}\p{M}\s'’-]+[)）]?$/u.exec(
-    local,
-  )?.[1] ?? local;
+function unsaid(local: string): string {
+  const [, name, said = ""] =
+    /^(.*(?!\p{Script=Latin})\p{L}[)）]?)(?:\s+|\s?[(（])([\p{Script=Latin}\p{M}\s'’-]+)[)）]?$/u.exec(
+      local,
+    ) ?? [];
+  return name && said !== said.toUpperCase() ? name : local;
+}
 
 /**
  * `alt` has the local name, often with how it is said: "西安碑林博物馆; Xī'ān Bēilín Bówùguǎn" or
@@ -237,7 +240,7 @@ export function listingsIn(page: string, wikitext: string): GuideListing[] {
     const line = match[0].trimEnd();
     const level = /^=+/.exec(line)![0].length;
     if (!line.endsWith("=".repeat(level))) return [];
-    return [{ at: match.index, level, title: plainText(line.slice(level, -level)) }];
+    return [{ at: match.index, level, title: plainText(line.slice(level, -level)).slice(0, NAME_MAX) }];
   });
   const found = new Map<string, GuideListing>();
   let next = 0;

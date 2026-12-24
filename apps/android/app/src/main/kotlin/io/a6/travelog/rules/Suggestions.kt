@@ -3,6 +3,7 @@ package io.a6.travelog.rules
 import io.a6.travelog.data.Destination
 import io.a6.travelog.data.Idea
 import io.a6.travelog.data.Suggestion
+import java.text.Normalizer
 
 // Going through a city's suggested Ideas, as on the web (features/suggestions/logic.ts).
 
@@ -66,9 +67,8 @@ class IdeaFinder(
     ): Boolean {
         val (here, there) = listOf(suggestion.at, idea.at)
         if (here != null && there != null) return metersBetween(here, there) <= SAME_METERS
-        val page = idea.placeRef?.takeIf { it.startsWith("wikivoyage:") }?.substringBefore('#')
-        return isInCity(there, idea.destinationId, destination) &&
-            (page == null || page == suggestion.ref.substringBefore('#'))
+        val (own, other) = listOf(suggestion.ref, idea.placeRef).map(::districtOf)
+        return isInCity(there, idea.destinationId, destination) && (own == null || other == null || own == other)
     }
 
     private companion object {
@@ -77,11 +77,26 @@ class IdeaFinder(
         val UNSAID = Regex("\\b(the|temple|shrine)\\b", RegexOption.IGNORE_CASE)
         val NOT_IN_NAMES = Regex("[^\\p{L}\\p{N}]+")
 
+        /** The district page of the guide; null when a ref is from the city's page or another source. */
+        fun districtOf(ref: String?) =
+            ref?.takeIf { it.startsWith("wikivoyage:") }?.substringBefore('#')?.takeIf { '/' in it }
+
         /** "Sensō-ji", "Senso-ji Temple" and "The Sensoji" are one name. */
         fun namesOf(vararg names: String?) =
             names
-                .mapNotNull { name -> name?.let { plain(it.replace(UNSAID, "")).replace(NOT_IN_NAMES, "") } }
+                .mapNotNull { name -> name?.let { fold(it.replace(UNSAID, "")) } }
                 .filter { it.isNotEmpty() }
                 .distinct()
+
+        /** As fold in packages/domain, without the spaces. */
+        fun fold(name: String) =
+            plain(Normalizer.normalize(name, Normalizer.Form.NFKD))
+                .map { WHOLE[it] ?: "$it" }
+                .joinToString("")
+                .replace(NOT_IN_NAMES, "")
+
+        /** Letters that don't come apart. */
+        val WHOLE =
+            mapOf('ß' to "ss", 'ø' to "o", 'ł' to "l", 'đ' to "d", 'æ' to "ae", 'œ' to "oe", 'ı' to "i")
     }
 }

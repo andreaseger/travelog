@@ -517,7 +517,13 @@ class RulesTest {
         assertTrue(known(nowhere, idea("Sensoji", keptWith = "tokyo")))
         assertFalse(known(nowhere, idea("Sensoji", LatLng(31.23, 121.47))))
         assertFalse(known(nowhere, idea("Sensoji", keptWith = "shanghai")))
-        assertFalse(known(nowhere, idea("Sensoji", ref = "wikivoyage:Tokyo/Ueno#see/Sensoji", keptWith = "tokyo")))
+        val inAsakusa = nowhere.copy(ref = "wikivoyage:Tokyo/Asakusa#see/Sensō-ji")
+        assertFalse(known(inAsakusa, idea("Sensoji", ref = "wikivoyage:Tokyo/Ueno#see/Sensoji", keptWith = "tokyo")))
+        assertTrue(known(inAsakusa, idea("Sensoji", ref = "wikivoyage:Tokyo#see/Sensoji", keptWith = "tokyo")))
+        // Letters written another way, as on the web.
+        for ((one, other) in listOf("ＳＨＩＢＵＹＡ ＳＫＹ" to "Shibuya Sky", "ｶﾞﾝﾀﾞﾑ" to "ガンダム", "Strøget" to "Stroget")) {
+            assertTrue(known(suggestion(one), idea(other, keptWith = "tokyo")))
+        }
     }
 
     @Test

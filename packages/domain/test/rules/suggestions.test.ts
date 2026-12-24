@@ -51,6 +51,8 @@ describe("Whether a suggestion is an Idea already", () => {
       });
     expect(isKnown(branch("Ueno"), branch("Shibuya"))).toBeNull();
     expect(isKnown(branch("Ueno"), branch("Ueno", "drink"))).not.toBeNull();
+    const cityPage = { ...branch("Ueno"), placeRef: "wikivoyage:Tokyo#eat/Torikizoku" };
+    expect(isKnown(branch("Ueno"), cityPage)).toBe(cityPage);
   });
 });
 

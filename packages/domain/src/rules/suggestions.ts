@@ -55,8 +55,11 @@ const plain = (name: string) => fold(name.replace(/\b(the|temple|shrine)\b/gi, "
 const namesOf = (at: { name: string; localName: string | null }) =>
   new Set([at.name, at.localName ?? ""].map(plain).filter(Boolean));
 
-/** The page of the guide a ref is about, which for a big city is a district. */
-const guidePage = (ref: string | null) => (ref?.startsWith("wikivoyage:") ? ref.split("#")[0]! : null);
+/** The district page of the guide that a ref is from; null when it is from the city's page or another source. */
+function districtOf(ref: string | null) {
+  const page = ref?.startsWith("wikivoyage:") ? ref.split("#")[0]! : "";
+  return page.includes("/") ? page : null;
+}
 
 /**
  * Finds the Idea of the Trip that a place suggested for `destination` is already: the one with its ref, or
@@ -71,8 +74,8 @@ export function ideaFinder<T extends Known>(ideas: readonly T[], destination: Lo
 
   const isSame = (place: Place, idea: T) => {
     if (positionOf(place) && positionOf(idea)) return kmBetween(place, idea)! <= SAME_KM;
-    const [page, other] = [guidePage(place.ref), guidePage(idea.placeRef)];
-    return isInCity(idea, destination) && (!page || !other || page === other);
+    const [own, other] = [districtOf(place.ref), districtOf(idea.placeRef)];
+    return isInCity(idea, destination) && (!own || !other || own === other);
   };
   return (place: Place): T | undefined =>
     byRef.get(place.ref) ??

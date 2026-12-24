@@ -171,12 +171,18 @@ private fun Found(
 ) {
     val app = scope.app
     val listed by app.answer(Paths.ideas(scope.tripId), ListSerializer(Idea.serializer()), List<Idea>::with)
-    if (listed.value == null && listed.pending) {
-        // Without the Ideas everything would look new.
-        Loading()
+    val ideas = listed.value
+    if (ideas == null) {
+        // Without them everything would look new.
+        if (listed.pending) {
+            Loading()
+        } else {
+            Empty("The Trip's Ideas didn't load", listed.problem.orEmpty()) {
+                Action("Try again") { app.fetch(Paths.ideas(scope.tripId)) }
+            }
+        }
         return
     }
-    val ideas = listed.value.orEmpty()
     // Worked out here from the Ideas as they are now: one may have been added another way since.
     val finder = remember(ideas, destination) { IdeaFinder(ideas, destination) }
     val planner = rememberIdeaPlanner(scope, scope.now.date)

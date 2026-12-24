@@ -173,7 +173,9 @@ describe("Suggested Ideas of a Destination", () => {
     expect(f.guides.calls).toEqual(["find Seoul"]);
     const old = new Date(Date.now() - 25 * 3_600_000).toISOString();
     f.db.update(schema.guideCache).set({ fetchedAt: old }).run();
-    await find();
+    // What there was to choose from stays while the guide is away.
+    f.guides.failing = true;
+    expect(await find()).toBe(200);
     expect(f.guides.calls).toEqual(["find Seoul", "find Seoul"]);
   });
 

@@ -103,6 +103,12 @@ describe("Reading a page's listings", () => {
     }
   });
 
+  test("a long heading isn't copied into every place below it", () => {
+    const heading = (marks: string) => `${marks}${"x".repeat(20_000)}${marks}\n`;
+    const page = heading("==") + heading("===") + heading("====") + "* {{see|name=A}}\n";
+    expect(JSON.stringify(listingsIn("X", page)).length).toBeLessThan(1000);
+  });
+
   test("a listing that isn't closed takes only itself away", () => {
     const names = (text: string) => listingsIn("X", text).map((l) => l.name);
     const [a, c] = ["* {{see|name=A}}\n", "* {{see\n| name=C}}\n* {{eat|name=D}}"];
@@ -120,6 +126,7 @@ describe("Reading a page's listings", () => {
     expect(local("{{lang|ja|消防博物館}}")).toBe("消防博物館");
     expect(local("四川美术馆 (sì chuān měi shù guǎn)")).toBe("四川美术馆");
     expect(local("Huimin Street (回民街 Huímínjiē)")).toBe("回民街");
+    expect(local("银河 SOHO")).toBe("银河 SOHO");
     expect(namesIn("Dongshuimen 东水门", "Dōngshuǐmén").local).toBe("东水门");
     expect(namesIn("JR 大阪駅", "Osaka Station").local).toBe("JR 大阪駅");
     expect(namesIn("Kölner Dom")).toEqual({ local: null, other: "Kölner Dom" });
