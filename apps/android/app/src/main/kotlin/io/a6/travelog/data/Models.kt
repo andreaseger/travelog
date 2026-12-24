@@ -31,6 +31,7 @@ data class ServerConfig(
 @Serializable
 data class PlaceDetails(
     val ref: String,
+    val address: String?,
     val openingHours: OpeningHours?,
     val phone: String?,
     val website: String?,

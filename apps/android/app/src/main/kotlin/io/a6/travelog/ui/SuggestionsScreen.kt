@@ -55,10 +55,10 @@ import io.a6.travelog.data.Plan
 import io.a6.travelog.data.ServerConfig
 import io.a6.travelog.data.Suggestion
 import io.a6.travelog.data.Suggestions
+import io.a6.travelog.rules.IdeaFinder
 import io.a6.travelog.rules.SuggestionGroup
 import io.a6.travelog.rules.distanceText
 import io.a6.travelog.rules.groupSuggestions
-import io.a6.travelog.rules.ideaIn
 import io.a6.travelog.rules.plural
 import io.a6.travelog.rules.searchSuggestions
 import io.a6.travelog.rules.shownLocalName
@@ -171,7 +171,14 @@ private fun Found(
 ) {
     val app = scope.app
     val listed by app.answer(Paths.ideas(scope.tripId), ListSerializer(Idea.serializer()), List<Idea>::with)
+    if (listed.value == null && listed.pending) {
+        // Without the Ideas everything would look new.
+        Loading()
+        return
+    }
     val ideas = listed.value.orEmpty()
+    // Worked out here from the Ideas as they are now: one may have been added another way since.
+    val finder = remember(ideas, destination) { IdeaFinder(ideas, destination) }
     val planner = rememberIdeaPlanner(scope, scope.now.date)
     val all = found.suggestions
     val counts = remember(all) { all.groupingBy { it.kind }.eachCount() }
@@ -192,7 +199,7 @@ private fun Found(
     fun localOf(it: Suggestion) = shownLocalName(it.localName, false, found.lang, scope.trip.trip.localNames)
 
     fun add(suggestion: Suggestion) {
-        if (suggestion.ref in adding || suggestion.ideaIn(ideas) != null) return
+        if (suggestion.ref in adding || finder.find(suggestion) != null) return
         adding[suggestion.ref] = true
         val id = ids.getOrPut(suggestion.ref, ::newKey)
         // Only one without a spot of its own needs to be told where it belongs.
@@ -235,7 +242,7 @@ private fun Found(
             },
             trailing = {
                 when {
-                    suggestion.ideaIn(ideas) != null -> {
+                    finder.find(suggestion) != null -> {
                         Box(Modifier.size(48.dp), Alignment.Center) {
                             Symbol(R.drawable.ic_check, label = "It is an Idea", tint = palette.muted)
                         }
@@ -285,7 +292,7 @@ private fun Found(
         TripMap(
             markers =
                 onMap.map {
-                    val pin = if (it.ideaIn(ideas) == null) Pin.SUGGESTION else Pin.IDEA
+                    val pin = if (finder.find(it) == null) Pin.SUGGESTION else Pin.IDEA
                     Marker(it.ref, it.at!!, pin, it.name)
                 },
             path = emptyList(),
@@ -325,7 +332,7 @@ private fun Found(
         }
     }
     val opened = all.find { it.ref == openedRef }
-    val idea = opened?.ideaIn(ideas)
+    val idea = opened?.let(finder::find)
     if (opened != null) {
         SuggestionSheet(
             opened,
@@ -409,9 +416,8 @@ private fun SuggestionSheet(
                 ).joinToString(" · "),
             )
             if (suggestion.lat == null) Quiet("Wikivoyage doesn't say where it is, so it won't be on the map.")
-            suggestion.address?.let { Quiet(it) }
         }
-        suggestion.run { GuideText(description, hours, price, directions, phone, website, url) }
+        suggestion.run { GuideText(description, address, hours, price, directions, phone, website, url) }
         if (isIdea) {
             Action("Open the Idea", Modifier.fillMaxWidth(), icon = R.drawable.ic_check, onClick = onIdea)
         } else {
@@ -436,6 +442,7 @@ private fun SuggestionSheet(
 @Composable
 private fun GuideText(
     description: String?,
+    address: String?,
     hours: String?,
     price: String?,
     directions: String?,
@@ -457,6 +464,7 @@ private fun GuideText(
             Text(value, style = Type.body, color = palette.ink)
         }
     }
+    Fact("Address", address)
     Fact("Opening hours", hours)
     Fact("Price", price)
     Fact("Getting there", directions)
@@ -506,7 +514,16 @@ fun GuideOf(
     if (guide != null) {
         Column(Modifier.padding(vertical = 8.dp)) {
             val hours = place.openingHours?.weekdayDescriptions?.joinToString("\n")
-            GuideText(guide.description, hours, guide.price, guide.directions, place.phone, place.website, guide.url)
+            GuideText(
+                guide.description,
+                place.address,
+                hours,
+                guide.price,
+                guide.directions,
+                place.phone,
+                place.website,
+                guide.url,
+            )
         }
     } else if (answer.problem != null) {
         Quiet("What Wikivoyage says about it isn't on the phone: ${answer.problem}")

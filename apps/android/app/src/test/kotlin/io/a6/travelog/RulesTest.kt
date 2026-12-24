@@ -26,6 +26,7 @@ import io.a6.travelog.data.Todos
 import io.a6.travelog.data.Travelog
 import io.a6.travelog.data.Write
 import io.a6.travelog.rules.Clock
+import io.a6.travelog.rules.IdeaFinder
 import io.a6.travelog.rules.LatLng
 import io.a6.travelog.rules.Shared
 import io.a6.travelog.rules.around
@@ -51,7 +52,9 @@ import io.a6.travelog.rules.with
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Instant
 
@@ -468,8 +471,54 @@ class RulesTest {
         lat = null,
         lng = null,
         km = null,
-        ideaId = null,
     )
+
+    @Test
+    fun `a suggestion is an Idea already by its ref, or its name close by`() {
+        val tokyo = Destination("tokyo", "Tokyo", null, false, "ja", 35.68, 139.77, "Asia/Tokyo", 60)
+
+        fun idea(
+            name: String,
+            at: LatLng? = null,
+            ref: String? = null,
+            keptWith: String? = null,
+            localName: String? = null,
+        ) = Idea(
+            name,
+            keptWith,
+            name,
+            localName,
+            false,
+            "temple",
+            "want",
+            60,
+            ref,
+            at?.lat,
+            at?.lng,
+            null,
+            "",
+            emptyList(),
+            null,
+        )
+        val here = LatLng(35.7148, 139.7967)
+        val nowhere = suggestion("Sensō-ji", localName = "浅草寺")
+        val temple = nowhere.copy(lat = here.lat, lng = here.lng)
+
+        fun known(
+            suggestion: Suggestion,
+            idea: Idea,
+        ) = IdeaFinder(listOf(idea("Ueno Park", here), idea), tokyo).find(suggestion) == idea
+        assertTrue(known(temple, idea("My temple", ref = temple.ref)))
+        assertTrue(known(temple, idea("Senso-ji Temple", here, ref = "osm:W1")))
+        assertTrue(known(temple, idea("The big one", LatLng(35.7101, 139.7967), localName = "浅草寺")))
+        assertFalse(known(temple, idea("Sensō-ji", LatLng(35.65, 139.7967))))
+        // Without a spot only in the same city, and not another district's branch.
+        assertTrue(known(nowhere, idea("Sensoji", here)))
+        assertTrue(known(nowhere, idea("Sensoji", keptWith = "tokyo")))
+        assertFalse(known(nowhere, idea("Sensoji", LatLng(31.23, 121.47))))
+        assertFalse(known(nowhere, idea("Sensoji", keptWith = "shanghai")))
+        assertFalse(known(nowhere, idea("Sensoji", ref = "wikivoyage:Tokyo/Ueno#see/Sensoji", keptWith = "tokyo")))
+    }
 
     @Test
     fun `suggestions are found by words in any order, names first`() {

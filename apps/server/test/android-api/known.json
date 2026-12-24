@@ -3,6 +3,7 @@
     "places": [
       {
         "ref": "wikivoyage:Osaka/Minami#see/Lantern Museum",
+        "address": "1-2 Lantern Alley",
         "openingHours": {
           "weekdayDescriptions": ["09:30-17:00"]
         },

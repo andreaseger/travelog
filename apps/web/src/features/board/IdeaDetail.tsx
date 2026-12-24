@@ -127,24 +127,27 @@ export function IdeaDetail({
           { label: "Duration", value: `About ${formatDuration(idea.durationMin)}` },
           !!hours && { label: "Opening hours", value: hours },
           guide?.price && { label: "Price", value: guide.price },
-          idea.lat !== null && idea.lng !== null
-            ? {
-                label: "Place",
-                value: (
-                  <>
-                    {where && <p>{where}</p>}
-                    {address && <p>{address}</p>}
-                    {guide?.directions && <p className={styles.quiet}>{guide.directions}</p>}
-                    <p className={styles.quiet}>
-                      {separated([
-                        `${idea.lat.toFixed(4)}, ${idea.lng.toFixed(4)}`,
-                        place && !guide && sourceCredit(place.ref),
-                      ])}
-                    </p>
-                  </>
-                ),
-              }
-            : { label: "Place", value: "No place yet, so it isn't on the map" },
+          {
+            label: "Place",
+            value: (
+              <>
+                {where && <p>{where}</p>}
+                {address && <p>{address}</p>}
+                {guide?.directions && <p className={styles.quiet}>{guide.directions}</p>}
+                {idea.lat !== null && idea.lng !== null ? (
+                  <p className={styles.quiet}>
+                    {separated([
+                      `${idea.lat.toFixed(4)}, ${idea.lng.toFixed(4)}`,
+                      place && !guide && sourceCredit(place.ref),
+                    ])}
+                  </p>
+                ) : (
+                  <p>No place yet, so it isn't on the map</p>
+                )}
+              </>
+            ),
+          },
+          guide && place?.phone && { label: "Phone", value: place.phone },
           idea.notes && { label: "Notes", value: <span className={styles.notes}>{idea.notes}</span> },
           links.length > 0 && {
             label: links.length > 1 ? "Links" : "Link",

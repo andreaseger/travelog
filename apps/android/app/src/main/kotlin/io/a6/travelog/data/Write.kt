@@ -372,7 +372,7 @@ object Paths {
     const val CONFIG = "config"
 
     /** What a place's source says about it. */
-    fun place(ref: String) = "places/${Plan.enc(ref)}"
+    fun place(ref: String) = "places/details?ref=${Plan.enc(ref)}"
 
     /** The same of all places in and near a Destination, as far as the server has it. */
     fun places(

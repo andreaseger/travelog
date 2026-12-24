@@ -26,8 +26,7 @@
           "url": "https://en.wikivoyage.org/wiki/Osaka/Minami#Lantern_Museum",
           "lat": 34.6812,
           "lng": 135.4959,
-          "km": 1.5,
-          "ideaId": "idea"
+          "km": 1.5
         },
         {
           "ref": "wikivoyage:Osaka/Minami#see/Lantern Museum",
@@ -47,8 +46,7 @@
           "url": "https://en.wikivoyage.org/wiki/Osaka/Minami#Lantern_Museum",
           "lat": null,
           "lng": null,
-          "km": null,
-          "ideaId": null
+          "km": null
         }
       ]
     }

@@ -120,7 +120,7 @@ test("the answers still have all the Android app reads", async () => {
   const answers = {
     config: [await get("/config")],
     suggestions: await near("suggestions"),
-    place: [await get(`/places/${encodeURIComponent(ref)}`)],
+    place: [await get(`/places/details?ref=${encodeURIComponent(ref)}`)],
     known: await near("places"),
     trips: await get("/trips"),
     trip: [overview],

@@ -1,5 +1,6 @@
 package io.a6.travelog.rules
 
+import io.a6.travelog.data.Destination
 import io.a6.travelog.data.Idea
 import io.a6.travelog.data.Suggestion
 
@@ -38,5 +39,49 @@ fun searchSuggestions(
         .sortedByDescending { has(listOf(it.name, it.localName)) }
 }
 
-/** The Idea a suggestion is already: added from here, or one the server recognised. */
-fun Suggestion.ideaIn(ideas: List<Idea>) = ideas.find { it.placeRef == ref || it.id == ideaId }
+/**
+ * Finds the Idea that a suggestion is already, as on the web (ideaFinder in packages/domain): the one with its
+ * ref, or with its name in either script close by. When one of them has no spot, an Idea in the same city will
+ * do, unless the guide lists the two in different districts: those are branches of a chain.
+ */
+class IdeaFinder(
+    ideas: List<Idea>,
+    private val destination: Destination,
+) {
+    private val byRef = ideas.associateBy { it.placeRef }
+    private val byName =
+        ideas
+            .flatMap { idea -> namesOf(idea.name, idea.localName).map { it to idea } }
+            .groupBy({ it.first }, { it.second })
+
+    fun find(suggestion: Suggestion): Idea? =
+        byRef[suggestion.ref]
+            ?: namesOf(suggestion.name, suggestion.localName)
+                .flatMap { byName[it].orEmpty() }
+                .find { isSame(suggestion, it) }
+
+    private fun isSame(
+        suggestion: Suggestion,
+        idea: Idea,
+    ): Boolean {
+        val (here, there) = listOf(suggestion.at, idea.at)
+        if (here != null && there != null) return metersBetween(here, there) <= SAME_METERS
+        val page = idea.placeRef?.takeIf { it.startsWith("wikivoyage:") }?.substringBefore('#')
+        return isInCity(there, idea.destinationId, destination) &&
+            (page == null || page == suggestion.ref.substringBefore('#'))
+    }
+
+    private companion object {
+        /** Sources put a large place's pin at its gate or in its middle. */
+        const val SAME_METERS = 1000.0
+        val UNSAID = Regex("\\b(the|temple|shrine)\\b", RegexOption.IGNORE_CASE)
+        val NOT_IN_NAMES = Regex("[^\\p{L}\\p{N}]+")
+
+        /** "Sensō-ji", "Senso-ji Temple" and "The Sensoji" are one name. */
+        fun namesOf(vararg names: String?) =
+            names
+                .mapNotNull { name -> name?.let { plain(it.replace(UNSAID, "")).replace(NOT_IN_NAMES, "") } }
+                .filter { it.isNotEmpty() }
+                .distinct()
+    }
+}

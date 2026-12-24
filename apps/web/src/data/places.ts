@@ -17,7 +17,7 @@ export type PlaceSuggestion = InferResponseType<
   typeof placesApi.autocomplete.$get,
   200
 >["suggestions"][number];
-export type PlaceDetails = InferResponseType<(typeof placesApi)[":ref"]["$get"], 200>;
+export type PlaceDetails = InferResponseType<typeof placesApi.details.$get, 200>;
 export type IdeaFromPlaceInput = InferRequestType<(typeof tripApi.ideas)["from-place"]["$post"]>["json"];
 
 export type LatLng = { lat: number; lng: number };
@@ -84,14 +84,11 @@ export function useStayPlaces(
   });
 }
 
-/** The typed client puts a path parameter in as it is, and a guide's ref has "/" and "#" in it. */
-const refParam = (ref: string) => ({ ref: encodeURIComponent(ref) });
-
 /** Details (address, opening hours, website) of an Idea's place, from our server's own copy. */
 export const placeDetailsQuery = (ref: string, lang?: string | null) =>
   queryOptions({
     queryKey: ["place", ref, lang ?? ""],
-    queryFn: () => send(placesApi[":ref"].$get({ param: refParam(ref), query: { lang: lang ?? undefined } })),
+    queryFn: () => send(placesApi.details.$get({ query: { ref, lang: lang ?? undefined } })),
     staleTime: 24 * 60 * 60_000,
     retry: false,
   });
@@ -127,11 +124,11 @@ export type PickedPlace = {
  * lookup closes the Autocomplete session.
  */
 export async function pickPlace(ref: string, session: string, lang: string | null): Promise<PickedPlace> {
-  const place = await send(placesApi[":ref"].$get({ param: refParam(ref), query: { session } }));
+  const place = await send(placesApi.details.$get({ query: { ref, session } }));
   const code = lang?.toLowerCase();
   const local =
     code && !code.startsWith("en")
-      ? (await send(placesApi[":ref"].$get({ param: refParam(ref), query: { lang: code } }))).name
+      ? (await send(placesApi.details.$get({ query: { ref, lang: code } }))).name
       : null;
   return {
     ref: place.ref,

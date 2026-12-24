@@ -1,14 +1,28 @@
-import { SUGGESTION_KIND, type SuggestionKind } from "@travelog/domain/rules";
+import { fold, SUGGESTION_KIND, type SuggestionKind } from "@travelog/domain/rules";
 import type { GuideListing, LatLng } from "./types.ts";
 
 // Reads the listings of a Wikivoyage page: {{see|name=…|lat=…}} and its siblings, wherever they stand
 // under a heading. Anybody can edit these pages, so what comes out is plain text, checked numbers and
-// http(s) addresses; markup that isn't known is dropped, not passed on.
+// http(s) addresses; markup that isn't known is dropped, not passed on. One page can be 2 MB and the server
+// has one thread, so every pattern here must take time in proportion to the text: none may have two parts
+// next to each other that match the same characters.
 
 type Template = { name: string; args: string[]; params: Map<string, string>; at: number };
 
 /** Longer than any real name, and what fits the ref an Idea keeps. */
 const NAME_MAX = 150;
+/** Longer than any real description, with its markup. */
+const PARAM_MAX = 20_000;
+
+/** The start of a listing. One at the start of a line is never inside another template. */
+const LISTING = /\{\{ ?(see|do|buy|eat|drink|sleep|go|listing) ?[|\n]/iy;
+function isOwnListing(text: string, at: number) {
+  LISTING.lastIndex = at;
+  if (!LISTING.test(text)) return false;
+  let before = at - 1;
+  while (before >= 0 && " *#:".includes(text[before]!)) before--;
+  return before < 0 || text[before] === "\n";
+}
 
 /** The templates in a text that are not inside another one, with their parameters as written. */
 export function templatesIn(text: string): Template[] {
@@ -20,6 +34,8 @@ export function templatesIn(text: string): Template[] {
   for (let i = 0; i < text.length; i++) {
     const two = text.slice(i, i + 2);
     if (two === "{{") {
+      // Whatever was open wasn't closed: one missing "}}" must not take the rest of the page with it.
+      if (depth > 0 && isOwnListing(text, i)) depth = 0;
       if (depth++ === 0) {
         start = i + 2;
         cuts = [];
@@ -34,8 +50,9 @@ export function templatesIn(text: string): Template[] {
         const params = new Map<string, string>();
         const args: string[] = [];
         for (const part of rest) {
-          const named = /^\s*([\w -]+?)\s*=([\s\S]*)$/.exec(part);
-          if (named) params.set(named[1]!.toLowerCase(), named[2]!.trim());
+          const equals = part.indexOf("=");
+          const key = part.slice(0, Math.max(0, equals)).trim();
+          if (/^[\w -]+$/.test(key)) params.set(key.toLowerCase(), part.slice(equals + 1).trim());
           else args.push(part.trim());
         }
         found.push({ name: name.trim().toLowerCase(), args, params, at: start - 2 });
@@ -97,9 +114,28 @@ function unnest(text: string, pattern: RegExp, replace: (inner: string) => strin
   return text;
 }
 
+/** Without footnotes; one that isn't closed stays as text. */
+function withoutRefs(text: string): string {
+  const open = /<ref\b[^<>]*>/gi;
+  const close = /<\/ref\s*>/gi;
+  let kept = "";
+  let from = 0;
+  for (let ref = open.exec(text); ref; ref = open.exec(text)) {
+    let end = open.lastIndex;
+    if (!ref[0].endsWith("/>")) {
+      close.lastIndex = end;
+      if (!close.test(text)) break;
+      end = close.lastIndex;
+    }
+    kept += text.slice(from, ref.index);
+    from = open.lastIndex = end;
+  }
+  return kept + text.slice(from);
+}
+
 /** Wikitext as one line of plain text. */
 export function plainText(wikitext: string): string {
-  let text = wikitext.replace(/<!--[\s\S]*?(-->|$)/g, "").replace(/<ref\b[^>]*?(\/>|>[\s\S]*?<\/ref>)/gi, "");
+  let text = withoutRefs(wikitext.slice(0, PARAM_MAX).replace(/<!--[\s\S]*?(-->|$)/g, ""));
   text = unnest(text, /\{\{([^{}]*)\}\}/g, spoken);
   text = unnest(text, /\[\[([^[\]]*)\]\]/g, (inner) => {
     if (/^\s*(file|image|category)\s*:/i.test(inner)) return "";
@@ -107,7 +143,7 @@ export function plainText(wikitext: string): string {
   });
   return (
     text
-      .replace(/\[(?:https?:)?\/\/[^\s\]]*\s*([^\]]*)\]/gi, "$1")
+      .replace(/\[(?:https?:)?\/\/([^[\]]*)\]/gi, (_, link: string) => link.replace(/^\S*/, "").trim())
       .replace(/'{2,}/g, "")
       .replace(/<br\s*\/?>/gi, " ")
       .replace(/<\/?[a-z][^<>]*>/gi, "")
@@ -145,22 +181,42 @@ function position(lat: string | undefined, lng: string | undefined): LatLng | nu
 const LETTER = /\p{L}/u;
 const OTHER_LETTER = /(?!\p{Script=Latin})\p{L}/u;
 
+/** "Calligraphy Street (书院门步行街)": a name, and in brackets the one in another script. */
+function inBrackets(text: string): { name: string; local: string } | null {
+  const [, name = "", local = ""] =
+    /^([^(（]*\p{Script=Latin}[^(（]*)[(（]([^()（）]+)[)）]$/u.exec(text) ?? [];
+  if (OTHER_LETTER.test(name) || !OTHER_LETTER.test(local)) return null;
+  return { name: name.trim(), local: unsaid(local.trim()) };
+}
+
+/**
+ * "云居寺 Yúnjūsì", "四川美术馆 (sì chuān měi shù guǎn)": what follows in the Latin alphabet says it again.
+ * A brand in front stays.
+ */
+const unsaid = (local: string) =>
+  /^(.*(?!\p{Script=Latin})\p{L}[)）]?)(?:\s+|\s?[(（])[\p{Script=Latin}\p{M}\s'’-]+[)）]?$/u.exec(
+    local,
+  )?.[1] ?? local;
+
 /**
  * `alt` has the local name, often with how it is said: "西安碑林博物馆; Xī'ān Bēilín Bówùguǎn" or
  * "明治神宮 ''Meiji Jingū''". `local` is the part in another script, `other` the first name when all are
- * in the Latin alphabet: "Kölner Dom".
+ * in the Latin alphabet: "Kölner Dom". `name` is what the listing itself is called.
  */
-export function namesIn(alt: string): { local: string | null; other: string | null } {
+export function namesIn(alt: string, name = ""): { local: string | null; other: string | null } {
   // The way to say it is set in italics.
-  const parts = plainText(alt.replace(/''+[^']*''+/g, (said) => (OTHER_LETTER.test(said) ? said : ";")))
+  const parts = plainText(
+    alt.slice(0, 1000).replace(/''+[^']*''+/g, (said) => (OTHER_LETTER.test(said) ? said : ";")),
+  )
     .split(/[;,、/]/)
     .map((part) => part.trim())
     .filter((part) => LETTER.test(part));
-  const local = parts.find((part) => OTHER_LETTER.test(part));
+  const local = parts.find((part) => OTHER_LETTER.test(part))?.slice(0, NAME_MAX);
   if (!local) return { local: null, other: parts[0]?.slice(0, NAME_MAX) ?? null };
-  // "云居寺 Yúnjūsì": what follows in the Latin alphabet says it again. A brand in front stays.
-  const said = /^(.*(?!\p{Script=Latin})\p{L}[)）]?)\s+[\p{Script=Latin}\p{M}\s'’-]+$/u.exec(local);
-  return { local: (said?.[1] ?? local).slice(0, NAME_MAX), other: null };
+  const first = inBrackets(local)?.local ?? unsaid(local);
+  // Its own name in front says nothing new: "Dongshuimen 东水门".
+  const [, front, rest] = /^([^\p{Lo}]+) (.+)$/u.exec(first) ?? [];
+  return { local: front && rest && fold(front) === fold(name) ? rest : first, other: null };
 }
 
 const SECTION_KIND: [RegExp, SuggestionKind][] = [
@@ -177,11 +233,12 @@ const isKind = (name: string): name is SuggestionKind =>
 /** The places a page lists to see, do, buy, eat, drink and sleep at, in its order. */
 export function listingsIn(page: string, wikitext: string): GuideListing[] {
   const text = wikitext.replace(/<!--[\s\S]*?(-->|$)/g, "");
-  const headings = [...text.matchAll(/^(={2,5})\s*(.+?)\s*\1[ \t]*$/gm)].map((match) => ({
-    at: match.index,
-    level: match[1]!.length,
-    title: plainText(match[2]!),
-  }));
+  const headings = [...text.matchAll(/^={2,5}[^=\n][^\n]*$/gm)].flatMap((match) => {
+    const line = match[0].trimEnd();
+    const level = /^=+/.exec(line)![0].length;
+    if (!line.endsWith("=".repeat(level))) return [];
+    return [{ at: match.index, level, title: plainText(line.slice(level, -level)) }];
+  });
   const found = new Map<string, GuideListing>();
   let next = 0;
   let path: { level: number; title: string }[] = [];
@@ -207,16 +264,14 @@ export function listingsIn(page: string, wikitext: string): GuideListing[] {
     const ref = guideRef(page, kind, title);
     // Listed twice under one name: the first has to do.
     if (found.has(ref)) continue;
-    const { local, other } = namesIn(params.get("alt") ?? "");
-    // "Calligraphy Street (书院门步行街)"
-    const both = local ? null : /^(.*\p{Script=Latin}.*?)\s*[(（]([^()（）]+)[)）]$/u.exec(title);
-    const inName = both && OTHER_LETTER.test(both[2]!) && !OTHER_LETTER.test(both[1]!) ? both : null;
+    const { local, other } = namesIn(params.get("alt") ?? "", title);
+    const inName = local ? null : inBrackets(title);
     found.set(ref, {
       ref,
       page,
       kind,
-      name: inName?.[1] ?? title,
-      localName: local ?? inName?.[2]?.trim() ?? null,
+      name: inName?.name ?? title,
+      localName: local ?? inName?.local ?? null,
       otherName: other,
       section:
         path

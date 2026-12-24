@@ -112,8 +112,6 @@ data class Suggestion(
     override val lng: Double?,
     /** From the middle of the Destination. */
     val km: Double?,
-    /** The Idea it is already. */
-    val ideaId: String?,
 ) : Spot
 
 /** The answer to a change of the route; an older server doesn't say how to undo it. */

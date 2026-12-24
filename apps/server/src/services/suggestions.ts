@@ -2,7 +2,6 @@ import {
   hasOtherScript,
   kmBetween,
   languageAt,
-  sameIdea,
   suggestionCategory,
   suggestionTypes,
 } from "@travelog/domain/rules";
@@ -17,7 +16,6 @@ import {
 import { GUIDE_REF, guideUrl } from "../integrations/wikitext.ts";
 import type { Ctx } from "./core.ts";
 import type { KeptGuides } from "./guide-cache.ts";
-import { listIdeas } from "./ideas.ts";
 import { cityAt } from "./nearness.ts";
 import { getDestination } from "./route.ts";
 import { loadRoute } from "./trips.ts";
@@ -94,7 +92,6 @@ export async function suggestions(
   const { guide, others } = answer;
   if (!guide) return { page: null, others, lang: null, suggestions: [] };
 
-  const ideas = listIdeas(ctx, tripId);
   const { destinations } = loadRoute(ctx.db, tripId);
   const lang = languageAt(
     { destinationId, lat: null, lng: null, city: near && cityAt({ lat, lng }) },
@@ -126,9 +123,6 @@ export async function suggestions(
           url: guideUrl(page, listing.name),
           /** From the Destination's centre. */
           km: km === null ? null : Math.round(km * 10) / 10,
-          /** The Idea of the Trip that is this place already. */
-          ideaId:
-            sameIdea({ ...at, name: listing.name, localName, placeRef: listing.ref }, ideas)?.id ?? null,
         };
       }),
   };

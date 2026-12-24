@@ -99,7 +99,7 @@ fun isNewer(
 private val MARKS = Regex("\\p{M}+")
 
 /** Without case and accents, as somebody types it in a hurry. */
-private fun plain(text: String) =
+internal fun plain(text: String) =
     Normalizer.normalize(text, Normalizer.Form.NFD).replace(MARKS, "").lowercase(Locale.ROOT)
 
 /** The Ideas with every word of [typed] in their name, local name or notes; those with it in the name first. */

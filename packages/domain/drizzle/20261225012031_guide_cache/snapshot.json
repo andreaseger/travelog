@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "257cb9de-b062-4f0f-adaf-80e25f9be23b",
+  "id": "bc0779fd-e6c3-4fa7-afff-984dd3260416",
   "prevIds": [
-    "fc1b8b9a-dbe5-4037-9efb-bd826162cec4"
+    "7010939f-fc5c-40e9-b510-fe9092cc0de8"
   ],
   "ddl": [
     {
@@ -120,6 +120,10 @@
     },
     {
       "name": "account",
+      "entityType": "tables"
+    },
+    {
+      "name": "agent_token",
       "entityType": "tables"
     },
     {
@@ -3051,6 +3055,106 @@
       "entityType": "columns"
     },
     {
+      "table": "agent_token",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "agent_token",
+      "name": "user_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "agent_token",
+      "name": "name",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "agent_token",
+      "name": "token_hash",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "agent_token",
+      "name": "start",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "agent_token",
+      "name": "can_write",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "agent_token",
+      "name": "can_delete",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "agent_token",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "(cast(unixepoch('subsecond') * 1000 as integer))",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "agent_token",
+      "name": "last_used_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "agent_token",
+      "name": "expires_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
       "table": "jwks",
       "name": "id",
       "type": "text",
@@ -4905,6 +5009,20 @@
       "entityType": "indexes"
     },
     {
+      "table": "agent_token",
+      "name": "agent_token_user",
+      "columns": [
+        {
+          "value": "user_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
       "table": "oauth_access_token",
       "name": "oauth_access_token_client",
       "columns": [
@@ -5532,6 +5650,21 @@
       "entityType": "fks"
     },
     {
+      "table": "agent_token",
+      "name": "fk_agent_token_user_id_user_id_fk",
+      "columns": [
+        "user_id"
+      ],
+      "tableTo": "user",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
       "table": "oauth_access_token",
       "name": "fk_oauth_access_token_client_id_oauth_client_client_id_fk",
       "columns": [
@@ -5958,6 +6091,15 @@
       "entityType": "pks"
     },
     {
+      "table": "agent_token",
+      "name": "agent_token_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
       "table": "jwks",
       "name": "jwks_pk",
       "columns": [
@@ -6079,6 +6221,15 @@
       "name": "trip_ics_token_unique",
       "columns": [
         "ics_token"
+      ],
+      "nameExplicit": false,
+      "entityType": "uniques"
+    },
+    {
+      "table": "agent_token",
+      "name": "agent_token_token_hash_unique",
+      "columns": [
+        "token_hash"
       ],
       "nameExplicit": false,
       "entityType": "uniques"

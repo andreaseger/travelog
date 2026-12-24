@@ -21,14 +21,14 @@ export type KeptGuides = GuideProvider & {
 export function cachedGuides(db: Db, provider: GuideProvider): KeptGuides {
   const running = new Map<string, Promise<unknown>>();
 
-  function fetchFor<T>(key: string, ask: () => Promise<T>, keep: (data: T) => string | null): Promise<T> {
+  /** `keep` says under which keys the answer is kept. */
+  function fetchFor<T>(key: string, ask: () => Promise<T>, keep: (data: T) => string[]): Promise<T> {
     let request = running.get(key) as Promise<T> | undefined;
     if (!request) {
       request = ask()
         .then((data) => {
-          const kept = keep(data);
           const values = { data, fetchedAt: new Date().toISOString() };
-          if (kept)
+          for (const kept of keep(data))
             db.insert(schema.guideCache)
               .values({ key: kept, ...values })
               .onConflictDoUpdate({ target: schema.guideCache.key, set: values })
@@ -42,21 +42,28 @@ export function cachedGuides(db: Db, provider: GuideProvider): KeptGuides {
   }
   const read = (key: string) =>
     db.select().from(schema.guideCache).where(eq(schema.guideCache.key, key)).get();
-  async function kept<T>(key: string, ask: () => Promise<T>, keep: (data: T) => string | null): Promise<T> {
+  async function kept<T>(
+    key: string,
+    ask: () => Promise<T>,
+    keep: (data: T) => string[],
+    isEmpty: (data: T) => boolean = () => false,
+  ): Promise<T> {
     const row = read(key);
-    if (!row) return fetchFor(key, ask, keep);
-    if (Date.now() - Date.parse(row.fetchedAt) > RENEW_AFTER_DAYS * DAY)
+    const age = row ? Date.now() - Date.parse(row.fetchedAt) : 0;
+    // That there is nothing may be wrong tomorrow, and the user has no other way to ask again.
+    if (!row || (age > DAY && isEmpty(row.data as T))) return fetchFor(key, ask, keep);
+    if (age > RENEW_AFTER_DAYS * DAY)
       fetchFor(key, ask, keep).catch((err) => console.error(`Renewing ${key}: ${(err as Error).message}`));
     return row.data as T;
   }
 
   const pageKey = (title: string) => `page:${READING}:${title}`;
   const page = (title: string) =>
-    // Under the page's own title, wherever the asked one led; one that doesn't exist isn't kept.
+    // Under the asked title and the page's own, where a redirect led; one that doesn't exist isn't kept.
     kept<Guide | null>(
       pageKey(title),
       () => provider.page(title),
-      (guide) => guide && pageKey(guide.title),
+      (guide) => (guide ? [...new Set([title, guide.title])].map(pageKey) : []),
     );
 
   return {
@@ -66,7 +73,8 @@ export function cachedGuides(db: Db, provider: GuideProvider): KeptGuides {
       return kept<FoundGuide>(
         key,
         () => provider.find(name, near),
-        () => key,
+        () => [key],
+        (found) => found.title === null,
       );
     },
     page,

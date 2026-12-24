@@ -106,6 +106,25 @@ export const placeRoutes = new Hono<AppEnv>()
       return c.json({ suggestions: await places.autocomplete(input, session, near, "any", source) });
     },
   )
+  /** A place's details. The ref is in the query: a guide's has "/" in it, which proxies refuse in a path. */
+  .get(
+    "/details",
+    zValidator(
+      "query",
+      z.object({
+        ref: z.string().min(1).max(300),
+        lang: z.string().max(35).optional(),
+        session: z.string().max(200).optional(),
+      }),
+    ),
+    async (c) => {
+      const places = requirePlaces(c.var.integrations.places);
+      const { ref, lang, session } = c.req.valid("query");
+      checkRef(places, ref);
+      return c.json(await places.details(ref, { language: lang, session }));
+    },
+  )
+  /** The same for clients that still ask this way. */
   .get(
     "/:ref",
     zValidator(

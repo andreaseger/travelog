@@ -1,5 +1,4 @@
 import { SUGGESTION_KIND, type SuggestionKind } from "@travelog/domain/rules";
-import type { Idea } from "../../data/board.ts";
 import type { Suggestion } from "../../data/suggestions.ts";
 
 export const kindLabels: Record<SuggestionKind, string> = {
@@ -45,7 +44,3 @@ export function searchSuggestions(list: readonly Suggestion[], typed: string): S
   }
   return [...named, ...others];
 }
-
-/** The Idea a suggestion is already: added from here, or one the server recognised. */
-export const ideaOf = (s: Suggestion, ideas: readonly Idea[]) =>
-  ideas.find((idea) => idea.placeRef === s.ref || idea.id === s.ideaId);

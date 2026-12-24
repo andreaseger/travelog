@@ -1,10 +1,10 @@
 import type { IdeaCategory } from "../schema/index.ts";
 import { guessCategory } from "./categories.ts";
-import { kmBetween, type Located } from "./nearness.ts";
+import { isInCity, kmBetween, type Located, positionOf } from "./nearness.ts";
 import { fold } from "./text.ts";
 
 // Suggested Ideas come from a travel guide (Wikivoyage). These rules say what kind of Idea one makes,
-// and whether the Trip has it already, perhaps found by searching and so under another ref.
+// and which Idea of the Trip it is already, perhaps found by searching and so under another ref.
 
 /** The parts of a guide with places in them, in its own order. */
 export const SUGGESTION_KIND = ["see", "do", "buy", "eat", "drink", "sleep"] as const;
@@ -42,20 +42,39 @@ export const suggestionCategory = (types: readonly string[]): IdeaCategory => gu
 /** Two finds of one place are this close: sources put a large one's pin at its gate or in its middle. */
 const SAME_KM = 1;
 
-type Known = Located & { name: string; localName: string | null; placeRef: string | null };
+type Known = Located & {
+  name: string;
+  localName: string | null;
+  placeRef: string | null;
+  destinationId: string | null;
+};
+type Place = Omit<Known, "placeRef" | "destinationId"> & { ref: string };
 
 /** "Sensō-ji", "Senso-ji Temple" and "The Sensoji" are one name. */
 const plain = (name: string) => fold(name.replace(/\b(the|temple|shrine)\b/gi, "")).replaceAll(" ", "");
+const namesOf = (at: { name: string; localName: string | null }) =>
+  new Set([at.name, at.localName ?? ""].map(plain).filter(Boolean));
 
-/** The Idea of the Trip that is this place: the same ref, or the same name in either script close by. */
-export function sameIdea<T extends Known>(place: Known, ideas: readonly T[]): T | undefined {
-  const names = (at: Known) => [at.name, at.localName ?? ""].map(plain).filter(Boolean);
-  const own = new Set(names(place));
-  return (
-    ideas.find((idea) => idea.placeRef !== null && idea.placeRef === place.placeRef) ??
-    ideas.find((idea) => {
-      const km = kmBetween(place, idea);
-      return (km === null || km <= SAME_KM) && names(idea).some((name) => own.has(name));
-    })
-  );
+/** The page of the guide a ref is about, which for a big city is a district. */
+const guidePage = (ref: string | null) => (ref?.startsWith("wikivoyage:") ? ref.split("#")[0]! : null);
+
+/**
+ * Finds the Idea of the Trip that a place suggested for `destination` is already: the one with its ref, or
+ * with its name in either script close by. When one of them has no spot, an Idea in the same city will do,
+ * unless the guide lists the two in different districts: those are branches of a chain.
+ */
+export function ideaFinder<T extends Known>(ideas: readonly T[], destination: Located & { id: string }) {
+  const byRef = new Map(ideas.map((idea) => [idea.placeRef, idea]));
+  const byName = new Map<string, T[]>();
+  for (const idea of ideas)
+    for (const name of namesOf(idea)) byName.set(name, [...(byName.get(name) ?? []), idea]);
+
+  const isSame = (place: Place, idea: T) => {
+    if (positionOf(place) && positionOf(idea)) return kmBetween(place, idea)! <= SAME_KM;
+    const [page, other] = [guidePage(place.ref), guidePage(idea.placeRef)];
+    return isInCity(idea, destination) && (!page || !other || page === other);
+  };
+  return (place: Place): T | undefined =>
+    byRef.get(place.ref) ??
+    [...namesOf(place)].flatMap((name) => byName.get(name) ?? []).find((idea) => isSame(place, idea));
 }

@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, jest, test } from "bun:test";
 import { schema } from "@travelog/domain/db";
 import {
   E2E_GUIDES,
@@ -56,7 +56,6 @@ describe("Suggested Ideas of a Destination", () => {
       lat: 34.6812,
       lng: 135.4959,
       km: 1.5,
-      ideaId: null,
     } as never);
     // Fetched once, for everybody.
     await f.get();
@@ -88,21 +87,11 @@ describe("Suggested Ideas of a Destination", () => {
         price: "¥600",
       },
     };
-    const { body: place } = await f.call(OWNER, "GET", `/places/${encodeURIComponent(MUSEUM)}`);
+    const { body: place } = await f.call(OWNER, "GET", `/places/details?ref=${encodeURIComponent(MUSEUM)}`);
     expect(place).toMatchObject(kept);
     // And for the offline copy.
     const { body } = await f.call(OWNER, "GET", `${f.base}/destinations/${f.osaka}/places`);
     expect(body.places).toMatchObject([kept]);
-  });
-
-  test("what the Trip has already is told, also when it was found another way", async () => {
-    const f = await setup();
-    const { body: searched } = await f.add("google:e2e-lantern-museum");
-    const { body: added } = await f.add(BRIDGE, { destinationId: f.osaka });
-    const found = await f.get();
-    expect(named(found, "Lantern Museum")).toMatchObject({ ideaId: searched.id });
-    expect(named(found, "Moon Bridge")).toMatchObject({ ideaId: added.id, lat: null, km: null });
-    expect(found.suggestions.filter((s: { ideaId: string | null }) => s.ideaId)).toHaveLength(2);
   });
 
   test("one without a position is kept with the Destination, and isn't looked up again every day", async () => {
@@ -148,6 +137,44 @@ describe("Suggested Ideas of a Destination", () => {
     await Bun.sleep(0);
     const rows = f.db.select().from(schema.guideCache).all();
     expect(rows.every((row) => row.fetchedAt > "2026-01-02")).toBe(true);
+  });
+
+  test("while the guide is slow the answer is to ask again, and it is asked only once", async () => {
+    const f = await setup();
+    const { promise, resolve } = Promise.withResolvers<void>();
+    const page = f.guides.page.bind(f.guides);
+    // As behind a redirect: the page has another title than the one asked for.
+    f.guides.page = async () => (await promise, page("Osaka"));
+    jest.useFakeTimers();
+    try {
+      for (let i = 0; i < 2; i++) {
+        const answer = f.call(OWNER, "GET", f.path(f.seoul, "?page=Naniwa"));
+        while (jest.getTimerCount() === 0) await Promise.resolve();
+        jest.advanceTimersByTime(6000);
+        const { status, body } = await answer;
+        expect([status, body]).toEqual([202, { found: null }]);
+      }
+    } finally {
+      jest.useRealTimers();
+    }
+    resolve();
+    for (let i = 0; i < 2; i++) {
+      const { status, body } = await f.call(OWNER, "GET", f.path(f.seoul, "?page=Naniwa"));
+      expect([status, body.found.page.title]).toEqual([200, "Osaka"]);
+    }
+    expect(f.guides.calls).toEqual(["page Osaka"]);
+  });
+
+  test("that there is no page is asked again the next day", async () => {
+    const f = await setup();
+    const find = async () => (await f.call(OWNER, "GET", f.path(f.seoul))).status;
+    await find();
+    await find();
+    expect(f.guides.calls).toEqual(["find Seoul"]);
+    const old = new Date(Date.now() - 25 * 3_600_000).toISOString();
+    f.db.update(schema.guideCache).set({ fetchedAt: old }).run();
+    await find();
+    expect(f.guides.calls).toEqual(["find Seoul", "find Seoul"]);
   });
 
   test("a big answer goes out compressed", async () => {

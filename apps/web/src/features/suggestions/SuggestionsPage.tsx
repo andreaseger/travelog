@@ -1,7 +1,7 @@
-import { positionOf } from "@travelog/domain/rules";
+import { ideaFinder, positionOf } from "@travelog/domain/rules";
 import type { SuggestionKind } from "@travelog/domain/rules";
 import { useNavigate } from "@tanstack/react-router";
-import { useDeferredValue, useRef, useState, type ReactNode } from "react";
+import { useDeferredValue, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   Button,
   CategoryIcon,
@@ -44,7 +44,7 @@ import { plural } from "../route/format.ts";
 import { destinationLink, ideaLink } from "../stop/links.ts";
 import { TripFrame } from "../TripFrame.tsx";
 import { GuideCredit } from "./GuideCredit.tsx";
-import { groupSuggestions, ideaOf, kindCounts, kindLabels, searchSuggestions } from "./logic.ts";
+import { groupSuggestions, kindCounts, kindLabels, searchSuggestions } from "./logic.ts";
 import board from "../board/Board.module.css";
 import stopStyles from "../stop/Stop.module.css";
 import styles from "./Suggestions.module.css";
@@ -75,7 +75,9 @@ export function SuggestionsPage({
   const online = useIsOnline();
   const toast = useToast();
   const query = useSuggestions(tripId, destination.id, page);
-  const ideas = useIdeas(tripId).data ?? [];
+  const ideas = useIdeas(tripId);
+  // Worked out here from the Ideas as they are now: one may have been added another way since.
+  const ideaOf = useMemo(() => ideaFinder(ideas.data ?? [], destination), [ideas.data, destination]);
   const fromPlace = useIdeaFromPlace(tripId);
   const deleteIdea = useDeleteIdea(tripId);
 
@@ -109,7 +111,7 @@ export function SuggestionsPage({
   };
 
   const add = async (s: Suggestion) => {
-    if (adding.has(s.ref) || ideaOf(s, ideas)) return;
+    if (adding.has(s.ref) || ideaOf(s)) return;
     setAdding((now) => new Set(now).add(s.ref));
     try {
       // Only one without a spot of its own needs to be told where it belongs.
@@ -135,7 +137,7 @@ export function SuggestionsPage({
     <Rows
       label={label}
       list={list}
-      ideas={ideas}
+      ideaOf={ideaOf}
       adding={adding}
       localOf={localOf}
       kindShown={!!search}
@@ -188,7 +190,8 @@ export function SuggestionsPage({
           </div>
         )}
       </header>
-      {!found ? (
+      {/* Without the Ideas everything would look new. */}
+      {!found || ideas.isPending ? (
         <Waiting query={query} online={online} />
       ) : !found.page ? (
         <OtherPages name={destination.name} asked={page} others={found.others} onPick={goPage} />
@@ -251,7 +254,7 @@ export function SuggestionsPage({
       suggestion={selected}
       from={destination.name}
       local={localOf(selected)}
-      idea={ideaOf(selected, ideas)}
+      idea={ideaOf(selected)}
       adding={adding.has(selected.ref)}
       onAdd={() => void add(selected)}
       onClose={close}
@@ -267,7 +270,7 @@ export function SuggestionsPage({
           {
             id: s.ref,
             // One that is an Idea stands out from what is only suggested.
-            kind: ideaOf(s, ideas) ? "idea" : s === selected ? "preview" : "ideaDot",
+            kind: ideaOf(s) ? "idea" : s === selected ? "preview" : "ideaDot",
             icon: ideaCategoryIcons[s.category],
             position: { lat: s.lat, lng: s.lng },
             label: s.name,
@@ -425,7 +428,7 @@ function Found({
 function Rows({
   label,
   list,
-  ideas,
+  ideaOf,
   adding,
   localOf,
   kindShown,
@@ -437,7 +440,7 @@ function Rows({
 }: {
   label: string;
   list: readonly Suggestion[];
-  ideas: readonly Idea[];
+  ideaOf: (s: Suggestion) => Idea | undefined;
   adding: ReadonlySet<string>;
   localOf: (s: Suggestion) => ReturnType<typeof suggestionLocalName>;
   /** Kinds are mixed, so each row says its own. */
@@ -473,12 +476,12 @@ function Rows({
             trailing={
               // One button either way, so that adding leaves the focus where it is.
               <IconButton
-                icon={ideaOf(s, ideas) ? "check" : "add"}
+                icon={ideaOf(s) ? "check" : "add"}
                 size={22}
-                label={ideaOf(s, ideas) ? `${s.name} is an Idea` : `Add ${s.name} to the Ideas`}
-                className={ideaOf(s, ideas) ? styles.added : undefined}
+                label={ideaOf(s) ? `${s.name} is an Idea` : `Add ${s.name} to the Ideas`}
+                className={ideaOf(s) ? styles.added : undefined}
                 busy={adding.has(s.ref)}
-                onClick={() => (ideaOf(s, ideas) ? onSelect(s.ref) : onAdd(s))}
+                onClick={() => (ideaOf(s) ? onSelect(s.ref) : onAdd(s))}
               />
             }
           />
@@ -530,11 +533,11 @@ function SuggestionDetail({
             label: "Place",
             value: (
               <>
-                {s.km === null ? (
-                  <p>Wikivoyage doesn't say where it is, so it won't be on the map</p>
-                ) : (
-                  <p>{separated([s.district, `${kmText(s.km)} from the middle of ${from}`])}</p>
-                )}
+                <p>
+                  {s.lat === null
+                    ? "Wikivoyage doesn't say where it is, so it won't be on the map"
+                    : separated([s.district, s.km !== null && `${kmText(s.km)} from the middle of ${from}`])}
+                </p>
                 {s.address && <p>{s.address}</p>}
                 {s.directions && <p className={board.quiet}>{s.directions}</p>}
               </>

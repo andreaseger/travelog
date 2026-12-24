@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { guideUrl, listingsIn, namesIn, plainText, webAddress } from "../src/integrations/wikitext.ts";
+import { guideUrl, listingsIn, namesIn, webAddress } from "../src/integrations/wikitext.ts";
 import { createWikivoyage } from "../src/integrations/wikivoyage.ts";
 
 describe("Reading a page's listings", () => {
@@ -73,9 +73,42 @@ describe("Reading a page's listings", () => {
       "",
     ];
     expect(bad.map(webAddress)).toEqual(bad.map(() => null));
-    // Ends quickly however deep it is nested.
-    expect(listingsIn("Deep", "{{see|name=".repeat(20_000))).toEqual([]);
-    expect(plainText("{{a|".repeat(5000) + "}}".repeat(5000)).length).toBeLessThan(25_000);
+  });
+
+  test("no text keeps the server busy", () => {
+    const n = 50_000;
+    const spaces = " ".repeat(n);
+    const listing = (text: string) => `{{see|name=X|content=${text}}}\n`;
+    const pages = [
+      "{{see|name=".repeat(n),
+      "{{a|".repeat(n) + "}}".repeat(n),
+      listing("[//a".repeat(n)).repeat(20),
+      listing(`[//${spaces}`).repeat(20),
+      listing("<ref>".repeat(n)).repeat(20),
+      listing("<ref ".repeat(n)).repeat(20),
+      listing("<ref>x</ref ".repeat(n)).repeat(20),
+      listing("[[a|".repeat(n)).repeat(20),
+      `{{see|${spaces}|name=X|${spaces}y${spaces}}}`,
+      `{{see|name=X|alt=${"大 a".repeat(n)}!}}`,
+      `{{see|name=X|alt=${"''a".repeat(n)}}}`,
+      `{{see|name=${"a(".repeat(n)}}}`,
+      `==${spaces}x\n==${spaces}`,
+      "<!--".repeat(n),
+      `${" ".repeat(50)}{{see|`.repeat(n),
+    ];
+    for (const page of pages) {
+      const started = performance.now();
+      listingsIn("Evil", page);
+      expect(performance.now() - started, page.slice(0, 40)).toBeLessThan(1000);
+    }
+  });
+
+  test("a listing that isn't closed takes only itself away", () => {
+    const names = (text: string) => listingsIn("X", text).map((l) => l.name);
+    const [a, c] = ["* {{see|name=A}}\n", "* {{see\n| name=C}}\n* {{eat|name=D}}"];
+    expect(names(`${a}* {{see|name=B|content=never closed\n${c}`)).toEqual(["A", "C", "D"]);
+    expect(names(`${a}* {{see|name=B|content=one brace}\n${c}`)).toEqual(["A", "C", "D"]);
+    expect(names(`${a}<nowiki>{{</nowiki>\n${c}`)).toEqual(["A", "C", "D"]);
   });
 
   test("the local name, without how it is said", () => {
@@ -85,6 +118,10 @@ describe("Reading a page's listings", () => {
     expect(local("北京富豪酒店; Běijīngfùháojiǔdiàn")).toBe("北京富豪酒店");
     expect(local("Shǒudūjùchǎng; 首都剧场")).toBe("首都剧场");
     expect(local("{{lang|ja|消防博物館}}")).toBe("消防博物館");
+    expect(local("四川美术馆 (sì chuān měi shù guǎn)")).toBe("四川美术馆");
+    expect(local("Huimin Street (回民街 Huímínjiē)")).toBe("回民街");
+    expect(namesIn("Dongshuimen 东水门", "Dōngshuǐmén").local).toBe("东水门");
+    expect(namesIn("JR 大阪駅", "Osaka Station").local).toBe("JR 大阪駅");
     expect(namesIn("Kölner Dom")).toEqual({ local: null, other: "Kölner Dom" });
     expect(listingsIn("X", "{{buy|name=Calligraphy Street (书院门步行街)}}")[0]).toMatchObject({
       name: "Calligraphy Street",
