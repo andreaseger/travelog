@@ -125,9 +125,15 @@ Only a push to `main` that passes the tests publishes the image to `ghcr.io/andr
 
 The app shows its version at the bottom of Settings. Run from a checkout, or built locally without `--build-arg VERSION=…`, it says `dev`.
 
-## Connect Claude
+## Connect Claude or another agent
 
-Follow `docs/guides/connect-claude.md`. You add `BASE_URL/mcp` as a custom connector in Claude, then choose on Travelog's consent page what Claude may do: read only, or read and change. Deleting is off unless you allow it.
+Follow `docs/guides/connect-claude.md`. You add `BASE_URL/mcp` as a custom connector in Claude (or in Claude Code, Codex, Cursor, T3 Code), then choose on Travelog's consent page what it may do: read only, or read and change. Deleting is off unless you allow it.
+
+For an agent on a machine without a browser (Claude Code or Codex on a server), make an **Agent token** in Settings → Agents and pass it as a header:
+
+```sh
+claude mcp add --transport http travelog https://<host>/mcp --header "Authorization: Bearer tlg_…"
+```
 
 ## Docs
 

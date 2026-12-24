@@ -92,8 +92,11 @@ From the logs, reviews and our own notes. "Idea" lines are a first thought, not 
 
 ### Agents (MCP)
 
-- [ ] No tools to create Stops or Destinations, and no city lookup.
+- [ ] No tools to create a Trip, a Destination or a Stop, and no city lookup: `list_trips` on a new account is empty and an agent can add Stays and Leg Options but can't start a route, so it can't import a Trip from scratch (REST has `createTrip` / `createStop`).
 - [ ] Not tried with claude.ai (needs Tailscale Funnel) or Claude Code (`claude mcp add`, then `/mcp` to sign in).
+- [ ] Agent tokens: try the documented setups for real (Claude Code `--header`, Codex `bearer_token_env_var`, T3 Code) against the deployment; the Codex commands in the guide are from its docs, not tried here.
+- [ ] Connected OAuth clients aren't listed in Settings, so a grant can only be ended from the client's side (or by waiting out its 90-day refresh token). Idea: list them next to the Agent tokens, with Disconnect.
+- [ ] The device authorization grant (RFC 8628) once MCP clients speak it; better-auth's plugin issues sessions, not MCP tokens with scopes, so it would need its own token step.
 
 ### Tests
 
@@ -115,6 +118,7 @@ The Google project is closed since 23 Dec; the app runs on open data. Only if th
 
 ## Done
 
+- **Agents without a browser** (decision 102): Agent tokens in Settings → Agents for `/mcp` (named, read / change / delete, expiry, last used, revoke); clients with a loopback or app redirect (Claude Code, Codex, Cursor, T3 Code) register without `application_type`; registration allows 30 a minute (`mcp-headless-connect`).
 - **Before the first release**: the offline copy survives several starts without a connection; someone else signing in, or a Trip that is gone, clears it; headers against framing; an empty Today says what to do; running a release again keeps its version; the README on mail, volumes, backups and going back.
 - **The Stop's name on a day, Visits in the calendar, clocks on a Leg** (decisions 95, 96); ticked Visits on past days are grey.
 - **Documents from Paperless** (decision 94, ADR 0008): link, upload and read booking confirmations and tickets on a Stay, a Leg Option, an Idea and the Trip; new ones in the Inbox with where they belong; kept on the phone for the next 7 days; "Show ticket" on a Travel Day (`feat/paperless-documents`).

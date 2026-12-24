@@ -39,6 +39,37 @@ export const devicesQuery = queryOptions({
   queryFn: () => send(api.api.me.devices.$get()),
 });
 
+export type AgentToken = InferResponseType<(typeof api.api.me)["agent-tokens"]["$get"], 200>[number];
+export type AgentAccess = AgentToken["access"];
+
+/** Agent tokens for MCP, without their secrets. */
+export const agentTokensQuery = queryOptions({
+  queryKey: ["live", "agent-tokens"],
+  queryFn: () => send(api.api.me["agent-tokens"].$get()),
+});
+
+/** Making and revoking Agent tokens. A new token's secret is only in the answer to making it. */
+export function useAgentTokenMutations() {
+  const client = useQueryClient();
+  const toast = useToast();
+  const refresh = () => client.invalidateQueries({ queryKey: agentTokensQuery.queryKey });
+  const onError = (error: Error) => toast.show({ message: error.message });
+  return {
+    make: useMutation({
+      mutationFn: (json: { name: string; access: AgentAccess; expiresInDays: number | null }) =>
+        send(api.api.me["agent-tokens"].$post({ json })),
+      onError,
+      onSettled: refresh,
+    }),
+    revoke: useMutation({
+      mutationFn: (id: string) => send(api.api.me["agent-tokens"][":id"].$delete({ param: { id } })),
+      onSuccess: () => toast.show({ message: "Token revoked" }),
+      onError,
+      onSettled: refresh,
+    }),
+  };
+}
+
 export function useAccountMutations() {
   const client = useQueryClient();
   const toast = useToast();

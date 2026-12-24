@@ -13,32 +13,12 @@ import { DataCredits, ServerVersion } from "../ServerVersion.tsx";
 import { SyncStatus } from "../SyncStatus.tsx";
 import { AppMenu } from "../TripMenu.tsx";
 import { AccountSettings } from "./AccountSettings.tsx";
+import { AgentSettings } from "./AgentSettings.tsx";
 import { Appearance } from "./Appearance.tsx";
-import { CopyField } from "./CopyField.tsx";
 import { PaperlessSettings } from "./PaperlessSettings.tsx";
 import { DefaultsSettings } from "./DefaultsSettings.tsx";
 import { SettingsLayout, type SettingsSection } from "./SettingsLayout.tsx";
 import styles from "./Settings.module.css";
-
-function Agents({ url }: { url: string }) {
-  return (
-    <>
-      <CopyField label="MCP URL" value={url} />
-      <p className={styles.small}>
-        They read your Trips, enter bookings from confirmation emails and turn Inbox items into Ideas. What
-        they change shows in a Trip's history as made by the agent.
-      </p>
-      <ol className={`${styles.steps} ${styles.small}`}>
-        <li>
-          In Claude: Settings → Connectors → Add custom connector, with this URL. Leave the OAuth fields
-          empty.
-        </li>
-        <li>Connect, sign in to Travelog if asked, and choose Read only or Read and change.</li>
-        <li>Tick Also allow deleting only if you want that. To change it later, connect again.</li>
-      </ol>
-    </>
-  );
-}
 
 /** What is yours on every Trip, and in between what every Trip on this server starts from. */
 export function SettingsPage() {
@@ -91,7 +71,7 @@ export function SettingsPage() {
             id: "agents",
             title: "Agents",
             text: "Let Claude or another agent work on your Trips.",
-            content: <Agents url={mcpUrl} />,
+            content: <AgentSettings url={mcpUrl} />,
           },
         ]
       : []),

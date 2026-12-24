@@ -1,5 +1,6 @@
 import { schema } from "@travelog/domain/db";
 import { expect, test } from "bun:test";
+import { CLIENT_IP_HEADER } from "../src/auth/auth.ts";
 import { fakePaperless } from "../src/integrations/fakes.ts";
 import type { Integrations } from "../src/integrations/types.ts";
 import { makeApp } from "./helpers.ts";
@@ -9,6 +10,15 @@ import { ALL_SCOPES, connectAgent, mcpClient, signIn } from "./oauth.ts";
 // authorize + PKCE, the consent POST the web consent page makes, code exchange).
 
 const READ = "offline_access trips:read";
+
+/** What T3 Code 0.1.17 sends to register, taken from its binary. */
+const T3_REGISTRATION = {
+  client_name: "T3 Code",
+  redirect_uris: ["http://127.0.0.1:41873/callback"],
+  grant_types: ["authorization_code", "refresh_token"],
+  response_types: ["code"],
+  token_endpoint_auth_method: "none",
+};
 const WRITE = "offline_access trips:read trips:write";
 
 async function setup(env: Record<string, string> = {}, integrations: Partial<Integrations> = {}) {
@@ -132,6 +142,59 @@ test("a signed-out authorize request goes to the consent page, which handles sig
   const res = await t.app.request(`/api/auth/oauth2/authorize?${query}`);
   expect(res.status).toBe(302);
   expect(new URL(res.headers.get("location")!, "http://x").pathname).toBe("/oauth/consent");
+});
+
+test("clients that register a loopback or app redirect without application_type are let in", async () => {
+  const t = makeApp({ E2E: "1" });
+  const register = (redirect_uris: string[]) =>
+    t.app.request("/api/auth/oauth2/register", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ client_name: "Agent", redirect_uris, token_endpoint_auth_method: "none" }),
+    });
+  // T3 Code 0.1.17, byte for byte: a random loopback port, no application_type.
+  const t3 = await t.app.request("/api/auth/oauth2/register", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(T3_REGISTRATION),
+  });
+  expect(t3.status).toBe(201);
+  expect((await t3.json()).client_id).toBeTruthy();
+  // Claude Code, Codex, Cursor, VS Code (loopback and its web redirect), claude.ai.
+  for (const uris of [
+    ["http://localhost:53682/callback"],
+    ["http://127.0.0.1:53682/callback"],
+    ["cursor://anysphere.cursor-retrieval/oauth/user-travelog/callback"],
+    ["http://127.0.0.1:33418", "https://vscode.dev/redirect"],
+    ["https://claude.ai/api/mcp/auth_callback"],
+  ]) {
+    const res = await register(uris);
+    expect({ uris, status: res.status }).toEqual({ uris, status: 201 });
+  }
+  // A web redirect over plain http stays refused.
+  expect((await register(["http://example.com/callback"])).status).toBe(400);
+
+  // And the whole flow works with T3 Code's loopback redirect: authorize, consent, token, /mcp.
+  const ana = await signIn(t, "ana@example.com", "Ana");
+  const token = await connectAgent(t, ana.cookie, READ, "T3 Code", T3_REGISTRATION.redirect_uris[0]);
+  const client = await mcpClient(t, token.access_token);
+  expect(await call(client, "list_trips", {})).toEqual([]);
+});
+
+test("a client retrying its registration isn't locked out, though endless registering still is", async () => {
+  const t = makeApp({ NODE_ENV: "production" });
+  const register = (body: unknown) =>
+    t.app.request("/api/auth/oauth2/register", {
+      method: "POST",
+      headers: { "content-type": "application/json", [CLIENT_IP_HEADER]: "203.0.113.7" },
+      body: JSON.stringify(body),
+    });
+  // A refused variant, then T3 Code's "Try again" a few times, as a person would click it.
+  expect((await register({ ...T3_REGISTRATION, redirect_uris: ["http://example.com/cb"] })).status).toBe(400);
+  for (let i = 0; i < 10; i++) expect((await register(T3_REGISTRATION)).status).toBe(201);
+  // Thirty a minute from one address.
+  for (let i = 0; i < 19; i++) await register(T3_REGISTRATION);
+  expect((await register(T3_REGISTRATION)).status).toBe(429);
 });
 
 test("an agent reads and writes a Trip through MCP, and every change is recorded as made by it", async () => {
@@ -452,4 +515,118 @@ test("Documents: linked by the user of the Paperless only, their text read by an
   const read = await call(bens, "read_document", { tripId: trip.id, id: linked.id });
   expect(read).toEqual({ text: "Car 4 Seat 12A", cut: false });
   expect(call(bens, "read_document", { tripId: trip.id, id: "7" })).rejects.toThrow("not found");
+});
+
+/** tools/list straight through /mcp, for the status a client sees. */
+const listTools = (t: ReturnType<typeof makeApp>, bearer: string) =>
+  t.app.request("/mcp", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      accept: "application/json, text/event-stream",
+      authorization: `Bearer ${bearer}`,
+    },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
+  });
+
+test("an Agent token from Settings works on /mcp without OAuth, named and limited like a grant", async () => {
+  const { t, ana, trip, base, seoul } = await setup();
+  const made = await t.call(ana.userId, "POST", "/me/agent-tokens", {
+    name: "Claude Code",
+    access: "write",
+    expiresInDays: null,
+  });
+  expect(made.status).toBe(201);
+  const { token, id } = made.body;
+  expect(token).toMatch(/^tlg_/);
+
+  const client = await mcpClient(t, token);
+  expect((await call(client, "list_trips", {})).map((x: any) => x.id)).toEqual([trip.id]);
+  await call(client, "create_stay", {
+    tripId: trip.id,
+    stopId: seoul.id,
+    name: "Hotel Myeongdong",
+    checkInDate: "2027-04-01",
+    checkOutDate: "2027-04-04",
+    idempotencyKey: "stay-1",
+  });
+  const changes = (await t.call(ana.userId, "GET", `${base}/changes`)).body;
+  expect(changes.find((c: any) => c.entity === "stay")).toMatchObject({
+    actorType: "agent",
+    actorName: "Claude Code",
+    actorId: ana.userId,
+    device: "mcp",
+  });
+  const tools = (await client.listTools()).tools.map((x) => x.name);
+  expect(tools).toContain("create_stay");
+  expect(tools).not.toContain("delete_stay");
+
+  // The list never holds the secret, and says when it was last used.
+  const list = (await t.call(ana.userId, "GET", "/me/agent-tokens")).body;
+  expect(list).toEqual([
+    {
+      id,
+      name: "Claude Code",
+      start: token.slice(0, 8),
+      access: "write",
+      createdAt: expect.any(String),
+      lastUsedAt: expect.any(String),
+      expiresAt: null,
+    },
+  ]);
+  expect(JSON.stringify(list)).not.toContain(token);
+
+  // Revoked: refused like a bad OAuth token, which tells the client how to sign in instead.
+  expect((await t.call(ana.userId, "DELETE", `/me/agent-tokens/${id}`)).status).toBe(204);
+  const refused = await listTools(t, token);
+  expect(refused.status).toBe(401);
+  expect(refused.headers.get("www-authenticate")).toContain("resource_metadata=");
+});
+
+test("a read-only Agent token has no write tools; an expired or unknown one is refused", async () => {
+  const { t, ana } = await setup();
+  const read = (
+    await t.call(ana.userId, "POST", "/me/agent-tokens", { name: "Codex", access: "read", expiresInDays: 30 })
+  ).body;
+  expect(read.expiresAt).not.toBeNull();
+  const tools = (await (await mcpClient(t, read.token)).listTools()).tools;
+  expect(tools.every((x) => x.annotations?.readOnlyHint)).toBe(true);
+
+  t.db
+    .update(schema.agentToken)
+    .set({ expiresAt: new Date(Date.now() - 1000) })
+    .run();
+  expect((await listTools(t, read.token)).status).toBe(401);
+  expect((await listTools(t, "tlg_made-up")).status).toBe(401);
+});
+
+test("an Agent token stops working once its person may no longer use Travelog, and only they see it", async () => {
+  const t = makeApp({ E2E: "1", ALLOWED_EMAILS: "ana@example.com,ben@example.com" });
+  const ana = await signIn(t, "ana@example.com", "Ana");
+  const ben = await signIn(t, "ben@example.com", "Ben");
+  const { token, id } = (
+    await t.call(ana.userId, "POST", "/me/agent-tokens", {
+      name: "Agent",
+      access: "read",
+      expiresInDays: null,
+    })
+  ).body;
+  expect((await listTools(t, token)).status).toBe(200);
+
+  expect((await t.call(ben.userId, "GET", "/me/agent-tokens")).body).toEqual([]);
+  expect((await t.call(ben.userId, "DELETE", `/me/agent-tokens/${id}`)).status).toBe(404);
+
+  // Told why, instead of a sign-in challenge it can't follow on a headless machine.
+  const without = makeApp({ E2E: "1", ALLOWED_EMAILS: "ben@example.com" }, {}, {}, t.db);
+  expect((await listTools(without, token)).status).toBe(403);
+});
+
+test("no Agent tokens are made where MCP is off", async () => {
+  const t = makeApp({ BASE_URL: "http://travelog.lan:3000" });
+  const res = await t.call("ana", "POST", "/me/agent-tokens", {
+    name: "A",
+    access: "read",
+    expiresInDays: null,
+  });
+  expect(res.status).toBe(404);
 });

@@ -31,7 +31,13 @@ export async function signIn(t: App, email: string, name?: string) {
  * registration, authorize with PKCE and the /mcp resource, the consent page's POST (granting
  * `granted` out of everything requested), and the code exchange. Returns the access token.
  */
-export async function connectAgent(t: App, cookie: string, granted: string, clientName = "Claude") {
+export async function connectAgent(
+  t: App,
+  cookie: string,
+  granted: string,
+  clientName = "Claude",
+  redirect = REDIRECT,
+) {
   const json = (body: unknown, auth = true) => ({
     method: "POST",
     headers: { "content-type": "application/json", origin: ORIGIN, ...(auth ? { cookie } : {}) },
@@ -43,7 +49,7 @@ export async function connectAgent(t: App, cookie: string, granted: string, clie
     json(
       {
         client_name: clientName,
-        redirect_uris: [REDIRECT],
+        redirect_uris: [redirect],
         token_endpoint_auth_method: "none",
         grant_types: ["authorization_code", "refresh_token"],
         response_types: ["code"],
@@ -61,7 +67,7 @@ export async function connectAgent(t: App, cookie: string, granted: string, clie
   const query = new URLSearchParams({
     response_type: "code",
     client_id,
-    redirect_uri: REDIRECT,
+    redirect_uri: redirect,
     scope: ALL_SCOPES,
     state: "state-1",
     code_challenge: challenge,
@@ -88,7 +94,7 @@ export async function connectAgent(t: App, cookie: string, granted: string, clie
     body: new URLSearchParams({
       grant_type: "authorization_code",
       code,
-      redirect_uri: REDIRECT,
+      redirect_uri: redirect,
       client_id,
       code_verifier: verifier,
       resource: `${ORIGIN}/mcp`,

@@ -155,3 +155,11 @@ _Avoid_: Collaborator, member
 **Share link**:
 A read-only link to a Trip for people without an account.
 _Avoid_: Public link, guest link
+
+**Agent**:
+Claude or another AI agent working on a person's Trips through MCP. Its changes show in the history under its name.
+_Avoid_: Bot, assistant, integration
+
+**Agent token**:
+A key a person makes in Settings for an Agent that can't sign in through a browser. It reads, or reads and changes, and deletes only if allowed, like a sign-in through the consent page; it can expire and be revoked.
+_Avoid_: API key, personal access token, app password

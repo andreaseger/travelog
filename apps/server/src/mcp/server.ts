@@ -4,6 +4,7 @@ import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { schema, type Db } from "@travelog/domain/db";
 import { eq } from "drizzle-orm";
+import { agentTokenPrincipal, isAgentToken } from "../auth/agent-tokens.ts";
 import { type Auth, MCP_SCOPES, mcpResource, SCOPE, userAllowed } from "../auth/auth.ts";
 import type { Principal } from "../auth/principal.ts";
 import type { Config } from "../config.ts";
@@ -14,8 +15,8 @@ import type { Documents } from "../services/documents.ts";
 import { INSTRUCTIONS, type Tool, type ToolCtx, TOOLS } from "./tools.ts";
 
 // The MCP server at /mcp: Streamable HTTP, stateless (a fresh server per request, JSON responses),
-// behind an OAuth 2.1 bearer token from better-auth. The token's scopes decide which tools exist:
-// trips:read for reading, trips:write for writing, trips:delete for deleting.
+// behind an OAuth 2.1 bearer token from better-auth or an Agent token. The token's scopes decide which
+// tools exist: trips:read for reading, trips:write for writing, trips:delete for deleting.
 
 const str = (value: unknown) => (typeof value === "string" ? value : "");
 
@@ -55,7 +56,7 @@ const failed = (message: string): CallToolResult => ({
 /** Runs a tool; writes go through the shared idempotency store, keyed by agent, client and tool. */
 async function callTool(
   ctx: ToolCtx,
-  clientId: string,
+  clientKey: string,
   tool: Tool,
   args: Record<string, unknown>,
 ): Promise<CallToolResult> {
@@ -63,7 +64,7 @@ async function callTool(
   const { idempotencyKey, ...rest } = args;
   const principal = `${ctx.principal.kind}:${ctx.principal.userId}`;
   const key =
-    tool.access === "read" ? null : `${principal}:mcp:${clientId}:${tool.name}:${str(idempotencyKey)}`;
+    tool.access === "read" ? null : `${principal}:mcp:${clientKey}:${tool.name}:${str(idempotencyKey)}`;
   if (key) {
     const stored = findIdempotent(ctx.db, key);
     if (stored) return ok(stored.body);
@@ -82,7 +83,7 @@ async function callTool(
 }
 
 /** A server with the tools this principal may use. Hidden tools can't be called either. */
-function buildServer(ctx: ToolCtx, clientId: string) {
+function buildServer(ctx: ToolCtx, clientKey: string) {
   const server = new McpServer({ name: "travelog", version: "1.0.0" }, { instructions: INSTRUCTIONS });
   for (const tool of TOOLS) {
     if (!allowed(tool, ctx.principal) || (tool.documents && !ctx.documents)) continue;
@@ -100,34 +101,42 @@ function buildServer(ctx: ToolCtx, clientId: string) {
           openWorldHint: false,
         },
       },
-      (args: Record<string, unknown>) => callTool(ctx, clientId, tool, args),
+      (args: Record<string, unknown>) => callTool(ctx, clientKey, tool, args),
     );
   }
   return server;
 }
 
-/** The /mcp request handler: verifies the bearer token, then serves one JSON-RPC request. */
+const noLongerAllowed = () =>
+  Response.json({ error: "This account can't use Travelog any more" }, { status: 403 });
+
+/** Serves one JSON-RPC request with the tools this principal may use. */
+async function serve(ctx: ToolCtx, clientKey: string, req: Request) {
+  const server = buildServer(ctx, clientKey);
+  const transport = new WebStandardStreamableHTTPServerTransport({
+    sessionIdGenerator: undefined,
+    enableJsonResponse: true,
+  });
+  await server.connect(transport);
+  try {
+    return await transport.handleRequest(req);
+  } finally {
+    await server.close();
+  }
+}
+
+/**
+ * The /mcp request handler: an Agent token made in Settings (agent-tokens.ts), or else an OAuth
+ * access token, which it verifies before serving the request.
+ */
 export function createMcpHandler(deps: { db: Db; config: Config; auth: Auth; documents: Documents | null }) {
-  return requireMcpAuth(
+  const { db, documents } = deps;
+  const oauth = requireMcpAuth(
     deps.auth,
     async (req, claims) => {
       // Tokens live up to an hour: someone who lost access in the meantime is refused at once.
-      if (!userAllowed(deps.db, deps.config, str(claims.sub))) {
-        return Response.json({ error: "This account can't use Travelog any more" }, { status: 403 });
-      }
-      const { db, documents } = deps;
-      const ctx: ToolCtx = { db, documents, principal: agentPrincipal(db, claims) };
-      const server = buildServer(ctx, str(claims.azp));
-      const transport = new WebStandardStreamableHTTPServerTransport({
-        sessionIdGenerator: undefined,
-        enableJsonResponse: true,
-      });
-      await server.connect(transport);
-      try {
-        return await transport.handleRequest(req);
-      } finally {
-        await server.close();
-      }
+      if (!userAllowed(db, deps.config, str(claims.sub))) return noLongerAllowed();
+      return serve({ db, documents, principal: agentPrincipal(db, claims) }, str(claims.azp), req);
     },
     {
       resource: mcpResource(deps.config),
@@ -136,4 +145,14 @@ export function createMcpHandler(deps: { db: Db; config: Config; auth: Auth; doc
       challengeScopes: MCP_SCOPES,
     },
   );
+  return async (req: Request) => {
+    const bearer = /^Bearer\s+(\S+)$/i.exec(req.headers.get("authorization") ?? "")?.[1];
+    if (bearer && isAgentToken(bearer)) {
+      const found = agentTokenPrincipal(db, deps.config, bearer);
+      if (found === "not allowed") return noLongerAllowed();
+      // An unknown, expired or revoked token gets the same answer as a bad OAuth token.
+      if (found) return serve({ db, documents, principal: found.principal }, found.clientKey, req);
+    }
+    return oauth(req);
+  };
 }
