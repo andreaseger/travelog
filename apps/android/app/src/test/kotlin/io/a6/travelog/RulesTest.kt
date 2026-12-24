@@ -5,23 +5,32 @@ import io.a6.travelog.data.DayPlan
 import io.a6.travelog.data.DaySettings
 import io.a6.travelog.data.Destination
 import io.a6.travelog.data.Entry
+import io.a6.travelog.data.EntryConflict
 import io.a6.travelog.data.Fit
 import io.a6.travelog.data.FoundCity
+import io.a6.travelog.data.GeneratedTodo
 import io.a6.travelog.data.Idea
 import io.a6.travelog.data.NewStop
 import io.a6.travelog.data.Overview
 import io.a6.travelog.data.Place
 import io.a6.travelog.data.PlanItem
+import io.a6.travelog.data.SelectedOption
 import io.a6.travelog.data.SignIn
+import io.a6.travelog.data.Stop
 import io.a6.travelog.data.StopDates
+import io.a6.travelog.data.StopStay
+import io.a6.travelog.data.Todo
+import io.a6.travelog.data.Todos
 import io.a6.travelog.data.Travelog
 import io.a6.travelog.data.Write
 import io.a6.travelog.rules.Clock
 import io.a6.travelog.rules.LatLng
 import io.a6.travelog.rules.Shared
 import io.a6.travelog.rules.around
+import io.a6.travelog.rules.fixesFor
 import io.a6.travelog.rules.freeNights
 import io.a6.travelog.rules.isNewer
+import io.a6.travelog.rules.legFix
 import io.a6.travelog.rules.moved
 import io.a6.travelog.rules.movedNextTo
 import io.a6.travelog.rules.movedStop
@@ -32,9 +41,11 @@ import io.a6.travelog.rules.searchIdeas
 import io.a6.travelog.rules.sharedItem
 import io.a6.travelog.rules.shiftProblem
 import io.a6.travelog.rules.shownLocalName
+import io.a6.travelog.rules.stayFix
 import io.a6.travelog.rules.suggestedNights
 import io.a6.travelog.rules.with
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -196,6 +207,114 @@ class RulesTest {
         assertEquals(listOf("b", "a"), route.movedStop("a", 1))
         assertNull(route.movedStop("a", -1))
         assertNull(route.movedStop("b", 1))
+    }
+
+    /** Kyoto's Stay checks in [from] to [to]; Osaka's Leg to Onomichi leaves a day early. */
+    private fun booked(
+        from: String,
+        to: String,
+    ): Overview {
+        val stay = StopStay("inn", "Inn", "booked", "2027-04-$from", "2027-04-$to")
+        val names = listOf("Osaka", "Onomichi", "Kyoto")
+        val leg = example.legs.first { it.selected?.segments?.isNotEmpty() == true }
+        val segment =
+            leg.selected!!
+                .segments
+                .first()
+                .copy(departDate = "2027-04-17", arriveDate = "2027-04-17")
+        return example.copy(
+            trip = example.trip.copy(startDate = "2027-04-10", endDate = "2027-04-26"),
+            destinations = names.map { example.destinations.first().copy(id = it, name = it) },
+            stops =
+                names.zip(listOf("10" to "18", "18" to "20", "20" to "25")).mapIndexed { i, (name, days) ->
+                    Stop(
+                        name,
+                        i + 1,
+                        name,
+                        "2027-04-${days.first}",
+                        "2027-04-${days.second}",
+                        1,
+                        listOf(stay).filter { i == 2 },
+                    )
+                },
+            legs =
+                listOf(
+                    leg.copy("leg", "Osaka", "Onomichi", selected = SelectedOption(listOf(segment))),
+                    leg.copy("out", null, "Osaka"),
+                ),
+        )
+    }
+
+    // The same as fixes.test.ts on the web.
+    @Test
+    fun `a Stop follows its Stay and says what else changes`() {
+        assertNull(booked("20", "25").stayFix("inn"))
+        val early = booked("19", "25").stayFix("inn")!!
+        assertEquals("Start the Stop on Mon 19 Apr", early.label)
+        assertEquals("Onomichi ends a night earlier", early.effect)
+        assertEquals("Kyoto now starts on Mon 19 Apr, Onomichi ends a night earlier", early.done)
+        assertEquals("""{"stops":[{"id":"Kyoto","arriveDate":"2027-04-19"}]}""", early.request?.body.toString())
+        assertEquals("Make the Stop 19 – 26 Apr", booked("19", "26").stayFix("inn")?.label)
+        // Past the Trip, or over all of the Stop before.
+        assertEquals(
+            "Not possible: the Trip ends on Mon 26 Apr. Move its end first",
+            booked("20", "28").stayFix("inn")?.effect,
+        )
+        assertEquals("Not possible: Onomichi would have no nights left", booked("17", "25").stayFix("inn")?.effect)
+    }
+
+    @Test
+    fun `the Stops around a booked Leg follow it`() {
+        val fix = booked("20", "25").legFix("leg")!!
+        assertEquals("End Osaka on Sat 17 Apr", fix.label)
+        assertEquals("Onomichi starts a night earlier", fix.effect)
+        assertNull(booked("20", "25").legFix("out"))
+    }
+
+    @Test
+    fun `entries on the wrong day - the likely fix comes first`() {
+        val trip = booked("20", "25")
+        val nara = EntryConflict.Entry("1", "Nara", "visit", listOf("Kyoto"))
+        val note = EntryConflict.Entry("2", "Water", "note", emptyList())
+        val move = EntryConflict.Move("2027-04-21", "Kyoto")
+
+        fun fixes(
+            likely: Boolean,
+            vararg entries: EntryConflict.Entry,
+        ) = trip.fixesFor(
+            GeneratedTodo(
+                "entry-date:2027-04-11:x",
+                "conflict",
+                "",
+                GeneratedTodo.Link("day", "2027-04-11"),
+                EntryConflict("2027-04-11", entries.toList(), move, EntryConflict.DayTrip("Osaka", likely)),
+            ),
+        )
+        assertEquals(
+            listOf("Take all 2 off this day", "Move to Kyoto, Wed 21 Apr", "It's a day trip from Osaka"),
+            fixes(false, nara, note).map { it.label },
+        )
+        assertEquals("The Visit stays as an Idea, notes are deleted", fixes(false, nara, note).first().effect)
+        assertEquals("1 Visit and 1 note moved to Wed 21 Apr", fixes(false, nara, note)[1].done)
+        assertEquals("It's a day trip from Osaka", fixes(true, nara).first().label)
+        assertEquals("Nara taken off Sun 11 Apr", fixes(true, nara).last().done)
+    }
+
+    @Test
+    fun `waiting changes of a To-do keep what is newer on the server`() {
+        val old = Todo("a", "Tickets", "", "2027-01-05", false, dueRelative = JsonPrimitive("5 days before"))
+        val edit = Write.EditTodo("k", "t", old, old.copy(due = null, dueRelative = null))
+        val now = Todos(listOf(old.copy(title = "Tickets for two", done = true)), emptyList())
+        val after = now.with(edit)
+        assertEquals(
+            old.copy(title = "Tickets for two", done = true, due = null, dueRelative = null),
+            after.manual.single(),
+        )
+        // Deleted and brought back.
+        val gone = after.with(Write.RemoveTodo("k", "t", old))
+        assertEquals(emptyList<Todo>(), gone.manual)
+        val back = Write.AddTodo("k", "t", old)
+        assertEquals(listOf(old), gone.with(back).with(back).manual)
     }
 
     @Test

@@ -91,9 +91,9 @@ fun NightsSheet(
 }
 
 @Composable
-private fun Choice(
+fun Choice(
     title: String,
-    meta: String,
+    meta: String?,
     enabled: Boolean,
     onClick: () -> Unit,
 ) = ListRow(title, meta = meta, faded = !enabled, onClick = if (enabled) onClick else null)
@@ -210,6 +210,8 @@ fun TripDatesChange(
 class RouteChange(
     private val app: Travelog,
     private val tripId: String,
+    /** What else has to be fetched anew before it is done. */
+    private val also: List<String> = emptyList(),
 ) {
     var busy by mutableStateOf(false)
         private set
@@ -228,7 +230,7 @@ class RouteChange(
         busy = true
         problem = null
         app.finish {
-            val changed = app.changeRoute(tripId, request)
+            val changed = app.changeRoute(tripId, request, also = also)
             val worked =
                 changed.problem == null ||
                     app.last(Paths.trip(tripId), Overview.serializer())?.let(isDone) == true
@@ -244,8 +246,11 @@ class RouteChange(
 }
 
 @Composable
-private fun rememberRouteChange(scope: TripScope): RouteChange {
-    val change = remember(scope.tripId) { RouteChange(scope.app, scope.tripId) }
+fun rememberRouteChange(
+    scope: TripScope,
+    also: List<String> = emptyList(),
+): RouteChange {
+    val change = remember(scope.tripId) { RouteChange(scope.app, scope.tripId, also) }
     DisposableEffect(change) { onDispose { change.isShown = false } }
     // The route is another one now: it may have worked after all, or something else is offered.
     LaunchedEffect(scope.trip.stops) { if (!change.busy) change.problem = null }

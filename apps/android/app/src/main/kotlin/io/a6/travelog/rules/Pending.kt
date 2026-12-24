@@ -7,6 +7,7 @@ import io.a6.travelog.data.Entry
 import io.a6.travelog.data.Idea
 import io.a6.travelog.data.InboxItem
 import io.a6.travelog.data.PlanItem
+import io.a6.travelog.data.Todo
 import io.a6.travelog.data.Todos
 import io.a6.travelog.data.Write
 
@@ -65,7 +66,7 @@ fun DayPlan.with(write: Write): DayPlan =
             if (write.date == date) without(write.entryId) else this
         }
 
-        is Write.AddToInbox, is Write.TickTodo -> {
+        is Write.AddToInbox, is Write.TickTodo, is Write.AddTodo, is Write.EditTodo, is Write.RemoveTodo -> {
             this
         }
     }
@@ -147,7 +148,7 @@ fun List<Idea>.with(write: Write): List<Idea> {
         }
 
         is Write.Reorder, is Write.AddNote, is Write.EditEntry, is Write.SetDayTimes,
-        is Write.AddToInbox, is Write.TickTodo,
+        is Write.AddToInbox, is Write.TickTodo, is Write.AddTodo, is Write.EditTodo, is Write.RemoveTodo,
         -> {
             this
         }
@@ -160,8 +161,37 @@ fun List<InboxItem>.with(write: Write): List<InboxItem> =
     if (write is Write.AddToInbox && none { it.id == write.item.id }) listOf(write.item) + this else this
 
 fun Todos.with(write: Write): Todos =
-    if (write is Write.TickTodo) {
-        copy(manual = manual.map { if (it.id == write.todoId) it.copy(done = write.done) else it })
-    } else {
-        this
+    when (write) {
+        is Write.TickTodo -> {
+            copy(manual = manual.map { if (it.id == write.todoId) it.copy(done = write.done) else it })
+        }
+
+        is Write.AddTodo -> {
+            if (manual.any { it.id == write.todo.id }) this else copy(manual = manual + write.todo)
+        }
+
+        is Write.EditTodo -> {
+            copy(manual = manual.map { if (it.id == write.after.id) it.with(write) else it })
+        }
+
+        is Write.RemoveTodo -> {
+            copy(manual = manual.filter { it.id != write.todo.id })
+        }
+
+        else -> {
+            this
+        }
     }
+
+/** The new values where something was changed; the others may be newer on the server. */
+private fun Todo.with(write: Write.EditTodo): Todo {
+    val (before, after) = write.before to write.after
+    val dated = after.dueDate != before.dueDate || after.dueRelative != before.dueRelative
+    return copy(
+        title = if (after.title != before.title) after.title else title,
+        notes = if (after.notes != before.notes) after.notes else notes,
+        due = if (dated) after.due else due,
+        dueDate = if (dated) after.dueDate else dueDate,
+        dueRelative = if (dated) after.dueRelative else dueRelative,
+    )
+}

@@ -104,6 +104,51 @@
   },
   {
     "method": "POST",
+    "path": "trips/{trip}/todos",
+    "body": {
+      "id": "{newTodo}",
+      "title": "Rail Pass",
+      "linkType": "destination",
+      "linkId": "{destination}",
+      "dueRelative": {
+        "days": 10,
+        "before": "trip_start"
+      }
+    }
+  },
+  {
+    "method": "PATCH",
+    "path": "trips/{trip}/todos/{newTodo}",
+    "body": {
+      "title": "Buy the Rail Pass",
+      "dueDate": "2026-11-01"
+    }
+  },
+  {
+    "method": "PATCH",
+    "path": "trips/{trip}/todos/{newTodo}",
+    "body": {
+      "notes": "At the station",
+      "dueRelative": null
+    }
+  },
+  {
+    "method": "POST",
+    "path": "trips/{trip}/todos",
+    "body": {
+      "id": "{otherTodo}",
+      "title": "Suica",
+      "notes": "At the airport",
+      "dueDate": "2026-12-01"
+    }
+  },
+  {
+    "method": "DELETE",
+    "path": "trips/{trip}/todos/{otherTodo}",
+    "body": null
+  },
+  {
+    "method": "POST",
     "path": "trips",
     "body": {
       "id": "{newTrip}",
@@ -290,5 +335,54 @@
     "method": "DELETE",
     "path": "trips/{newTrip}/stops/{otherStop}",
     "body": null
+  },
+  {
+    "method": "PUT",
+    "path": "trips/{newTrip}/stops/dates",
+    "body": {
+      "stops": [
+        {
+          "id": "{stop}",
+          "departDate": "2027-03-05"
+        }
+      ]
+    }
+  },
+  {
+    "method": "DELETE",
+    "path": "trips/{newTrip}/legs/{oldLeg}",
+    "body": null
+  },
+  {
+    "method": "POST",
+    "path": "trips/{newTrip}/legs",
+    "body": {
+      "id": "{leg}",
+      "fromStopId": null,
+      "toStopId": "{stop}"
+    }
+  },
+  {
+    "method": "POST",
+    "path": "trips/{trip}/entries/day-trip",
+    "body": {
+      "ids": ["{again}"],
+      "fromDestinationId": "{destination}"
+    }
+  },
+  {
+    "method": "POST",
+    "path": "trips/{trip}/entries/move",
+    "body": {
+      "ids": ["{note}"],
+      "date": "{other}"
+    }
+  },
+  {
+    "method": "POST",
+    "path": "trips/{trip}/entries/remove",
+    "body": {
+      "ids": ["{extra}"]
+    }
   }
 ]

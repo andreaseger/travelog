@@ -79,14 +79,27 @@ test("the answers still have all the Android app reads", async () => {
     expect(status).toBe(200);
     return body;
   };
+  // A Visit on a day that is somewhere else: a Conflict the demo doesn't have.
+  const { destinations, days } = await get(`/trips/${trip}`);
+  const { lat, lng } = destinations.at(-1);
+  const { body: far } = await call("ana", "POST", `/trips/${trip}/ideas`, {
+    name: "Far away",
+    localName: "远",
+    lat,
+    lng,
+  });
+  const day = days.find((d: { isTravelDay: boolean }) => !d.isTravelDay).date;
+  await call("ana", "POST", `/trips/${trip}/days/${day}/entries`, { kind: "visit", ideaId: far.id });
   const overview = await get(`/trips/${trip}`);
   const all = (paths: string[]) => Promise.all(paths.map(get));
+  const todos = await get(`/trips/${trip}/todos`);
+  expect(todos.generated.filter((t: { conflict?: object }) => t.conflict)).toHaveLength(1);
   const answers = {
     trips: await get("/trips"),
     trip: [overview],
     ideas: await get(`/trips/${trip}/ideas`),
     inbox: await get(`/trips/${trip}/inbox`),
-    todos: [await get(`/trips/${trip}/todos`)],
+    todos: [todos],
     update: [await get("/android/latest")],
     places: [await get("/places/autocomplete?input=Lantern&session=s&near=34.6,135.5")],
     cities: await all(["/places/cities?q=Pingy&session=s", "/places/cities?q=Osa&session=s"]),
@@ -126,18 +139,29 @@ test("the server still takes every change the Android app sends", async () => {
     newDestination: crypto.randomUUID(),
     stop: crypto.randomUUID(),
     otherStop: crypto.randomUUID(),
+    newTodo: crypto.randomUUID(),
+    otherTodo: crypto.randomUUID(),
+    leg: crypto.randomUUID(),
+    extra: crypto.randomUUID(),
   };
+  const extra = { kind: "note", id: values.extra, note: "Bring an umbrella" };
+  await call("ana", "POST", `/trips/${trip}/days/${values.other}/entries`, extra);
   const writes: { method: string; path: string; body: unknown }[] = await fixture("writes");
   const changed: unknown[] = [];
   const made: unknown[] = [];
   for (const write of writes) {
+    if (write.path.includes("{oldLeg}")) {
+      const { body } = await call("ana", "GET", `/trips/${values.newTrip}`);
+      const legs: { id: string; fromStopId: string | null }[] = body.legs;
+      values.oldLeg = legs.find((leg) => !leg.fromStopId)!.id;
+    }
     const filled = JSON.stringify(write).replace(/\{(\w+)\}/g, (_, name: string) => values[name]!);
     const { method, path, body } = JSON.parse(filled) as (typeof writes)[number];
     const answer = await call("ana", method, `/${path}`, body ?? undefined);
     expect({ method, path: write.path, ok: answer.status < 300, body: answer.body }).toMatchObject({
       ok: true,
     });
-    if (/stops\/.*(resize|order)$/.test(write.path)) {
+    if (/(stops\/(.*resize|order|dates)|entries\/(remove|move|day-trip))$/.test(write.path)) {
       changed.push(answer.body);
       // A list of its own: the app sends back what it was answered with.
       values.undo = answer.body.undo.join('","');
@@ -146,6 +170,13 @@ test("the server still takes every change the Android app sends", async () => {
   }
   const { body: after } = await call("ana", "GET", `/trips/${trip}/todos`);
   expect(after.manual.find((t: { id: string }) => t.id === values.todo).done).toBe(true);
+  expect(after.manual.find((t: { id: string }) => t.id === values.newTodo)).toMatchObject({
+    title: "Buy the Rail Pass",
+    notes: "At the station",
+    linkId: values.destination,
+    due: "2026-11-01",
+  });
+  expect(after.manual.some((t: { id: string }) => t.id === values.otherTodo)).toBe(false);
   const { body: day } = await call("ana", "GET", `/trips/${trip}/days/${values.date}`);
   expect(day.settings).toMatchObject({ startTime: "08:00", endTime: null });
   expect(day.items.flatMap((i: { entry?: object }) => (i.entry ? [i.entry] : []))).toMatchObject([
@@ -158,6 +189,9 @@ test("the server still takes every change the Android app sends", async () => {
       price: 250000,
       currency: "JPY",
     },
+  ]);
+  const { body: other } = await call("ana", "GET", `/trips/${trip}/days/${values.other}`);
+  expect(other.items.flatMap((i: { entry?: object }) => (i.entry ? [i.entry] : []))).toMatchObject([
     { id: values.note, note: "Buy water and fruit", anchorTime: "08:30" },
   ]);
   expect(breaks(await fixture("changed"), changed)).toEqual([]);
@@ -168,7 +202,7 @@ test("the server still takes every change the Android app sends", async () => {
   expect(created.trip).toMatchObject({ name: "Taiwan!", startDate: "2027-03-02", endDate: "2027-03-16" });
   // Its Stops moved as the app says before it sends the change (rules/Route.kt).
   expect(created.stops).toMatchObject([
-    { id: values.stop, arriveDate: "2027-03-02", departDate: "2027-03-04", nights: 2 },
+    { id: values.stop, arriveDate: "2027-03-02", departDate: "2027-03-05", nights: 3 },
   ]);
   const { body: planned } = await call("ana", "GET", `/trips/${trip}/ideas`);
   const idea = (id: string) => planned.find((i: { id: string }) => i.id === id);

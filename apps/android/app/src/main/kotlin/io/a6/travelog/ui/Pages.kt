@@ -58,6 +58,15 @@ sealed interface Page {
     data class NewStop(
         val position: Int,
     ) : Page
+
+    @Serializable
+    data object Todos : Page
+
+    /** A new To-do, or one that is there. */
+    @Serializable
+    data class EditTodo(
+        val id: String? = null,
+    ) : Page
 }
 
 /** A [page] and the [id] its state is kept under while another one is in front of it. */
@@ -158,4 +167,6 @@ fun PageScreen(
     is Page.InboxIdea -> InboxIdeaScreen(scope, page.itemId)
     is Page.Note -> NoteScreen(scope, page)
     is Page.NewStop -> NewStopScreen(scope, page)
+    is Page.Todos -> TodosScreen(scope)
+    is Page.EditTodo -> EditTodoScreen(scope, page.id)
 }

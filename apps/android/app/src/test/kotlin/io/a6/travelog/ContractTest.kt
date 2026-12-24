@@ -20,6 +20,8 @@ import io.a6.travelog.data.Plan
 import io.a6.travelog.data.RouteChanged
 import io.a6.travelog.data.StopDates
 import io.a6.travelog.data.StopDetail
+import io.a6.travelog.data.StopEnds
+import io.a6.travelog.data.Todo
 import io.a6.travelog.data.Todos
 import io.a6.travelog.data.TripSummary
 import io.a6.travelog.data.Write
@@ -105,10 +107,10 @@ class ContractTest {
                 Write.RemoveVisit("k", "{trip}", "{other}", "{entry}", "Ramen"),
                 Write.AddToInbox("k", "{trip}", item),
                 Write.TickTodo("k", "{trip}", "{todo}", "Tickets", true),
-            ) + dayWrites(idea)
+            ) + dayWrites(idea) + todoWrites()
         val newTrip = NewTrip("{newTrip}", "Taiwan", "2027-03-01", "2027-03-14")
         val sent =
-            (writes.map { it.request } + newTrip.request + planning()).map { request ->
+            (writes.map { it.request } + newTrip.request + planning() + fixes()).map { request ->
                 buildJsonObject {
                     put("method", request.method)
                     put("path", request.path)
@@ -146,6 +148,30 @@ class ContractTest {
             Write.SetDayTimes("k", "{trip}", "{date}", DaySettings(null, "21:00"), DaySettings("08:00", "21:00")),
         )
     }
+
+    private fun todoWrites(): List<Write> {
+        val due = strict.parseToJsonElement("""{"days":10,"before":"trip_start"}""")
+        val old = Todo("{newTodo}", "Rail Pass", "", "2026-11-20", false, "destination", "{destination}", null, due)
+        val new = old.copy(title = "Buy the Rail Pass", due = "2026-11-01", dueDate = "2026-11-01", dueRelative = null)
+        val plain = Todo("{otherTodo}", "Suica", "At the airport", "2026-12-01", false, dueDate = "2026-12-01")
+        return listOf(
+            Write.AddTodo("k", "{trip}", old),
+            Write.EditTodo("k", "{trip}", old, new),
+            Write.EditTodo("k", "{trip}", old, old.copy(notes = "At the station", due = null, dueRelative = null)),
+            Write.AddTodo("k", "{trip}", plain),
+            Write.RemoveTodo("k", "{trip}", plain),
+        )
+    }
+
+    private fun fixes(): List<WriteRequest> =
+        listOf(
+            Plan.setStopEnds("{newTrip}", listOf(StopEnds("{stop}", departDate = "2027-03-05"))),
+            Plan.deleteLeg("{newTrip}", "{oldLeg}"),
+            Plan.createLeg("{newTrip}", "{leg}", null, "{stop}"),
+            Plan.acceptDayTrip("{trip}", listOf("{again}"), "{destination}"),
+            Plan.moveEntries("{trip}", listOf("{note}"), "{other}"),
+            Plan.removeEntries("{trip}", listOf("{extra}")),
+        )
 
     private fun planning(): List<WriteRequest> {
         val taipei =

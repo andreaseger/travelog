@@ -168,6 +168,9 @@ class TripScope(
     val trip: Overview,
     val now: Clock,
     val pages: Pages,
+    /** Leaves the pages for a day under Today, or for a Stop under Route. */
+    val showDay: (String) -> Unit,
+    val showStop: (String) -> Unit,
 )
 
 enum class Tab(
@@ -201,7 +204,6 @@ private fun TripScreen(
     val now by rememberClock(trip)
     val update by app.update.collectAsStateWithLifecycle()
     val pages = rememberPages()
-    val scope = remember(app, trip, now) { TripScope(app, tripId, trip, now, pages) }
     // Keeps where the lists were while a page is in front of them.
     val behind = rememberSaveableStateHolder()
     var tab by rememberSaveable { mutableStateOf(if (trip.stops.isEmpty()) Tab.ROUTE else Tab.TODAY) }
@@ -214,7 +216,15 @@ private fun TripScreen(
         picked = day.takeIf { it != trip.dayOf(now) }
         stopId = null
         tab = Tab.TODAY
+        pages.closeAll()
     }
+
+    fun showStop(id: String) {
+        stopId = id
+        tab = Tab.ROUTE
+        pages.closeAll()
+    }
+    val scope = remember(app, trip, now) { TripScope(app, tripId, trip, now, pages, ::show, ::showStop) }
     // Of a Stop that was deleted, here or elsewhere.
     LaunchedEffect(trip.stops) { if (trip.stops.none { it.id == stopId }) stopId = null }
     pages.top?.let { (id, page) ->

@@ -1,6 +1,6 @@
 # Travelog for Android
 
-The phone's side of Travelog: Today, Route, Out now, Inbox and To-dos, also offline. That includes planning a day: its order (hold and drag), fixed times, how long things take, the way between them, and notes. You can plan the rest too, with a connection: start a Trip and change its dates, add, move, lengthen and delete Stops, find places and keep them as Ideas. Why it is a native app and how it fits the server: [ADR 0009](../../docs/adr/0009-native-android-app.md).
+The phone's side of Travelog: Today, Route, Out now, Inbox and To-dos, also offline. That includes planning a day: its order (hold and drag), fixed times, how long things take, the way between them, and notes; and writing To-dos. You can plan the rest too, with a connection: start a Trip and change its dates, add, move, lengthen and delete Stops, find places and keep them as Ideas, and put Conflicts right from the To-dos. Why it is a native app and how it fits the server: [ADR 0009](../../docs/adr/0009-native-android-app.md).
 
 ## Build and run
 

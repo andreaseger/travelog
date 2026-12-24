@@ -6,21 +6,77 @@
         "title": "Buy teamLab Planets tickets",
         "notes": "",
         "due": "2026-12-28",
-        "done": false
+        "done": false,
+        "linkType": "idea",
+        "linkId": "id-4",
+        "dueDate": null,
+        "dueRelative": {
+          "days": 10,
+          "before": "day",
+          "day": 35
+        }
       },
       {
         "id": "id-2",
         "title": "Get a Suica card",
         "notes": "",
         "due": null,
-        "done": true
+        "done": true,
+        "linkType": null,
+        "linkId": null,
+        "dueDate": null,
+        "dueRelative": null
+      },
+      {
+        "id": "id-5",
+        "title": "Reserve the ryokan dinner",
+        "notes": "",
+        "due": "2027-01-03",
+        "done": false,
+        "linkType": "stop",
+        "linkId": "id-6",
+        "dueDate": "2027-01-03",
+        "dueRelative": null
       }
     ],
     "generated": [
       {
         "key": "stay-dates:id-3",
         "kind": "conflict",
-        "title": "Gion Machiya Stay is booked from 28 December, but the Stop in Kyoto starts on 29 December"
+        "title": "Gion Machiya Stay is booked from 28 December, but the Stop in Kyoto starts on 29 December",
+        "link": {
+          "type": "stay",
+          "id": "id-3"
+        },
+        "conflict": null
+      },
+      {
+        "key": "entry-date:2026-12-06:osaka",
+        "kind": "conflict",
+        "title": "Osaka Castle is on Sun 6 December, but you're in Seoul",
+        "link": {
+          "type": "day",
+          "id": "2026-12-06"
+        },
+        "conflict": {
+          "date": "2026-12-06",
+          "entries": [
+            {
+              "id": "id-7",
+              "name": "Osaka Castle",
+              "kind": "visit",
+              "stopIds": ["id-8"]
+            }
+          ],
+          "moveTo": {
+            "date": "2026-12-20",
+            "stopId": "id-8"
+          },
+          "dayTrip": {
+            "fromDestinationId": "id-9",
+            "likely": false
+          }
+        }
       }
     ]
   }
