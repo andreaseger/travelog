@@ -2,6 +2,7 @@ package io.a6.travelog.rules
 
 import io.a6.travelog.data.Badge
 import io.a6.travelog.data.DayPlan
+import io.a6.travelog.data.DaySettings
 import io.a6.travelog.data.Entry
 import io.a6.travelog.data.Idea
 import io.a6.travelog.data.InboxItem
@@ -45,7 +46,19 @@ fun DayPlan.with(write: Write): DayPlan =
         }
 
         is Write.AddVisit -> {
-            if (write.date == date) plus(Entry(write.entryId, null, "planned", null, write.idea)) else this
+            if (write.date == date) plus(write.entry) else this
+        }
+
+        is Write.AddNote -> {
+            if (write.date == date) plus(write.entry) else this
+        }
+
+        is Write.EditEntry -> {
+            copy(items = items.map { if (it.key == write.after.id) it.with(write) else it })
+        }
+
+        is Write.SetDayTimes -> {
+            if (write.date == date) copy(settings = settings.with(write)) else this
         }
 
         is Write.RemoveVisit -> {
@@ -57,6 +70,32 @@ fun DayPlan.with(write: Write): DayPlan =
         }
     }
 
+/** The new values where something was changed; the others may be newer on the server. */
+private fun PlanItem.with(write: Write.EditEntry): PlanItem {
+    val now = entry ?: return this
+    val (before, after) = write.before to write.after
+
+    fun <T> pick(of: (Entry) -> T) = if (of(after) != of(before)) of(after) else of(now)
+    val changed =
+        now.copy(
+            note = pick { it.note },
+            anchorTime = pick { it.anchorTime },
+            durationMin = pick { it.durationMin },
+            hopMode = pick { it.hopMode },
+            hopMinutes = pick { it.hopMinutes },
+        )
+    if (changed.anchorTime == now.anchorTime) return copy(entry = changed)
+    return copy(entry = changed, anchor = changed.anchorTime, arrive = changed.anchorTime ?: arrive)
+}
+
+private fun DaySettings.with(write: Write.SetDayTimes): DaySettings {
+    val (before, after) = write.before to write.after
+    return DaySettings(
+        if (after.startTime != before.startTime) after.startTime else startTime,
+        if (after.endTime != before.endTime) after.endTime else endTime,
+    )
+}
+
 private fun DayPlan.without(id: String) = copy(items = items.filter { it.key != id })
 
 /** At the end of the day, before going back to the Stay. */
@@ -66,10 +105,10 @@ private fun DayPlan.plus(entry: Entry): DayPlan {
         PlanItem(
             key = entry.id,
             kind = if (entry.idea == null) "note" else "visit",
-            arrive = "",
+            arrive = entry.anchorTime.orEmpty(),
             leaveMinutes = 0,
             hop = null,
-            anchor = null,
+            anchor = entry.anchorTime,
             entry = entry,
         )
     return copy(items = (items + item).withFrame())
@@ -107,7 +146,9 @@ fun List<Idea>.with(write: Write): List<Idea> {
             change(write.entryId, write.idea.id) { it ?: Badge(write.entryId, write.date, "planned") }
         }
 
-        is Write.Reorder, is Write.AddToInbox, is Write.TickTodo -> {
+        is Write.Reorder, is Write.AddNote, is Write.EditEntry, is Write.SetDayTimes,
+        is Write.AddToInbox, is Write.TickTodo,
+        -> {
             this
         }
     }

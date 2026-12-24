@@ -10,8 +10,8 @@ Working list. The first release is PR #1 (`dev` → `main`). Andreas drops issue
 
 ## Next
 
-- [ ] **Planning in the Android app** (ADR 0009, decision 100). The measure: in week 2 of a trip, with only the phone, plan weeks 4 and 5. A new Trip, places and Ideas, and Stops are done and need a try on the phone. Next, in this order:
-  1. **Day Plan and To-dos:** fixed times, durations, notes, reordering by dragging; add and edit To-dos, and the fixes for Conflicts.
+- [ ] **Planning in the Android app** (ADR 0009, decision 100). The measure: in week 2 of a trip, with only the phone, plan weeks 4 and 5. A new Trip, places and Ideas, Stops and Day Plans are done and need a try on the phone. Next, in this order:
+  1. **To-dos:** add and edit them, and the fixes for Conflicts.
   2. **Documents:** open them, online is enough at first.
   3. **Trip notes:** edit them.
   4. **After that:** Stays (add, edit, Booking Status, times, address, reference, price, notes); Legs (choose, add and edit Leg Options and Segments, book them, Stopovers last).

@@ -2,12 +2,38 @@
   {
     "method": "POST",
     "path": "trips/{trip}/days/{date}/entries",
-    "body": { "kind": "visit", "id": "{entry}", "ideaId": "{idea}" }
+    "body": {
+      "kind": "visit",
+      "id": "{entry}",
+      "ideaId": "{idea}"
+    }
   },
-  { "method": "PATCH", "path": "trips/{trip}/entries/{entry}", "body": { "status": "done" } },
-  { "method": "PUT", "path": "trips/{trip}/days/{date}/order", "body": { "ids": ["{entry}"] } },
-  { "method": "POST", "path": "trips/{trip}/entries/{entry}/move", "body": { "date": "{other}" } },
-  { "method": "DELETE", "path": "trips/{trip}/entries/{entry}", "body": null },
+  {
+    "method": "PATCH",
+    "path": "trips/{trip}/entries/{entry}",
+    "body": {
+      "status": "done"
+    }
+  },
+  {
+    "method": "PUT",
+    "path": "trips/{trip}/days/{date}/order",
+    "body": {
+      "ids": ["{entry}"]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "trips/{trip}/entries/{entry}/move",
+    "body": {
+      "date": "{other}"
+    }
+  },
+  {
+    "method": "DELETE",
+    "path": "trips/{trip}/entries/{entry}",
+    "body": null
+  },
   {
     "method": "POST",
     "path": "trips/{trip}/inbox",
@@ -19,16 +45,82 @@
       "destinationHintId": "{destination}"
     }
   },
-  { "method": "PATCH", "path": "trips/{trip}/todos/{todo}", "body": { "done": true } },
+  {
+    "method": "PATCH",
+    "path": "trips/{trip}/todos/{todo}",
+    "body": {
+      "done": true
+    }
+  },
+  {
+    "method": "POST",
+    "path": "trips/{trip}/days/{date}/entries",
+    "body": {
+      "kind": "visit",
+      "id": "{again}",
+      "ideaId": "{idea}",
+      "anchorTime": "19:00",
+      "durationMin": 45,
+      "hopMode": "taxi",
+      "hopMinutes": 10,
+      "dayTripFromId": "{destination}",
+      "price": 250000,
+      "currency": "JPY"
+    }
+  },
+  {
+    "method": "POST",
+    "path": "trips/{trip}/days/{date}/entries",
+    "body": {
+      "kind": "note",
+      "id": "{note}",
+      "note": "Buy water"
+    }
+  },
+  {
+    "method": "PATCH",
+    "path": "trips/{trip}/entries/{note}",
+    "body": {
+      "note": "Buy water and fruit",
+      "anchorTime": "08:30"
+    }
+  },
+  {
+    "method": "PATCH",
+    "path": "trips/{trip}/entries/{again}",
+    "body": {
+      "anchorTime": null,
+      "durationMin": null,
+      "hopMode": "walk",
+      "hopMinutes": null
+    }
+  },
+  {
+    "method": "PATCH",
+    "path": "trips/{trip}/days/{date}",
+    "body": {
+      "startTime": "08:00"
+    }
+  },
   {
     "method": "POST",
     "path": "trips",
-    "body": { "id": "{newTrip}", "name": "Taiwan", "startDate": "2027-03-01", "endDate": "2027-03-14" }
+    "body": {
+      "id": "{newTrip}",
+      "name": "Taiwan",
+      "startDate": "2027-03-01",
+      "endDate": "2027-03-14"
+    }
   },
   {
     "method": "POST",
     "path": "trips/{trip}/ideas/from-place",
-    "body": { "id": "{placeIdea}", "ref": "google:e2e-lantern-cafe", "session": "s", "priority": "must" }
+    "body": {
+      "id": "{placeIdea}",
+      "ref": "google:e2e-lantern-cafe",
+      "session": "s",
+      "priority": "must"
+    }
   },
   {
     "method": "POST",
@@ -44,14 +136,26 @@
   {
     "method": "POST",
     "path": "trips/{trip}/ideas",
-    "body": { "id": "{newIdea}", "name": "Try sannakji", "destinationId": "{destination}" }
+    "body": {
+      "id": "{newIdea}",
+      "name": "Try sannakji",
+      "destinationId": "{destination}"
+    }
   },
   {
     "method": "PATCH",
     "path": "trips/{trip}/ideas/{newIdea}",
-    "body": { "category": "food", "notes": "Live octopus", "destinationId": null }
+    "body": {
+      "category": "food",
+      "notes": "Live octopus",
+      "destinationId": null
+    }
   },
-  { "method": "DELETE", "path": "trips/{trip}/ideas/{newIdea}", "body": null },
+  {
+    "method": "DELETE",
+    "path": "trips/{trip}/ideas/{newIdea}",
+    "body": null
+  },
   {
     "method": "POST",
     "path": "trips/{trip}/inbox/{item}/convert",
@@ -64,7 +168,11 @@
       "destinationId": "{destination}"
     }
   },
-  { "method": "DELETE", "path": "trips/{trip}/inbox/{item}", "body": null },
+  {
+    "method": "DELETE",
+    "path": "trips/{trip}/inbox/{item}",
+    "body": null
+  },
   {
     "method": "POST",
     "path": "trips/{newTrip}/destinations",
@@ -94,7 +202,15 @@
   {
     "method": "PUT",
     "path": "trips/{newTrip}/stops/dates",
-    "body": { "stops": [{ "id": "{stop}", "arriveDate": "2027-03-03", "departDate": "2027-03-06" }] }
+    "body": {
+      "stops": [
+        {
+          "id": "{stop}",
+          "arriveDate": "2027-03-03",
+          "departDate": "2027-03-06"
+        }
+      ]
+    }
   },
   {
     "method": "POST",
@@ -110,30 +226,69 @@
   {
     "method": "POST",
     "path": "trips/{newTrip}/stops/{otherStop}/resize",
-    "body": { "nights": 3, "mode": "shift" }
+    "body": {
+      "nights": 3,
+      "mode": "shift"
+    }
   },
   {
     "method": "POST",
     "path": "trips/{newTrip}/stops/{otherStop}/resize",
-    "body": { "nights": 4, "mode": "shorten" }
+    "body": {
+      "nights": 4,
+      "mode": "shorten"
+    }
   },
-  { "method": "PUT", "path": "trips/{newTrip}/stops/order", "body": { "ids": ["{stop}", "{otherStop}"] } },
-  { "method": "POST", "path": "trips/{newTrip}/undo", "body": { "changes": ["{undo}"] } },
-  { "method": "PUT", "path": "trips/{newTrip}/stops/order", "body": { "ids": ["{stop}", "{otherStop}"] } },
+  {
+    "method": "PUT",
+    "path": "trips/{newTrip}/stops/order",
+    "body": {
+      "ids": ["{stop}", "{otherStop}"]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "trips/{newTrip}/undo",
+    "body": {
+      "changes": ["{undo}"]
+    }
+  },
+  {
+    "method": "PUT",
+    "path": "trips/{newTrip}/stops/order",
+    "body": {
+      "ids": ["{stop}", "{otherStop}"]
+    }
+  },
   {
     "method": "PATCH",
     "path": "trips/{newTrip}",
-    "body": { "startDate": "2027-03-02", "endDate": "2027-03-15", "moveEverything": true }
+    "body": {
+      "startDate": "2027-03-02",
+      "endDate": "2027-03-15",
+      "moveEverything": true
+    }
   },
   {
     "method": "PATCH",
     "path": "trips/{newTrip}",
-    "body": { "startDate": "2027-03-02", "endDate": "2027-03-16" }
+    "body": {
+      "startDate": "2027-03-02",
+      "endDate": "2027-03-16"
+    }
   },
   {
     "method": "PATCH",
     "path": "trips/{newTrip}",
-    "body": { "name": "Taiwan!", "startDate": "2027-03-02", "endDate": "2027-03-16" }
+    "body": {
+      "name": "Taiwan!",
+      "startDate": "2027-03-02",
+      "endDate": "2027-03-16"
+    }
   },
-  { "method": "DELETE", "path": "trips/{newTrip}/stops/{otherStop}", "body": null }
+  {
+    "method": "DELETE",
+    "path": "trips/{newTrip}/stops/{otherStop}",
+    "body": null
+  }
 ]

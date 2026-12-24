@@ -4,6 +4,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -107,7 +108,14 @@ sealed interface Write {
         val date: String,
         val entryId: String,
         val idea: Place,
+        /** The Visit it brings back, for its times. */
+        val like: Entry? = null,
     ) : Write {
+        val entry
+            get() =
+                like?.copy(id = entryId, status = "planned", idea = idea)
+                    ?: Entry(entryId, null, "planned", null, idea)
+
         override val words get() = "${idea.name} added to $date"
         override val request
             get() =
@@ -118,9 +126,80 @@ sealed interface Write {
                         put("kind", "visit")
                         put("id", entryId)
                         put("ideaId", idea.id)
+                        putChanges(Entry(entryId, null, "planned", null, idea), entry)
+                        like?.dayTripFromId?.let { put("dayTripFromId", it) }
                     },
                 )
         override val touches get() = listOf(Paths.day(tripId, date), Paths.ideas(tripId), Paths.trip(tripId))
+    }
+
+    @Serializable
+    @SerialName("note")
+    data class AddNote(
+        override val key: String,
+        override val tripId: String,
+        val date: String,
+        val entry: Entry,
+    ) : Write {
+        override val words get() = "Note on $date: ${entry.note}"
+        override val request
+            get() =
+                WriteRequest(
+                    "POST",
+                    "trips/$tripId/days/$date/entries",
+                    buildJsonObject {
+                        put("kind", "note")
+                        put("id", entry.id)
+                        putChanges(Entry(entry.id, null, "planned", null, null), entry)
+                    },
+                )
+        override val touches get() = listOf(Paths.day(tripId, date))
+    }
+
+    /** New times, way or words of a Visit or note: only what is different [after] from [before] is sent. */
+    @Serializable
+    @SerialName("entry")
+    data class EditEntry(
+        override val key: String,
+        override val tripId: String,
+        val date: String,
+        val before: Entry,
+        val after: Entry,
+    ) : Write {
+        override val words
+            get() = if (after.idea == null) "Note on $date: ${after.note}" else "${after.idea.name} on $date changed"
+        override val request
+            get() =
+                WriteRequest(
+                    "PATCH",
+                    "trips/$tripId/entries/${after.id}",
+                    buildJsonObject { putChanges(before, after) },
+                )
+        override val touches get() = listOf(Paths.day(tripId, date))
+    }
+
+    /** Only what is different [after] from [before] is sent. */
+    @Serializable
+    @SerialName("day")
+    data class SetDayTimes(
+        override val key: String,
+        override val tripId: String,
+        val date: String,
+        val before: DaySettings,
+        val after: DaySettings,
+    ) : Write {
+        override val words get() = "Start and end of $date"
+        override val request
+            get() =
+                WriteRequest(
+                    "PATCH",
+                    "trips/$tripId/days/$date",
+                    buildJsonObject {
+                        if (after.startTime != before.startTime) put("startTime", after.startTime)
+                        if (after.endTime != before.endTime) put("endTime", after.endTime)
+                    },
+                )
+        override val touches get() = listOf(Paths.day(tripId, date))
     }
 
     @Serializable
@@ -171,6 +250,19 @@ sealed interface Write {
             get() = WriteRequest("PATCH", "trips/$tripId/todos/$todoId", buildJsonObject { put("done", done) })
         override val touches get() = listOf(Paths.todos(tripId))
     }
+}
+
+private fun JsonObjectBuilder.putChanges(
+    before: Entry,
+    after: Entry,
+) {
+    if (after.note != before.note) put("note", after.note)
+    if (after.anchorTime != before.anchorTime) put("anchorTime", after.anchorTime)
+    if (after.durationMin != before.durationMin) put("durationMin", after.durationMin)
+    if (after.hopMode != before.hopMode) put("hopMode", after.hopMode)
+    if (after.hopMinutes != before.hopMinutes) put("hopMinutes", after.hopMinutes)
+    if (after.price != before.price) put("price", after.price)
+    if (after.currency != before.currency) put("currency", after.currency)
 }
 
 /** A Trip to start. Not a [Write]: the screens have nothing to show it on, so it can't wait offline. */

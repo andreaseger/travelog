@@ -185,6 +185,16 @@ data class DayPlan(
     val date: String,
     val items: List<PlanItem>,
     val warnings: List<Warning>,
+    /** When it starts, as worked out. */
+    val start: String,
+    val settings: DaySettings,
+)
+
+/** What this day alone has; null is as on every day of the Trip. */
+@Serializable
+data class DaySettings(
+    val startTime: String?,
+    val endTime: String?,
 )
 
 /** One line of a day. [kind] says which of the four it has: a Stay, a Segment, a Ride or an entry. */
@@ -258,8 +268,19 @@ data class Entry(
     val id: String,
     val note: String?,
     val status: String,
+    /** Null is as the Idea says. */
     val durationMin: Int?,
     val idea: Place?,
+    /** A fixed time, such as a booking. */
+    val anchorTime: String? = null,
+    /** How to get here and how long it takes; null leaves it to the server. */
+    val hopMode: String? = null,
+    val hopMinutes: Int? = null,
+    /** The Destination it was accepted as a Day Trip from. */
+    val dayTripFromId: String? = null,
+    /** Set on the web; kept for Undo. In minor units. */
+    val price: Long? = null,
+    val currency: String? = null,
 )
 
 /** An Idea as far as a Visit shows it. */

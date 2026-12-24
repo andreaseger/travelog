@@ -27,6 +27,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -47,9 +48,12 @@ import io.a6.travelog.rules.dayText
 import io.a6.travelog.rules.destinationOf
 import io.a6.travelog.rules.durationText
 import io.a6.travelog.rules.hopText
+import io.a6.travelog.rules.isEntry
 import io.a6.travelog.rules.isVisit
 import io.a6.travelog.rules.longDayText
+import io.a6.travelog.rules.movedNextTo
 import io.a6.travelog.rules.nextUp
+import io.a6.travelog.rules.pastEnd
 import io.a6.travelog.rules.startOfHop
 import io.a6.travelog.rules.stopsOn
 import io.a6.travelog.rules.tonight
@@ -74,10 +78,12 @@ fun TodayScreen(
     LaunchedEffect(pager, days) {
         snapshotFlow { pager.settledPage }.drop(1).collect { page -> days.getOrNull(page)?.let { pick(it.date) } }
     }
+    var menu by rememberSaveable { mutableStateOf(false) }
     val place = trip.destinationOf(trip.stopsOn(date).lastOrNull())?.name ?: trip.trip.homeName
     Column(Modifier.fillMaxSize()) {
         TopBar(scope.app, "${if (date == scope.now.date) "Today" else dayText(date)} · $place") {
             IconAction(R.drawable.ic_add, "Add to ${dayText(date)}") { scope.pages.open(Page.Search(date = date)) }
+            IconAction(R.drawable.ic_more_horiz, "More for ${dayText(date)}") { menu = true }
         }
         DayRow(days.map { it.date }, date, scope.now.date, onDate)
         Line()
@@ -85,6 +91,7 @@ fun TodayScreen(
             DayPage(scope, days[page].date)
         }
     }
+    if (menu) DaySheet(scope, date) { menu = false }
 }
 
 @Composable
@@ -141,38 +148,67 @@ private fun DayPage(
     val later = plan.items.drop(nextIndex + 1)
     val earlier = plan.items.take(nextIndex.coerceAtLeast(0))
     var showEarlier by remember { mutableStateOf(false) }
+    val list = rememberLazyListState()
+    val drag =
+        rememberDragOrder(
+            list,
+            isRow = { key -> plan.items.any { it.key == key && it.isEntry } },
+            canDrop = { key, spot -> plan.movedNextTo(key, spot.key, spot.after) != null },
+        )
     val rows: LazyListScope.(List<PlanItem>) -> Unit = { items ->
-        itemsIndexed(items, key = { _, item -> item.key }) { _, item -> PlanRow(scope, plan, item, actions) }
+        itemsIndexed(items, key = { _, item -> item.key }) { _, item ->
+            Column(Modifier.dragRow(drag, item.key)) { PlanRow(scope, plan, item, actions) }
+        }
     }
-    LazyColumn(Modifier.fillMaxSize()) {
-        item("head") {
-            Column(Modifier.padding(horizontal = Side, vertical = 16.dp)) {
-                Heading(longDayText(date), style = Type.h1)
-                plan.tonight()?.let { Quiet("Tonight: ${it.name}") }
+    Box(Modifier.fillMaxSize()) {
+        LazyColumn(
+            Modifier.fillMaxSize().dragOrder(drag) { key, spot ->
+                plan.movedNextTo(key, spot.key, spot.after)?.let(actions::reorder)
+            },
+            list,
+            userScrollEnabled = drag.dragged == null,
+        ) {
+            item("head") {
+                Column(Modifier.padding(horizontal = Side, vertical = 16.dp)) {
+                    Heading(longDayText(date), style = Type.h1)
+                    plan.tonight()?.let { Quiet("Tonight: ${it.name}") }
+                    plan.pastEnd()?.let { Problem(it) }
+                }
             }
-        }
-        legNotes(scope, date)
-        if (next != null) item("next") { NextUp(scope, plan, next, actions) }
-        if (isToday && next == null && plan.items.any { it.isVisit }) {
-            item("over") { Quiet("Everything planned for today is done.", Modifier.padding(Side, 0.dp, Side, 16.dp)) }
-        }
-        // Leaving the Stay and coming back alone is no plan.
-        if (plan.items.none { it.kind != "stay" }) {
-            item("empty") { Empty("Nothing planned on this day", "Find an Idea or a new place with +.") }
-        }
-        rows(later)
-        if (earlier.isNotEmpty()) {
-            item("earlier") {
-                ListRow(
-                    "Earlier today",
-                    meta = "${earlier.size}",
-                    onClick = { showEarlier = !showEarlier },
-                    trailing = { Symbol(R.drawable.ic_chevron_right, modifier = Modifier.padding(12.dp)) },
-                )
+            legNotes(scope, date)
+            if (next != null) {
+                item(next.key) { Box(Modifier.dragRow(drag, next.key)) { NextUp(scope, plan, next, actions) } }
             }
-            if (showEarlier) rows(earlier)
+            if (isToday && next == null && plan.items.any { it.isVisit }) {
+                item("over") {
+                    Quiet("Everything planned for today is done.", Modifier.padding(Side, 0.dp, Side, 16.dp))
+                }
+            }
+            // Leaving the Stay and coming back alone is no plan.
+            if (plan.items.none { it.kind != "stay" }) {
+                item("empty") { Empty("Nothing planned on this day", "Find an Idea or a new place with +.") }
+            }
+            rows(later)
+            if (earlier.isNotEmpty()) {
+                item("earlier") {
+                    ListRow(
+                        "Earlier today",
+                        meta = "${earlier.size}",
+                        onClick = { showEarlier = !showEarlier },
+                        trailing = { Symbol(R.drawable.ic_chevron_right, modifier = Modifier.padding(12.dp)) },
+                    )
+                }
+                if (showEarlier) rows(earlier)
+            }
+            item("end") { Box(Modifier.height(32.dp)) }
         }
-        item("end") { Box(Modifier.height(32.dp)) }
+        DragOverlay(drag) { key ->
+            plan.items
+                .find { it.key == key }
+                ?.entry
+                ?.run { idea?.name ?: note }
+                .orEmpty()
+        }
     }
     actions.Overlays(plan)
 }

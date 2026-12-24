@@ -66,6 +66,7 @@ class DayActions(
 ) {
     private var opened by mutableStateOf<String?>(null)
     private var moving by mutableStateOf<String?>(null)
+    private var editing by mutableStateOf<String?>(null)
     private var driver by mutableStateOf<Place?>(null)
 
     fun open(item: PlanItem) {
@@ -86,7 +87,7 @@ class DayActions(
 
     private fun nameOf(item: PlanItem) = item.entry?.idea?.name ?: "Note"
 
-    private fun reorder(ids: List<String>) = scope.app.write(Write.Reorder(newKey(), scope.tripId, date, ids))
+    fun reorder(ids: List<String>) = scope.app.write(Write.Reorder(newKey(), scope.tripId, date, ids))
 
     private fun moveTo(
         plan: DayPlan,
@@ -109,15 +110,26 @@ class DayActions(
         item: PlanItem,
     ) {
         val entry = item.entry ?: return
-        val idea = entry.idea ?: return
+        val idea = entry.idea
         val order = plan.items.map { it.key }
-        scope.app.write(Write.RemoveVisit(newKey(), scope.tripId, date, entry.id, idea.name))
-        scope.app.say("${idea.name} is back with the Ideas") {
-            // A new Visit: the server has forgotten the old one, and with it its fixed time.
+        scope.app.write(Write.RemoveVisit(newKey(), scope.tripId, date, entry.id, nameOf(item)))
+        scope.app.say(if (idea != null) "${idea.name} is back with the Ideas" else "Note deleted") {
+            // A new one like it: the server has forgotten the old one.
             val id = newKey()
+            val back =
+                if (idea != null) {
+                    Write.AddVisit(newKey(), scope.tripId, date, id, idea, like = entry)
+                } else {
+                    Write.AddNote(newKey(), scope.tripId, date, entry.copy(id = id))
+                }
+            val status = Write.SetStatus(newKey(), scope.tripId, date, id, nameOf(item), entry.status)
+            val ids = order.map { if (it == entry.id) id else it }
             scope.app.write(
-                Write.AddVisit(newKey(), scope.tripId, date, id, idea),
-                Write.Reorder(newKey(), scope.tripId, date, order.map { if (it == entry.id) id else it }),
+                *listOfNotNull(
+                    back,
+                    status.takeIf { idea != null && entry.status != "planned" },
+                    Write.Reorder(newKey(), scope.tripId, date, ids),
+                ).toTypedArray(),
             )
         }
     }
@@ -133,6 +145,16 @@ class DayActions(
                 DayChoice(scope, date) {
                     moving = null
                     moveTo(plan, item, it)
+                }
+            }
+        }
+        plan.items.find { it.key == editing }?.let { item ->
+            Sheet({ editing = null }) {
+                EntryTimes(item, hasHop = plan.items.firstOrNull()?.key != item.key) { after ->
+                    val before = item.entry
+                    if (before != null && after != before) {
+                        scope.app.write(Write.EditEntry(newKey(), scope.tripId, date, before, after))
+                    }
                 }
             }
         }
@@ -203,10 +225,20 @@ class DayActions(
                     Do(R.drawable.ic_local_taxi, "Show driver") { showDriver(idea) }
                     Do(R.drawable.ic_edit, "Edit the Idea") { scope.pages.open(Page.EditIdea(idea.id)) }
                 }
-                Row(Modifier.padding(horizontal = 12.dp)) {
-                    // Stays open, to go more than one place.
-                    plan.moved(item.key, -1)?.let { Action("Move up", weight = Weight.TEXT) { reorder(it) } }
-                    plan.moved(item.key, 1)?.let { Action("Move down", weight = Weight.TEXT) { reorder(it) } }
+                if (entry.idea == null) {
+                    Do(R.drawable.ic_edit, "Edit the note") { scope.pages.open(Page.Note(date, entry.id)) }
+                }
+                Do(R.drawable.ic_lock, "Times and the way here".takeIf { entry.idea != null } ?: "Time") {
+                    editing = item.key
+                }
+                val (up, down) = plan.moved(item.key, -1) to plan.moved(item.key, 1)
+                if (up != null || down != null) {
+                    Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        // Stays open, to go more than one place.
+                        up?.let { Action("Move up", weight = Weight.TEXT) { reorder(it) } }
+                        down?.let { Action("Move down", weight = Weight.TEXT) { reorder(it) } }
+                        Quiet("or hold it in the list and drag", Modifier.padding(start = 8.dp))
+                    }
                 }
                 Do(R.drawable.ic_event_repeat, "Move to another day") { moving = item.key }
                 if (entry.idea != null) {
@@ -215,7 +247,9 @@ class DayActions(
                     } else {
                         Do(R.drawable.ic_today, "Plan again") { setStatus(item, "planned") }
                     }
-                    Do(R.drawable.ic_close, "Take off this day") { remove(plan, item) }
+                }
+                Do(R.drawable.ic_close, if (entry.idea != null) "Take off this day" else "Delete the note") {
+                    remove(plan, item)
                 }
             }
         }

@@ -2,6 +2,7 @@ package io.a6.travelog
 
 import io.a6.travelog.data.AppUpdate
 import io.a6.travelog.data.DayPlan
+import io.a6.travelog.data.DaySettings
 import io.a6.travelog.data.Entry
 import io.a6.travelog.data.FoundCities
 import io.a6.travelog.data.FoundCity
@@ -14,6 +15,7 @@ import io.a6.travelog.data.KeptWith
 import io.a6.travelog.data.NewTrip
 import io.a6.travelog.data.Outbox
 import io.a6.travelog.data.Overview
+import io.a6.travelog.data.Place
 import io.a6.travelog.data.Plan
 import io.a6.travelog.data.RouteChanged
 import io.a6.travelog.data.StopDates
@@ -103,7 +105,7 @@ class ContractTest {
                 Write.RemoveVisit("k", "{trip}", "{other}", "{entry}", "Ramen"),
                 Write.AddToInbox("k", "{trip}", item),
                 Write.TickTodo("k", "{trip}", "{todo}", "Tickets", true),
-            )
+            ) + dayWrites(idea)
         val newTrip = NewTrip("{newTrip}", "Taiwan", "2027-03-01", "2027-03-14")
         val sent =
             (writes.map { it.request } + newTrip.request + planning()).map { request ->
@@ -118,6 +120,31 @@ class ContractTest {
         // the app sets the changes on the phone aside. Add changes to outbox.json, never alter them.
         val kept = strict.parseToJsonElement(fixture("outbox")) as JsonArray
         assertEquals(writes, kept.map { checkNotNull(Outbox.readOne(it)).write })
+    }
+
+    private fun dayWrites(idea: Place): List<Write> {
+        val visit = Entry("{entry}", null, "done", 45, idea, "19:00", "taxi", 10, "{destination}", 250000, "JPY")
+        val again = visit.copy(id = "{again}", status = "planned")
+        val note = Entry("{note}", "Buy water", "planned", null, null)
+        return listOf(
+            Write.AddVisit("k", "{trip}", "{date}", "{again}", idea, like = visit),
+            Write.AddNote("k", "{trip}", "{date}", note),
+            Write.EditEntry(
+                "k",
+                "{trip}",
+                "{date}",
+                note,
+                note.copy(note = "Buy water and fruit", anchorTime = "08:30"),
+            ),
+            Write.EditEntry(
+                "k",
+                "{trip}",
+                "{date}",
+                again,
+                again.copy(anchorTime = null, durationMin = null, hopMode = "walk", hopMinutes = null),
+            ),
+            Write.SetDayTimes("k", "{trip}", "{date}", DaySettings(null, "21:00"), DaySettings("08:00", "21:00")),
+        )
     }
 
     private fun planning(): List<WriteRequest> {

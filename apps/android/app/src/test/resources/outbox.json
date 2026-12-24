@@ -118,5 +118,192 @@
       "done": true
     },
     "refused": null
+  },
+  {
+    "write": {
+      "type": "add",
+      "key": "k",
+      "tripId": "{trip}",
+      "date": "{date}",
+      "entryId": "{again}",
+      "idea": {
+        "id": "{idea}",
+        "destinationId": null,
+        "name": "Arashiyama Bamboo Grove",
+        "localName": "嵐山竹林",
+        "localNameHidden": false,
+        "category": "park",
+        "priority": "must",
+        "durationMin": 90,
+        "placeRef": null,
+        "lat": 35.017,
+        "lng": 135.6713,
+        "address": null,
+        "notes": "",
+        "links": []
+      },
+      "like": {
+        "id": "{entry}",
+        "note": null,
+        "status": "done",
+        "durationMin": 45,
+        "idea": {
+          "id": "{idea}",
+          "destinationId": null,
+          "name": "Arashiyama Bamboo Grove",
+          "localName": "嵐山竹林",
+          "localNameHidden": false,
+          "category": "park",
+          "priority": "must",
+          "durationMin": 90,
+          "placeRef": null,
+          "lat": 35.017,
+          "lng": 135.6713,
+          "address": null,
+          "notes": "",
+          "links": []
+        },
+        "anchorTime": "19:00",
+        "hopMode": "taxi",
+        "hopMinutes": 10,
+        "dayTripFromId": "{destination}",
+        "price": 250000,
+        "currency": "JPY"
+      }
+    },
+    "refused": null
+  },
+  {
+    "write": {
+      "type": "note",
+      "key": "k",
+      "tripId": "{trip}",
+      "date": "{date}",
+      "entry": {
+        "id": "{note}",
+        "note": "Buy water",
+        "status": "planned",
+        "durationMin": null,
+        "idea": null,
+        "anchorTime": null,
+        "hopMode": null,
+        "hopMinutes": null,
+        "dayTripFromId": null
+      }
+    },
+    "refused": null
+  },
+  {
+    "write": {
+      "type": "entry",
+      "key": "k",
+      "tripId": "{trip}",
+      "date": "{date}",
+      "before": {
+        "id": "{note}",
+        "note": "Buy water",
+        "status": "planned",
+        "durationMin": null,
+        "idea": null,
+        "anchorTime": null,
+        "hopMode": null,
+        "hopMinutes": null,
+        "dayTripFromId": null
+      },
+      "after": {
+        "id": "{note}",
+        "note": "Buy water and fruit",
+        "status": "planned",
+        "durationMin": null,
+        "idea": null,
+        "anchorTime": "08:30",
+        "hopMode": null,
+        "hopMinutes": null,
+        "dayTripFromId": null
+      }
+    },
+    "refused": null
+  },
+  {
+    "write": {
+      "type": "entry",
+      "key": "k",
+      "tripId": "{trip}",
+      "date": "{date}",
+      "before": {
+        "id": "{again}",
+        "note": null,
+        "status": "planned",
+        "durationMin": 45,
+        "idea": {
+          "id": "{idea}",
+          "destinationId": null,
+          "name": "Arashiyama Bamboo Grove",
+          "localName": "嵐山竹林",
+          "localNameHidden": false,
+          "category": "park",
+          "priority": "must",
+          "durationMin": 90,
+          "placeRef": null,
+          "lat": 35.017,
+          "lng": 135.6713,
+          "address": null,
+          "notes": "",
+          "links": []
+        },
+        "anchorTime": "19:00",
+        "hopMode": "taxi",
+        "hopMinutes": 10,
+        "dayTripFromId": "{destination}",
+        "price": 250000,
+        "currency": "JPY"
+      },
+      "after": {
+        "id": "{again}",
+        "note": null,
+        "status": "planned",
+        "durationMin": null,
+        "idea": {
+          "id": "{idea}",
+          "destinationId": null,
+          "name": "Arashiyama Bamboo Grove",
+          "localName": "嵐山竹林",
+          "localNameHidden": false,
+          "category": "park",
+          "priority": "must",
+          "durationMin": 90,
+          "placeRef": null,
+          "lat": 35.017,
+          "lng": 135.6713,
+          "address": null,
+          "notes": "",
+          "links": []
+        },
+        "anchorTime": null,
+        "hopMode": "walk",
+        "hopMinutes": null,
+        "dayTripFromId": "{destination}",
+        "price": 250000,
+        "currency": "JPY"
+      }
+    },
+    "refused": null
+  },
+  {
+    "write": {
+      "type": "day",
+      "key": "k",
+      "tripId": "{trip}",
+      "date": "{date}",
+      "before": {
+        "startTime": null,
+        "endTime": "21:00"
+      },
+      "after": {
+        "startTime": "08:00",
+        "endTime": "21:00"
+      }
+    },
+    "refused": null
   }
 ]

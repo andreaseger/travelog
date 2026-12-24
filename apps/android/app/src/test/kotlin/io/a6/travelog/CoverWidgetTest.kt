@@ -18,6 +18,7 @@ import io.a6.travelog.cover.CoverViews
 import io.a6.travelog.cover.CoverWidget
 import io.a6.travelog.cover.Page
 import io.a6.travelog.data.DayPlan
+import io.a6.travelog.data.DaySettings
 import io.a6.travelog.data.Destination
 import io.a6.travelog.data.Entry
 import io.a6.travelog.data.Hop
@@ -224,7 +225,7 @@ class CoverWidgetTest {
                     return null
                 }
             }
-        return DayPlan(date, items, emptyList())
+        return DayPlan(date, items, emptyList(), "09:00", DaySettings(null, null))
     }
 
     private fun coverAt(
