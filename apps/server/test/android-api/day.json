@@ -34,7 +34,12 @@
         }
       }
     ],
-    "warnings": []
+    "warnings": [],
+    "start": "09:00",
+    "settings": {
+      "startTime": null,
+      "endTime": null
+    }
   },
   {
     "date": "2026-12-05",
@@ -67,7 +72,12 @@
         }
       }
     ],
-    "warnings": []
+    "warnings": [],
+    "start": "09:00",
+    "settings": {
+      "startTime": null,
+      "endTime": null
+    }
   },
   {
     "date": "2026-12-06",
@@ -104,11 +114,20 @@
             "address": null,
             "notes": "",
             "links": []
-          }
+          },
+          "anchorTime": null,
+          "hopMode": null,
+          "hopMinutes": null,
+          "dayTripFromId": null
         }
       }
     ],
-    "warnings": []
+    "warnings": [],
+    "start": "09:00",
+    "settings": {
+      "startTime": null,
+      "endTime": null
+    }
   },
   {
     "date": "2026-12-17",
@@ -177,7 +196,12 @@
         }
       }
     ],
-    "warnings": []
+    "warnings": [],
+    "start": "09:00",
+    "settings": {
+      "startTime": null,
+      "endTime": null
+    }
   },
   {
     "date": "2026-12-22",
@@ -194,7 +218,11 @@
           "note": "Taxi to the port with the luggage; the ferry check-in closes 60 minutes before departure.",
           "status": "planned",
           "durationMin": null,
-          "idea": null
+          "idea": null,
+          "anchorTime": null,
+          "hopMode": null,
+          "hopMinutes": null,
+          "dayTripFromId": null
         }
       },
       {
@@ -234,7 +262,12 @@
         }
       }
     ],
-    "warnings": []
+    "warnings": [],
+    "start": "09:00",
+    "settings": {
+      "startTime": null,
+      "endTime": null
+    }
   },
   {
     "date": "2026-12-24",
@@ -242,15 +275,15 @@
       {
         "key": "id-9",
         "kind": "visit",
-        "arrive": "10:57",
+        "arrive": "19:00",
         "leaveMinutes": 717,
         "hop": {
-          "mode": "transit",
-          "minutes": 31,
-          "meters": 7886,
-          "source": "estimate"
+          "mode": "walk",
+          "minutes": 20,
+          "meters": null,
+          "source": "manual"
         },
-        "anchor": null,
+        "anchor": "19:00",
         "entry": {
           "id": "id-9",
           "note": null,
@@ -271,11 +304,20 @@
             "address": null,
             "notes": "",
             "links": []
-          }
+          },
+          "anchorTime": "19:00",
+          "hopMode": "walk",
+          "hopMinutes": 20,
+          "dayTripFromId": "id-14"
         }
       }
     ],
-    "warnings": []
+    "warnings": [],
+    "start": "09:00",
+    "settings": {
+      "startTime": "10:00",
+      "endTime": "21:00"
+    }
   },
   {
     "date": "2026-12-29",
@@ -317,7 +359,12 @@
         }
       }
     ],
-    "warnings": []
+    "warnings": [],
+    "start": "09:00",
+    "settings": {
+      "startTime": null,
+      "endTime": null
+    }
   },
   {
     "date": "2027-01-04",
@@ -365,7 +412,12 @@
         }
       }
     ],
-    "warnings": []
+    "warnings": [],
+    "start": "09:00",
+    "settings": {
+      "startTime": null,
+      "endTime": null
+    }
   },
   {
     "date": "2027-01-21",
@@ -407,6 +459,11 @@
         }
       }
     ],
-    "warnings": []
+    "warnings": [],
+    "start": "09:00",
+    "settings": {
+      "startTime": null,
+      "endTime": null
+    }
   }
 ]

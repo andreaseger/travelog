@@ -423,14 +423,25 @@ private fun PickSheet(
     onClose: () -> Unit,
     onPick: (String?) -> Unit,
 ) = Sheet(onClose) {
+    PickList(title, names, selected) {
+        onPick(it)
+        onClose()
+    }
+}
+
+/** The values to pick from, inside a sheet. */
+@Composable
+fun PickList(
+    title: String,
+    names: Map<out String?, String>,
+    selected: String?,
+    onPick: (String?) -> Unit,
+) {
     Heading(title, Modifier.padding(horizontal = Side).padding(bottom = 8.dp))
     for ((value, name) in names) {
         ListRow(
             name,
-            Modifier.selectable(value == selected, role = Role.RadioButton) {
-                onPick(value)
-                onClose()
-            },
+            Modifier.selectable(value == selected, role = Role.RadioButton) { onPick(value) },
             leading = categoryIcons[value]?.let { icon -> { Symbol(icon, tint = palette.muted) } },
             trailing =
                 if (value == selected) {

@@ -36,6 +36,32 @@ fun DayPlan.moved(
     return keys.toMutableList().apply { add(to, removeAt(from)) }
 }
 
+/** The day's keys with an entry put right before or [after] the one at [other], or null when that changes nothing. */
+fun DayPlan.movedNextTo(
+    key: String,
+    other: String,
+    after: Boolean,
+): List<String>? {
+    val keys = items.map { it.key }
+    val rest = items.filter { it.key != key }
+    val at = rest.indexOfFirst { it.key == other }
+    if (key !in keys || at < 0) return null
+    val first = rest.indexOfFirst { !it.isFrame }.let { if (it < 0) rest.count { f -> f.key != "stay:end" } else it }
+    val last = rest.size - rest.count { it.key == "stay:end" }
+    val to = (if (after) at + 1 else at).coerceIn(first, maxOf(first, last))
+    return rest
+        .map { it.key }
+        .toMutableList()
+        .apply { add(to, key) }
+        .takeIf { it != keys }
+}
+
+/** That the day runs later than it should. */
+fun DayPlan.pastEnd() =
+    warnings
+        .firstOrNull { it.kind == "pastDayEnd" }
+        ?.let { "Runs ${durationText(it.minutes)} past its end at ${settings.endTime}" }
+
 /** The Stay you sleep in after this day. */
 fun DayPlan.tonight() = items.lastOrNull { it.key == "checkIn" || it.key == "stay:end" }?.stay
 

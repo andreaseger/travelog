@@ -112,6 +112,8 @@ test("the server still takes every change the Android app sends", async () => {
     date: free[0].date,
     other: free[1].date,
     entry: crypto.randomUUID(),
+    again: crypto.randomUUID(),
+    note: crypto.randomUUID(),
     item: crypto.randomUUID(),
     idea: ideas.find((i: { visits: unknown[] }) => !i.visits.length).id,
     todo: todos.manual.find((t: { done: boolean }) => !t.done).id,
@@ -144,6 +146,18 @@ test("the server still takes every change the Android app sends", async () => {
   }
   const { body: after } = await call("ana", "GET", `/trips/${trip}/todos`);
   expect(after.manual.find((t: { id: string }) => t.id === values.todo).done).toBe(true);
+  const { body: day } = await call("ana", "GET", `/trips/${trip}/days/${values.date}`);
+  expect(day.settings).toMatchObject({ startTime: "08:00", endTime: null });
+  expect(day.items.flatMap((i: { entry?: object }) => (i.entry ? [i.entry] : []))).toMatchObject([
+    {
+      id: values.again,
+      anchorTime: null,
+      durationMin: null,
+      hopMode: "walk",
+      dayTripFromId: values.destination,
+    },
+    { id: values.note, note: "Buy water and fruit", anchorTime: "08:30" },
+  ]);
   expect(breaks(await fixture("changed"), changed)).toEqual([]);
   // An Idea that was just made is put on a day without fetching the list again.
   expect(breaks(await fixture("idea"), made)).toEqual([]);

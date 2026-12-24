@@ -44,6 +44,13 @@ sealed interface Page {
         val itemId: String,
     ) : Page
 
+    /** A new note on a day, or one that is there. */
+    @Serializable
+    data class Note(
+        val date: String,
+        val entryId: String? = null,
+    ) : Page
+
     @Serializable
     data class NewStop(
         val position: Int,
@@ -108,5 +115,6 @@ fun PageScreen(
     is Page.NewIdea -> NewIdeaScreen(scope, page)
     is Page.EditIdea -> EditIdeaScreen(scope, page.id)
     is Page.InboxIdea -> InboxIdeaScreen(scope, page.itemId)
+    is Page.Note -> NoteScreen(scope, page)
     is Page.NewStop -> NewStopScreen(scope, page)
 }

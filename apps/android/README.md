@@ -1,6 +1,6 @@
 # Travelog for Android
 
-The phone's side of Travelog: Today, Route, Out now, Inbox and To-dos, also offline. You can plan here too, with a connection: start a Trip and change its dates, add, move, lengthen and delete Stops, find places and keep them as Ideas. Why it is a native app and how it fits the server: [ADR 0009](../../docs/adr/0009-native-android-app.md).
+The phone's side of Travelog: Today, Route, Out now, Inbox and To-dos, also offline. That includes planning a day: its order (hold and drag), fixed times, how long things take, the way between them, and notes. You can plan the rest too, with a connection: start a Trip and change its dates, add, move, lengthen and delete Stops, find places and keep them as Ideas. Why it is a native app and how it fits the server: [ADR 0009](../../docs/adr/0009-native-android-app.md).
 
 ## Build and run
 
@@ -30,7 +30,7 @@ app/src/main/assets   Map styles, written by the web's tests (bun run test:web -
 
 **To read a new field or send a new change:** add it to `Models.kt`, `Write.kt` or `Plan.kt` and to the examples in `apps/server/test/android-api`. Tests on both sides then hold the server to it. Give a new field a default if a waiting change contains it (`Entry`, `Place`, `InboxItem`): the test with `outbox.json` says so.
 
-**Two ways to change something.** What you do on the way (tick, move, note) is a `Write`: it shows at once, waits without a connection, and `rules/Pending.kt` puts it on top of the server's answer. What the server has to work out, above all the route, goes through `Travelog.change` or `changeRoute` with a request from `Plan.kt`: now or not at all, and the form keeps what was typed. A form makes up the id of what it creates once: when that turns out to be there already, from a try whose answer was lost, it is brought up to date instead of made twice.
+**Two ways to change something.** What you do on the way (tick, move, plan a day) is a `Write`: it shows at once, waits without a connection, and `rules/Pending.kt` puts it on top of the server's answer. What the server has to work out, above all the route, goes through `Travelog.change` or `changeRoute` with a request from `Plan.kt`: now or not at all, and the form keeps what was typed. A form makes up the id of what it creates once: when that turns out to be there already, from a try whose answer was lost, it is brought up to date instead of made twice.
 
 **In Compose code, never leave a loop with `continue` or `break`:** it compiles and then crashes. Filter first.
 

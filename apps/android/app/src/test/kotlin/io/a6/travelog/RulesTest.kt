@@ -2,6 +2,7 @@ package io.a6.travelog
 
 import io.a6.travelog.data.Badge
 import io.a6.travelog.data.DayPlan
+import io.a6.travelog.data.DaySettings
 import io.a6.travelog.data.Destination
 import io.a6.travelog.data.Entry
 import io.a6.travelog.data.Fit
@@ -22,6 +23,7 @@ import io.a6.travelog.rules.around
 import io.a6.travelog.rules.freeNights
 import io.a6.travelog.rules.isNewer
 import io.a6.travelog.rules.moved
+import io.a6.travelog.rules.movedNextTo
 import io.a6.travelog.rules.movedStop
 import io.a6.travelog.rules.nextUp
 import io.a6.travelog.rules.planStop
@@ -51,7 +53,8 @@ class RulesTest {
 
     private fun segment(leaves: Int) = PlanItem("segment:1", "segment", "12:00", leaves, null, "12:00")
 
-    private fun day(vararg items: PlanItem) = DayPlan("2027-01-02", items.toList(), emptyList())
+    private fun day(vararg items: PlanItem) =
+        DayPlan("2027-01-02", items.toList(), emptyList(), "09:00", DaySettings(null, null))
 
     @Test
     fun `next is the first open Visit after the last one done, and no train that has left`() {
@@ -70,6 +73,31 @@ class RulesTest {
     }
 
     @Test
+    fun `dragged next to another one, a Visit stays inside the day's frame`() {
+        val plan = day(frame("stay:start"), visit("a"), visit("b"), visit("c"), frame("stay:end"))
+        assertEquals(listOf("stay:start", "c", "a", "b", "stay:end"), plan.movedNextTo("c", "a", after = false))
+        assertEquals(listOf("stay:start", "b", "a", "c", "stay:end"), plan.movedNextTo("a", "b", after = true))
+        assertEquals(
+            listOf("stay:start", "c", "a", "b", "stay:end"),
+            plan.movedNextTo("c", "stay:start", after = false),
+        )
+        assertEquals(listOf("stay:start", "b", "c", "a", "stay:end"), plan.movedNextTo("a", "stay:end", after = true))
+        // Where it is already.
+        assertNull(plan.movedNextTo("b", "a", after = true))
+        assertNull(plan.movedNextTo("b", "c", after = false))
+    }
+
+    @Test
+    fun `an edited Visit keeps what is newer on the server`() {
+        val old = visit("a").entry!!
+        val now = visit("a").copy(entry = old.copy(durationMin = 30))
+        val edit = Write.EditEntry("k", "t", "2027-01-02", old, old.copy(anchorTime = "19:00"))
+        val item = day(now).with(edit).items.single()
+        assertEquals(old.copy(durationMin = 30, anchorTime = "19:00"), item.entry)
+        assertEquals("19:00" to "19:00", item.anchor to item.arrive)
+    }
+
+    @Test
     fun `a waiting change on top of the server's answer is the same twice as once`() {
         val before = day(frame("stay:start"), visit("a"), visit("b"), frame("stay:end"))
         val moved = before.items[1].entry!!
@@ -80,9 +108,11 @@ class RulesTest {
                 Write.Reorder("3", "t", before.date, listOf("stay:start", "b", "a", "new", "stay:end")),
                 Write.MoveVisit("4", "t", before.date, "2027-01-03", moved),
                 Write.RemoveVisit("5", "t", before.date, "b", "B"),
+                Write.AddNote("6", "t", before.date, Entry("note", "Water", "planned", null, null)),
+                Write.SetDayTimes("7", "t", before.date, "08:00", null),
             )
         val once = writes.fold(before, DayPlan::with)
-        assertEquals(listOf("stay:start", "new", "stay:end"), once.items.map { it.key })
+        assertEquals(listOf("stay:start", "new", "note", "stay:end"), once.items.map { it.key })
         for (write in writes) {
             assertEquals(before.with(write), before.with(write).with(write))
         }

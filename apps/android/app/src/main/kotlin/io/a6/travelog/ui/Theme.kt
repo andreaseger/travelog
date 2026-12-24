@@ -105,6 +105,8 @@ fun QuietTheme(content: @Composable () -> Unit) {
         (if (dark) darkColorScheme() else lightColorScheme()).copy(
             primary = p.ink,
             onPrimary = p.ground,
+            primaryContainer = p.ink,
+            onPrimaryContainer = p.ground,
             secondary = p.ink,
             onSecondary = p.ground,
             secondaryContainer = p.panel,
