@@ -113,6 +113,8 @@ export function useRouteMutations(tripId: string) {
     resizeStop: useAction(({ id, ...json }: { id: string; nights: number; mode: "shift" | "shorten" }) =>
       send(tripApi.stops[":id"].resize.$post({ param: { tripId, id }, json })),
     ),
+    /** Takes back a change of the route, with the `undo` it was answered with. */
+    undo: useAction((changes: string[]) => send(tripApi.undo.$post({ param, json: { changes } }))),
     // Optimistic: the list shows the new order at once and goes back if the server refuses.
     reorderStops: useMutation({
       mutationFn: (ids: string[]) => send(tripApi.stops.order.$put({ param, json: { ids } })),

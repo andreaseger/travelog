@@ -2,6 +2,7 @@ import { schema } from "@travelog/domain/db";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { type Ctx, DomainError, type Entity, insertRow, must, patchRow, type Q } from "./core.ts";
 import { renumberDay } from "./days.ts";
+import { syncLegs } from "./route.ts";
 
 // Undo for writes that touch many rows at once: the history already has what every field was, so
 // taking back a write is applying its changes the other way round. Undoing is a change like any
@@ -53,7 +54,11 @@ export function undoChanges(ctx: Ctx, tripId: string, ids: string[]) {
     const aside = new Map<string, unknown>();
     const days = new Set<string>();
 
-    for (const { entity, entityId, action, fields } of changes) {
+    // Which Legs a new order of the Stops adds follows from the route, so they aren't taken back one by one.
+    const isAddedLeg = (c: (typeof changes)[number]) => c.entity === "leg" && c.action === "create";
+    const undone = changes.filter((c) => !isAddedLeg(c));
+
+    for (const { entity, entityId, action, fields } of undone) {
       if (!(entity in TABLES) || action === "create")
         throw new DomainError("invalid", "This can't be undone");
       if (action !== "update" || entity !== ONE_PER_DATE || !fields.date || aside.has(entityId)) continue;
@@ -66,7 +71,7 @@ export function undoChanges(ctx: Ctx, tripId: string, ids: string[]) {
         .run();
     }
 
-    for (const { entity, entityId, action, fields } of changes) {
+    for (const { entity, entityId, action, fields } of undone) {
       const table = TABLES[entity as Undoable];
       const before = Object.fromEntries(Object.entries(fields).map(([key, [was]]) => [key, was]));
       if (action === "delete") {
@@ -96,6 +101,7 @@ export function undoChanges(ctx: Ctx, tripId: string, ids: string[]) {
         }
       }
     }
+    if (undone.length < changes.length) syncLegs(tx, ctx, tripId);
     // Entries added in the meantime share the day with those that came back.
     for (const date of days) renumberDay(tx, ctx, tripId, date);
   });

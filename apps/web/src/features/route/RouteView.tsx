@@ -670,12 +670,11 @@ function RouteList({
             getId={(s) => s.id}
             getLabel={(s) => destinationName(overview, s.destinationId).name}
             onReorder={(ids, movedId) => {
-              const before = stops.map((s) => s.id);
               const name = stopName(overview, movedId);
               mutations.reorderStops.mutate(ids, {
-                onSuccess: () =>
+                onSuccess: ({ undo }) =>
                   toast.undoable(`${name} moved to place ${ids.indexOf(movedId) + 1}`, () =>
-                    mutations.reorderStops.mutate(before),
+                    mutations.undo.mutate(undo),
                   ),
               });
             }}
