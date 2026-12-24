@@ -24,10 +24,12 @@ import java.time.LocalDate
  */
 class CoverSync : JobService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private var running: Job? = null
+
+    /** Both may run at once, in this one service. */
+    private val running = mutableMapOf<Int, Job>()
 
     override fun onStartJob(params: JobParameters): Boolean {
-        running =
+        running[params.jobId] =
             scope.launch {
                 val now = Instant.now()
                 val trip = CoverWidget.tripOf(travelog, now)
@@ -43,13 +45,14 @@ class CoverSync : JobService() {
                     }
                 travelog.sync(paths)
                 CoverWidget.draw(this@CoverSync)
-                jobFinished(params, travelog.writes.value.isNotEmpty())
+                // Android tries again ever more rarely, which would hold up the plan too: that is asked for anew.
+                jobFinished(params, params.jobId == SEND && travelog.writes.value.isNotEmpty())
             }
         return true
     }
 
     override fun onStopJob(params: JobParameters): Boolean {
-        running?.cancel()
+        running.remove(params.jobId)?.cancel()
         return true
     }
 
