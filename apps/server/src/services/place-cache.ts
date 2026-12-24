@@ -58,7 +58,7 @@ export function cachedPlaces(db: Db, provider: PlaceProvider): PlaceProvider {
   };
   const details = async (ref: string, options?: LookupOptions): Promise<PlaceDetails> => {
     const kept = read(db, ref, languageOf(options));
-    if (!kept?.full) return fetchDetails(ref, options);
+    if (!kept?.full || options?.renew) return fetchDetails(ref, options);
     if (isStale(kept.fetchedAt))
       fetchDetails(ref, { language: options?.language }).catch((err) =>
         console.error(`Renewing ${ref}: ${(err as Error).message}`),

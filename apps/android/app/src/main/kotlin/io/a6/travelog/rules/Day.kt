@@ -75,12 +75,15 @@ fun DayPlan.startOfHop(item: PlanItem): String? =
                 ?.name
     }
 
-fun DayPlan.warningFor(item: PlanItem): String? =
-    item.hoursProblem ?: warnings.firstOrNull { it.key == item.key }?.let { warning ->
-        val late = durationText(warning.minutes)
-        when (warning.kind) {
-            "lateForAnchor" -> "Arrives $late late for ${item.anchor}"
-            "pastDeadline" -> "Arrives $late after check-out time"
-            else -> null
+fun DayPlan.warningFor(item: PlanItem): String? {
+    val late =
+        warnings.firstOrNull { it.key == item.key }?.let { warning ->
+            val late = durationText(warning.minutes)
+            when (warning.kind) {
+                "lateForAnchor" -> "Arrives $late late for ${item.anchor}"
+                "pastDeadline" -> "Arrives $late after check-out time"
+                else -> null
+            }
         }
-    }
+    return listOfNotNull(item.hoursProblem, late).joinToString(" · ").ifEmpty { null }
+}

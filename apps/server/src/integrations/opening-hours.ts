@@ -54,12 +54,19 @@ export function placeHours(
   const text = source?.weekdayDescriptions ?? [];
   if (!source || (text.length === 0 && source.periods.length === 0)) return null;
   // A week at least, so that every weekday has its usual hours.
-  const dates = dateRange(trip.startDate, [trip.endDate, addDays(trip.startDate, 6)].sort().at(-1)!);
-  const holidays = holidaysOf(place.countryCode, dates);
+  const last = [trip.endDate, addDays(trip.startDate, 6)].sort().at(-1)!;
+  const later = dateRange(addDays(last, 1), addDays(last, 28));
+  const dates = dateRange(trip.startDate, last);
+  const holidays = holidaysOf(place.countryCode, [...dates, ...later]);
+  // A weekday that is a public holiday each time says nothing about the usual one: take the next that isn't.
+  for (const weekday of OSM_WEEKDAYS.keys()) {
+    const isUsual = (d: string) => weekdayIndex(d) === weekday && !holidays.has(d);
+    if (!dates.some(isUsual)) dates.push(...later.filter(isUsual).slice(0, 1));
+  }
   const days = source.periods.length ? googleDays(source, dates, holidays) : osmDays(text, dates, holidays);
   if (!days || days.every((d) => d.open === null))
     return { week: null, days: [], text, checked: place.checked };
-  const week = usualWeek(days);
+  const week = usualWeek(days, holidays);
   const other = days.filter(
     (d) => d.date <= trip.endDate && (d.holiday || !same(d.open, week[weekdayIndex(d.date)]!)),
   );
@@ -72,10 +79,10 @@ type Dated = OpenDay & { date: string };
 const same = (a: OpenSpans, b: OpenSpans) => JSON.stringify(a) === JSON.stringify(b);
 
 /** For each weekday what holds on most of the dates; public holidays only count when there is no other. */
-function usualWeek(days: readonly Dated[]): OpenSpans[] {
+function usualWeek(days: readonly Dated[], holidays: ReadonlySet<string>): OpenSpans[] {
   return OSM_WEEKDAYS.map((_, weekday) => {
     const all = days.filter((d) => weekdayIndex(d.date) === weekday);
-    const plain = all.filter((d) => !d.holiday);
+    const plain = all.filter((d) => !holidays.has(d.date));
     const counts = new Map<string, number>();
     for (const { open } of plain.length ? plain : all) {
       const key = JSON.stringify(open);
@@ -90,21 +97,27 @@ function usualWeek(days: readonly Dated[]): OpenSpans[] {
 function googleDays({ periods }: OpeningHours, dates: string[], holidays: ReadonlySet<string>): Dated[] {
   // One that never closes is a single period without an end.
   const always = periods.length === 1 && !periods[0]!.close;
+  // From Sunday, as Google counts them.
+  const week = OSM_WEEKDAYS.map((): OpenSpan[] => (always ? [[0, DAY]] : []));
+  const unknown = new Set<number>();
+  for (const { open: start, close: end } of always ? [] : periods) {
+    if (!end) {
+      unknown.add(start.day);
+      continue;
+    }
+    let from = start.hour * 60 + start.minute;
+    let to = end.hour * 60 + end.minute + ((end.day - start.day + 7) % 7) * DAY;
+    if (to <= from) to += 7 * DAY;
+    // One period can go on for days: all but a late evening counts for each of them.
+    let day = start.day;
+    for (; to > DAY && !(from > 0 && to <= DAY + NIGHT); to -= DAY, from = 0, day = (day + 1) % 7)
+      week[day]!.push([from, DAY]);
+    week[day]!.push([from, to]);
+  }
+  for (const open of week) open.sort((a, b) => a[0] - b[0]);
   return dates.map((date) => {
     const weekday = (weekdayIndex(date) + 1) % 7;
-    let open: OpenSpans = always ? [[0, DAY]] : [];
-    for (const { open: start, close: end } of always ? [] : periods) {
-      if (start.day !== weekday) continue;
-      if (!end) {
-        open = null;
-        break;
-      }
-      const from = start.hour * 60 + start.minute;
-      const to = end.hour * 60 + end.minute + ((end.day - start.day + 7) % 7) * DAY;
-      open!.push([from, to > from ? to : to + 7 * DAY]);
-    }
-    open?.sort((a, b) => a[0] - b[0]);
-    return { date, open, holiday: holidays.has(date) };
+    return { date, open: unknown.has(weekday) ? null : week[weekday]!, holiday: holidays.has(date) };
   });
 }
 
@@ -186,6 +199,8 @@ function holidaysOf(countryCode: string | null, dates: readonly string[]): Reado
       found = new Set(
         (calendar.getHolidays(+year) || [])
           .filter((h) => h.type === "public" || h.type === "bank")
+          // Half a day is for a part of the people only, such as Youth Day in China: nothing closes.
+          .filter((h) => h.end.getTime() - h.start.getTime() > 12 * 3_600_000)
           .flatMap((h) => {
             const first = h.date.slice(0, 10);
             const days = Math.ceil((h.end.getTime() - h.start.getTime()) / 86_400_000);

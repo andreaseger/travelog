@@ -81,7 +81,10 @@ export function nowText(hours: PlaceHours | null | undefined, date: string, minu
   if (today.open.some(isAllDay)) return "Open 24 hours";
   const now = today.open.find(([from, to]) => from <= minutes && minutes < to);
   const next = today.open.find(([from]) => from > minutes);
-  if (now) return `Open until ${clock(now[1])}${next ? `, again from ${clock(next[0])}` : ""}`;
+  // Through the night, and only closed in the morning.
+  const tomorrow = now?.[1] === DAY ? hoursOn(hours, addDays(date, 1)) : null;
+  const goesOn = !tomorrow?.holiday && tomorrow?.open?.find((span) => span[0] === 0 && !isAllDay(span));
+  if (now) return `Open until ${clock((goesOn || now)[1])}${next ? `, again from ${clock(next[0])}` : ""}`;
   return next ? `Opens at ${clock(next[0])}` : `Closed since ${clock(today.open.at(-1)![1])}`;
 }
 
@@ -155,9 +158,11 @@ export function hoursProblem(
   return `Closes at ${clock(span[1] % DAY || DAY)}, but the Visit goes on until ${clock(end % DAY || DAY)}`;
 }
 
-/** "Closed on Mondays", or with the date when it is only this one. */
+/** "Closed on Mondays", or with the date when that isn't so on each Monday of the Trip. */
 function closedText(hours: PlaceHours, date: string) {
-  if (hours.week?.every((open) => open?.length === 0)) return "Closed every day";
   const weekday = weekdayIndex(date);
-  return `Closed on ${hours.week?.[weekday]?.length === 0 ? PLURAL[weekday] : weekdayDate(date)}`;
+  const other = hours.days.filter((d) => d.open?.length !== 0);
+  if (!other.length && hours.week?.every((open) => open?.length === 0)) return "Closed every day";
+  const isUsual = hours.week?.[weekday]?.length === 0 && !other.some((d) => weekdayIndex(d.date) === weekday);
+  return `Closed on ${isUsual ? PLURAL[weekday] : weekdayDate(date)}`;
 }

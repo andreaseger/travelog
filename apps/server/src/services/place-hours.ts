@@ -52,9 +52,10 @@ export function withHours<T extends { placeRef: string | null }>(q: Q, trip: Tri
 
 /** Lookups in the background per hour: a big Trip takes a few hours instead of flooding its source. */
 const PER_HOUR = 20;
-const HOUR = 3_600_000;
+/** A little under an hour, so that what runs every hour isn't held back by the run before it. */
+const HOUR = 55 * 60_000;
 /** One that is gone from its source is rarely back. */
-const GONE_MS = 7 * 24 * HOUR;
+const GONE_MS = 7 * 86_400_000;
 
 type Lookups = {
   queue: Promise<unknown>;
@@ -97,8 +98,8 @@ export function lookUpPlaces(db: Db, places: PlaceProvider | null, refs: readonl
     for (const ref of missing) {
       if (Date.now() < state.pausedUntil) return;
       try {
-        // An old copy is answered at once and renewed behind it.
-        await places.details(ref);
+        // Waits also when there is an old copy, which else is answered at once and renewed behind it.
+        await places.details(ref, { renew: true });
       } catch (err) {
         if (isRefusal(err)) state.pausedUntil = Date.now() + REFUSAL_PAUSE_MS;
         if (err instanceof IntegrationError && err.upstreamStatus === 404)

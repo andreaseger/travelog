@@ -1,6 +1,6 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, spyOn, test } from "bun:test";
 import { schema } from "@travelog/domain/db";
-import { hoursText, type PlaceHours } from "@travelog/domain/rules";
+import { hoursProblem, hoursText, type PlaceHours } from "@travelog/domain/rules";
 import { fakePlaces } from "../src/integrations/fakes.ts";
 import { placeHours } from "../src/integrations/opening-hours.ts";
 import { IntegrationError } from "../src/integrations/types.ts";
@@ -51,6 +51,27 @@ describe("hours as OpenStreetMap has them", () => {
     expect(on(osm("Tu-Su 09:30-17:00", null), 20)).toBe("Closed");
   });
 
+  test("a public holiday in a short Trip isn't taken for the usual day", () => {
+    const short = placeHours(
+      { weekdayDescriptions: ["Mo-Su 10:00-20:00; PH off"], periods: [] },
+      { countryCode: "JP", checked: "2027-09-01" },
+      { startDate: "2027-09-18", endDate: "2027-09-26" },
+    )!;
+    expect(short.text).toEqual(["Every day 10:00–20:00", "Other hours on 20 September, 23 September"]);
+    expect(short.days.map((d) => d.date)).toEqual(["2027-09-20", "2027-09-23"]);
+    const visit = { anchorMinutes: null, durationMin: null };
+    expect(hoursProblem(short, "2027-09-20", visit)).toBe("Closed on Mon 20 September");
+  });
+
+  test("half a holiday for a part of the people closes nothing", () => {
+    const china = placeHours(
+      { weekdayDescriptions: ["Mo-Su 09:00-18:00; PH off"], periods: [] },
+      { countryCode: "CN", checked: "2027-05-01" },
+      { startDate: "2027-05-04", endDate: "2027-05-12" },
+    )!;
+    expect(china).toMatchObject({ text: ["Every day 09:00–18:00"], days: [] });
+  });
+
   test("a day without certain times is unknown, the others aren't", () => {
     expect(osm("Tu-Su sunrise-sunset").text).toEqual(["Mon closed", "Tue–Sun unknown"]);
     expect(osm("Mo-Sa 18:30+; Su off").text).toEqual(["Mon–Sat unknown", "Sun closed"]);
@@ -95,6 +116,17 @@ test("Google's hours: periods over midnight, all day, and public holidays it doe
   ]);
   expect(bar.text).toEqual(["Mon 09:30–17:00", "Tue–Fri closed", "Sat 18:00–02:00", "Sun closed"]);
   expect(on(bar, 20)).toBe("Public holiday, usually 09:30–17:00");
+  // One period for the working days, and one from Friday evening to Sunday.
+  expect(google([{ open: at(1, 0), close: at(6, 0) }]).text).toEqual([
+    "Mon–Fri open 24 hours",
+    "Sat–Sun closed",
+  ]);
+  expect(google([{ open: at(5, 18), close: at(0, 12) }]).text).toEqual([
+    "Mon–Thu closed",
+    "Fri 18:00–24:00",
+    "Sat open 24 hours",
+    "Sun 00:00–12:00",
+  ]);
   expect(google([{ open: at(0, 0), close: null }]).text).toEqual(["Every day open 24 hours"]);
 });
 
@@ -176,6 +208,63 @@ describe("on a Trip", () => {
     await lookUpPlaces(g.db, refusing, refs);
     await lookUpPlaces(g.db, refusing, [...refs, "osm:other"]);
     expect(asked).toBe(1);
+  });
+
+  test("old copies are renewed one after another, and by the same rules", async () => {
+    const f = await setup();
+    const refs = Array.from({ length: 30 }, (_, i) => `osm:${i}`);
+    const fill = () =>
+      f.db
+        .insert(schema.placeCache)
+        .values(
+          refs.map((ref) => ({
+            ref,
+            language: "en",
+            data: { ...MUSEUM, ref } as never,
+            full: true,
+            fetchedAt: "2026-01-02T00:00:00Z",
+          })),
+        )
+        .run();
+    fill();
+    const asked: string[] = [];
+    let running = 0;
+    let most = 0;
+    let answer = async (_ref: string): Promise<never> => {
+      throw new IntegrationError("Gone", 502, 404);
+    };
+    const places = cachedPlaces(f.db, {
+      ...f.places,
+      details: async (ref) => {
+        asked.push(ref);
+        most = Math.max(most, ++running);
+        await Promise.resolve();
+        return answer(ref).finally(() => running--);
+      },
+    });
+    const start = Date.now();
+    const clock = spyOn(Date, "now");
+    try {
+      const at = async (hours: number) => {
+        clock.mockReturnValue(start + hours * 3_600_000);
+        asked.length = 0;
+        await lookUpPlaces(f.db, places, refs);
+        return [...asked];
+      };
+      // Gone: the others get their turn, and none is asked for again within the week.
+      expect(await at(0)).toEqual(refs.slice(0, 20));
+      expect(most).toBe(1);
+      expect(await at(59 / 60)).toEqual(refs.slice(20));
+      expect(await at(2)).toEqual([]);
+      // A week later the source refuses: one request, then a pause.
+      answer = async () => {
+        throw new IntegrationError("Too many requests", 502, 429);
+      };
+      expect(await at(200)).toEqual([refs[0]!]);
+      expect(await at(200.5)).toEqual([]);
+    } finally {
+      clock.mockRestore();
+    }
   });
 
   test("the upkeep takes planned Visits first, and no Trip that is over", async () => {

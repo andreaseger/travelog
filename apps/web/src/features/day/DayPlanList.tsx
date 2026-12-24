@@ -78,14 +78,14 @@ export function HopLine({
 
 /** The warning on an item, in words. */
 export function warningFor(plan: DayPlan, item: PlanItem): string | undefined {
-  if (item.hoursProblem) return item.hoursProblem;
-  for (const w of plan.warnings) {
+  const late = plan.warnings.flatMap((w) => {
     if (w.kind === "lateForAnchor" && w.key === item.key)
       return `Arrives ${formatDuration(w.minutes)} late for the ${item.anchor} Anchor`;
     if (w.kind === "pastDeadline" && w.key === item.key)
       return `Arrives ${formatDuration(w.minutes)} after check-out time`;
-  }
-  return undefined;
+    return [];
+  });
+  return [item.hoursProblem, late[0]].filter(Boolean).join(" · ") || undefined;
 }
 
 export const visitName = (item: VisitItem) => item.entry.idea?.name ?? item.entry.note ?? "Note";

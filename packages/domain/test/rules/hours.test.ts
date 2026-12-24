@@ -63,6 +63,19 @@ describe("hoursProblem", () => {
     expect(at(usual, "2027-04-06", null, 1200)).toBeNull();
   });
 
+  test("no general words when it is open on another such day of the Trip", () => {
+    const closed = Array.from({ length: 7 }, () => []);
+    const season = (date: string): PlaceHours => ({
+      week: closed,
+      days: [{ date, open: [[540, 1020]], holiday: false }],
+      text: [],
+      checked: "2027-04-01",
+    });
+    expect(at({ ...season("2027-04-12"), days: [] }, "2027-04-05", null)).toBe("Closed every day");
+    expect(at(season("2027-04-12"), "2027-04-05", null)).toBe("Closed on Mon 5 April");
+    expect(at(season("2027-04-13"), "2027-04-05", null)).toBe("Closed on Mondays");
+  });
+
   test("with a time also being there while it is closed", () => {
     expect(at(usual, "2027-04-05", "10:00")).toBe("Closed on Mondays");
     expect(at(usual, "2027-04-06", "08:00")).toBe("Closed at 08:00, open 09:00–17:00");

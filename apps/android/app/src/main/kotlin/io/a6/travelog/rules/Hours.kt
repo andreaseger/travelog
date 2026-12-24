@@ -52,10 +52,16 @@ fun PlaceHours?.textAt(
     if (open == null || today.holiday) return textOn(date)
     val span = open.find { (from, to) -> now.minutes in from until to }
     val next = open.find { it[0] > now.minutes }
+    // Through the night, and only closed in the morning.
+    val tomorrow =
+        this
+            ?.on(LocalDate.parse(date).plusDays(1).toString())
+            ?.takeIf { span?.get(1) == DAY && !it.holiday }
+    val until = tomorrow?.open?.find { it[0] == 0 && !isAllDay(it) } ?: span
     return when {
         open.isEmpty() -> "Closed today"
         open.any(::isAllDay) -> "Open 24 hours"
-        span != null -> "Open until ${clock(span[1])}" + next?.let { ", again from ${clock(it[0])}" }.orEmpty()
+        until != null -> "Open until ${clock(until[1])}" + next?.let { ", again from ${clock(it[0])}" }.orEmpty()
         next != null -> "Opens at ${clock(next[0])}"
         else -> "Closed since ${clock(open.last()[1])}"
     }

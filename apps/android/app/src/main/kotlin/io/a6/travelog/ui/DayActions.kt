@@ -306,6 +306,7 @@ private fun HoursText(
     date: String?,
 ) {
     val hours = idea.hours
+    if (hours == null && idea.placeRef == null) return
     val underWay = scope.now.date in scope.trip.trip.startDate..scope.trip.trip.endDate
     val day = date ?: scope.now.date.takeIf { underWay }
     Column(Modifier.padding(vertical = 8.dp)) {

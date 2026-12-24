@@ -96,6 +96,8 @@ export type LookupOptions = {
   language?: string;
   /** Autocomplete session token: the details call that ends a session is billed with it. */
   session?: string;
+  /** Asks the source even when there is a copy, and fails when it does. */
+  renew?: boolean;
 };
 
 export interface PlaceProvider {
