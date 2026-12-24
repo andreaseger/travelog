@@ -85,6 +85,8 @@ export function createAuth({ db, config, sendMail }: AuthDeps) {
       ipAddress: { ipAddressHeaders: [CLIENT_IP_HEADER] },
     },
     telemetry: { enabled: false },
+    // better-auth's own default, but from our config, so a test can switch it on.
+    rateLimit: { enabled: config.NODE_ENV === "production" },
     // Over HTTP the shortcut that signs in any email only exists in end-to-end test runs.
     disabledPaths: config.E2E ? [] : [E2E_LOGIN_PATH],
     user: {

@@ -1,5 +1,6 @@
 import { schema } from "@travelog/domain/db";
 import { expect, test } from "bun:test";
+import { CLIENT_IP_HEADER } from "../src/auth/auth.ts";
 import { fakePaperless } from "../src/integrations/fakes.ts";
 import type { Integrations } from "../src/integrations/types.ts";
 import { makeApp } from "./helpers.ts";
@@ -9,6 +10,15 @@ import { ALL_SCOPES, connectAgent, mcpClient, signIn } from "./oauth.ts";
 // authorize + PKCE, the consent POST the web consent page makes, code exchange).
 
 const READ = "offline_access trips:read";
+
+/** What T3 Code 0.1.17 sends to register, taken from its binary. */
+const T3_REGISTRATION = {
+  client_name: "T3 Code",
+  redirect_uris: ["http://127.0.0.1:41873/callback"],
+  grant_types: ["authorization_code", "refresh_token"],
+  response_types: ["code"],
+  token_endpoint_auth_method: "none",
+};
 const WRITE = "offline_access trips:read trips:write";
 
 async function setup(env: Record<string, string> = {}, integrations: Partial<Integrations> = {}) {
@@ -142,6 +152,14 @@ test("clients that register a loopback or app redirect without application_type 
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ client_name: "Agent", redirect_uris, token_endpoint_auth_method: "none" }),
     });
+  // T3 Code 0.1.17, byte for byte: a random loopback port, no application_type.
+  const t3 = await t.app.request("/api/auth/oauth2/register", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(T3_REGISTRATION),
+  });
+  expect(t3.status).toBe(201);
+  expect((await t3.json()).client_id).toBeTruthy();
   // Claude Code, Codex, Cursor, VS Code (loopback and its web redirect), claude.ai.
   for (const uris of [
     ["http://localhost:53682/callback"],
@@ -156,11 +174,27 @@ test("clients that register a loopback or app redirect without application_type 
   // A web redirect over plain http stays refused.
   expect((await register(["http://example.com/callback"])).status).toBe(400);
 
-  // And the whole flow works with a loopback redirect.
+  // And the whole flow works with T3 Code's loopback redirect: authorize, consent, token, /mcp.
   const ana = await signIn(t, "ana@example.com", "Ana");
-  const token = await connectAgent(t, ana.cookie, READ, "Claude Code", "http://localhost:53682/callback");
+  const token = await connectAgent(t, ana.cookie, READ, "T3 Code", T3_REGISTRATION.redirect_uris[0]);
   const client = await mcpClient(t, token.access_token);
   expect(await call(client, "list_trips", {})).toEqual([]);
+});
+
+test("a client retrying its registration isn't locked out, though endless registering still is", async () => {
+  const t = makeApp({ NODE_ENV: "production" });
+  const register = (body: unknown) =>
+    t.app.request("/api/auth/oauth2/register", {
+      method: "POST",
+      headers: { "content-type": "application/json", [CLIENT_IP_HEADER]: "203.0.113.7" },
+      body: JSON.stringify(body),
+    });
+  // A refused variant, then T3 Code's "Try again" a few times, as a person would click it.
+  expect((await register({ ...T3_REGISTRATION, redirect_uris: ["http://example.com/cb"] })).status).toBe(400);
+  for (let i = 0; i < 10; i++) expect((await register(T3_REGISTRATION)).status).toBe(201);
+  // Thirty a minute from one address.
+  for (let i = 0; i < 19; i++) await register(T3_REGISTRATION);
+  expect((await register(T3_REGISTRATION)).status).toBe(429);
 });
 
 test("an agent reads and writes a Trip through MCP, and every change is recorded as made by it", async () => {
