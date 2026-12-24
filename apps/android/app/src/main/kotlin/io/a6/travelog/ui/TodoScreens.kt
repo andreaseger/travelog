@@ -36,7 +36,6 @@ import io.a6.travelog.data.Overview
 import io.a6.travelog.data.Paths
 import io.a6.travelog.data.Todo
 import io.a6.travelog.data.Todos
-import io.a6.travelog.data.Travelog
 import io.a6.travelog.data.Write
 import io.a6.travelog.rules.Fix
 import io.a6.travelog.rules.dayText
@@ -139,7 +138,6 @@ private fun FixSheet(
     onClose: () -> Unit,
 ) {
     val trip = scope.trip
-    val context = LocalContext.current
     var dating by rememberSaveable { mutableStateOf(false) }
     if (dating) {
         TripDatesChange(scope, onClose)
@@ -176,6 +174,10 @@ private fun FixSheet(
             } else {
                 trip.fixesFor(todo)
             }
+        val web = trip.webFix(todo)
+        // Without a booking it is rather the Stay that follows the Stop.
+        val webFirst = todo.rule == "stay-dates" && !trip.isBooked(todo.link.id)
+        if (webFirst) web?.let { WebRow(scope, it) }
         for (fix in fixes) {
             Choice(fix.label, fix.effect, fix.request != null && !change.busy) { run(fix) }
         }
@@ -215,10 +217,24 @@ private fun FixSheet(
                 onClick = { scope.showStop(stop.id) },
             )
         }
-        trip.webFix(todo)?.let { (label, path) ->
-            ListRow(label, meta = "Opens in the browser", onClick = { context.openTrip(scope.app, path) })
-        }
+        if (!webFirst) web?.let { WebRow(scope, it) }
     }
+}
+
+private fun Overview.isBooked(stayId: String) =
+    stops.flatMap { it.stays }.any { it.id == stayId && it.bookingStatus == "booked" }
+
+@Composable
+private fun WebRow(
+    scope: TripScope,
+    fix: Pair<String, String>,
+) {
+    val context = LocalContext.current
+    val (label, path) = fix
+    ListRow(label, meta = "Opens in the browser", onClick = {
+        scope.app.session.value
+            ?.let { context.open("${it.server}/$path".toUri()) }
+    })
 }
 
 /** What only the web can change so far, and where. */
@@ -246,13 +262,6 @@ private fun Overview.webFix(todo: GeneratedTodo): Pair<String, String>? {
                 }?.let { "Change the Leg" to "trips/${trip.id}/legs/${it.id}" }
         }
     }
-}
-
-private fun android.content.Context.openTrip(
-    app: Travelog,
-    path: String,
-) {
-    app.session.value?.let { open("${it.server}/$path".toUri()) }
 }
 
 @Composable
@@ -291,6 +300,9 @@ fun EditTodoScreen(
     var picking by rememberSaveable { mutableStateOf(false) }
     var problem by rememberSaveable { mutableStateOf<String?>(null) }
     val due = if (dated) date else before?.due
+    val hasTyped =
+        (title != null && title != before?.title.orEmpty()) || (notes != null && notes != before?.notes.orEmpty())
+    Unsaved(scope.pages, hasTyped)
 
     fun save() {
         val name = (title ?: before?.title.orEmpty()).trim()
@@ -337,7 +349,10 @@ fun EditTodoScreen(
                 )
                 TextField(
                     notes ?: before?.notes.orEmpty(),
-                    { notes = it },
+                    {
+                        notes = it.take(NOTES_MAX)
+                        problem = cutText(it, NOTES_MAX)
+                    },
                     Modifier.fillMaxWidth(),
                     label = { Text("Notes") },
                     minLines = 2,
@@ -395,3 +410,4 @@ private fun DueDate(
 
 /** What the server takes. */
 private const val TITLE_MAX = 200
+private const val NOTES_MAX = 20_000

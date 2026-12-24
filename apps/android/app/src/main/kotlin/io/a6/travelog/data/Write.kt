@@ -38,6 +38,9 @@ sealed interface Write {
     val words: String
     val request: WriteRequest
 
+    /** What was typed, where [words] don't have all of it: to copy it when the server doesn't take it. */
+    val typed: String? get() = null
+
     /** What the server says differently afterwards. */
     val touches: List<String>
 
@@ -224,6 +227,7 @@ sealed interface Write {
         val item: InboxItem,
     ) : Write {
         override val words get() = "Inbox: ${item.title ?: item.text ?: item.url}"
+        override val typed get() = listOfNotNull(item.url, item.text).joinToString("\n")
         override val request
             get() =
                 WriteRequest(
@@ -259,6 +263,7 @@ sealed interface Write {
         val todo: Todo,
     ) : Write {
         override val words get() = "To-do: ${todo.title}"
+        override val typed get() = todo.notes
         override val request
             get() =
                 WriteRequest(
@@ -286,6 +291,7 @@ sealed interface Write {
         val after: Todo,
     ) : Write {
         override val words get() = "To-do: ${after.title}"
+        override val typed get() = after.notes
         override val request
             get() =
                 WriteRequest(

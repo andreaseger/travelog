@@ -23,7 +23,6 @@ import io.a6.travelog.R
 import io.a6.travelog.data.Paths
 import io.a6.travelog.data.Todos
 import io.a6.travelog.data.Update
-import io.a6.travelog.data.Write
 import io.a6.travelog.rules.plural
 import io.a6.travelog.rules.with
 import java.util.Locale
@@ -72,10 +71,7 @@ fun MoreScreen(scope: TripScope) {
                     SelectionContainer {
                         ListRow(
                             kept.write.words,
-                            meta =
-                                (kept.write as? Write.AddToInbox)
-                                    ?.run { listOfNotNull(item.url, item.text) }
-                                    ?.joinToString("\n"),
+                            meta = kept.write.typed,
                             problem = kept.refused,
                             trailing = { Action("Discard", weight = Weight.TEXT) { app.discard(kept) } },
                         )
