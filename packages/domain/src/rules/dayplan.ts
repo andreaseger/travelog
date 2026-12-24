@@ -1,5 +1,6 @@
 import type { EntryStatus, HopMode } from "../schema/trip.ts";
 import { estimateHop } from "./hops.ts";
+import { hoursProblem, type PlaceHours } from "./hours.ts";
 import { type DayRide, type DayTravel, whereOnDay } from "./rides.ts";
 import type { RouteSegment } from "./route.ts";
 import { minutesToTime, timeToMinutes } from "./dates.ts";
@@ -57,7 +58,7 @@ export type PlanEntry = {
   status: EntryStatus;
   hopMode: HopMode | null;
   hopMinutes: number | null;
-  idea: (Place & { durationMin: number; destinationId?: string | null }) | null;
+  idea: (Place & { durationMin: number; destinationId?: string | null; hours?: PlaceHours | null }) | null;
 };
 
 export type Hop = {
@@ -92,7 +93,12 @@ export type PlanBlock<S, G> =
 export type PlanItem<E, S, G> = PlanBlock<S, G> | { key: string; kind: "visit" | "note"; entry: E };
 
 export type TimedPlanItem<E, S, G> = PlanItem<E, S, G> &
-  Omit<TimedItem, "key"> & { hop: Hop | null; anchor: string | null };
+  Omit<TimedItem, "key"> & {
+    hop: Hop | null;
+    anchor: string | null;
+    /** Why a planned Visit doesn't fit the opening hours, in words. */
+    hoursProblem: string | null;
+  };
 
 export type DayPlanResult<E, S, G> = {
   start: string;
@@ -348,7 +354,8 @@ export function buildDayPlan<E extends PlanEntry, S extends PlanStay, G extends 
     start,
     items: timed.map(({ item, hop, anchor }, i) => {
       const { key: _key, ...time } = times[i]!;
-      return { ...item, ...time, hop, anchor };
+      const problem = hoursProblemOf(item, input.date, anchor ? time.arriveMinutes : null);
+      return { ...item, ...time, hop, anchor, hoursProblem: problem };
     }),
     warnings,
     totals,
@@ -398,6 +405,18 @@ function placesOf<E extends PlanEntry, S extends PlanStay, G extends PlanSegment
       return { arrival: idea, departure: idea };
     }
   }
+}
+
+function hoursProblemOf<E extends PlanEntry, S, G>(
+  item: PlanItem<E, S, G>,
+  date: string,
+  anchorMinutes: number | null,
+): string | null {
+  if (item.kind !== "visit" || item.entry.status !== "planned") return null;
+  return hoursProblem(item.entry.idea?.hours, date, {
+    anchorMinutes,
+    durationMin: item.entry.durationMin,
+  });
 }
 
 function anchorOf<E extends PlanEntry, S, G extends PlanSegment>(item: PlanItem<E, S, G>): string | null {

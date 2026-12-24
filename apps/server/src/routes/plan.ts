@@ -5,7 +5,7 @@ import type { AppEnv } from "../app.ts";
 import * as days from "../services/days.ts";
 import { refreshDayRoutes } from "../services/hop-routes.ts";
 import * as ideas from "../services/ideas.ts";
-import { withCity } from "../services/nearness.ts";
+import { lookUpPlaces, placesOnDay } from "../services/place-hours.ts";
 import {
   DateString,
   DayOrder,
@@ -37,17 +37,23 @@ const ROUTES_WAIT_MS = 1500;
 export const planRoutes = new Hono<AppEnv>()
   .get("/ideas", (c) => c.json(ideas.listIdeas(ctxOf(c), c.var.tripId)))
   .post("/ideas", zValidator("json", IdeaCreate), (c) =>
-    c.json(withCity(ideas.createIdea(ctxOf(c), c.var.tripId, c.req.valid("json"))), 201),
+    c.json(ideas.shownIdea(ctxOf(c), ideas.createIdea(ctxOf(c), c.var.tripId, c.req.valid("json"))), 201),
   )
   .patch("/ideas/:id", zValidator("json", IdeaPatch), (c) =>
-    c.json(withCity(ideas.updateIdea(ctxOf(c), c.var.tripId, c.req.param("id"), c.req.valid("json")))),
+    c.json(
+      ideas.shownIdea(
+        ctxOf(c),
+        ideas.updateIdea(ctxOf(c), c.var.tripId, c.req.param("id"), c.req.valid("json")),
+      ),
+    ),
   )
   .delete("/ideas/:id", (c) => {
     ideas.deleteIdea(ctxOf(c), c.var.tripId, c.req.param("id"));
     return c.body(null, 204);
   })
 
-  // ?refresh=routes fetches missing or expired travel times first (waiting at most a moment).
+  // ?refresh=routes fetches missing or expired travel times first (waiting at most a moment), and looks
+  // up places nobody opened yet for their opening hours, which are there the next time.
   .get(
     "/days/:date",
     DateParam,
@@ -55,6 +61,7 @@ export const planRoutes = new Hono<AppEnv>()
     async (c) => {
       const { date } = c.req.valid("param");
       if (c.req.valid("query").refresh) {
+        void lookUpPlaces(c.var.db, c.var.integrations.places, placesOnDay(c.var.db, c.var.tripId, date));
         await refreshDayRoutes(ctxOf(c), c.var.integrations.routes, c.var.tripId, date, ROUTES_WAIT_MS);
       }
       return c.json(days.getDayPlan(ctxOf(c), c.var.tripId, date));

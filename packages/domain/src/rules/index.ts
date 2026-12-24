@@ -6,6 +6,7 @@ export * from "./days.ts";
 export * from "./documents.ts";
 export * from "./entryconflicts.ts";
 export * from "./hops.ts";
+export * from "./hours.ts";
 export * from "./modes.ts";
 export * from "./money.ts";
 export * from "./nearness.ts";

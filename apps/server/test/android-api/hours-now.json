@@ -1,0 +1,196 @@
+{
+  "hours": {
+    "usual": {
+      "week": [
+        [],
+        [[540, 1020]],
+        [[540, 1020]],
+        [[540, 1020]],
+        [[540, 1020]],
+        [
+          [540, 720],
+          [780, 1020]
+        ],
+        [[540, 1020]]
+      ],
+      "days": [
+        {
+          "date": "2027-04-07",
+          "open": [],
+          "holiday": false
+        },
+        {
+          "date": "2027-04-29",
+          "open": [[540, 1020]],
+          "holiday": true
+        },
+        {
+          "date": "2027-05-03",
+          "open": [],
+          "holiday": true
+        }
+      ],
+      "text": [
+        "Mon closed",
+        "Tue–Fri 09:00–17:00",
+        "Sat 09:00–12:00, 13:00–17:00",
+        "Sun 09:00–17:00",
+        "Other hours on 7 April"
+      ],
+      "checked": "2027-04-01"
+    },
+    "bar": {
+      "week": [[], [], [], [], [[1080, 1620]], [[1080, 1560]], null],
+      "days": [],
+      "text": ["Mon–Thu closed", "Fri 18:00–03:00", "Sat 18:00–02:00", "Sun unknown"],
+      "checked": "2027-04-01"
+    },
+    "always": {
+      "week": [[[0, 1440]], [[0, 1440]], [[0, 1440]], [[0, 1440]], [[0, 1440]], [[0, 1440]], [[0, 1440]]],
+      "days": [],
+      "text": ["Every day open 24 hours"],
+      "checked": "2027-04-01"
+    },
+    "midnight": {
+      "week": [
+        [[1020, 1440]],
+        [[1020, 1440]],
+        [[1020, 1440]],
+        [[1020, 1440]],
+        [[1020, 1440]],
+        [[1020, 1440]],
+        [[1020, 1440]]
+      ],
+      "days": [],
+      "text": ["Every day 17:00–24:00"],
+      "checked": "2027-04-01"
+    },
+    "raw": {
+      "week": null,
+      "days": [],
+      "text": ["by appointment"],
+      "checked": "2027-04-01"
+    }
+  },
+  "cases": [
+    {
+      "hours": "usual",
+      "date": "2027-04-06",
+      "time": "08:15",
+      "now": "Opens at 09:00",
+      "day": "09:00–17:00"
+    },
+    {
+      "hours": "usual",
+      "date": "2027-04-06",
+      "time": "09:00",
+      "now": "Open until 17:00",
+      "day": "09:00–17:00"
+    },
+    {
+      "hours": "usual",
+      "date": "2027-04-06",
+      "time": "17:00",
+      "now": "Closed since 17:00",
+      "day": "09:00–17:00"
+    },
+    {
+      "hours": "usual",
+      "date": "2027-04-05",
+      "time": "11:00",
+      "now": "Closed today",
+      "day": "Closed"
+    },
+    {
+      "hours": "usual",
+      "date": "2027-04-07",
+      "time": "11:00",
+      "now": "Closed today",
+      "day": "Closed"
+    },
+    {
+      "hours": "usual",
+      "date": "2027-04-10",
+      "time": "12:30",
+      "now": "Opens at 13:00",
+      "day": "09:00–12:00, 13:00–17:00"
+    },
+    {
+      "hours": "usual",
+      "date": "2027-04-29",
+      "time": "12:30",
+      "now": "Public holiday, usually 09:00–17:00",
+      "day": "Public holiday, usually 09:00–17:00"
+    },
+    {
+      "hours": "usual",
+      "date": "2027-05-03",
+      "time": "12:30",
+      "now": "Public holiday, usually closed",
+      "day": "Public holiday, usually closed"
+    },
+    {
+      "hours": "bar",
+      "date": "2027-04-09",
+      "time": "20:00",
+      "now": "Open until 03:00",
+      "day": "18:00–03:00"
+    },
+    {
+      "hours": "bar",
+      "date": "2027-04-10",
+      "time": "01:30",
+      "now": "Open until 03:00",
+      "day": "18:00–02:00"
+    },
+    {
+      "hours": "bar",
+      "date": "2027-04-10",
+      "time": "04:00",
+      "now": "Opens at 18:00",
+      "day": "18:00–02:00"
+    },
+    {
+      "hours": "bar",
+      "date": "2027-04-11",
+      "time": "01:00",
+      "now": "Open until 02:00",
+      "day": "Hours unknown"
+    },
+    {
+      "hours": "bar",
+      "date": "2027-04-11",
+      "time": "12:00",
+      "now": "Hours unknown",
+      "day": "Hours unknown"
+    },
+    {
+      "hours": "always",
+      "date": "2027-04-06",
+      "time": "03:00",
+      "now": "Open 24 hours",
+      "day": "Open 24 hours"
+    },
+    {
+      "hours": "midnight",
+      "date": "2027-04-06",
+      "time": "18:00",
+      "now": "Open until 24:00",
+      "day": "17:00–24:00"
+    },
+    {
+      "hours": "raw",
+      "date": "2027-04-06",
+      "time": "12:00",
+      "now": "Hours unknown",
+      "day": "Hours unknown"
+    },
+    {
+      "hours": null,
+      "date": "2027-04-06",
+      "time": "12:00",
+      "now": "Hours unknown",
+      "day": "Hours unknown"
+    }
+  ]
+}

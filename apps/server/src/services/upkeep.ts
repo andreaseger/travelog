@@ -5,12 +5,15 @@ import type { PlaceProvider } from "../integrations/types.ts";
 import { GUIDE_REF } from "../integrations/wikitext.ts";
 import { ROUTE_CACHE_DAYS } from "./days.ts";
 import { purgeRemovedDocuments } from "./documents.ts";
+import { lookUpPlaces, placesAhead } from "./place-hours.ts";
 
 // Daily upkeep of what came from outside services (ADR 0005). Places keep their coordinates for
 // good; this only fills in the ones saved without (the source didn't answer, or an agent gave a
-// bare ref) and drops travel times too old to be used, and links to Documents removed days ago.
+// bare ref), looks up places ahead whose opening hours aren't known or old, and drops travel times too
+// old to be used, and links to Documents removed days ago.
 
 const DAY = 86_400_000;
+const isoDate = (at: number) => new Date(at).toISOString().slice(0, 10);
 /** Lookups per run and table: a long import is spread over days instead of spending a day's quota. */
 const PER_RUN = 20;
 
@@ -66,7 +69,10 @@ export function scheduleUpkeep(db: Db, places: PlaceProvider | null): () => void
       .then((r) => {
         if (r.filled || r.failed) console.log(`Coordinates filled in: ${JSON.stringify(r)}`);
       })
-      .catch((err) => console.error(`Filling in coordinates failed: ${(err as Error).message}`));
+      .catch((err) => console.error(`Filling in coordinates failed: ${(err as Error).message}`))
+      // Yesterday, because it still is somewhere.
+      .then(() => lookUpPlaces(db, places, placesAhead(db, isoDate(Date.now() - DAY))))
+      .catch((err) => console.error(`Looking up places failed: ${(err as Error).message}`));
   };
   const first = setTimeout(run, 10_000);
   const daily = setInterval(run, DAY);

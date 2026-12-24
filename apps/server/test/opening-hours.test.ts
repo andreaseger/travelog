@@ -1,0 +1,192 @@
+import { describe, expect, test } from "bun:test";
+import { schema } from "@travelog/domain/db";
+import { hoursText, type PlaceHours } from "@travelog/domain/rules";
+import { fakePlaces } from "../src/integrations/fakes.ts";
+import { placeHours } from "../src/integrations/opening-hours.ts";
+import { IntegrationError } from "../src/integrations/types.ts";
+import { cachedPlaces } from "../src/services/place-cache.ts";
+import { lookUpPlaces, placesAhead } from "../src/services/place-hours.ts";
+import { OWNER, routeFixture } from "./route-fixture.ts";
+
+// A Trip in autumn 2027: Chuseok (14–16 September in Korea), Japan's Respect for the Aged Day (20th).
+const TRIP = { startDate: "2027-09-06", endDate: "2027-09-26" };
+const osm = (value: string, countryCode: string | null = "CN") =>
+  placeHours(
+    { weekdayDescriptions: value.split("; "), periods: [] },
+    { countryCode, checked: "2027-09-01" },
+    TRIP,
+  )!;
+const on = (hours: PlaceHours, day: number) => hoursText(hours, `2027-09-${String(day).padStart(2, "0")}`);
+
+describe("hours as OpenStreetMap has them", () => {
+  // All of these are the hours of real places in Xi'an, Tokyo, Seoul and Osaka, or written like them.
+  test("weekdays, several spans, seasons, all day", () => {
+    expect(osm("Tu-Su 09:30-17:00").text).toEqual(["Mon closed", "Tue–Sun 09:30–17:00"]);
+    expect(osm("Mo-Fr 11:30-14:00,17:00-22:00; Sa,Su 11:30-22:00").text).toEqual([
+      "Mon–Fri 11:30–14:00, 17:00–22:00",
+      "Sat–Sun 11:30–22:00",
+    ]);
+    const palace = "Jan-Feb,Nov-Dec 09:00-17:00; Mar-May,Sep-Oct 09:00-18:00; Jun-Aug 09:00-18:30; Tu off";
+    expect(osm(palace).text).toEqual(["Mon 09:00–18:00", "Tue closed", "Wed–Sun 09:00–18:00"]);
+    expect(osm("24/7").text).toEqual(["Every day open 24 hours"]);
+  });
+
+  test("past midnight belongs to the day it opened", () => {
+    const bar = osm("Tu-Th,Su 18:00-24:00; Fr,Sa 17:00-26:30");
+    expect([on(bar, 10), on(bar, 11), on(bar, 12), on(bar, 13)]).toEqual([
+      "17:00–02:30",
+      "17:00–02:30",
+      "18:00–24:00",
+      "Closed",
+    ]);
+  });
+
+  test("public holidays: as the hours say, and uncertain when they say nothing", () => {
+    const says = osm("Mo-Fr 07:00-21:30; PH,Sa,Su 08:30-21:00", "KR");
+    expect([on(says, 13), on(says, 14), on(says, 17)]).toEqual(["07:00–21:30", "08:30–21:00", "07:00–21:30"]);
+    expect(says.text.at(-1)).toStartWith("Other hours on 14");
+    expect(on(osm("Mo-Sa 10:00-20:00; PH off", "JP"), 20)).toBe("Closed");
+    // A museum closed on Mondays is often open on one that is a holiday.
+    expect(on(osm("Tu-Su 09:30-17:00", "JP"), 20)).toBe("Public holiday, usually closed");
+    expect(on(osm("Tu-Su 09:30-17:00", null), 20)).toBe("Closed");
+  });
+
+  test("a day without certain times is unknown, the others aren't", () => {
+    expect(osm("Tu-Su sunrise-sunset").text).toEqual(["Mon closed", "Tue–Sun unknown"]);
+    expect(osm("Mo-Sa 18:30+; Su off").text).toEqual(["Mon–Sat unknown", "Sun closed"]);
+  });
+
+  test("what has more than one reading, or none, is shown as written", () => {
+    for (const value of [
+      "Mo-Su 10:00-7:00", // 19:00, most likely
+      "17:00 ~ 02:00",
+      "11:00-14:30; 17:30-22:00", // the second rule replaces the first, though nobody meant that
+      "by appointment",
+      '"by appointment"',
+      "18:00+",
+      "Mo-Fr 09:00-17:00; SH off",
+      "24시간",
+      "Mo off", // open on the other days, though it doesn't say so
+      "closed",
+    ])
+      expect({ value, week: osm(value).week, text: osm(value).text }).toEqual({
+        value,
+        week: null,
+        text: value.split("; "),
+      });
+  });
+
+  test("out of season it is closed, and that is certain", () => {
+    expect(osm("Dec-Mar 09:00-17:00").text).toEqual(["Every day closed"]);
+  });
+});
+
+test("Google's hours: periods over midnight, all day, and public holidays it doesn't know of", () => {
+  const at = (day: number, hour: number, minute = 0) => ({ day, hour, minute });
+  const google = (periods: { open: ReturnType<typeof at>; close: ReturnType<typeof at> | null }[]) =>
+    placeHours(
+      { weekdayDescriptions: ["Monday: …"], periods },
+      { countryCode: "JP", checked: "2027-09-01" },
+      TRIP,
+    )!;
+  const bar = google([
+    { open: at(6, 18), close: at(0, 2) },
+    { open: at(1, 9, 30), close: at(1, 17) },
+  ]);
+  expect(bar.text).toEqual(["Mon 09:30–17:00", "Tue–Fri closed", "Sat 18:00–02:00", "Sun closed"]);
+  expect(on(bar, 20)).toBe("Public holiday, usually 09:30–17:00");
+  expect(google([{ open: at(0, 0), close: null }]).text).toEqual(["Every day open 24 hours"]);
+});
+
+const MUSEUM = {
+  ref: "osm:museum",
+  name: "Museum",
+  location: { lat: 37.57, lng: 126.98 },
+  openingHours: { weekdayDescriptions: ["Tu-Su,PH 09:00-18:00"], periods: [] },
+};
+const NO_HOURS = { ref: "osm:park", name: "Park", location: { lat: 37.56, lng: 126.98 } };
+
+describe("on a Trip", () => {
+  async function setup() {
+    const places = fakePlaces([MUSEUM, NO_HOURS], {}, "osm");
+    const f = await routeFixture({ places });
+    const idea = async (name: string, placeRef: string | null) =>
+      (await f.call(OWNER, "POST", `${f.base}/ideas`, { name, placeRef, lat: 37.57, lng: 126.98 })).body;
+    return { ...f, places, idea };
+  }
+
+  test("listing Ideas asks no source; opening a day looks up its Visits for the next time", async () => {
+    const f = await setup();
+    const museum = await f.idea("Museum", MUSEUM.ref);
+    await f.idea("Elsewhere", NO_HOURS.ref);
+    expect(museum.hours).toBeNull();
+    // 5 April 2027 is a Monday.
+    const day = `${f.base}/days/2027-04-05`;
+    const { body: visit } = await f.call(OWNER, "POST", `${day}/entries`, {
+      kind: "visit",
+      ideaId: museum.id,
+    });
+    const asked = () => f.places.calls.filter((c) => c.method === "details").map((c) => c.arg);
+    const itemOf = (body: { items: { entry?: { id: string } }[] }) =>
+      body.items.find((i) => i.entry?.id === visit.id) as any;
+
+    expect(itemOf((await f.call(OWNER, "GET", day)).body).hoursProblem).toBeNull();
+    await f.call(OWNER, "GET", `${f.base}/ideas`);
+    expect(asked()).toEqual([]);
+    await f.call(OWNER, "GET", `${day}?refresh=routes`);
+    await lookUpPlaces(f.db, f.places, []);
+    expect(asked()).toEqual([MUSEUM.ref]);
+
+    const { body: after } = await f.call(OWNER, "GET", day);
+    expect(itemOf(after).hoursProblem).toBe("Closed on Mondays");
+    expect(itemOf(after).entry.idea.hours.text).toEqual(["Mon closed", "Tue–Sun 09:00–18:00"]);
+    // Older Android apps would show the ones they don't know as something else.
+    expect(after.warnings).toEqual([]);
+
+    await f.call(OWNER, "PATCH", `${f.base}/entries/${visit.id}`, { status: "done" });
+    expect(itemOf((await f.call(OWNER, "GET", day)).body).hoursProblem).toBeNull();
+  });
+
+  test("lookups in the background: each once, a few an hour, and none after a refusal", async () => {
+    const f = await setup();
+    const many = Array.from({ length: 30 }, (_, i) => ({ ...MUSEUM, ref: `osm:${i}` }));
+    const places = fakePlaces(many, {}, "osm");
+    const refs = many.map((p) => p.ref);
+    await Promise.all([lookUpPlaces(f.db, places, refs), lookUpPlaces(f.db, places, refs)]);
+    expect(places.calls).toHaveLength(20);
+    expect(new Set(places.calls.map((c) => c.arg)).size).toBe(20);
+
+    const g = await setup();
+    let asked = 0;
+    const refusing = {
+      ...places,
+      details: () => {
+        asked++;
+        return Promise.reject(new IntegrationError("Too many requests", 502, 429));
+      },
+    };
+    await lookUpPlaces(g.db, refusing, refs);
+    await lookUpPlaces(g.db, refusing, [...refs, "osm:other"]);
+    expect(asked).toBe(1);
+  });
+
+  test("the daily upkeep takes planned Visits first, and no Trip that is over", async () => {
+    const f = await setup();
+    await f.idea("Park", NO_HOURS.ref);
+    const museum = await f.idea("Museum", MUSEUM.ref);
+    await f.call(OWNER, "POST", `${f.base}/days/2027-04-06/entries`, { kind: "visit", ideaId: museum.id });
+    expect(placesAhead(f.db, "2027-04-01")).toEqual([MUSEUM.ref, NO_HOURS.ref]);
+    expect(placesAhead(f.db, "2027-04-11")).toEqual([]);
+  });
+
+  test("an old copy is still shown, with its date, and looked up again", async () => {
+    const f = await setup();
+    const museum = await f.idea("Museum", MUSEUM.ref);
+    await lookUpPlaces(f.db, cachedPlaces(f.db, f.places), [MUSEUM.ref]);
+    f.db.update(schema.placeCache).set({ fetchedAt: "2026-01-02T00:00:00Z" }).run();
+    const { body } = await f.call(OWNER, "GET", `${f.base}/ideas`);
+    expect(body.find((i: { id: string }) => i.id === museum.id).hours).toMatchObject({
+      checked: "2026-01-02",
+    });
+  });
+});

@@ -31,7 +31,8 @@
           "platform": null,
           "bookingRef": "DEMO7Q",
           "notes": ""
-        }
+        },
+        "hoursProblem": null
       }
     ],
     "warnings": [],
@@ -69,7 +70,8 @@
           "bookingStatus": "booked",
           "bookingRef": "DEMO-SEL-1042",
           "notes": ""
-        }
+        },
+        "hoursProblem": null
       }
     ],
     "warnings": [],
@@ -108,12 +110,40 @@
             "category": "temple",
             "priority": "must",
             "durationMin": 150,
-            "placeRef": null,
+            "placeRef": "osm:demo-1",
             "lat": 37.5796,
             "lng": 126.977,
             "address": null,
             "notes": "",
-            "links": []
+            "links": [],
+            "hours": {
+              "week": [
+                [],
+                [[540, 1020]],
+                null,
+                [[1080, 1620]],
+                [
+                  [540, 720],
+                  [780, 1020]
+                ],
+                [[0, 1440]],
+                [[540, 1020]]
+              ],
+              "days": [
+                {
+                  "date": "2026-12-24",
+                  "open": [],
+                  "holiday": false
+                },
+                {
+                  "date": "2027-01-01",
+                  "open": null,
+                  "holiday": true
+                }
+              ],
+              "text": ["Mon closed", "Tue 09:00–17:00"],
+              "checked": "2026-12-24"
+            }
           },
           "anchorTime": null,
           "hopMode": null,
@@ -121,7 +151,8 @@
           "dayTripFromId": null,
           "price": 250000,
           "currency": "JPY"
-        }
+        },
+        "hoursProblem": "Closed on Mondays"
       }
     ],
     "warnings": [],
@@ -168,7 +199,8 @@
           "platform": null,
           "bookingRef": "DEMO-KTX-58",
           "notes": ""
-        }
+        },
+        "hoursProblem": null
       },
       {
         "key": "checkIn",
@@ -195,7 +227,8 @@
           "bookingStatus": "booked",
           "bookingRef": "DEMO-PUS-2213",
           "notes": ""
-        }
+        },
+        "hoursProblem": null
       }
     ],
     "warnings": [],
@@ -227,7 +260,8 @@
           "dayTripFromId": null,
           "price": null,
           "currency": null
-        }
+        },
+        "hoursProblem": null
       },
       {
         "key": "segment:id-8",
@@ -263,7 +297,8 @@
           "platform": null,
           "bookingRef": "DEMO-QB-901",
           "notes": ""
-        }
+        },
+        "hoursProblem": null
       }
     ],
     "warnings": [],
@@ -307,7 +342,8 @@
             "lng": 135.5063,
             "address": null,
             "notes": "",
-            "links": []
+            "links": [],
+            "hours": null
           },
           "anchorTime": "19:00",
           "hopMode": "walk",
@@ -315,7 +351,8 @@
           "dayTripFromId": "id-14",
           "price": null,
           "currency": null
-        }
+        },
+        "hoursProblem": null
       }
     ],
     "warnings": [],
@@ -362,7 +399,8 @@
           "platform": null,
           "bookingRef": null,
           "notes": ""
-        }
+        },
+        "hoursProblem": null
       }
     ],
     "warnings": [],
@@ -388,7 +426,8 @@
           "toLat": 35.6762,
           "toLng": 139.6503,
           "modes": []
-        }
+        },
+        "hoursProblem": null
       },
       {
         "key": "checkIn",
@@ -415,7 +454,8 @@
           "bookingStatus": "planned",
           "bookingRef": null,
           "notes": ""
-        }
+        },
+        "hoursProblem": null
       }
     ],
     "warnings": [],
@@ -462,7 +502,8 @@
           "platform": null,
           "bookingRef": "DEMO4M",
           "notes": ""
-        }
+        },
+        "hoursProblem": null
       }
     ],
     "warnings": [],
