@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { schema } from "@travelog/domain/db";
 import { API } from "../src/api-version.ts";
 import { seedDemoTrip } from "../src/demo.ts";
-import { E2E_PLACES, fakePlaces } from "../src/integrations/fakes.ts";
+import { E2E_PLACES, fakePaperless, fakePlaces } from "../src/integrations/fakes.ts";
 import { makeApp } from "./helpers.ts";
 
 // The Android app is released on its own (ADR 0009), so an older one must keep working with this server.
@@ -66,14 +66,18 @@ function demo() {
       types: ["locality", "political"],
     },
   ]);
-  const t = makeApp({}, {}, { appReleases, places });
+  const paperless = fakePaperless([
+    { id: 1, title: "Travel insurance", pages: 3, date: "2026-11-20" },
+    { id: 2, title: "Way in", mime: "image/jpeg" },
+  ]);
+  const t = makeApp({ PAPERLESS_USER: "ana@example.com" }, {}, { appReleases, places, paperless });
   t.db.insert(schema.user).values({ id: "ana", name: "Ana", email: "ana@example.com" }).run();
   const seeded = seedDemoTrip(t.db, "ana");
   return { ...t, trip: seeded.tripId };
 }
 
 test("the answers still have all the Android app reads", async () => {
-  const { call, trip } = demo();
+  const { app, call, trip } = demo();
   const get = async (path: string) => {
     const { status, body } = await call("ana", "GET", path);
     expect(status).toBe(200);
@@ -91,6 +95,16 @@ test("the answers still have all the Android app reads", async () => {
   const day = days.find((d: { isTravelDay: boolean }) => !d.isTravelDay).date;
   await call("ana", "POST", `/trips/${trip}/days/${day}/entries`, { kind: "visit", ideaId: far.id });
   const overview = await get(`/trips/${trip}`);
+  const stay = overview.stops.flatMap((s: { stays: { id: string }[] }) => s.stays)[0].id;
+  const link = async (paperlessId: number, ownerType: string, ownerId: string) =>
+    (await call("ana", "POST", `/trips/${trip}/documents`, { ownerType, ownerId, paperlessId })).body;
+  const document = await link(1, "trip", trip);
+  await link(2, "stay", stay);
+  // The app hands the file to a viewer by the Document's type.
+  const file = await app.request(`/api/trips/${trip}/documents/${document.id}/file`, {
+    headers: { "x-test-user": "ana" },
+  });
+  expect([file.status, file.headers.get("content-type")]).toEqual([200, "application/pdf"]);
   const all = (paths: string[]) => Promise.all(paths.map(get));
   const todos = await get(`/trips/${trip}/todos`);
   expect(todos.generated.filter((t: { conflict?: object }) => t.conflict)).toHaveLength(1);
@@ -100,6 +114,7 @@ test("the answers still have all the Android app reads", async () => {
     ideas: await get(`/trips/${trip}/ideas`),
     inbox: await get(`/trips/${trip}/inbox`),
     todos: [todos],
+    documents: [await get(`/trips/${trip}/documents`)],
     update: [await get("/android/latest")],
     places: [await get("/places/autocomplete?input=Lantern&session=s&near=34.6,135.5")],
     cities: await all(["/places/cities?q=Pingy&session=s", "/places/cities?q=Osa&session=s"]),

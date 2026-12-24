@@ -4,6 +4,7 @@ import io.a6.travelog.data.Badge
 import io.a6.travelog.data.DayPlan
 import io.a6.travelog.data.DaySettings
 import io.a6.travelog.data.Destination
+import io.a6.travelog.data.DocumentFiles
 import io.a6.travelog.data.Entry
 import io.a6.travelog.data.EntryConflict
 import io.a6.travelog.data.Fit
@@ -409,6 +410,14 @@ class RulesTest {
         assertNull(shownLocalName("서울", false, "ko", listOf("ja")))
         assertNull(shownLocalName("臺北", false, "zh-TW", listOf("zh")))
         assertNull(shownLocalName("大阪", true, "ja", listOf("ja")))
+    }
+
+    @Test
+    fun `a Document's file has a name other apps can show`() {
+        assertEquals("Hotel 3 12.pdf", DocumentFiles.fileName("Hotel: 3/12", "pdf"))
+        assertEquals("Ticket.PDF", DocumentFiles.fileName("Ticket.PDF", "pdf"))
+        assertEquals("etc passwd", DocumentFiles.fileName("../etc/passwd", null))
+        assertEquals("Document.jpg", DocumentFiles.fileName("..", "jpg"))
     }
 
     @Test

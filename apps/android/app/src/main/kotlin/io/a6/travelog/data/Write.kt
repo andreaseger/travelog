@@ -378,6 +378,14 @@ object Paths {
 
     fun todos(id: String) = "trips/$id/todos"
 
+    fun documents(id: String) = "trips/$id/documents"
+
+    /** Of a Document. */
+    fun file(
+        id: String,
+        documentId: String,
+    ) = "trips/$id/documents/$documentId/file"
+
     fun stop(
         id: String,
         stopId: String,

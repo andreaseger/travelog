@@ -32,6 +32,7 @@ fun MoreScreen(scope: TripScope) {
     val app = scope.app
     val context = LocalContext.current
     val answer by app.answer(Paths.todos(scope.tripId), Todos.serializer(), Todos::with)
+    val documents = documentsOf(scope)
     val writes by app.writes.collectAsStateWithLifecycle()
     val refused by app.refused.collectAsStateWithLifecycle()
     val session by app.session.collectAsStateWithLifecycle()
@@ -87,6 +88,17 @@ fun MoreScreen(scope: TripScope) {
                     trailing = { Symbol(R.drawable.ic_chevron_right, Modifier.padding(12.dp), tint = palette.muted) },
                     onClick = { scope.pages.open(Page.Todos) },
                 )
+                if (documents.isNotEmpty()) {
+                    ListRow(
+                        "Documents",
+                        meta = plural(documents.size, "Document"),
+                        leading = { Symbol(R.drawable.ic_description, tint = palette.muted) },
+                        trailing = {
+                            Symbol(R.drawable.ic_chevron_right, Modifier.padding(12.dp), tint = palette.muted)
+                        },
+                        onClick = { scope.pages.open(Page.Documents) },
+                    )
+                }
             }
             if (scope.trip.trip.notes
                     .isNotBlank()
@@ -109,7 +121,7 @@ fun MoreScreen(scope: TripScope) {
                 ListRow("All Trips", onClick = { app.open(null) })
                 ListRow(
                     "Open on the web",
-                    meta = "Stays, Legs, sharing, Documents and settings",
+                    meta = "Stays, Legs, sharing, adding Documents, and settings",
                     onClick = { session?.let { context.open("${it.server}/trips/${scope.tripId}/route".toUri()) } },
                 )
                 ListRow(

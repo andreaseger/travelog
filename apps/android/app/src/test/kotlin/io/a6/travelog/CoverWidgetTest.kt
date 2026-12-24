@@ -155,7 +155,7 @@ class CoverWidgetTest {
             to,
             "",
             emptyList(),
-            listOf(Ride(mode, "booked", listOf(mode), listOf(id))),
+            listOf(Ride("option-$id", mode, "booked", listOf(mode), listOf(id))),
             SelectedOption(listOf(LegSegment(id, departDate, departTime, arriveDate, arriveTime, arriveTz))),
         )
     }

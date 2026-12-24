@@ -204,6 +204,11 @@ class DayActions(
             }
         }
         when {
+            segment != null -> DocumentRows(scope, "legOption", scope.trip.optionOf(segment.id))
+            stay != null -> DocumentRows(scope, "stay", stay.id)
+            entry?.idea != null -> DocumentRows(scope, "idea", entry.idea.id)
+        }
+        when {
             segment != null -> {
                 Do(R.drawable.ic_navigation, "To the station") {
                     context.open(stationLink(segment))

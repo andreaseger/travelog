@@ -125,7 +125,7 @@ class Updater(
             withContext(Dispatchers.IO) {
                 folder.deleteRecursively()
                 folder.mkdirs()
-                api.download(session.server, Paths.APK, session.cookie, apk) { bytes ->
+                api.download(session.server, Paths.APK, session.cookie, apk, { it == APK }) { bytes ->
                     val percent = (bytes * 100 / release.size.coerceAtLeast(1)).toInt().coerceAtMost(100)
                     _update.update { if (it?.progress == percent) it else it?.copy(progress = percent) }
                 }
@@ -139,7 +139,7 @@ class Updater(
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.updates", apk)
         val intent =
             Intent(Intent.ACTION_VIEW)
-                .setDataAndType(uri, "application/vnd.android.package-archive")
+                .setDataAndType(uri, APK)
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
         try {
             context.startActivity(intent)
@@ -160,5 +160,6 @@ class Updater(
 
     private companion object {
         const val TAG = "Travelog"
+        const val APK = "application/vnd.android.package-archive"
     }
 }

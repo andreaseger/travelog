@@ -82,6 +82,24 @@ class Travelog(
             if (asked == session.value) answered(status)
         }
 
+    private val documentFiles =
+        DocumentFiles(context, scope, api) { asked, status ->
+            if (asked == session.value) answered(status)
+        }
+
+    /** The Document that is being downloaded. */
+    val openingDocument: StateFlow<Opening?> = documentFiles.opening
+
+    fun forgetDocumentProblem(id: String) = documentFiles.forgetProblem(id)
+
+    /** Needs a connection the first time. */
+    fun openDocument(
+        tripId: String,
+        document: Document,
+    ) {
+        session.value?.let { documentFiles.open(it, tripId, document) }
+    }
+
     /** A newer version of this app. */
     val update: StateFlow<Update?> = updater.update
 
@@ -242,6 +260,7 @@ class Travelog(
                 Log.w(TAG, "No copy of $path", e)
             }
         }
+        tidyDocuments(path, answer.body)
         return true
     }
 
@@ -266,6 +285,32 @@ class Travelog(
     private suspend fun forget(path: String) {
         copiesLoaded.update { it + (path to Loaded(pending = false)) }
         withContext(Dispatchers.IO) { copies.remove(path) }
+        // The Trip isn't there for this user any more, or it has no Documents.
+        val tripId = path.removePrefix("${Paths.TRIPS}/").removeSuffix("/documents")
+        if (path == Paths.trip(tripId) || path == Paths.documents(tripId)) documentFiles.keepOnly(tripId, emptySet())
+    }
+
+    /** Files go with their link: what the new [answer] doesn't have isn't kept on the phone. */
+    private suspend fun tidyDocuments(
+        path: String,
+        answer: String,
+    ) {
+        val tripId = path.removePrefix("${Paths.TRIPS}/").removeSuffix("/documents")
+        try {
+            when (path) {
+                Paths.TRIPS -> {
+                    val trips = json.decodeFromString(ListSerializer(TripSummary.serializer()), answer)
+                    documentFiles.keepOnlyTrips(trips.map { it.id }.toSet())
+                }
+
+                Paths.documents(tripId) -> {
+                    val documents = json.decodeFromString<Documents>(answer).documents
+                    documentFiles.keepOnly(tripId, documents.map { it.id }.toSet())
+                }
+            }
+        } catch (e: SerializationException) {
+            Log.w(TAG, "Can't read $path", e)
+        }
     }
 
     fun open(tripId: String?) {
@@ -303,7 +348,7 @@ class Travelog(
         val today = Clock.now(trip)
         val stops = trip.stops.filter { it.departDate >= today.date }.take(2)
         val paths =
-            listOf(Paths.ideas(tripId), Paths.inbox(tripId), Paths.todos(tripId)) +
+            listOf(Paths.ideas(tripId), Paths.inbox(tripId), Paths.todos(tripId), Paths.documents(tripId)) +
                 offlineDates(trip, today.date).map { Paths.day(tripId, it) } +
                 stops.map { Paths.stop(tripId, it.id) }
         var complete = true
@@ -735,6 +780,7 @@ class Travelog(
         copiesLoaded.value = emptyMap()
         withContext(Dispatchers.IO) { copies.clear() }
         updater.clear()
+        documentFiles.clear()
     }
 
     private fun readSession() =

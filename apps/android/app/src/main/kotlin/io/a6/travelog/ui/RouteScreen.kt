@@ -228,6 +228,7 @@ fun StopScreen(
     val destination = trip.destinationOf(stop)
     val answer by scope.app.answer(Paths.stop(scope.tripId, stop.id), StopDetail.serializer())
     val ideas by scope.app.answer(Paths.ideas(scope.tripId), ListSerializer(Idea.serializer()), List<Idea>::with)
+    val documents = documentsOf(scope)
     val today = scope.now.date
     val open =
         ideas.value
@@ -272,6 +273,7 @@ fun StopScreen(
                             context.open(directionsLink(stay.name, stay.at))
                         }
                     }
+                    DocumentRows(scope, "stay", stay.id, documents)
                 }
                 if (detail.destination.notes.isNotBlank()) {
                     item("notes") { Notes(detail.destination.notes, Modifier.padding(Side)) }

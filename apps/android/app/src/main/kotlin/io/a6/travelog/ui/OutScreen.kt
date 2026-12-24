@@ -222,53 +222,56 @@ fun OutScreen(
             if (selected != null) {
                 val item = visits.find { it.entry?.idea?.id == selected.id }
                 val spot = spots.find { it.idea.id == selected.id }
-                Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = Side)) {
-                    Row(verticalAlignment = Alignment.Top) {
-                        Column(Modifier.weight(1f).padding(top = 12.dp)) {
-                            IdeaText(scope, selected.place, selected.city?.lang)
-                        }
-                        IconAction(R.drawable.ic_close, "Close") { selectedId = null }
-                    }
-                    val at = selected.at
-                    Quiet(
-                        listOfNotNull(
-                            if (origin != null && at != null &&
-                                origin.second != at
-                            ) {
-                                "${distanceText(metersBetween(origin.second, at))} from ${origin.first}"
-                            } else {
-                                null
-                            },
-                            durationText(selected.durationMin),
-                            spot?.planned?.let { "on ${dayText(it.date)}" },
-                        ).joinToString(" · "),
-                    )
-                    Row(Modifier.padding(vertical = 12.dp), Arrangement.spacedBy(8.dp)) {
-                        Action("Navigate", Modifier.weight(1f), Weight.PRIMARY) {
-                            context.open(directionsLink(selected.name, selected.at, selected.placeRef))
-                        }
-                        Action("Show driver") { actions.showDriver(selected.place) }
-                    }
-                    if (item != null) {
-                        val done = item.entry?.status == "done"
-                        Action(if (done) "Not done" else "Done", Modifier.fillMaxWidth()) {
-                            actions.setStatus(item, if (done) "planned" else "done")
-                        }
-                    } else {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            val icon = if (spot?.planned == null) R.drawable.ic_add else R.drawable.ic_event_repeat
-                            Action(dayLabel(date, scope), Modifier.weight(1f), icon = icon) {
-                                planner.plan(selected, date, spot?.planned)
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    Column(Modifier.padding(horizontal = Side)) {
+                        Row(verticalAlignment = Alignment.Top) {
+                            Column(Modifier.weight(1f).padding(top = 12.dp)) {
+                                IdeaText(scope, selected.place, selected.city?.lang)
                             }
-                            Action("Another day", Modifier.weight(1f)) { planner.choose(selected) }
+                            IconAction(R.drawable.ic_close, "Close") { selectedId = null }
+                        }
+                        val at = selected.at
+                        Quiet(
+                            listOfNotNull(
+                                if (origin != null && at != null &&
+                                    origin.second != at
+                                ) {
+                                    "${distanceText(metersBetween(origin.second, at))} from ${origin.first}"
+                                } else {
+                                    null
+                                },
+                                durationText(selected.durationMin),
+                                spot?.planned?.let { "on ${dayText(it.date)}" },
+                            ).joinToString(" · "),
+                        )
+                        Row(Modifier.padding(vertical = 12.dp), Arrangement.spacedBy(8.dp)) {
+                            Action("Navigate", Modifier.weight(1f), Weight.PRIMARY) {
+                                context.open(directionsLink(selected.name, selected.at, selected.placeRef))
+                            }
+                            Action("Show driver") { actions.showDriver(selected.place) }
+                        }
+                        if (item != null) {
+                            val done = item.entry?.status == "done"
+                            Action(if (done) "Not done" else "Done", Modifier.fillMaxWidth()) {
+                                actions.setStatus(item, if (done) "planned" else "done")
+                            }
+                        } else {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                val icon = if (spot?.planned == null) R.drawable.ic_add else R.drawable.ic_event_repeat
+                                Action(dayLabel(date, scope), Modifier.weight(1f), icon = icon) {
+                                    planner.plan(selected, date, spot?.planned)
+                                }
+                                Action("Another day", Modifier.weight(1f)) { planner.choose(selected) }
+                            }
+                        }
+                        Row {
+                            Action("Open in Google Maps", weight = Weight.TEXT) {
+                                context.open(placeLink(selected.name, selected.at, selected.placeRef))
+                            }
+                            Action("Edit", weight = Weight.TEXT) { scope.pages.open(Page.EditIdea(selected.id)) }
                         }
                     }
-                    Row {
-                        Action("Open in Google Maps", weight = Weight.TEXT) {
-                            context.open(placeLink(selected.name, selected.at, selected.placeRef))
-                        }
-                        Action("Edit", weight = Weight.TEXT) { scope.pages.open(Page.EditIdea(selected.id)) }
-                    }
+                    DocumentRows(scope, "idea", selected.id)
                 }
                 return@Column
             }

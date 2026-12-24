@@ -123,6 +123,8 @@ data class Stopover(
 
 @Serializable
 data class Ride(
+    /** The Leg Option chosen for it. */
+    val optionId: String?,
     val title: String?,
     val bookingStatus: String?,
     val modes: List<String>,
@@ -365,6 +367,25 @@ data class InboxItem(
     val destinationHintId: String?,
     /** Set once it has been made an Idea. */
     val convertedIdeaId: String? = null,
+)
+
+/** Links to files in the user's Paperless; the server doesn't have this when it has none. */
+@Serializable
+data class Documents(
+    val documents: List<Document>,
+)
+
+@Serializable
+data class Document(
+    val id: String,
+    /** stay, legOption, idea or trip. */
+    val ownerType: String,
+    val ownerId: String,
+    val title: String,
+    val mime: String,
+    val pages: Int?,
+    val size: Long?,
+    val date: String?,
 )
 
 @Serializable

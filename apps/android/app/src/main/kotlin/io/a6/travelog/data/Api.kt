@@ -108,14 +108,18 @@ class Api {
         path: String,
         cookie: String,
         file: File,
+        /** Whether it may be of this type, such as `application/pdf`. */
+        isExpected: (String?) -> Boolean,
         onBytes: (Long) -> Unit,
     ): String =
         withContext(Dispatchers.IO) {
             client.newCall(request(server, path, cookie).build()).execute().use { response ->
                 val body = response.body ?: throw NotTravelog(response.code)
-                val type = body.contentType()?.subtype
-                if (!response.isSuccessful) throw problemOf(response.code, body.string().takeIf { type == "json" })
-                if (type != "vnd.android.package-archive") throw NotTravelog(response.code)
+                val type = body.contentType()?.run { "$type/$subtype" }
+                if (!response.isSuccessful) {
+                    throw problemOf(response.code, body.string().takeIf { type == "application/json" })
+                }
+                if (!isExpected(type)) throw NotTravelog(response.code)
                 val digest = MessageDigest.getInstance("SHA-256")
                 file.outputStream().use { out ->
                     val input = body.byteStream()
