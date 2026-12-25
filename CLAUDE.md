@@ -72,7 +72,8 @@ Tests exist to prove the app works, not to raise a number.
 
 - **Integration first.** Server tests call `createApp()` on an in-memory SQLite (`test/helpers.ts`) through `app.request()`: real routes, real SQL, no mocks of our own code. One test per behaviour a user or agent relies on.
 - **Unit tests only for real logic** with edge cases: date/day derivation, Day Plan timing, To-do and Conflict rules, merge rules. No tests of getters, trivial mapping or framework behaviour.
-- **E2E for the key journeys** on desktop and phone viewports; keep them few and fast.
+- **E2E only for what needs a real browser**: the few key journeys, offline and the service worker, passkeys, maps, dragging, keyboard and focus. A rule, a saved field, a redirect or a wording belongs in a server or unit test; extend an existing journey before adding one.
+- An e2e test runs once, on the desktop; `{ tag: "@phone" }` runs it on the phone instead, `@both` on both, only when the steps differ. The service worker is blocked outside `offline.spec.ts`; traces: `bun run e2e --trace on`.
 - Every test must run in milliseconds to a few seconds; no sleeps, no network (fake Google with an injected provider).
 
 ## CI

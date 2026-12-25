@@ -1,9 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { signInWithDemoTrip } from "./fixtures.ts";
 
-const desktopOnly = (name: string) => test.skip(name !== "desktop", "desktop journey");
-const phoneOnly = (name: string) => test.skip(name !== "phone", "phone journey");
-
 /** How the Share page names Day n of a Trip starting on `startDate`: "Fri 11 Dec". */
 function dayLabel(startDate: string, n: number) {
   const date = new Date(Date.parse(`${startDate}T00:00:00Z`) + (n - 1) * 86_400_000);
@@ -21,11 +18,7 @@ async function openSettings(page: Page, tripId: string) {
   await expect(page.getByRole("heading", { level: 1, name: "Trip settings" })).toBeVisible();
 }
 
-test("desktop: the Owner shares the Trip read-only, then revokes the Share link", async ({
-  page,
-  browser,
-}, info) => {
-  desktopOnly(info.project.name);
+test("the Owner shares the Trip read-only, then revokes the Share link", async ({ page, browser }) => {
   const { tripId, startDate } = await signInWithDemoTrip(page);
   await openSettings(page, tripId);
 
@@ -63,31 +56,4 @@ test("desktop: the Owner shares the Trip read-only, then revokes the Share link"
   await viewer.goto(url.pathname);
   await expect(viewer.getByRole("heading", { name: "This Trip is no longer shared" })).toBeVisible();
   await guest.close();
-});
-
-test("desktop: invite a Co-editor by email, then withdraw the invite", async ({ page }, info) => {
-  desktopOnly(info.project.name);
-  const { tripId } = await signInWithDemoTrip(page);
-  await openSettings(page, tripId);
-
-  const email = `kim-${crypto.randomUUID().slice(0, 8)}@example.com`;
-  await page.getByLabel("Invite a Co-editor by email").fill(email);
-  await page.getByRole("button", { name: "Invite", exact: true }).click();
-  const people = page.getByRole("list", { name: "People with access" });
-  const invite = people.getByRole("listitem").filter({ hasText: email });
-  await expect(invite).toContainText("Invited");
-
-  await invite.getByRole("button", { name: `Withdraw the invite for ${email}` }).click();
-  await expect(invite).toHaveCount(0);
-  await page.reload();
-  await expect(page.getByRole("list", { name: "People with access" })).not.toContainText(email);
-});
-
-test("phone: the More tab leads the Owner to sharing", async ({ page }, info) => {
-  phoneOnly(info.project.name);
-  const { tripId } = await signInWithDemoTrip(page);
-  await page.goto(`/trips/${tripId}/more`);
-  await page.getByRole("link", { name: /Trip settings/ }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Trip settings" })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Share link" })).toBeVisible();
 });

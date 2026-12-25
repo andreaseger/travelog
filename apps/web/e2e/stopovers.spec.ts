@@ -3,11 +3,10 @@ import { signInWithDemoTrip } from "./fixtures.ts";
 
 test("going via a place: decided on the Leg, a mode per ride, a Visit there, and direct again with Undo", async ({
   page,
-  isMobile,
 }) => {
   const { tripId } = await signInWithDemoTrip(page);
   const openLeg = () => page.getByRole("button", { name: /^(Leg|Ride) Osaka to/ }).click();
-  const details = isMobile ? page.getByRole("dialog") : page.getByRole("region", { name: "Details" });
+  const details = page.getByRole("region", { name: "Details" });
   const route = page.getByRole("list", { name: "Route" });
   await page.goto(`/trips/${tripId}/route`);
   await openLeg();
@@ -37,15 +36,9 @@ test("going via a place: decided on the Leg, a mode per ride, a Visit there, and
 
   // On the day itself its Ideas come first.
   await details.getByRole("button", { name: /the day in Himeji$/ }).click();
-  if (isMobile) {
-    await page.getByRole("button", { name: /^Nearby · / }).click();
-    await page.getByRole("button", { name: /^Add Himeji Castle to/ }).click();
-    await page.getByRole("button", { name: /^Plan · / }).click();
-  } else {
-    const there = page.getByRole("region", { name: "Ideas at the Stopover Himeji" });
-    await there.getByRole("button", { name: /^Add Himeji Castle to/ }).click();
-    await expect(there).toContainText("Every Idea in Himeji has a day.");
-  }
+  const there = page.getByRole("region", { name: "Ideas at the Stopover Himeji" });
+  await there.getByRole("button", { name: /^Add Himeji Castle to/ }).click();
+  await expect(there).toContainText("Every Idea in Himeji has a day.");
   const day = page.getByRole("list", { name: /^Day Plan/ });
   await expect(day.getByRole("listitem").filter({ hasText: /Himeji Castle|Himeji → Kyoto/ })).toContainText([
     "Himeji Castle",
@@ -56,12 +49,9 @@ test("going via a place: decided on the Leg, a mode per ride, a Visit there, and
   const stopover = route.getByRole("button", { name: "Stopover Himeji, 1 Visit, no night" });
   await expect(stopover).toBeVisible();
   await expect(route.getByRole("button", { name: "Ride Himeji to Kyoto: Bus" })).toBeVisible();
-  if (!isMobile)
-    await expect(
-      page
-        .getByRole("region", { name: /^Map of the route/ })
-        .getByRole("button", { name: "Himeji, Stopover" }),
-    ).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: /^Map of the route/ }).getByRole("button", { name: "Himeji, Stopover" }),
+  ).toBeVisible();
 
   // The Leg's own page has the same rides, each with its own Leg Options in full.
   await stopover.click();
@@ -82,6 +72,5 @@ test("going via a place: decided on the Leg, a mode per ride, a Visit there, and
   const toast = page.getByRole("status").filter({ hasText: "The Visit stays as an Idea." });
   await toast.getByRole("button", { name: "Undo" }).click();
   await expect(details.getByRole("heading", { name: "Osaka → Himeji → Kyoto" })).toBeVisible();
-  if (isMobile) await details.getByRole("button", { name: "Close" }).click();
   await expect(stopover).toBeVisible();
 });

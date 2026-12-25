@@ -24,14 +24,18 @@ async function authorizeUrl(page: Page, baseURL: string | undefined) {
   return `/api/auth/oauth2/authorize?${query}`;
 }
 
-test("connect Claude: consent with read and write, deleting off, then back to Claude with a code", async ({
+test("connect Claude: sign in, consent with read and write, deleting off, then back to Claude with a code", async ({
   page,
   baseURL,
 }) => {
   // Claude registers itself before anyone signs in.
   const authorize = await authorizeUrl(page, baseURL);
+  await page.goto(authorize);
+  await expect(page).toHaveURL(/\/login\?redirect=%2Foauth%2Fconsent/);
+  await expect(page.getByRole("heading", { name: "Travelog" })).toBeVisible();
+
   await page.request.post("/api/test/login", {
-    data: { email: `ana-oauth-${test.info().project.name}@example.com`, name: "Ana" },
+    data: { email: "ana-oauth@example.com", name: "Ana" },
   });
   // Stand in for claude.ai: just show where the browser was sent.
   await page.route("https://claude.ai/**", (route) => route.fulfill({ status: 200, body: "back at Claude" }));
@@ -49,10 +53,4 @@ test("connect Claude: consent with read and write, deleting off, then back to Cl
   expect(`${back.origin}${back.pathname}`).toBe(REDIRECT);
   expect(back.searchParams.get("code")).toBeTruthy();
   expect(back.searchParams.get("state")).toBe("s1");
-});
-
-test("signed out, the consent page sends you to sign in first", async ({ page, baseURL }) => {
-  await page.goto(await authorizeUrl(page, baseURL));
-  await expect(page).toHaveURL(/\/login\?redirect=%2Foauth%2Fconsent/);
-  await expect(page.getByRole("heading", { name: "Travelog" })).toBeVisible();
 });

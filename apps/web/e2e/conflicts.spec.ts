@@ -21,11 +21,10 @@ async function farVisitsInOsaka(page: Page, tripId: string, today: string) {
 
 test("Conflicts are fixed from the To-dos: take off and undo, a day trip, a Leg without a booking", async ({
   page,
-  isMobile,
 }) => {
   const { tripId, today } = await signInWithDemoTrip(page);
   const { date, osaka } = await farVisitsInOsaka(page, tripId, today);
-  await page.goto(`/trips/${tripId}/route${isMobile ? "" : "?tab=todos"}`);
+  await page.goto(`/trips/${tripId}/route?tab=todos`);
   const conflicts = page.getByRole("region", { name: "Conflicts" });
   const far = conflicts.getByRole("listitem").filter({ hasText: "3 Nagano Visits are on" });
   await expect(far).toContainText("but you're in Osaka");
@@ -58,40 +57,4 @@ test("Conflicts are fixed from the To-dos: take off and undo, a day trip, a Leg 
 
   await page.goto(`/trips/${tripId}/stops/${osaka}?day=${date}`);
   await expect(page.getByText("Day Trip to Nagano")).toBeVisible();
-});
-
-test("a Leg's notes are written in its details and read on the Travel Day", async ({ page }) => {
-  const { tripId } = await signInWithDemoTrip(page);
-  const overview = await (await page.request.get(`/api/trips/${tripId}`)).json();
-  const kyoto = overview.stops.find((s: { number: number }) => s.number === 4);
-  const leg = overview.legs.find((l: { toStopId: string }) => l.toStopId === kyoto.id);
-  await page.goto(`/trips/${tripId}/route?leg=${leg.id}`);
-  await page.getByRole("button", { name: "Add notes" }).click();
-  await page.getByRole("textbox", { name: "Notes about this Leg" }).fill("Tickets at the **green** machine");
-  await page.getByRole("button", { name: "Save notes" }).click();
-  await expect(page.getByRole("strong").filter({ hasText: "green" })).toBeVisible();
-
-  await page.goto(`/trips/${tripId}/stops/${kyoto.id}?day=${kyoto.arriveDate}`);
-  await expect(page.getByRole("region", { name: "Notes for Osaka → Kyoto" })).toContainText("green machine");
-});
-
-test("desktop: a Stay's Conflict leads to its dates, in the same details as in its Stop", async ({
-  page,
-}, info) => {
-  test.skip(info.project.name !== "desktop", "desktop journey");
-  const { tripId } = await signInWithDemoTrip(page);
-  await page.goto(`/trips/${tripId}/route?tab=todos`);
-  await page.getByRole("button", { name: "Change the Stay's dates" }).click();
-  const details = page.getByRole("region", { name: "Details", exact: true });
-  const form = details.getByRole("form", { name: "Edit Gion Machiya Stay" });
-  await expect(form.getByRole("grid").first()).toBeVisible();
-  await form.getByRole("button", { name: "Cancel", exact: true }).click();
-
-  const conflict = details.getByRole("region", { name: "Conflict" });
-  await conflict.getByRole("button", { name: /^Start the Stop on/ }).click();
-  await expect(conflict).toBeHidden();
-  await details.getByRole("button", { name: "Back to Kyoto" }).click();
-  const row = details.getByRole("button", { name: "Gion Machiya Stay" });
-  await expect(row).toBeFocused();
-  await expect(details.getByRole("img", { name: "Booked" })).toBeVisible();
 });
