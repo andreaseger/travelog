@@ -31,7 +31,7 @@ export type Place = {
   lat: number | null;
   lng: number | null;
   placeRef?: string | null;
-  /** The Destination it is kept with. */
+  /** The Destination it is kept with, or a Stay's own. */
   destinationId?: string | null;
 };
 

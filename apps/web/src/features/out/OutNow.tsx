@@ -104,7 +104,12 @@ export function OutNow({ ctx }: { ctx: DayContext }) {
       at: positionOf(nextVisit?.entry.idea),
       destinationId: nextVisit?.entry.idea?.destinationId,
     },
-    { id: stay && `stay:${stay.id}`, name: stay?.name, at: positionOf(stay) },
+    {
+      id: stay && `stay:${stay.id}`,
+      name: stay?.name,
+      at: positionOf(stay),
+      destinationId: stay?.destinationId,
+    },
     { id: undefined, name: destination && `the middle of ${destination.name}`, at: positionOf(destination) },
   ].flatMap(({ name, at, ...rest }) => (name && at ? [{ ...rest, name, at }] : []))[0];
 

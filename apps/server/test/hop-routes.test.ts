@@ -182,6 +182,14 @@ describe("Hops from the routes provider", () => {
     expect(hops(await f.day()).map((h: any) => h.mode)).toEqual(["taxi", "taxi", "taxi"]);
   });
 
+  test("a Stay goes by its own Stop's city, also when another Destination is closer", async () => {
+    const f = await dayWithVisits();
+    const near = { name: "Myeongdong", lat: f.seoulHotel.lat, lng: f.seoulHotel.lng, travelMode: "car" };
+    await f.call(OWNER, "POST", `${f.base}/destinations`, near);
+    await f.call(OWNER, "PATCH", `${f.base}/destinations/${f.seoulD.id}`, { travelMode: "taxi" });
+    expect(hops(await f.day())[0].mode).toBe("taxi");
+  });
+
   test("each mode goes to the first source that has it; without one nothing is cached", async () => {
     const open = fakeRoutes(() => ({ minutes: 31, meters: null }), {
       source: "valhalla",

@@ -144,12 +144,14 @@ export function getDayPlan(
     ).map((idea) => [idea.id, idea]),
   );
   const travelModes = travelModesOn(route, date);
+  const cityOf = new Map(route.stops.map((s) => [s.id, s.destinationId]));
   const plan = buildDayPlan({
     date,
     tripDayStart: route.trip.dayStart,
     dayStartOverride: settings?.startTime,
     dayEnd: settings?.endTime,
-    stays: route.stays,
+    // A Stay belongs to its Stop's Destination, whichever is closest.
+    stays: route.stays.map((stay) => ({ ...stay, destinationId: cityOf.get(stay.stopId) ?? null })),
     selectedSegments: travelSegments(route),
     travel,
     entries: rows.map(({ entry, idea }) => ({ ...entry, idea: (idea && ideas.get(idea.id)) ?? null })),
