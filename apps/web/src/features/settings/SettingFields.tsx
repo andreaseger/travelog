@@ -1,6 +1,7 @@
 import {
   CITY_KM,
   CURRENCIES,
+  LONG_WALK_MAX_METERS,
   LOCAL_NAME_LANGUAGES,
   localNameLanguage,
   resolveSetting,
@@ -9,13 +10,23 @@ import {
   type SettingKey,
   type SettingLevels,
   type SettingValues,
+  TAXI_MAX_METERS,
+  WALK_MAX_METERS,
 } from "@travelog/domain/rules";
+import type { HopMode } from "@travelog/domain/schema";
 import { Link, useParams } from "@tanstack/react-router";
 import { useId, useState, type ReactNode } from "react";
 import { Button, FilterChip, Select, TextField, TimeField } from "../../components/index.ts";
 import { CityField } from "../CityField.tsx";
 import { formText, TimeZoneList } from "../route/forms.tsx";
-import { currencyName, languageName, settingLabel, settingText, sortLanguages } from "./settingText.ts";
+import {
+  currencyName,
+  hopModeText,
+  languageName,
+  settingLabel,
+  settingText,
+  sortLanguages,
+} from "./settingText.ts";
 import styles from "./Settings.module.css";
 
 // The settings that inherit, one field each, the same on every level: the value that applies, where
@@ -125,6 +136,37 @@ export function ReachSetting(props: FieldProps) {
           </Select>
         );
       }}
+    </Row>
+  );
+}
+
+const km = (meters: number) => `${meters / 1000} km`;
+/** What the travel mode means for a Hop too short or too far for it. */
+const travelModeHint: Record<HopMode, string> = {
+  walk: `For Hops up to ${km(LONG_WALK_MAX_METERS)}; longer ones go by transit`,
+  transit: `For Hops over ${km(WALK_MAX_METERS)}; shorter ones are walked`,
+  taxi: `For Hops over ${km(WALK_MAX_METERS)}; shorter ones are walked, and over ${km(TAXI_MAX_METERS)} it is transit`,
+  car: `For Hops over ${km(WALK_MAX_METERS)}; shorter ones are walked`,
+};
+
+export function TravelModeSetting(props: FieldProps) {
+  return (
+    <Row setting="travelMode" {...props}>
+      {({ value }) => (
+        <Select
+          label={settingLabel.travelMode}
+          hint={travelModeHint[value]}
+          disabled={props.readOnly}
+          value={value}
+          onChange={(event) => props.onSet({ travelMode: event.target.value as HopMode })}
+        >
+          {Object.entries(hopModeText).map(([mode, text]) => (
+            <option key={mode} value={mode}>
+              {text}
+            </option>
+          ))}
+        </Select>
+      )}
     </Row>
   );
 }

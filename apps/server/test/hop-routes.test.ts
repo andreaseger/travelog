@@ -141,6 +141,55 @@ describe("Hops from the routes provider", () => {
     ]);
   });
 
+  test("the travel mode of all Trips, the Trip or the Destination is what routes are asked for", async () => {
+    const routes = fakeRoutes((_, mode) => ({ minutes: mode === "taxi" ? 14 : 25, meters: null }));
+    const f = await dayWithVisits(routes);
+    const modes = async () => hops(await f.day("?refresh=routes")).map((h: any) => [h.mode, h.minutes]);
+    const destination = `${f.base}/destinations/${f.seoulD.id}`;
+    await f.call(OWNER, "PATCH", "/defaults", { travelMode: "car" });
+    expect(new Set((await modes()).map(([mode]: any) => mode))).toEqual(new Set(["car"]));
+    await f.call(OWNER, "PATCH", f.base, { travelMode: "transit" });
+    expect(await modes()).toEqual([
+      ["transit", 25],
+      ["transit", 25],
+      ["transit", 25],
+    ]);
+    const set = await f.call(OWNER, "PATCH", destination, { travelMode: "taxi" });
+    expect(set.body).toMatchObject({ travelMode: "taxi", own: { travelMode: "taxi" } });
+    expect(await modes()).toEqual([
+      ["taxi", 14],
+      ["taxi", 14],
+      ["taxi", 14],
+    ]);
+
+    // A Hop's own mode wins; null goes back to the Destination's, and that back to the Trip's.
+    const [, market] = (await f.day()).items.filter((i: any) => i.kind === "visit");
+    const entry = `${f.base}/entries/${market.entry.id}`;
+    await f.call(OWNER, "PATCH", entry, { hopMode: "transit" });
+    expect((await modes()).map(([mode]: any) => mode)).toEqual(["taxi", "transit", "taxi"]);
+    await f.call(OWNER, "PATCH", entry, { hopMode: null });
+    await f.call(OWNER, "PATCH", destination, { travelMode: null });
+    expect((await modes()).map(([mode]: any) => mode)).toEqual(["transit", "transit", "transit"]);
+    expect((await f.call(OWNER, "PATCH", destination, { travelMode: "horse" })).status).toBe(400);
+  });
+
+  test("a Destination without a place on the map still says how to get around on its days", async () => {
+    const f = await dayWithVisits();
+    const patch = { travelMode: "taxi", lat: null, lng: null };
+    await f.call(OWNER, "PATCH", `${f.base}/destinations/${f.seoulD.id}`, patch);
+    for (const d of [f.busanD, f.osakaD])
+      await f.call(OWNER, "PATCH", `${f.base}/destinations/${d.id}`, { travelMode: "walk" });
+    expect(hops(await f.day()).map((h: any) => h.mode)).toEqual(["taxi", "taxi", "taxi"]);
+  });
+
+  test("a Stay goes by its own Stop's city, also when another Destination is closer", async () => {
+    const f = await dayWithVisits();
+    const near = { name: "Myeongdong", lat: f.seoulHotel.lat, lng: f.seoulHotel.lng, travelMode: "car" };
+    await f.call(OWNER, "POST", `${f.base}/destinations`, near);
+    await f.call(OWNER, "PATCH", `${f.base}/destinations/${f.seoulD.id}`, { travelMode: "taxi" });
+    expect(hops(await f.day())[0].mode).toBe("taxi");
+  });
+
   test("each mode goes to the first source that has it; without one nothing is cached", async () => {
     const open = fakeRoutes(() => ({ minutes: 31, meters: null }), {
       source: "valhalla",

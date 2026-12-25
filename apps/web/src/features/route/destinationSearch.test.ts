@@ -15,7 +15,8 @@ const destination = (id: string, name: string, localName: string | null = null, 
   timeZone: "Asia/Tokyo",
   reachKm: 130,
   currency: "EUR",
-  own: { reachKm: null, currency: null },
+  travelMode: "transit" as const,
+  own: { reachKm: null, currency: null, travelMode: null },
 });
 const stop = (number: number, destinationId: string) => ({
   id: `s${number}`,

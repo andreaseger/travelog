@@ -217,6 +217,8 @@ test("a new country's currency is offered once: accepted for its Stops, or turne
   page,
 }) => {
   const { tripId } = await signInWithDemoTrip(page);
+  // Its own, as another test changes the one for all Trips meanwhile.
+  await page.request.patch(`/api/trips/${tripId}`, { data: { currency: "EUR" } });
   const offer = page.getByRole("status").filter({ hasText: "?" });
   // The Conflict comes first, on every page. Once it is solved, a Stop asks about its own country.
   await page.goto(`/trips/${tripId}/route`);
@@ -247,6 +249,37 @@ test("a new country's currency is offered once: accepted for its Stops, or turne
   await page.reload();
   await expect(page.getByRole("heading", { level: 1, name: /Osaka/ })).toBeVisible();
   await expect(offer).toHaveCount(0);
+});
+
+test("a Stop's travel mode gives its Hops their mode, and one set on a Hop wins", async ({ page }) => {
+  const { tripId, today } = await signInWithDemoTrip(page);
+  const { path } = await stopPath(page, tripId, "Osaka");
+  const modes = async () => {
+    const plan = await (await page.request.get(`/api/trips/${tripId}/days/${today}`)).json();
+    return plan.items.flatMap((i: { hop: { mode: string } | null }) => i.hop?.mode ?? []) as string[];
+  };
+  const before = await modes();
+  expect(before).toContain("transit");
+  await page.goto(path);
+  const mode = setting(page, "Travel mode");
+  await expect(mode).toContainText("From Settings");
+  await expect(mode.getByRole("combobox")).toHaveValue("transit");
+  await mode.getByRole("combobox").selectOption("taxi");
+  await expect(mode.getByRole("button", { name: "Back to transit" })).toBeVisible();
+  // The short ones are still walked.
+  await expect.poll(modes).toEqual(before.map((m) => (m === "transit" ? "taxi" : m)));
+
+  await page.goto(`${path}?day=${today}`);
+  await page
+    .getByRole("button", { name: /^Shinsekai kushikatsu/ })
+    .first()
+    .click();
+  await page.getByLabel("Mode", { exact: true }).selectOption("car");
+  await expect.poll(modes).toContain("car");
+  await page.goto(`/trips/${tripId}/settings`);
+  await expect(page.getByRole("region", { name: "Stops with their own values" })).toContainText(
+    "travel mode taxi",
+  );
 });
 
 /** A device's screen lock that always says yes, holding its own passkeys. */

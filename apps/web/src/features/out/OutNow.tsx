@@ -98,10 +98,20 @@ export function OutNow({ ctx }: { ctx: DayContext }) {
   // Distances count from you; without a position from where the day goes on.
   const origin = [
     { id: YOU, name: "you", at: me.position },
-    { id: nextVisit?.key, name: nextVisit?.entry.idea?.name, at: positionOf(nextVisit?.entry.idea) },
-    { id: stay && `stay:${stay.id}`, name: stay?.name, at: positionOf(stay) },
+    {
+      id: nextVisit?.key,
+      name: nextVisit?.entry.idea?.name,
+      at: positionOf(nextVisit?.entry.idea),
+      destinationId: nextVisit?.entry.idea?.destinationId,
+    },
+    {
+      id: stay && `stay:${stay.id}`,
+      name: stay?.name,
+      at: positionOf(stay),
+      destinationId: stay?.destinationId,
+    },
     { id: undefined, name: destination && `the middle of ${destination.name}`, at: positionOf(destination) },
-  ].flatMap(({ id, name, at }) => (name && at ? [{ id, name, at }] : []))[0];
+  ].flatMap(({ name, at, ...rest }) => (name && at ? [{ ...rest, name, at }] : []))[0];
 
   const spots = nearby(ideas, date, origin?.at ?? null);
   const counts = new Map<IdeaCategory, number>();

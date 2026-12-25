@@ -76,6 +76,8 @@ const ownSettings = () => ({
   /** The languages (BCP 47) whose local names are shown; an empty list shows none. */
   localNames: text("local_names", { mode: "json" }).$type<string[]>(),
   reachKm: integer("reach_km"),
+  /** How Hops without a mode of their own are taken, as far as they suit it (rules/hops.ts). */
+  travelMode: text("travel_mode", { enum: HOP_MODE }),
 });
 
 /** The defaults for all Trips of this server: one row, with the id "all". */
@@ -167,6 +169,8 @@ export const destination = sqliteTable(
     reachKm: integer("reach_km"),
     /** The currency new prices here get; null as the Trip says. */
     currency: text("currency"),
+    /** How Hops starting here are taken unless they say so themselves; null as the Trip says. */
+    travelMode: text("travel_mode", { enum: HOP_MODE }),
     notes: text("notes").notNull().default(""),
     createdAt: createdAt(),
     updatedAt: updatedAt(),

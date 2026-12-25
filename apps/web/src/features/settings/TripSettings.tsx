@@ -13,6 +13,7 @@ import {
   HomeSetting,
   LocalNamesSetting,
   ReachSetting,
+  TravelModeSetting,
 } from "./SettingFields.tsx";
 import { ownText } from "./settingText.ts";
 import styles from "./Settings.module.css";
@@ -41,11 +42,14 @@ export function TripSettings({ tripId, overview }: { tripId: string; overview: O
         <ReachSetting {...props} />
         <CurrencySetting setting="currency" suggested={suggested} {...props} />
         <CurrencySetting setting="totalsCurrency" suggested={suggested} {...props} />
+        <TravelModeSetting {...props} />
         <LocalNamesSetting spoken={overview.destinations.flatMap((d) => d.lang ?? [])} {...props} />
       </div>
       <Part title="Stops with their own values">
         {different.length === 0 ? (
-          <p className={styles.muted}>None. A Stop's distance and currency are changed in its Stop view.</p>
+          <p className={styles.muted}>
+            None. A Stop's distance, currency and travel mode are changed in its Stop view.
+          </p>
         ) : (
           <ul className={styles.list}>
             {different.map((d) => {

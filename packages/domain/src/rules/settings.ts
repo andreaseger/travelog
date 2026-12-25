@@ -1,3 +1,4 @@
+import type { HopMode } from "../schema/trip.ts";
 import { DEFAULT_REACH_KM, isWithinReach, kmBetween, type Located } from "./nearness.ts";
 
 // Settings that inherit: all Trips → Trip → Stop. Each level stores only what it does differently,
@@ -18,6 +19,8 @@ export type SettingValues = {
   dayStart: string;
   /** Where Trips start and end. */
   home: Home;
+  /** How to get around: the mode of Hops that have none of their own (`suggestedHopMode`). */
+  travelMode: HopMode;
 };
 export type SettingKey = keyof SettingValues;
 
@@ -38,10 +41,11 @@ export const BUILT_IN_SETTINGS: SettingValues = {
   localNames: [],
   dayStart: "09:00",
   home: { name: "Vienna", timeZone: "Europe/Vienna" },
+  travelMode: "transit",
 };
 
 /** The settings a Stop can have of its own; the others stop at the Trip. */
-export const STOP_SETTINGS = ["reachKm", "currency"] as const satisfies SettingKey[];
+export const STOP_SETTINGS = ["reachKm", "currency", "travelMode"] as const satisfies SettingKey[];
 
 export type ResolvedSetting<T> = {
   value: T;
@@ -62,6 +66,7 @@ const sameValue: { [K in SettingKey]: (a: SettingValues[K], b: SettingValues[K])
   currency: Object.is,
   totalsCurrency: Object.is,
   dayStart: Object.is,
+  travelMode: Object.is,
   home: (a, b) => a.name === b.name && a.timeZone === b.timeZone,
   localNames: (a, b) => {
     const [mine, theirs] = [a, b].map((tags) => new Set(tags.map(localNameLanguage)));
@@ -117,6 +122,7 @@ export function effectiveSettings(levels: SettingLevels): SettingValues {
     localNames: value("localNames"),
     dayStart: value("dayStart"),
     home: value("home"),
+    travelMode: value("travelMode"),
   };
 }
 
@@ -224,6 +230,25 @@ export function destinationAt<T extends Located & { id: string; reachKm: number 
     .filter((d) => isWithinReach(at, d))
     .sort((a, b) => (kmBetween(at, a) ?? Infinity) - (kmBetween(at, b) ?? Infinity));
   return near[0] ?? null;
+}
+
+/** What says how to get around on one day: each Destination's travel mode, and the one anywhere else. */
+export type TravelModes = {
+  destinations: readonly (Located & { id: string; reachKm: number; travelMode: HopMode })[];
+  /** Where no Destination reaches: that of the Stop the day ends at, or the Trip's. */
+  elsewhere: HopMode;
+};
+
+/**
+ * The travel mode for a Hop: that of the Destination the place it starts from belongs to. You find
+ * a taxi where you are, not where you are going.
+ */
+export function travelModeFrom(
+  from: Located & { destinationId?: string | null },
+  modes: TravelModes,
+): HopMode {
+  const { lat, lng, destinationId = null } = from;
+  return destinationAt({ lat, lng, destinationId }, modes.destinations)?.travelMode ?? modes.elsewhere;
 }
 
 /**

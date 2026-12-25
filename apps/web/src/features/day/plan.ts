@@ -104,6 +104,7 @@ export function recomputePlan(
     selectedSegments: segments,
     travel,
     entries: entries.map((entry) => ({ ...entry, afterBlock: places.get(entry.id) ?? null })),
+    travelModes: plan.travelModes,
     lookupRoute: knownHops(plan),
   });
   return { ...plan, ...result, items: result.items as unknown as DayPlan["items"] };
@@ -153,13 +154,11 @@ function knownHops(plan: DayPlan): RouteLookup {
     const from = last && placeKey(last);
     const to = arrival && placeKey(arrival);
     if (item.hop && item.hop.source !== "manual" && from && to) {
-      const hop = { ...item.hop, source: item.hop.source };
-      known.set(`${from}>${to}>${hop.mode}`, hop);
-      if (!known.has(`${from}>${to}`)) known.set(`${from}>${to}`, hop);
+      known.set(`${from}>${to}>${item.hop.mode}`, { ...item.hop, source: item.hop.source });
     }
     if (departure) last = departure;
   }
-  return (from, to, mode) => known.get(`${placeKey(from)}>${placeKey(to)}${mode ? `>${mode}` : ""}`) ?? null;
+  return (from, to, mode) => known.get(`${placeKey(from)}>${placeKey(to)}>${mode}`) ?? null;
 }
 
 /** Keys whose arrival time differs between two versions of a day. */

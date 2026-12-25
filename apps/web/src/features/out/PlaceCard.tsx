@@ -1,4 +1,4 @@
-import { distanceMeters, estimateHop, positionOf, type LatLng } from "@travelog/domain/rules";
+import { distanceMeters, positionOf, suggestedHopMode, type LatLng } from "@travelog/domain/rules";
 import {
   ActionRow,
   Button,
@@ -14,6 +14,7 @@ import { categoryLabel, type DayContext } from "../day/context.ts";
 import { DayStrip } from "../day/MoveSheet.tsx";
 import { formatDistance, formatDuration, type VisitItem } from "../day/plan.ts";
 import { OpeningHours, openText, useLoadHours } from "../OpeningHours.tsx";
+import { settingsAt } from "../settingsAt.ts";
 import { tripClock } from "../tripClock.ts";
 import sheet from "../day/VisitSheet.module.css";
 import styles from "./Out.module.css";
@@ -39,7 +40,7 @@ export function PlaceCard({
   item: VisitItem | undefined;
   /** The date it is planned for, on this day or another. */
   plannedOn: string | null;
-  from: { at: LatLng; name: string } | null;
+  from: { at: LatLng; name: string; destinationId?: string | null } | null;
   onPlan: (date: string) => void;
   onUnplan: () => void;
   onStatus: (status: "planned" | "done" | "skipped") => void;
@@ -51,7 +52,10 @@ export function PlaceCard({
   const at = positionOf(idea);
   // In a straight line, like the list; the way there is the map app's to find.
   const meters = from && at ? distanceMeters(from.at, at) : null;
-  const mode = item?.hop?.mode ?? (from && at ? estimateHop(from.at, at).mode : null);
+  const start = from && { ...from.at, destinationId: from.destinationId ?? null };
+  const mode =
+    item?.hop?.mode ??
+    (start && at ? suggestedHopMode(start, at, settingsAt(ctx.overview, ctx.date, start).travelMode) : null);
   const local = ctx.localOf(idea);
   const status = item?.entry.status;
   return (
