@@ -6,6 +6,8 @@ test("a new document in Paperless waits in the Inbox with where it belongs", asy
   const { user, trip, open, call, stop } = await demoTrip({ email: PAPERLESS_USER });
   const osaka = await stop("Osaka");
   await call("PATCH", `${trip}/stays/${osaka.stays[0].id}`, { bookingRef: "LANTERN77" });
+  // The first question connects to Paperless; the Inbox offers only what is added from then on.
+  await call("GET", `${trip}/documents/inbox`);
   await call("POST", "/test/paperless", { title: "Invoice", text: "Booking LANTERN77" });
   await open(`${trip}/inbox`);
   const item = async () => (await screen.findByText("Invoice")).closest("li")!;

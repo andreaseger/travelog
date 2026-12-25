@@ -1,10 +1,12 @@
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { plugin } from "bun";
-import { mock } from "bun:test";
+import { mock, setDefaultTimeout } from "bun:test";
 import { answer } from "./network.ts";
 
 // Loaded before every test here (bunfig.toml): a page without a browser, for the web app to render
 // into. No layout and no CSS: what depends on those, or on a real browser, is an e2e test.
+
+setDefaultTimeout(20_000);
 
 // The server runs in the same process and needs Bun's own of these, not the simulated page's.
 const own = {

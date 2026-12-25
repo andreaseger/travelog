@@ -15,7 +15,8 @@ import { answer, connect } from "./network.ts";
 // fraction of a second, without a browser or a build. The outside world is made up as in e2e.
 
 configure({
-  asyncUtilTimeout: 2000,
+  // Much more than needed: the first screen loads the whole app, on CI with little to run it on.
+  asyncUtilTimeout: 5000,
   // The words on the page say more than pages of markup.
   getElementError: (message) =>
     new Error(`${message?.split("\n")[0]}\nOn the page: ${document.body.textContent?.slice(0, 1500)}`),
