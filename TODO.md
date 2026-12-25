@@ -19,6 +19,8 @@ Working list. The first release is PR #1 (`dev` → `main`). New issues go under
 - [ ] Android app on a **Z Fold**: two panes on the inner screen, as decision 64 has it for the web. Live notifications for trains and flights.
 - [ ] **Days, try on the phone** (decision 107): the sheet's three heights by hand, half open on the flip cover, two panes on a fold.
 - [ ] Ideas from OpenStreetMap open in Google Maps as a bare pin (Google's links take a spot or a name, not both); Apple Maps, Amap and `geo:` links carry the name.
+- [ ] **Correct what Google gave us in mainland China before `fromGoogle`**: Ideas and Destinations with a `google:` ref saved until then have shifted coordinates (400–700 m off). They open right in Google Maps through their place id, but are off on our map and in Amap and Apple Maps. Run `fromGoogle` once over the rows whose coordinates are older than the release, never twice; the place cache too.
+- [ ] `geo:` links in mainland China: they pass GPS coordinates, and whether Google Maps on Android shifts them is not known. Try on a phone; then the same for KML placemarks in Google My Maps.
 - [ ] Follow-up: **host the search data ourselves** in the cluster (Overture, only countries of interest; Japan and South Korea: 4.35M places, 260 MB before an index). One more source behind the same place search.
 - [ ] **Try Documents with the real Paperless** (`docs/paperless.md`): so far only tried with an empty one in a container and made-up files.
 - [ ] Documents: **share a PDF or photo to Travelog** from the phone. The share target takes links and text only (GET); files need a POST that the service worker catches, keeps and hands to the app, where you pick what it belongs to.
@@ -122,6 +124,7 @@ The Google project is closed since 23 Dec; the app runs on open data. Only if th
 
 ## Done
 
+- Google Maps links (web, Android, KML) land on the place in mainland China: shifted to GCJ-02 there, not in Hong Kong, Macau or Taiwan (`rules/china.ts`); coordinates from Google (pasted links, its places) are shifted back when they come in.
 - **Day titles** (decision 108): a day can have a title, on the web, in the Android app and through the MCP; it moves with its Stop and is on Share links, in the calendar and in KML (`feat/add-day-titles`).
 - **Place search under load** (ADR 0005): an agent's burst of searches goes to Photon one a second and is tried again when refused; the same search is kept for an hour; `PHOTON_URL` for a server of our own; no raw error pages in messages (`fix/photon-503-search-handling`).
 - **Days on the phone** (decision 107): Today and Out now are one screen for every day, with its map, plan and what is near, on the web and in the Android app; free time in a day leads to what is near it; Ideas is a tab (`feat/mobile-day-plan-view`).

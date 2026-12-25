@@ -233,6 +233,7 @@ data class Stay(
     val bookingStatus: String,
     val bookingRef: String?,
     val notes: String,
+    val placeRef: String? = null,
 ) : Spot
 
 @Serializable

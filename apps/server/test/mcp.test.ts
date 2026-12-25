@@ -1215,7 +1215,7 @@ test("Stops land in date order, place refs are checked and located, day ranges a
   expect(located).toMatchObject({ lat: 39.9254, lng: 116.3889 });
   const fromLink = await write("create_idea_from_place", {
     tripId,
-    url: "https://www.google.com/maps/place/Beihai+Park/@39.9254,116.3889,17z",
+    url: "https://www.google.com/maps/place/Beihai+Park/@39.926801,116.395142,17z",
   });
   expect(fromLink).toMatchObject({ placeRef: "google:beihai-beijing", category: "park" });
 
@@ -1246,7 +1246,7 @@ test("an agent's searches may wait for their turn at the open source, someone ty
   await call(client, "search_places", { query: "Beihai Park" });
   await call(client, "search_cities", { query: "Pingyao" });
   const trip = await write("create_trip", { name: "China", startDate: "2027-05-01", endDate: "2027-05-10" });
-  const url = "https://www.google.com/maps/place/Beihai+Park/@39.9254,116.3889,17z";
+  const url = "https://www.google.com/maps/place/Beihai+Park/@39.926801,116.395142,17z";
   await write("create_idea_from_place", { tripId: trip.id, url });
   const typed = await t.app.request("/api/places/autocomplete?input=beihai&session=s", {
     headers: { cookie: ana.cookie },

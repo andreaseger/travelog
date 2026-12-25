@@ -1,4 +1,4 @@
-import { distanceMeters } from "@travelog/domain/rules";
+import { distanceMeters, fromGoogle, toGoogle } from "@travelog/domain/rules";
 import {
   IntegrationError,
   type LatLng,
@@ -9,6 +9,7 @@ import {
 
 // Google Maps links as people paste them: short links from the share menu, place pages, search
 // links, plain coordinates. Everything here is offline except following a short link's redirect.
+// Links have coordinates as Google's map does, what comes out is WGS-84 (`rules/china.ts`).
 
 export type ParsedLink = { kind: "short"; url: string } | { kind: "target"; target: LinkTarget };
 
@@ -100,7 +101,8 @@ export function parseMapsLink(input: string): ParsedLink | null {
   if (name && !looksLikeCoordinates(name)) target.name = name;
 
   if (!target.ref && !target.location && !target.name) return null;
-  if (!target.location) delete target.location;
+  if (target.location) target.location = fromGoogle(target.location);
+  else delete target.location;
   return { kind: "target", target };
 }
 
@@ -153,6 +155,8 @@ export async function resolveLinkWithSearch(
     console.error(`Looking up a link's place: ${err.message}`);
   }
   if (!best?.location) return target;
-  if (target.location && distanceMeters(target.location, best.location) > SAME_PLACE_M) return target;
-  return { ...target, ref: best.ref, location: target.location ?? best.location };
+  // Compared on Google's map: at the Hong Kong and Macau borders only that is unambiguous.
+  const isAtPin =
+    !target.location || distanceMeters(toGoogle(target.location), toGoogle(best.location)) <= SAME_PLACE_M;
+  return isAtPin ? { ...target, ref: best.ref, location: target.location ?? best.location } : target;
 }

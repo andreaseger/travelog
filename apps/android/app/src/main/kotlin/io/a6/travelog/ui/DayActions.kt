@@ -221,7 +221,9 @@ class DayActions(
             }
 
             stay != null -> {
-                Do(R.drawable.ic_navigation, "Navigate") { context.open(directionsLink(stay.name, stay.at)) }
+                Do(R.drawable.ic_navigation, "Navigate") {
+                    context.open(directionsLink(stay.name, stay.at, stay.placeRef))
+                }
             }
 
             entry != null -> {

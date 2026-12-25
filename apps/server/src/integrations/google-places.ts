@@ -1,3 +1,4 @@
+import { fromGoogle } from "@travelog/domain/rules";
 import { fetchJson } from "./http.ts";
 import { resolveLinkWithSearch } from "./maps-link.ts";
 import {
@@ -83,7 +84,7 @@ type GAutocomplete = {
 };
 
 const toLatLng = (l: GLatLng | undefined): LatLng | null =>
-  l ? { lat: l.latitude, lng: l.longitude } : null;
+  l ? fromGoogle({ lat: l.latitude, lng: l.longitude }) : null;
 
 const bias = (near: LatLng | undefined) =>
   near

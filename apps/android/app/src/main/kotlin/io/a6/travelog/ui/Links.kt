@@ -10,6 +10,7 @@ import android.widget.Toast
 import androidx.core.net.toUri
 import io.a6.travelog.data.Segment
 import io.a6.travelog.rules.LatLng
+import io.a6.travelog.rules.googleSpot
 
 // Travelog plans; finding the way is Google Maps' job. These addresses open its app when it is there.
 
@@ -50,7 +51,7 @@ fun placeLink(
 private fun spot(
     name: String,
     at: LatLng?,
-) = at?.let { "${it.lat},${it.lng}" } ?: name
+) = at?.let(::googleSpot) ?: name
 
 private fun googleId(ref: String?) = ref?.takeIf { it.startsWith("google:") }?.removePrefix("google:")
 

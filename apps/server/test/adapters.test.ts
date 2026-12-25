@@ -104,6 +104,15 @@ describe("Google Places adapter", () => {
     const wrongProvider = await places.details("amap:B0FF").catch((err: Error) => err.message);
     expect(wrongProvider).toBe("Not a Google place: amap:B0FF");
   });
+
+  test("a place in mainland China comes with GPS coordinates", async () => {
+    const { fetchFn } = recorder(() => ({
+      json: { id: "x", location: { latitude: 31.239947, longitude: 121.49971 } },
+    }));
+    const at = await createGooglePlaces("KEY", fetchFn).coordinates("google:x");
+    expect(at!.lat).toBeCloseTo(31.2419464, 5);
+    expect(at!.lng).toBeCloseTo(121.4952604, 5);
+  });
 });
 
 describe("Google Routes adapter", () => {
@@ -149,6 +158,15 @@ describe("Google Routes adapter", () => {
     await routes.durations([{ from: a, to: b, departAt }], "walk");
     expect(sent[2]!.body.travelMode).toBe("WALK");
     expect(sent[2]!.body.departureTime).toBeUndefined();
+  });
+
+  test("asks for spots in mainland China where Google's map has them", async () => {
+    const { sent, fetchFn } = recorder(() => ({ json: [] }));
+    const tower = { lat: 31.2419464, lng: 121.4952604 };
+    await createGoogleRoutes("KEY", fetchFn).durations([{ from: tower, to: { lat: 1, lng: 1 } }], "walk");
+    const { latitude, longitude } = sent[0]!.body.origins[0].waypoint.location.latLng;
+    expect(latitude).toBeCloseTo(31.239947, 5);
+    expect(longitude).toBeCloseTo(121.49971, 5);
   });
 });
 

@@ -23,6 +23,21 @@ describe("links to the phone's map app", () => {
     );
   });
 
+  test("mainland China: only Google's own links are shifted", () => {
+    const tower = { name: "Oriental Pearl Tower", lat: 31.2419464, lng: 121.4952604, placeRef: "osm:W1" };
+    const google = mapLinks("google");
+    expect(query(google.place(tower).href).query).toBe("31.239947,121.499710");
+    expect(query(google.directions(tower, "walk").href).destination).toBe("31.239947,121.499710");
+    expect(query(google.place({ ...tower, placeRef: "google:ChIJ1" }).href)).toEqual({
+      api: "1",
+      query: "31.239947,121.499710",
+      query_place_id: "ChIJ1",
+    });
+    expect(query(mapLinks("apple").place(tower).href).ll).toBe("31.2419464,121.4952604");
+    expect(query(mapLinks("amap").place(tower).href).position).toBe("121.4952604,31.2419464");
+    expect(mapLinks("system").place(tower).href).toContain("geo:31.2419464,121.4952604");
+  });
+
   test("Amap: longitude first, marked as GPS coordinates", () => {
     expect(query(mapLinks("amap").directions(SENSOJI, "transit").href)).toMatchObject({
       to: "139.7967,35.7148,Senso-ji",
