@@ -9,7 +9,7 @@ import { useAppConfig } from "../../lib/config.ts";
 import { AndroidApp } from "../AndroidApp.tsx";
 import { MapAppField } from "../MapAppField.tsx";
 import { MapLayersField } from "../MapLayersField.tsx";
-import { DataCredits, ServerVersion } from "../ServerVersion.tsx";
+import { DataCredits, ServerVersion, SourceCode } from "../ServerVersion.tsx";
 import { SyncStatus } from "../SyncStatus.tsx";
 import { AppMenu } from "../TripMenu.tsx";
 import { AccountSettings } from "./AccountSettings.tsx";
@@ -82,6 +82,7 @@ export function SettingsPage() {
         <>
           <ServerVersion />
           <AndroidApp />
+          <SourceCode className={styles.small} />
           <DataCredits className={styles.small} />
         </>
       ),

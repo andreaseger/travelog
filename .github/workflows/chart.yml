@@ -1,6 +1,6 @@
 name: Publish the Helm chart
 
-# Called by ci.yml for a push to main, once the tests are green. The chart has a version of its own
+# Called by ci.yml for a push to main with a new version of the chart, once the tests are green. The chart has a version of its own
 # (`version` in Chart.yaml), apart from the app's: a new one goes to ghcr.io and the commit is tagged
 # chart-<version>; without one there is nothing to do.
 on:
@@ -25,15 +25,6 @@ jobs:
           echo "Chart: $(paste -sd ' ' version)" | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: jdx/mise-action@v5.6.2
         if: steps.version.outputs.new == 'true'
-      # Before the push: should that fail, the version is taken by this commit, and running it again
-      # publishes it.
-      - name: Tag the version
-        if: steps.version.outputs.new == 'true'
-        env:
-          TAG: chart-${{ steps.version.outputs.version }}
-        run: |
-          git rev-parse -q --verify "refs/tags/$TAG" || git tag "$TAG" "$GITHUB_SHA"
-          git push origin "$TAG"
       - name: Publish to ghcr.io
         if: steps.version.outputs.new == 'true'
         env:
@@ -43,3 +34,11 @@ jobs:
           echo "$TOKEN" | helm registry login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
           helm package charts/travelog --destination "$RUNNER_TEMP"
           helm push "$RUNNER_TEMP/travelog-$VERSION.tgz" "oci://ghcr.io/$GITHUB_REPOSITORY_OWNER/charts"
+      # Last: a run that failed or was cancelled before this leaves no tag, and the next one publishes it.
+      - name: Tag the version
+        if: steps.version.outputs.new == 'true'
+        env:
+          TAG: chart-${{ steps.version.outputs.version }}
+        run: |
+          git rev-parse -q --verify "refs/tags/$TAG" || git tag "$TAG" "$GITHUB_SHA"
+          git push origin "$TAG"

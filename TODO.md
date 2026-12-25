@@ -1,6 +1,6 @@
 # TODO
 
-Working list. The first release is PR #1 (`dev` → `main`). Andreas drops issues under **Inbox**; they get sorted into the sections below. Done items move to **Done** with the commit or merge that fixed them.
+Working list. The first release is PR #1 (`dev` → `main`). New issues go under **Inbox**; they get sorted into the sections below. Done items move to **Done** with the commit or merge that fixed them.
 
 ## Inbox
 
@@ -17,7 +17,6 @@ Working list. The first release is PR #1 (`dev` → `main`). Andreas drops issue
   - Stay on the web: sharing, calendar and export, passkeys and devices, defaults for all Trips, deleting a Trip.
 - [ ] **Cover screen widget, try on the Z Flip 6** (decision 99): is it listed under Settings → Cover screen → Widgets, does it fill the screen, the map page, where Navigate opens, minutes counting down, Out now half open. Then: could it know where you are (Nearby)?
 - [ ] Android app on a **Z Fold**: two panes on the inner screen, as decision 64 has it for the web. Live notifications for trains and flights.
-- [ ] Android app: make the signing key and set the two secrets (`apps/android/README.md`), so CI releases it.
 - [ ] **Out now, next steps** after trying it: the next ticket on a Travel Day, reordering the day there.
 - [ ] Ideas from OpenStreetMap open in Google Maps as a bare pin (Google's links take a spot or a name, not both); Apple Maps, Amap and `geo:` links carry the name.
 - [ ] Follow-up: **host the search data ourselves** in the cluster (Overture, only countries of interest; Japan and South Korea: 4.35M places, 260 MB before an index). One more source behind the same place search.
@@ -38,12 +37,11 @@ Working list. The first release is PR #1 (`dev` → `main`). Andreas drops issue
   - The first visit stores 6.4 MB on the device.
   - Refuse to start on a database from a newer version.
   - A full content security policy (only framing is blocked so far).
-  - Before the repository goes public: real trip details in `docs/research/`, and a licence.
 
 - [ ] **After the first release**: check the release run, the image, the git tag and the version in `/api/health`.
 - [ ] **Not tried yet**: the calendar feed in Google and Apple Calendar, Safari and Firefox, a deployment on Kubernetes.
 
-## Open questions (Andreas)
+## Open questions
 
 - [ ] **Very long Trips in the night bar**: how they should look. Until then the blocks shrink and the bar scrolls sideways.
 - [ ] **Date fields in the Segment form** follow the browser's language (`01/03/2027` for 3 January in an English one), like the time fields did. Use our own?
@@ -145,7 +143,7 @@ The Google project is closed since 23 Dec; the app runs on open data. Only if th
 - "Out now" on the phone (decision 78): the current Destination by distance, one tap to plan or move, New find, hand-off to the map app picked under More (decision 79). Adding and removing Visits works offline.
 - Works without Google: open map (OpenFreeMap, MapLibre), walking and driving times from Valhalla; a refused key falls back by itself. Transit times are estimates without Google.
 - Place search asks OpenStreetMap first and Google for the gaps ("Search Google instead" asks it directly); the server keeps every fetched detail, the phone too (ADR 0005, decision 77). Travel times kept for a year; an hour's pause after a Google quota error.
-- `apps/server/scripts/seed-trek.ts` loads the two real Trips from TREK exports.
+- `apps/server/scripts/seed-trek.ts` loads Trips from TREK exports.
 - Leg pane simplified: one card per Leg Option with a mode tile; the title follows the mode until you set one (`title_custom`); "Add booking" (times, reference, seat, carrier) saves in one call (`PUT /leg-options/:id/booking`); everything else on the Leg's "All details" page. Bug fixed: "Train" with a ferry icon.
 - The Trip's dates are fixed (decision 76): resizing and adding Stops never move them; the dates open from the Route header, and moving the start can move everything with it (booked items stay and become Conflicts).
 - Destination board: day chips to each Day Plan, Stays with Add and Edit (also on the phone). Stay form: dates folded, 14:00/10:00 defaults, hotel search near the Destination.

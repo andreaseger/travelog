@@ -75,6 +75,8 @@ android {
 
     lint {
         warningsAsErrors = true
+        // `mise run check` runs all of lint; a release build would run part of it again.
+        checkReleaseBuilds = false
         disable +=
             setOf(
                 // Update notices would break unrelated builds.

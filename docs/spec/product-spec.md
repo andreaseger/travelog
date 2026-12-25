@@ -192,7 +192,7 @@ The phone side exists twice for now: as the installable web app and as a **nativ
 
 - **Login:** built-in passkeys, with an email magic link as a fallback, sent through plain SMTP (settings via environment variables, any existing mail provider). The app can be exposed publicly (for example through Tailscale Funnel or an ingress).
 - **Settings** (`/settings`): yours (theme, Stops monochrome or coloured, map app and map layers on this device, name, passkeys, devices signed in), the defaults for all Trips, whether Paperless is connected, how to connect an agent and its Agent tokens, and the app's version and credits. **Trip settings:** the Trip's name and dates, its own defaults, people, Share link, calendar and export. Changes save by themselves and a toast says for whom ("Saved for all Trips"); only the Trip's dates have a Save button, because a new start can move everything. Passkeys can be added, renamed and removed; the sign-in link by email always works, so nobody locks themselves out. The defaults belong to the instance: anyone `ALLOWED_EMAILS` lets in may change them, a Co-editor who was only invited to a Trip may not. Trip settings are open to Co-editors, except who has access, which is the Owner's.
-- **Roles:** Owner and Co-editor. Edits merge field by field, and only a clash on the very same field is resolved by "last write wins". A plain history of changes ("changed by Agent", "changed by Andreas · phone") makes merges easy to trace.
+- **Roles:** Owner and Co-editor. Edits merge field by field, and only a clash on the very same field is resolved by "last write wins". A plain history of changes ("changed by Agent", "changed by Ana · phone") makes merges easy to trace.
 - **Share link:** read-only and revocable. It shows the route, dates, Day Plans and the map; it hides booking references, Documents, costs, seats and room details. The route looks as in the planner, but every night is a filled block and Stays have no mark, because the link doesn't tell whether a Stay is booked.
 - **ICS feed:** a secret calendar URL per Trip containing the Segments, Stay check-ins and check-outs and the planned Visits, each in the time zone it happens in, so the phone and watch calendars pick them up. A Stay's notes are left out, as they may hold a door code; a Share link leaves them out too. Documents are in neither, nor in an export. A switch in the Trip settings leaves the Visits out. They have the times their Day Plan works out, don't mark you as busy, and leave out an Idea's notes; skipped ones are not in it.
 
@@ -206,7 +206,7 @@ The phone side exists twice for now: as the installable web app and as a **nativ
 - The tools tell clients what they do: read only, only adding, or changing and removing; and which ask a service outside Travelog (place search, Paperless). Arguments are checked strictly: a misspelt one is refused, not ignored.
 - Main uses:
   - **Bookings in:** the agent reads a confirmation email or PDF and writes Segments and Stays with Booking Status "booked".
-  - **Leg Options:** the agent uses Rome2Rio and web search ("options Busan→Osaka on Apr 12") and writes them in.
+  - **Leg Options:** the agent uses Rome2Rio and web search ("options Busan→Osaka on that day") and writes them in.
   - **Inbox triage:** the agent turns shared links into Ideas.
   - **Planning help:** "suggest Day Plans for the Tokyo Stop using must-do Ideas".
 
@@ -242,7 +242,7 @@ The phone side exists twice for now: as the installable web app and as a **nativ
 8. JSON export and backup (otherwise covered by database backups).
 9. After the trip: journal and photos (Immich), and a "where I've been" map.
 
-**Not doing:** transport search inside the app, creating Google Maps lists, offline map tiles, automatic route optimisation, live co-editing, and an import feature (the 2025 Wanderlog trip comes in through a one-off seed script).
+**Not doing:** transport search inside the app, creating Google Maps lists, offline map tiles, automatic route optimisation, live co-editing, and an import feature (a one-off seed script brings in trips for testing).
 
 ## 12. Non-functional requirements
 

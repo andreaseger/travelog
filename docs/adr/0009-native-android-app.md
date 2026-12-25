@@ -14,7 +14,7 @@ It is Kotlin and Compose with few libraries: OkHttp (which the map brings along 
 
 **App and server have versions of their own,** because the server is updated by itself and an app only when the phone gets round to it. What holds them together is one number, not a shared version: `/api/health` says which API the server speaks and the oldest it still understands (`apps/server/src/api-version.ts`), and the app says which side needs an update. Examples of every answer the app reads and every change it sends are in `apps/server/test/android-api`; tests on both sides check them, so a change that would break an installed app fails the server's tests.
 
-**Updates come through the server.** It looks up the newest `android-*` release on GitHub, once an hour at most, and passes the APK on, because the repository is private and a token in the app could be read out of it. The version isn't built into the server: the two are released apart, so it would be out of date.
+**Updates come through the server.** It looks up the newest `android-*` release on GitHub, once an hour at most, and passes the APK on, because the repository was private when this was decided, and a token in the app could be read out of it. (A public one would need no token; the server still asks once for everybody.) The version isn't built into the server: the two are released apart, so it would be out of date.
 
 ## Considered options
 

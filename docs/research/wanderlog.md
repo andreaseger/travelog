@@ -3,9 +3,9 @@
 Research for travelog's product spec. Researched 2026-12-17.
 
 **How this was gathered**
-- **Trip data:** the user's 52-day South Korea + Japan trip, read through the same JSON endpoint the web app loads (`/api/tripPlans/<key>`). The trip loads without a login when you have its link. Only structure, routes and dates are kept here. No names, confirmation numbers or keys.
+- **Trip data:** a real seven-week trip with about 330 places, read through the same JSON endpoint the web app loads (`/api/tripPlans/<key>`). The trip loads without a login when you have its link. Only its structure is described here: no route, dates, names, confirmation numbers or keys.
 - **Public sources:** wanderlog.com, the FAQ at `/blog/faq` (written around 2021, partly out of date), App Store listings, Trustpilot, and a forum report. help.wanderlog.com returned 403.
-- **Browser check (2026-12-17, follow-up).** The web planner was opened in the T3 in-app browser (Chromium, desktop user agent) at 1440×900 and at 390×844 (CSS resize only, not a real phone). The session was **not logged in to Wanderlog**, so this is the planner as an anonymous visitor with the edit link sees it (see §5 "Other"). Everything was read-only: scrolling, a map-only "Zoom into…" click, "Exit map", and leaving the page. The trip's `editedAt` is unchanged (2025-10-15). The visits did bump `updatedAt`, apparently through the view counter. Details are in §7, "UI observations".
+- **Browser check (2026-12-17, follow-up).** The web planner was opened in the T3 in-app browser (Chromium, desktop user agent) at 1440×900 and at 390×844 (CSS resize only, not a real phone). The session was **not logged in to Wanderlog**, so this is the planner as an anonymous visitor with the edit link sees it (see §5 "Other"). Everything was read-only: scrolling, a map-only "Zoom into…" click, "Exit map", and leaving the page. The trip's `editedAt` is unchanged. The visits did bump `updatedAt`, apparently through the view counter. Details are in §7, "UI observations".
 
 ---
 
@@ -19,7 +19,7 @@ Research for travelog's product spec. Researched 2026-12-17.
 
 ## 2. Information architecture
 
-A trip is **one flat ordered list of "sections"**. A section's `mode` is `placeList` or `dayPlan`. The user's trip has 66 sections in a single long scroll:
+A trip is **one flat ordered list of "sections"**. A section's `mode` is `placeList` or `dayPlan`. This one has 66 sections in a single long scroll:
 
 | Section kind | `type` / `mode` | Notes |
 |---|---|---|
@@ -35,17 +35,17 @@ A trip is **one flat ordered list of "sections"**. A section's `mode` is `placeL
 
 **Navigation** (observed on desktop)
 - Three columns at 1440px wide: a left nav of about 190px, the document in the middle (about 740px), and a fixed map on the right (about 510px).
-- Left nav: "AI Assistant" at the top, then **Overview** (Explore, Notes, General attachments, Flights, Hotels and lodging, Transit, each user list), then **Itinerary** with one entry per day ("Wed 3/26 · Travel day: Overnight Flight to Seoul"), then Budget. It scrolls on its own; the 52 days make it about 4,000px tall.
+- Left nav: "AI Assistant" at the top, then **Overview** (Explore, Notes, General attachments, Flights, Hotels and lodging, Transit, each user list), then **Itinerary** with one entry per day (date and heading), then Budget. It scrolls on its own; the 52 days make it about 4,000px tall.
 - The main pane is one long scroll through every section (about 80–94k px for this trip).
 - The map shows every pin from every list and day at once, coloured by list and numbered within each day. Its "Map layers" panel toggles each list and each day, with an "Always show route lines" switch. "Zoom into…" refits the map. Scrolling the itinerary to a day did **not** refocus the map (tested only with scripted scrolling).
 
 **Days**
 - In the **data**, a day is just an ordered list of blocks with **no** city, base or lodging, and no time-of-day structure.
 - In the **UI**, the planner adds reservations to each day by date as grey, read-only blocks:
-  - The day starts with tonight's hotel (for example "MOM HOUSE"), with a travel-time leg to the first stop.
+  - The day starts with tonight's hotel with a travel-time leg to the first stop.
   - Transfer days show "Check out" for the old hotel and "Check in" for the new one.
-  - Flights show "Vienna VIE — Seoul ICN · Departs 7:25 PM" on departure day and "Arrives 2:15 PM" on arrival day.
-  - Bus reservations show with their times ("Kanazawa Station — Shirakawa-go · 8:40 AM – 10:05 AM").
+  - Flights show both airports and the departure time on departure day and the arrival time on arrival day.
+  - Bus reservations show with their times.
   - So "where am I sleeping tonight" **is** answered on every day that has a hotel reservation. It is matched only by date, and there is still no city concept.
 - Start and end times can be added to a place, but are optional *(UI not checked)*. None of the 133 day places in this trip have one.
 
@@ -54,9 +54,9 @@ A trip is **one flat ordered list of "sections"**. A section's `mode` is `placeL
 - Between consecutive blocks there is a thin divider: mode icon, "23 min · 1.2 mi", a ▾ menu (Walking / Transit / Driving / "Change default for all places") and a "Directions" link.
 - "Directions" is a plain link to `google.com/maps/dir/?api=1&…&travelmode=walking`.
 - The day header shows a total ("2 hrs 3 mins, 6.4 mi"). Distances were shown in **miles** for this anonymous EU visitor.
-- Travel days show implausible totals, such as "17 hrs 47 mins, 514 mi" on the Busan→Osaka flight day. The hotel-to-hotel leg seems to be routed overland.
+- Travel days show implausible totals, such as almost 18 hours on the day of a short flight. The hotel-to-hotel leg seems to be routed overland.
 - Results are cached per place pair and mode (`distancesBetweenPlaces`, with polylines).
-- The FAQ says there are no transit directions in Japan. The UI showed "No transit route" on only a handful of legs (4 on an Osaka day, 2 on the Nagano→Tokyo day, 2 in Seoul). Most Japan legs use walking or driving, so the FAQ claim was not really tested.
+- The FAQ says there are no transit directions in Japan. The UI showed "No transit route" on only a handful of legs. Most Japan legs use walking or driving, so the FAQ claim was not really tested.
 
 **Route optimisation**
 - Every day header has an "Optimize route" link. The day's controls label it **PRO** ("Auto-fill day · Optimize route PRO"). It was not clicked.
@@ -73,7 +73,7 @@ A trip is **one flat ordered list of "sections"**. A section's `mode` is `placeL
 
 **Reservations import**
 - Each trip has its own forwarding email address. You can also connect Gmail, which auto-parses flights and hotels.
-- In this trip **all 6 flights and all 12 hotels came in by email**: every one has an `emailId` and the source email attached.
+- In this trip **all flights and hotels came in by email**: every one has an `emailId` and the source email attached.
 - One user reports the per-trip address is hard to find, and that one email can't go to two trips.
 
 **Exports**
@@ -123,33 +123,18 @@ A trip is **one flat ordered list of "sections"**. A section's `mode` is `placeL
 - ratings from Google and TripAdvisor
 - `generatedDescription`, `categories`, `utcOffset`
 
-## 4. The user's trip, structurally
+## 4. A long trip, structurally
 
-"Trip to South Korea and Japan": 2025-03-26 → 2025-05-16. That is 52 days, 51 nights, 12 lodging bases in 2 countries, with 330 places saved overall.
+The trip looked at: seven weeks, two countries, a dozen lodging bases (one city twice) and over 300 saved places. Between the bases it used flights, trains and buses; some travel days had sights on the way, and some bases had day trips.
 
-| # | Base | Nights | Dates | How you got there |
-|---|---|---|---|---|
-| 1 | Seoul | 11 | 03-27 → 04-07 | ✈ VIE→ICN (overnight, 03-26) |
-| 2 | Busan | 5 | 04-07 → 04-12 | KTX train — *note only* (day trip to Gyeongju) |
-| 3 | Osaka | 5 | 04-12 → 04-17 | ✈ PUS→KIX, then Nankai train *(note)* (day trip to Nara & Uji) |
-| 4 | Onomichi | 3 | 04-17 → 04-20 | train via Himeji *(note)* |
-| 5 | Kyoto | 2 | 04-20 → 04-22 | train, with a Hiroshima day trip on the transfer day *(note)* |
-| 6 | Kanazawa | 2 | 04-22 → 04-24 | train *(no record at all)* |
-| 7 | Takayama | 1 | 04-24 → 04-25 | 🚌 ×2 via Shirakawa-go (structured) |
-| 8 | Nagano | 1 | 04-25 → 04-26 | 🚌 to Matsumoto (structured), then train *(note)* |
-| 9 | Tokyo | 11 | 04-26 → 05-07 | Shinkansen *(note)*, with a Togakushi side trip on the way |
-| 10 | Ishigaki | 4 | 05-07 → 05-11 | ✈ HND→ISG |
-| 11 | Fukuoka | 3 | 05-11 → 05-14 | ✈ ISG→FUK |
-| 12 | Seoul | 2 | 05-14 → 05-16 | ✈ FUK→ICN, then ✈ ICN→VIE on 05-16 |
-
-**How the user worked around the model**
-- **Cities are not a concept.** The city appears only in the free-text day heading ("Tokyo" eleven times, "via Matsumoto to Nagano") and in the hotel address. Nine days have no heading.
-- **Most ground legs are free-text notes on the day.** All 6 flights and all 12 hotels are structured, because email import did the work. Of roughly 10 ground legs, only 3 bus rides are structured, entered by hand. No train leg is structured, although train is a supported type. The extra friction made it not worth it.
+**How the traveller worked around the model**
+- **Cities are not a concept.** The city appears only in the free-text day heading and in the hotel address. Some days have no heading.
+- **Most ground legs are free-text notes on the day.** All flights and hotels are structured, because email import did the work. Of the ground legs, only a few bus rides are, entered by hand. No train leg is structured, although train is a supported type. The extra friction made it not worth it.
 - **Wishlists split by country by hand**: "SK – Sightseeing", "JP – Sightseeing", "SK – Restaurants", "JP – Restaurants", and so on. There are 8 such lists. You can't group or filter a list by city or region.
-- **The trip's `geo` is stuck on "South Korea"**, and so is the URL slug, even though half the trip is in Japan. Recommendations and Explore are keyed to that one geo.
-- **The Tokyo block is mostly empty** (7 of 11 days have no places). Planning detail drops off sharply over a long trip, and empty days still take up full sections.
+- **The trip's `geo` is stuck on the first country**, and so is the URL slug, even though half the trip is in another. Recommendations and Explore are keyed to that one geo.
+- **The later weeks are mostly empty.** Planning detail drops off sharply over a long trip, and empty days still take up full sections.
 - **Travel-day logistics** (terminal, buffer times, eSIM, IC card, cash, bag storage) are written as notes on the transfer day. That's the right place, but the notes are unstructured and unchecked.
-- **Budget**: 38 expenses in EUR, 12 of them lodging and 5 flights, linked to their blocks. One review says linked bookings are counted twice.
+- **Budget**: expenses for lodging and flights are linked to their blocks. One review says linked bookings are counted twice.
 
 ## 5. Pain points
 
@@ -209,7 +194,7 @@ A trip is **one flat ordered list of "sections"**. A section's `mode` is `placeL
 **Copy**
 - Itinerary and map side by side, with section-coloured pins and per-day map filtering.
 - A mixed block list (place / note / checklist / reservation) inside days and wishlists. Moving a place between a wishlist and a day is the core gesture.
-- **Email forwarding of confirmations into structured flights and lodging.** The user really used it (18 of 18). Keep the source email attached to the block.
+- **Email forwarding of confirmations into structured flights and lodging.** It really gets used: every flight and hotel here came in that way. Keep the source email attached to the block.
 - Per-leg travel mode with distance and duration between consecutive stops, plus a one-tap handoff to Google or Apple Maps directions.
 - Lodging fields: check-in/out, guests, cancellation deadline and policy, confirmation number, traveller names.
 - Expenses linked to a reservation and a date, with multiple currencies.
@@ -233,15 +218,6 @@ A trip is **one flat ordered list of "sections"**. A section's `mode` is `placeL
 
 ## 7. UI observations
 
-Screenshots (personal names blurred; no confirmation numbers are visible):
-
-| | |
-|---|---|
-| ![Desktop overview](img/wanderlog-desktop-overview.png) | **Desktop overview, 1440px.** Left nav (AI Assistant, Overview sections, Itinerary days), trip header, the "Explore" upsell carousel first, then the Reservations and Budgeting cards. The map on the right shows all ~330 pins at once, with "Export PRO" (Google Maps export) top-left and layers/search/hotels buttons top-right. |
-| ![Day section](img/wanderlog-day-section.png) | **One day.** Header with free-text subtitle, "Optimize route" and the day total (2 h 3 min, 6.4 mi). Tonight's hotel is added automatically as the first grey block, then a note, then numbered places with opening hours. Between them are "12 min · 0.65 mi ▾ Directions" dividers. Scrolling here left the map at whole-trip zoom. |
-| ![Phone map](img/wanderlog-phone-map.png) | **Phone width, map mode.** Full-screen map with "Export PRO", "Exit map", "Zoom into…". Pins overlap heavily at trip zoom. |
-| ![Phone view-only day](img/wanderlog-phone-view-day.png) | **Phone width, read-only `/view/` page.** Article-style day with "Show only these on map", "Save" per place (to the viewer's own account), walking times and a "Map view" pill. No hotel or flight blocks. |
-
 A phone-width screenshot of the **planner's** day view could not be captured: the snapshot tool timed out on the 180k-element page. Its layout is described in §5 "Mobile web".
 
 What the browser check changed compared with the data-only teardown:
@@ -251,7 +227,7 @@ What the browser check changed compared with the data-only teardown:
 - **There is no "today" or "next stop" affordance on mobile web.** Getting to the next place takes a hamburger, a day list, a scroll and an 18px "Directions" link.
 
 ## Sources
-- User trip JSON, `wanderlog.com/api/tripPlans/<key>` (read-only GET)
+- The trip's JSON, `wanderlog.com/api/tripPlans/<key>` (read-only GET)
 - https://wanderlog.com/ — feature claims and Pro list
 - https://wanderlog.com/blog/faq — export, print, offline, route optimisation (≤15), no Japan transit, forwarding, sharing
 - https://wanderlog.com/travel-maps — Google Maps export is a Pro feature

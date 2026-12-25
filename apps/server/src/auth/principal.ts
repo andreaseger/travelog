@@ -5,7 +5,7 @@ import type { AppEnv } from "../app.ts";
 export type Principal = {
   kind: "user" | "agent";
   userId: string;
-  /** Shown in the change history, e.g. "Andreas" or "Claude". */
+  /** Shown in the change history, e.g. "Ana" or "Claude". */
   name: string;
   /** Free-form device hint for the history, e.g. "phone". */
   device?: string;
