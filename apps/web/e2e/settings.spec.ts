@@ -15,6 +15,13 @@ async function stopPath(page: Page, tripId: string, name: string) {
 }
 const setting = (page: Page, name: string) => page.getByRole("group", { name, exact: true });
 
+/** Does what changes a setting and waits until it is saved: it shows at once, but leaving the page would lose it. */
+async function saved(page: Page, change: () => Promise<unknown>) {
+  const answer = page.waitForResponse((r) => r.request().method() === "PATCH" && r.ok());
+  await change();
+  await answer;
+}
+
 test("desktop: a default shows on a Trip and its Stops until they set their own, and again after", async ({
   page,
 }, info) => {
@@ -27,7 +34,7 @@ test("desktop: a default shows on a Trip and its Stops until they set their own,
   // Not opened from a Trip: it leads back to all of them, whichever was open before.
   await expect(page.getByRole("banner").getByRole("link", { name: "All Trips" })).toBeVisible();
   const prices = setting(page, "New prices in");
-  await prices.getByRole("combobox").selectOption("CHF");
+  await saved(page, () => prices.getByRole("combobox").selectOption("CHF"));
   await expect(prices.getByRole("button", { name: "Back to EUR" })).toBeVisible();
 
   await page.goto(`/trips/${tripId}/route`);
@@ -40,28 +47,28 @@ test("desktop: a default shows on a Trip and its Stops until they set their own,
   await expect(page).toHaveURL(new RegExp(`/trips/${tripId}/route`));
   await page.goto(`/trips/${tripId}/settings`);
   await expect(prices).toContainText("From Settings");
-  await prices.getByRole("combobox").selectOption("USD");
+  await saved(page, () => prices.getByRole("combobox").selectOption("USD"));
   await expect(prices.getByRole("button", { name: "Back to CHF" })).toBeVisible();
 
   const osaka = await stopPath(page, tripId, "Osaka");
   await page.goto(osaka.path);
   await expect(prices.getByRole("combobox")).toHaveValue("USD");
   await expect(prices).toContainText("From Trip settings");
-  await prices.getByRole("combobox").selectOption("JPY");
+  await saved(page, () => prices.getByRole("combobox").selectOption("JPY"));
   await expect(prices.getByRole("button", { name: "Back to USD" })).toBeVisible();
 
   // The distance shows where it comes from too, beside the Ideas it is about.
   await page.getByRole("button", { name: /^Within 130 km of Osaka/ }).click();
   const reach = setting(page, "How far around Osaka");
   await expect(reach).toContainText("From Settings");
-  await reach.getByRole("button", { name: "200 km" }).click();
-  await reach.getByRole("button", { name: "Back to 130 km" }).click();
+  await saved(page, () => reach.getByRole("button", { name: "200 km" }).click());
+  await saved(page, () => reach.getByRole("button", { name: "Back to 130 km" }).click());
   await expect(reach).toContainText("From Settings");
 
   await page.goto(`/trips/${tripId}/settings`);
   const stops = page.getByRole("region", { name: "Stops with their own values" });
   await expect(stops.getByRole("listitem")).toHaveText(/Osaka.*new prices in JPY/);
-  await prices.getByRole("button", { name: "Back to CHF" }).click();
+  await saved(page, () => prices.getByRole("button", { name: "Back to CHF" }).click());
   await expect(prices).toContainText("From Settings");
   await page.reload();
   await expect(prices.getByRole("combobox")).toHaveValue("CHF");
@@ -252,7 +259,10 @@ test("a new country's currency is offered once: accepted for its Stops, or turne
   await expect(offer).toHaveCount(0);
 });
 
-test("a Stop's travel mode gives its Hops their mode, and one set on a Hop wins", async ({ page }) => {
+test("a Stop's travel mode gives its Hops their mode, and one set on a Hop wins", async ({
+  page,
+  isMobile,
+}) => {
   const { tripId, today } = await signInWithDemoTrip(page);
   const { path } = await stopPath(page, tripId, "Osaka");
   const modes = async () => {
@@ -275,6 +285,8 @@ test("a Stop's travel mode gives its Hops their mode, and one set on a Hop wins"
     .getByRole("button", { name: /^Shinsekai kushikatsu/ })
     .first()
     .click();
+  // The phone has a card for the place first.
+  if (isMobile) await page.getByRole("button", { name: /^Edit Time, duration/ }).click();
   await page.getByLabel("Mode", { exact: true }).selectOption("car");
   await expect.poll(modes).toContain("car");
   await page.goto(`/trips/${tripId}/settings`);

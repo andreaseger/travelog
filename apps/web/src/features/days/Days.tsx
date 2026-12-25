@@ -1,4 +1,4 @@
-import { CITY_KM, kmBetween, positionOf, stopsAround } from "@travelog/domain/rules";
+import { CITY_KM, kmBetween, type Located, positionOf, stopsAround } from "@travelog/domain/rules";
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import {
@@ -113,9 +113,13 @@ export function Days({ ctx }: { ctx: DayContext }) {
 
   // Where distances count from: the place picked; today from you, or without a position from where the
   // day goes on; on any other day from whatever is on it.
-  const point = (id: string | undefined, name: string | undefined, at: Parameters<typeof positionOf>[0]) => {
-    const position = positionOf(at);
-    return name && position ? [{ id, name, at: position }] : [];
+  const point = (
+    id: string | undefined,
+    name: string | undefined,
+    place: (Located & { destinationId?: string | null }) | null | undefined,
+  ) => {
+    const at = positionOf(place);
+    return name && at ? [{ id, name, at, destinationId: place?.destinationId }] : [];
   };
   const markerOf = (ideaId: string) =>
     visits.find((v) => v.entry.ideaId === ideaId)?.key ?? ideaMarker(ideaId);

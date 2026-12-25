@@ -23,8 +23,8 @@ export type Spot = {
   from: Point | null;
 };
 
-/** A place distances count from. */
-export type Point = { id?: string; name: string; at: LatLng };
+/** A place distances count from, with the Destination it is kept with. */
+export type Point = { id?: string; name: string; at: LatLng; destinationId?: string | null };
 
 /**
  * The Ideas around the traveller, whatever their city: in or within reach of the day's
