@@ -6,6 +6,7 @@ import io.a6.travelog.data.DaySettings
 import io.a6.travelog.data.Entry
 import io.a6.travelog.data.Idea
 import io.a6.travelog.data.InboxItem
+import io.a6.travelog.data.Overview
 import io.a6.travelog.data.PlanItem
 import io.a6.travelog.data.Todo
 import io.a6.travelog.data.Todos
@@ -98,6 +99,14 @@ private fun PlanItem.with(write: Write.EditEntry): PlanItem {
         arrive = changed.anchorTime ?: arrive,
     )
 }
+
+/** The titles of the days, for where days are listed. */
+fun Overview.with(write: Write): Overview =
+    if (write is Write.SetDay && write.tripId == trip.id && write.after.title != write.before.title) {
+        copy(days = days.map { if (it.date == write.date) it.copy(title = write.after.title) else it })
+    } else {
+        this
+    }
 
 private fun DaySettings.with(write: Write.SetDay): DaySettings {
     val (before, after) = write.before to write.after

@@ -229,7 +229,7 @@ private fun TitleDialog(
         text = {
             TextField(
                 text,
-                { text = it.take(TITLE_MAX) },
+                { if (it.length <= TITLE_MAX || it.length < text.length) text = it },
                 Modifier.fillMaxWidth(),
                 label = { Text("Title of the day") },
                 placeholder = { Text("Imperial core on foot") },
@@ -323,4 +323,6 @@ fun cutText(
 
 /** What the server takes. */
 private const val NOTE_MAX = 2000
+
+/** What the server takes. Two titles that came together on one day can be longer: they get shorter, not cut. */
 private const val TITLE_MAX = 120

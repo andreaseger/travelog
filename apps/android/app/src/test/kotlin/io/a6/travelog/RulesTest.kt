@@ -190,6 +190,18 @@ class RulesTest {
     }
 
     @Test
+    fun `a title waiting to be sent is in the days of its Trip, a new start changes nothing there`() {
+        val trip =
+            Json.decodeFromString<List<Overview>>(checkNotNull(javaClass.getResource("/trip.json")).readText()).single()
+        val date = trip.days.first().date
+        val none = DaySettings(null, null)
+        val titled = Write.SetDay("k", trip.trip.id, date, none, DaySettings(null, null, "By the sea"))
+        assertEquals(listOf("By the sea") + trip.days.drop(1).map { it.title }, trip.with(titled).days.map { it.title })
+        assertEquals(trip, trip.with(titled.copy(tripId = "other")))
+        assertEquals(trip, trip.with(titled.copy(after = DaySettings("08:00", null))))
+    }
+
+    @Test
     fun `a waiting change on top of the server's answer is the same twice as once`() {
         val before = day(frame("stay:start"), visit("a"), visit("b"), frame("stay:end"))
         val moved = before.items[1].entry!!
