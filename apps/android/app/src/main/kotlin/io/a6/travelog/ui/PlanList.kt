@@ -108,6 +108,9 @@ fun PlanList(
             list,
             userScrollEnabled = drag.dragged == null,
         ) {
+            plan.settings.title?.let {
+                item("title") { Text(it, Modifier.padding(Side, 12.dp, Side, 0.dp), style = Type.h2, fontWeight = FontWeight.Normal) }
+            }
             plan.pastEnd()?.let { item("past-end") { Box(Modifier.padding(Side, 12.dp, Side, 0.dp)) { Problem(it) } } }
             if (!isToday) item("about") { About(scope, day) }
             legNotes(scope, date)

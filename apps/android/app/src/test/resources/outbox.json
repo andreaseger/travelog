@@ -308,6 +308,25 @@
   },
   {
     "write": {
+      "type": "day",
+      "key": "k",
+      "tripId": "{trip}",
+      "date": "{date}",
+      "before": {
+        "startTime": null,
+        "endTime": null,
+        "title": null
+      },
+      "after": {
+        "startTime": null,
+        "endTime": null,
+        "title": "Old town on foot"
+      }
+    },
+    "refused": null
+  },
+  {
+    "write": {
       "type": "addTodo",
       "key": "k",
       "tripId": "{trip}",

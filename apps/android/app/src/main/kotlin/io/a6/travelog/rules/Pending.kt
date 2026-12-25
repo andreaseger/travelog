@@ -60,7 +60,7 @@ fun DayPlan.with(write: Write): DayPlan =
             copy(items = items.map { if (it.key == write.after.id) it.with(write) else it })
         }
 
-        is Write.SetDayTimes -> {
+        is Write.SetDay -> {
             if (write.date == date) copy(settings = settings.with(write)) else this
         }
 
@@ -99,11 +99,12 @@ private fun PlanItem.with(write: Write.EditEntry): PlanItem {
     )
 }
 
-private fun DaySettings.with(write: Write.SetDayTimes): DaySettings {
+private fun DaySettings.with(write: Write.SetDay): DaySettings {
     val (before, after) = write.before to write.after
     return DaySettings(
         if (after.startTime != before.startTime) after.startTime else startTime,
         if (after.endTime != before.endTime) after.endTime else endTime,
+        if (after.title != before.title) after.title else title,
     )
 }
 
@@ -158,7 +159,7 @@ fun List<Idea>.with(write: Write): List<Idea> {
             change(write.entryId, write.idea.id) { it ?: Badge(write.entryId, write.date, "planned") }
         }
 
-        is Write.Reorder, is Write.AddNote, is Write.EditEntry, is Write.SetDayTimes,
+        is Write.Reorder, is Write.AddNote, is Write.EditEntry, is Write.SetDay,
         is Write.AddToInbox, is Write.TickTodo, is Write.AddTodo, is Write.EditTodo, is Write.RemoveTodo,
         -> {
             this

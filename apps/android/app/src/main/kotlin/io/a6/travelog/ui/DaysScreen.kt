@@ -537,7 +537,8 @@ private fun DayRow(
     LazyRow(Modifier.fillMaxWidth().padding(horizontal = 12.dp), list) {
         items(days, key = { it.date }) { day ->
             val date = day.date
-            val said = (if (date == today) "Today, " else "") + "Day ${day.dayNumber} · ${dayText(date)}"
+            val said = (if (date == today) "Today, " else "") + "Day ${day.dayNumber} · ${dayText(date)}" +
+                day.title?.let { " · $it" }.orEmpty()
             val isSelected = date == selected
             Column(
                 Modifier
