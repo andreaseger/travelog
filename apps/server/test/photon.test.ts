@@ -1,4 +1,6 @@
 import { expect, test } from "bun:test";
+import { loadConfig } from "../src/config.ts";
+import { createIntegrations } from "../src/integrations/index.ts";
 import { createPhoton, type PhotonPace, PUBLIC_PHOTON } from "../src/integrations/photon.ts";
 import { IntegrationError } from "../src/integrations/types.ts";
 
@@ -77,4 +79,17 @@ test("the same search is asked once: at the same time and again later; a failure
   expect(await Promise.all([f.search("temple"), f.search("temple")])).toEqual(["temple", "temple"]);
   expect(await f.search("temple", true)).toBe("temple");
   expect(f.queries).toHaveLength(2);
+});
+
+test("PHOTON_URL sends searches to a Photon of one's own, all at once", async () => {
+  const sent: string[] = [];
+  const fetchFn = (async (url: string) => {
+    sent.push(url);
+    return Response.json({ features: [] });
+  }) as unknown as typeof fetch;
+  const { places } = createIntegrations(loadConfig({ PHOTON_URL: "http://photon:2322/" }), fetchFn);
+  const started = Date.now();
+  await Promise.all(["a", "b", "c"].map((q) => places!.search(q, undefined, { patient: true })));
+  expect(Date.now() - started).toBeLessThan(900);
+  expect(sent.map((url) => url.split("?")[0])).toEqual(Array(3).fill("http://photon:2322/api/"));
 });
