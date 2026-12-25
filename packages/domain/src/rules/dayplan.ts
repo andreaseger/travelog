@@ -1,8 +1,9 @@
 import type { EntryStatus, HopMode } from "../schema/trip.ts";
-import { estimateHop } from "./hops.ts";
+import { estimateHop, suggestedHopMode } from "./hops.ts";
 import { hoursProblem, type PlaceHours } from "./hours.ts";
 import { type DayRide, type DayTravel, whereOnDay } from "./rides.ts";
 import type { RouteSegment } from "./route.ts";
+import { BUILT_IN_SETTINGS, type TravelModes, travelModeFrom } from "./settings.ts";
 import { minutesToTime, timeToMinutes } from "./dates.ts";
 import {
   computeTimes,
@@ -26,7 +27,13 @@ export const DAY_START = "start";
 /** `afterBlock` of a Visit at a Stopover that was put after every block by hand. */
 export const DAY_END = "end";
 
-export type Place = { lat: number | null; lng: number | null; placeRef?: string | null };
+export type Place = {
+  lat: number | null;
+  lng: number | null;
+  placeRef?: string | null;
+  /** The Destination it is kept with. */
+  destinationId?: string | null;
+};
 
 export type PlanStay = Place & {
   id: string;
@@ -58,7 +65,7 @@ export type PlanEntry = {
   status: EntryStatus;
   hopMode: HopMode | null;
   hopMinutes: number | null;
-  idea: (Place & { durationMin: number; destinationId?: string | null; hours?: PlaceHours | null }) | null;
+  idea: (Place & { durationMin: number; hours?: PlaceHours | null }) | null;
 };
 
 export type Hop = {
@@ -72,7 +79,7 @@ export type Hop = {
 export type RouteLookup = (
   from: Place,
   to: Place,
-  mode: HopMode | null,
+  mode: HopMode,
 ) => {
   mode: HopMode;
   minutes: number;
@@ -307,17 +314,23 @@ export function buildDayPlan<E extends PlanEntry, S extends PlanStay, G extends 
   /** Of a day between two Stops: its rides and Stopovers (see `dayTravel`). */
   travel?: DayTravel | null;
   entries: readonly E[];
+  /** How to get around; without it, as the app comes. */
+  travelModes?: TravelModes;
   lookupRoute?: RouteLookup;
 }): DayPlanResult<E, S, G> {
   const blocks = dayBlocks(input.date, input.stays, input.selectedSegments, input.travel?.rides);
   const sequence = daySequence(blocks, input.entries, input.travel);
   const isTravelDay = blocks.some(isTravelBlock);
 
+  const travelModes = input.travelModes ?? {
+    destinations: [],
+    elsewhere: BUILT_IN_SETTINGS.travelMode,
+  };
   let lastPlace: Place | null = null;
   const timed = sequence.map((item) => {
     const { arrival, departure } = placesOf(item);
     const override = "entry" in item ? item.entry : null;
-    const hop = arrival ? resolveHop(lastPlace, arrival, override, input.lookupRoute) : null;
+    const hop = arrival ? resolveHop(lastPlace, arrival, override, travelModes, input.lookupRoute) : null;
     if (departure) lastPlace = departure;
     return { item, hop, anchor: anchorOf(item) };
   });
@@ -439,21 +452,25 @@ function durationOf<E extends PlanEntry, S, G extends PlanSegment>(item: PlanIte
   return 0;
 }
 
-/** A manual override wins, then a cached route, then the distance estimate. */
+/**
+ * The mode is the Hop's own, else what suits the distance by the travel mode where it starts. The
+ * minutes are those set by hand, then a cached route's in that mode, then the distance estimate.
+ */
 function resolveHop(
   from: Place | null,
   to: Place,
   override: { hopMode: HopMode | null; hopMinutes: number | null } | null,
+  travelModes: TravelModes,
   lookupRoute: RouteLookup | undefined,
 ): Hop | null {
   const located = isLocated(from) && isLocated(to);
+  const travelMode = from ? travelModeFrom(from, travelModes) : travelModes.elsewhere;
+  const mode = override?.hopMode ?? (located ? suggestedHopMode(from, to, travelMode) : travelMode);
   if (override?.hopMinutes != null) {
-    const mode = override.hopMode ?? (located ? estimateHop(from, to).mode : "transit");
     return { mode, minutes: override.hopMinutes, meters: null, source: "manual" };
   }
   if (!located) return null;
-  const mode = override?.hopMode ?? null;
   const cached = lookupRoute?.(from, to, mode);
   if (cached) return cached;
-  return { ...estimateHop(from, to, mode ?? undefined), source: "estimate" };
+  return { ...estimateHop(from, to, mode), source: "estimate" };
 }

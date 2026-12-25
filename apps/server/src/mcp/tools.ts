@@ -243,7 +243,8 @@ const CHANGES_AT_ONCE = 50;
 function dayPlans(ctx: Ctx, trip: string, dates: string[]) {
   const outings = outingsOf(ctx.db, loadRoute(ctx.db, trip)).byDate;
   return dates.map((date) => {
-    const plan = days.getDayPlan(ctx, trip, date);
+    // How the Hops got their modes is for the app; the Destinations say it to an agent.
+    const { travelModes: _, ...plan } = days.getDayPlan(ctx, trip, date);
     // A week of hours for each Visit is more than an agent needs to read.
     const items = plan.items.map((item) => {
       if (!("entry" in item) || !item.entry.idea) return item;
@@ -447,7 +448,7 @@ export const TOOLS: Tool[] = [
   read(
     "get_destination",
     "Get a Destination",
-    "A Destination with its notes, location, time zone and the settings that apply there (reachKm, currency; own says which it sets itself). Its Ideas are in list_ideas.",
+    "A Destination with its notes, location, time zone and the settings that apply there (reachKm, currency, travelMode; own says which it sets itself). Its Ideas are in list_ideas.",
     { tripId, destinationId: id("Destination") },
     (ctx, a) => (member(ctx, a.tripId), route.readDestination(ctx.db, a.tripId, a.destinationId)),
   ),
@@ -591,7 +592,7 @@ export const TOOLS: Tool[] = [
   write(
     "update_trip",
     "Update a Trip",
-    "Changes the Trip's name, notes (Markdown; replaces the whole text), dates, or what it does differently from the defaults for all Trips: the distance for near Ideas, the currency of new prices and of totals, whose local names are shown, when days start, and Home (null inherits a setting again; a Stop's own distance and currency are set with update_destination). New dates must still hold every Stop. With moveEverything and a new startDate, everything moves by as many days instead (Stops, Stays, Segments, Day Plans; booked Stays and Leg Options stay and become Conflicts), and the endDate with it unless you send one. Returns the Trip and an undoId.",
+    "Changes the Trip's name, notes (Markdown; replaces the whole text), dates, or what it does differently from the defaults for all Trips: the distance for near Ideas, the currency of new prices and of totals, whose local names are shown, how you get around (travelMode), when days start, and Home (null inherits a setting again; a Stop's own distance, currency and travelMode are set with update_destination). New dates must still hold every Stop. With moveEverything and a new startDate, everything moves by as many days instead (Stops, Stays, Segments, Day Plans; booked Stays and Leg Options stay and become Conflicts), and the endDate with it unless you send one. Returns the Trip and an undoId.",
     { tripId, ...TripPatch.shape },
     (ctx, { tripId: t, ...patch }) => (member(ctx, t), asOne(ctx, (ctx) => route.updateTrip(ctx, t, patch))),
   ),
@@ -761,7 +762,7 @@ export const TOOLS: Tool[] = [
   write(
     "update_destination",
     "Update a Destination",
-    "Changes a Destination, e.g. its notes, and the settings of the Stops there: reachKm (how far from it Ideas count as near) and currency (of new prices); null inherits them from the Trip again.",
+    "Changes a Destination, e.g. its notes, and the settings of the Stops there: reachKm (how far from it Ideas count as near), currency (of new prices) and travelMode (walk | transit | taxi | car: how Hops starting there are taken when they have no mode of their own; prefer it to setting hopMode on every Visit); null inherits them from the Trip again.",
     { tripId, destinationId: id("Destination"), ...DestinationPatch.shape },
     (ctx, { tripId: t, destinationId, ...patch }) => (
       member(ctx, t),
@@ -840,7 +841,7 @@ export const TOOLS: Tool[] = [
   write(
     "update_visit",
     "Update a Visit or note",
-    "Changes a Day Plan entry: anchorTime, durationMin, the Hop leading to it (hopMode, hopMinutes), price, note, or status (planned | done | skipped).",
+    "Changes a Day Plan entry: anchorTime, durationMin, the Hop leading to it (hopMode, hopMinutes; null hopMode follows the travelMode of the Destination it starts at), price, note, or status (planned | done | skipped).",
     { tripId, entryId: id("Day Plan entry"), ...EntryPatch.shape },
     (ctx, { tripId: t, entryId, ...patch }) => (member(ctx, t), days.updateEntry(ctx, t, entryId, patch)),
   ),

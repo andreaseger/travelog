@@ -3,12 +3,12 @@ import {
   buildDayPlan,
   dayBlocks,
   dayTravel,
-  estimateHop,
   type LatLng,
   onRoute,
   placeKey,
   placesInOrder,
   type RouteLookup,
+  type TravelModes,
   travelSegments,
 } from "@travelog/domain/rules";
 import type { HopMode } from "@travelog/domain/schema";
@@ -62,7 +62,6 @@ function cachedRoutes(q: Q, onMiss?: (miss: RouteMiss) => void): RouteLookup {
     if (!fromKey || !toKey || from.lat == null || from.lng == null || to.lat == null || to.lng == null) {
       return null;
     }
-    const wanted = mode ?? estimateHop({ lat: from.lat, lng: from.lng }, { lat: to.lat, lng: to.lng }).mode;
     const row = q
       .select()
       .from(schema.routeCache)
@@ -70,7 +69,7 @@ function cachedRoutes(q: Q, onMiss?: (miss: RouteMiss) => void): RouteLookup {
         and(
           eq(schema.routeCache.fromKey, fromKey),
           eq(schema.routeCache.toKey, toKey),
-          eq(schema.routeCache.mode, wanted),
+          eq(schema.routeCache.mode, mode),
           gte(schema.routeCache.fetchedAt, since),
         ),
       )
@@ -81,7 +80,7 @@ function cachedRoutes(q: Q, onMiss?: (miss: RouteMiss) => void): RouteLookup {
       toKey,
       from: { lat: from.lat, lng: from.lng },
       to: { lat: to.lat, lng: to.lng },
-      mode: wanted,
+      mode,
     });
     return null;
   };
@@ -96,6 +95,21 @@ const travelOn = (q: Q, route: Route, date: string) =>
     stored: route.stopovers,
     stopovers: outingsOf(q, route).byLeg,
   });
+
+/** How to get around on a day: what each Destination says, and elsewhere the day's Stop or the Trip. */
+function travelModesOn(route: Route, date: string): TravelModes {
+  const day = route.destinations.find((d) => d.id === visitDestination(route, date, null));
+  return {
+    destinations: route.destinations.map(({ id, lat, lng, reachKm, travelMode }) => ({
+      id,
+      lat,
+      lng,
+      reachKm,
+      travelMode,
+    })),
+    elsewhere: (day ?? route.trip).travelMode,
+  };
+}
 
 /**
  * One Day Plan: the derived blocks and the entries (with their Ideas) in order, each with its Hop
@@ -129,6 +143,7 @@ export function getDayPlan(
       rows.flatMap((row) => row.idea ?? []),
     ).map((idea) => [idea.id, idea]),
   );
+  const travelModes = travelModesOn(route, date);
   const plan = buildDayPlan({
     date,
     tripDayStart: route.trip.dayStart,
@@ -138,6 +153,7 @@ export function getDayPlan(
     selectedSegments: travelSegments(route),
     travel,
     entries: rows.map(({ entry, idea }) => ({ ...entry, idea: (idea && ideas.get(idea.id)) ?? null })),
+    travelModes,
     lookupRoute: cachedRoutes(ctx.db, options.onRouteMiss),
   });
   return {
@@ -149,6 +165,8 @@ export function getDayPlan(
     },
     /** What puts the entries in place between two Stops, to work the day out again without the server. */
     travel,
+    /** What gives a Hop its mode, for the same. */
+    travelModes,
     ...plan,
   };
 }

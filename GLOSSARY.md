@@ -11,7 +11,7 @@ One whole journey, from leaving home to coming back.
 _Avoid_: Journey, plan, collection
 
 **Destination**:
-A city or area you stay in, such as Seoul or Osaka. It has notes, a Reach and a currency for new prices, which every Stop there shares. Ideas belong to the Trip, not to it.
+A city or area you stay in, such as Seoul or Osaka. It has notes, a Reach, a currency for new prices and a Travel mode, which every Stop there shares. Ideas belong to the Trip, not to it.
 _Avoid_: Location, city, region, place
 
 **Stop**:
@@ -101,7 +101,7 @@ An Idea scheduled into a Day Plan. During the Trip it gets marked done or skippe
 _Avoid_: Stop (reserved for the route level), activity, item
 
 **Hop**:
-The travel between two consecutive entries in a Day Plan, such as hotel → temple, or the train to a Day Trip. It has a mode and an estimated duration.
+The travel between two consecutive entries in a Day Plan, such as hotel → temple, or the train to a Day Trip. It has a mode and an estimated duration. Without a mode of its own it follows the Travel mode of where it starts.
 _Avoid_: Leg (reserved for travel between Stops), segment, transfer, route
 
 **Anchor**:
@@ -123,7 +123,7 @@ _Avoid_: Capture, discovery
 ### Settings
 
 **Defaults for all Trips**:
-The values every Trip uses until it sets its own: Reach, currencies, local names, when days start and Home. A Stop can differ from its Trip in Reach and in the currency of new prices.
+The values every Trip uses until it sets its own: Reach, currencies, local names, the Travel mode, when days start and Home. A Stop can differ from its Trip in Reach, in the currency of new prices and in the Travel mode.
 _Avoid_: Global settings, preferences
 
 **Local name**:
@@ -136,6 +136,10 @@ What a price starts in when it is added, resolved for the place it belongs to. C
 **Currency for totals**:
 What sums are converted to, and what "≈ €165" next to a price in another currency is in.
 _Avoid_: Base currency, main currency
+
+**Travel mode**:
+How you usually get around somewhere: walk, transit, taxi or car. It gives the Hops starting there their mode, as far as it suits the distance: short ones are walked anyway, very long ones go by transit. Transit unless changed for all Trips, a Trip or the Destination.
+_Avoid_: Transport mode, default mode, getting around
 
 ### Keeping track
 

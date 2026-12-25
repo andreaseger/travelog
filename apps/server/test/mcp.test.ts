@@ -974,6 +974,42 @@ test("an agent changes a Trip's dates with everything in it, and only an Owner's
   expect((await t.call(ana.userId, "GET", `/trips/${tripId}`)).status).toBe(404);
 });
 
+test("an agent says how to get around in a city, and the Hops there follow", async () => {
+  const { client, write } = await agentOnly();
+  const trip = { name: "T", startDate: "2027-05-01", endDate: "2027-05-05", travelMode: "walk" };
+  const created = await write("create_trip", trip);
+  expect(created.travelMode).toBe("walk");
+  const tripId = created.id;
+  const beijing = { tripId, name: "Beijing", lat: 39.9042, lng: 116.4074 };
+  const { id: destinationId } = await write("create_destination", beijing);
+  await write("create_stop", { tripId, destinationId, arriveDate: "2027-05-01", departDate: "2027-05-05" });
+  for (const [name, lat, lng] of [
+    ["Temple of Heaven", 39.8822, 116.4066],
+    ["Summer Palace", 39.9999, 116.2755],
+  ] as const) {
+    const idea = await write("create_idea", { tripId, name, lat, lng });
+    await write("add_visit", { tripId, date: "2027-05-02", ideaId: idea.id });
+  }
+  const day = () => call(client, "get_day_plan", { tripId, date: "2027-05-02" });
+  // 22 km is no walk.
+  expect((await day()).items.at(-1).hop.mode).toBe("transit");
+  await write("update_destination", { tripId, destinationId, travelMode: "taxi" });
+  expect((await day()).items.at(-1).hop.mode).toBe("taxi");
+  expect(await call(client, "get_destination", { tripId, destinationId })).toMatchObject({
+    travelMode: "taxi",
+    own: { travelMode: "taxi" },
+  });
+  expect(await write("update_destination", { tripId, destinationId, travelMode: null })).toMatchObject({
+    travelMode: "walk",
+    own: { travelMode: null },
+  });
+  // A setting of the Trip can be taken back.
+  const { undoId } = await write("update_trip", { tripId, travelMode: "car" });
+  expect((await day()).items.at(-1).hop.mode).toBe("car");
+  await write("undo", { tripId, undoId });
+  expect((await call(client, "get_trip_overview", { tripId })).trip.travelMode).toBe("walk");
+});
+
 test("the MCP server says which version of Travelog it is", async () => {
   const { client } = await agentOnly(READ, { TRAVELOG_VERSION: "2026.12.4" });
   expect(client.getServerVersion()).toMatchObject({ name: "travelog", version: "2026.12.4" });

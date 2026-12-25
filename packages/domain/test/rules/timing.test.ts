@@ -182,11 +182,43 @@ describe("buildDayPlan", () => {
       selectedSegments: [],
       entries: [visit("palace", 0, gyeongbokgung)],
       lookupRoute: (_from, to, mode) =>
-        to.lat === gyeongbokgung.lat && mode === null
+        to.lat === gyeongbokgung.lat && mode === "transit"
           ? { mode: "transit", minutes: 17, meters: 4100, source: "google" }
           : null,
     });
     expect(plan.items[1]!.hop).toEqual({ mode: "transit", minutes: 17, meters: 4100, source: "google" });
+  });
+
+  test("a Hop goes by the travel mode of the Destination it starts from; its own mode wins", () => {
+    const seoul = { id: "seoul", lat: 37.5665, lng: 126.978, reachKm: 130, travelMode: "taxi" as const };
+    const suwon = { id: "suwon", lat: 37.2636, lng: 127.0286, reachKm: 130, travelMode: "car" as const };
+    const fortress = { lat: 37.2871, lng: 127.0119 };
+    const folkVillage = { lat: 37.2588, lng: 127.1181 };
+    const modes = (entries: PlanEntry[], elsewhere: "walk" | "transit" = "transit") =>
+      buildDayPlan({
+        date: "2027-04-03",
+        tripDayStart: "09:00",
+        stays: [hotel()],
+        selectedSegments: [],
+        entries,
+        travelModes: { destinations: [seoul, suwon], elsewhere },
+      }).items.map((i) => i.hop?.mode ?? null);
+    // Out from Seoul by taxi, around Suwon and back by car.
+    expect(modes([visit("a", 0, fortress), visit("b", 1, folkVillage)])).toEqual([
+      null,
+      "taxi",
+      "car",
+      "car",
+    ]);
+    const kept = visit("b", 1, folkVillage, {
+      idea: { ...folkVillage, durationMin: 60, destinationId: "seoul" },
+    });
+    expect(modes([visit("a", 0, fortress, { hopMode: "transit" }), kept])).toEqual([
+      null,
+      "transit",
+      "car",
+      "taxi",
+    ]);
   });
 
   describe("on a Travel Day", () => {

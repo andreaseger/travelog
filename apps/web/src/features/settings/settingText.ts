@@ -7,6 +7,7 @@ import {
   type SettingValues,
   type SettingsSuggestion,
 } from "@travelog/domain/rules";
+import type { HopMode } from "@travelog/domain/schema";
 import { formatLongDate } from "../route/format.ts";
 
 // The settings that inherit, in words.
@@ -18,6 +19,15 @@ export const settingLabel: Record<SettingKey, string> = {
   totalsCurrency: "Totals in",
   localNames: "Local names",
   reachKm: "Day trip distance",
+  travelMode: "Travel mode",
+};
+
+/** The modes of a Hop, in the order they are offered. */
+export const hopModeText: Record<HopMode, string> = {
+  walk: "Walk",
+  transit: "Transit",
+  taxi: "Taxi",
+  car: "Car",
 };
 
 const languages = new Intl.DisplayNames("en", { type: "language" });
@@ -61,6 +71,7 @@ const texts: { [K in SettingKey]: (value: SettingValues[K]) => string } = {
   totalsCurrency: (code) => code,
   localNames: (tags) => (tags.length ? listText(sortLanguages(tags).map(languageName)) : "none"),
   reachKm: (km) => (km <= CITY_KM ? "city only" : `${km} km`),
+  travelMode: (mode) => hopModeText[mode].toLowerCase(),
 };
 
 /** A value in a few words: "130 km", "JPY", "Korean and Japanese". */

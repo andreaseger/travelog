@@ -1,4 +1,9 @@
-import { effectiveSettings, type OwnSettings, resolveSetting } from "@travelog/domain/rules";
+import {
+  effectiveSettings,
+  type OwnSettings,
+  resolveSetting,
+  type STOP_SETTINGS,
+} from "@travelog/domain/rules";
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { InferResponseType } from "hono/client";
 import { useToast } from "../components/Toast.tsx";
@@ -42,9 +47,14 @@ export function withOwnSettings(
       const levels = { allTrips, trip, stop: own };
       return {
         ...d,
-        own: { reachKm: own.reachKm ?? null, currency: own.currency ?? null },
+        own: {
+          reachKm: own.reachKm ?? null,
+          currency: own.currency ?? null,
+          travelMode: own.travelMode ?? null,
+        },
         reachKm: resolveSetting("reachKm", levels).value,
         currency: resolveSetting("currency", levels).value,
+        travelMode: resolveSetting("travelMode", levels).value,
       };
     }),
   };
@@ -64,7 +74,7 @@ export function useSetTripSettings(tripId: string) {
 export function useSetStopSettings(tripId: string) {
   return useOverviewChange(
     tripId,
-    ({ id, own }: { id: string; own: Pick<OwnSettings, "reachKm" | "currency"> }) =>
+    ({ id, own }: { id: string; own: Pick<OwnSettings, (typeof STOP_SETTINGS)[number]> }) =>
       send(tripApi.destinations[":id"].$patch({ param: { tripId, id }, json: own })),
     (overview, { id, own }) => withOwnSettings(overview, { destinationId: id, own }),
   );
@@ -116,7 +126,7 @@ function useOverviewChange<V, R>(
       if (context?.before) client.setQueryData(queryKey, context.before);
       toast.show({ message: error.message });
     },
-    // The day start moves every Day Plan, the distance the Conflicts, a currency the sums.
+    // The day start moves every Day Plan, the distance the Conflicts, a currency the sums, the travel mode the Hops.
     onSettled: () =>
       Promise.all([
         client.invalidateQueries({ queryKey: ["trip", tripId] }),

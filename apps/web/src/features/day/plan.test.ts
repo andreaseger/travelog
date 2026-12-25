@@ -125,6 +125,14 @@ describe("recomputePlan", () => {
     expect(again.items.find((i) => i.key === "umeda")!.hop).toMatchObject({ minutes: 99, source: "google" });
   });
 
+  test("a Hop put back to the suggested mode follows the travel mode of the day", () => {
+    const byTaxi = { ...plan, travelModes: { destinations: [], elsewhere: "taxi" } } as unknown as DayPlan;
+    const mode = (p: DayPlan) => p.items.find((i) => i.key === "umeda")!.hop!.mode;
+    const own = recomputePlan(byTaxi, { patch: { umeda: { hopMode: "car" } } });
+    expect(mode(own)).toBe("car");
+    expect(mode(recomputePlan(own, { patch: { umeda: { hopMode: null } } }))).toBe("taxi");
+  });
+
   test("removing an entry drops it from the day", () => {
     expect(orderOf(recomputePlan(plan, { remove: "umeda" }))).not.toContain("umeda");
   });

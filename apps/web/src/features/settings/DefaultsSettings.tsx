@@ -10,6 +10,7 @@ import {
   HomeSetting,
   LocalNamesSetting,
   ReachSetting,
+  TravelModeSetting,
 } from "./SettingFields.tsx";
 import { ownText } from "./settingText.ts";
 import styles from "./Settings.module.css";
@@ -38,6 +39,7 @@ export function DefaultsSettings() {
         <ReachSetting {...props} />
         <CurrencySetting setting="currency" {...props} />
         <CurrencySetting setting="totalsCurrency" {...props} />
+        <TravelModeSetting {...props} />
         <LocalNamesSetting {...props} />
       </div>
       <Part title="Trips with their own values">

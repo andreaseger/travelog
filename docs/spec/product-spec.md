@@ -32,7 +32,7 @@ On the trip, the phone opens on **Today**, works offline for reading, and saves 
 ```
 Trip ── starts/ends at Home
  ├─ Idea (location? · kept with a Destination? · category · priority · duration · opening hours · notes · links)  ← ADR 0006
- ├─ Destination (city/area; notes, reach, currency)               ← ADR 0001
+ ├─ Destination (city/area; notes, reach, currency, travel mode)  ← ADR 0001
  ├─ Stop (Destination, arrive date, depart date)     ← ordered; Seoul can appear twice
  │   └─ Stay (0..n; check-in/out time, address, booking status, price)
  ├─ Leg (from Stop → to Stop)
@@ -64,6 +64,7 @@ Rules worth spelling out:
 | --- | --- | --- | --- |
 | Day trip distance (reach) | x | x | x |
 | Currency for new prices | x | x | x |
+| Travel mode (how Hops are taken) | x | x | x |
 | Currency for totals | x | x | |
 | Local names (languages to show) | x | x | |
 | When days start (a single day can differ) | x | x | |
@@ -146,7 +147,7 @@ The second tab of the Route level (Route, Ideas, To-dos, Notes; on the phone Rou
 
 - **Each Day Plan starts and ends at the Stay automatically.** On a Travel Day it starts out as: check-out → (luggage note) → Ride → Stopover Visits → Ride → check-in. Visits near the city left come before the first Ride, Visits near the city reached after check-in; an order set by hand stays. A Ride without times takes an estimate from the distance.
 - **Drag Ideas** from the list below into the plan. **Reorder by dragging** any row (desktop and phone), with arrival times updating live while you drag.
-- **A Hop** sits between each pair of entries and shows its mode (walk / transit / taxi) and duration. Durations come from the Google Routes API and are kept for 30 days; where Google has no route, a distance-based estimate is used; you can override by hand.
+- **A Hop** sits between each pair of entries and shows its mode (walk / transit / taxi / car) and duration. A mode set on the Hop wins; otherwise it follows the **travel mode** of the Destination where it starts (decision 105): up to 1.5 km is walked whatever the mode, "walk" goes up to 3 km and "taxi" up to 50 km, and what is longer goes by transit. Durations come from the Google Routes API and are kept for 30 days; where Google has no route, a distance-based estimate is used; you can override by hand.
 - **Times:** each entry shows an estimated arrival time, computed from the day's start time (a Trip default of 09:00, which any Day can override; a Travel Day starts from its check-out or first Segment), the Hops and each Visit's duration. **Anchors** (a reservation at 19:00, a timed entry, a Segment's departure) are fixed. Warnings appear when an estimate misses an Anchor or the day runs past a set end time.
 - **Opening hours:** a planned Visit says so beside it when the place is closed that day, when its Anchor is outside the hours, or when the duration set on it goes past closing. Without an Anchor only a day that is closed counts. Only what is certain is a warning; it is no Conflict and no To-do (decision 104). Days to put a place on say when it is closed.
 - **Total for the day:** walking time and distance, transit time, and price.

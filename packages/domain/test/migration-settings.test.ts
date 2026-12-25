@@ -33,7 +33,9 @@ let before: Record<string, Row[]>;
 
 beforeAll(() => {
   const old = join(dir, "drizzle");
-  for (const name of readdirSync(MIGRATIONS_FOLDER).filter((n) => !n.endsWith("_settings_that_inherit")))
+  // The travel mode's changes a table that one makes.
+  const later = /_(settings_that_inherit|travel_mode)$/;
+  for (const name of readdirSync(MIGRATIONS_FOLDER).filter((n) => !later.test(n)))
     cpSync(join(MIGRATIONS_FOLDER, name), join(old, name), { recursive: true });
   (openDb(path, old).$client as Database).close();
   const db = new Database(path);
@@ -82,6 +84,7 @@ const TOUCHED = new Set(
     "local_name_hidden",
     "last_used_at",
     "lang",
+    "travel_mode",
   ]),
 );
 
