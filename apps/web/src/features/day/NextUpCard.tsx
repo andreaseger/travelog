@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button, DoneBox, Icon, IconButton, LinkButton, Sheet } from "../../components/index.ts";
+import { Button, DoneBox, Icon, IconButton, LinkButton, MarkShape, Sheet } from "../../components/index.ts";
 import type { PlanItem } from "../../data/day.ts";
 import { useDocumentAccess, useDocuments } from "../../data/documents.ts";
 import { DocumentPreview } from "../documents/DocumentPreview.tsx";
@@ -9,6 +9,8 @@ import type { DayContext } from "./context.ts";
 import { HopLine, visitName } from "./DayPlanList.tsx";
 import type { SegmentItem, VisitItem } from "./plan.ts";
 import type { DayActions } from "./useDayActions.tsx";
+import { knownHours, openText } from "../OpeningHours.tsx";
+import { tripClock } from "../tripClock.ts";
 import { useMapLinks } from "../../lib/mapApp.ts";
 import styles from "./day.module.css";
 
@@ -61,6 +63,16 @@ export function NextUpVisit({
         <div className={styles.nextHop}>
           <HopLine hop={item.hop} from={fromName(items, item.key)} plain />
         </div>
+      )}
+      {item.hoursProblem ? (
+        <p className={styles.warning}>
+          <MarkShape status="conflict" size={11} />
+          {item.hoursProblem}
+        </p>
+      ) : (
+        knownHours(idea.hours, ctx.date) && (
+          <p className={styles.nextMeta}>{openText(idea.hours, ctx.date, tripClock(ctx.overview))}</p>
+        )
       )}
       <div className={styles.nextActions}>
         <LinkButton variant="primary" size="large" {...maps.directions(idea, item.hop?.mode)}>

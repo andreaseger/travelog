@@ -35,15 +35,19 @@ import androidx.compose.ui.window.DialogProperties
 import io.a6.travelog.R
 import io.a6.travelog.data.DayPlan
 import io.a6.travelog.data.Place
+import io.a6.travelog.data.PlaceHours
 import io.a6.travelog.data.PlanItem
 import io.a6.travelog.data.Write
+import io.a6.travelog.rules.HOURS_UNKNOWN
 import io.a6.travelog.rules.dayText
 import io.a6.travelog.rules.destinationOf
 import io.a6.travelog.rules.driverLine
+import io.a6.travelog.rules.isClosedOn
 import io.a6.travelog.rules.languageAt
 import io.a6.travelog.rules.moved
 import io.a6.travelog.rules.shownLocalName
 import io.a6.travelog.rules.stopsOn
+import io.a6.travelog.rules.textAt
 import java.util.UUID
 
 fun newKey() = UUID.randomUUID().toString()
@@ -142,7 +146,7 @@ class DayActions(
         plan.items.find { it.key == moving }?.let { item ->
             Sheet({ moving = null }) {
                 Heading("Move ${nameOf(item)} to", Modifier.padding(horizontal = Side).padding(bottom = 8.dp))
-                DayChoice(scope, date) {
+                DayChoice(scope, date, hours = item.entry?.idea?.hours) {
                     moving = null
                     moveTo(plan, item, it)
                 }
@@ -195,7 +199,8 @@ class DayActions(
                 }
 
                 entry?.idea != null -> {
-                    IdeaText(scope, entry.idea)
+                    IdeaText(scope, entry.idea, date = date)
+                    item.hoursProblem?.takeIf { entry.status == "planned" }?.let { Problem(it) }
                 }
 
                 else -> {
@@ -281,13 +286,47 @@ fun IdeaText(
     scope: TripScope,
     idea: Place,
     city: String? = null,
+    /** The day it is about, for the opening hours; today when there is none. */
+    date: String? = null,
 ) {
     Heading(idea.name)
     scope.localName(idea, city)?.let { Text(it, style = Type.body, color = palette.muted) }
     if (!idea.address.isNullOrBlank()) Quiet(idea.address)
+    HoursText(scope, idea, date)
     if (idea.notes.isNotBlank()) Notes(idea.notes, Modifier.padding(vertical = 8.dp))
     for (link in idea.links) Notes(link)
-    if (idea.placeRef?.startsWith("wikivoyage:") == true) GuideOf(scope, idea.placeRef)
+    if (idea.placeRef?.startsWith("wikivoyage:") == true) GuideOf(scope, idea.placeRef, hours = idea.hours == null)
+}
+
+/** The opening hours in full: the day shown, the usual week, and where they are from. */
+@Composable
+private fun HoursText(
+    scope: TripScope,
+    idea: Place,
+    date: String?,
+) {
+    val hours = idea.hours
+    // An older server only says a travel guide's hours with the rest of its words (GuideOf).
+    if (hours == null && (idea.placeRef == null || idea.placeRef.startsWith("wikivoyage:"))) return
+    val underWay = scope.now.date in scope.trip.trip.startDate..scope.trip.trip.endDate
+    val day = date ?: scope.now.date.takeIf { underWay }
+    Column(Modifier.padding(vertical = 8.dp)) {
+        if (hours == null) {
+            Quiet(HOURS_UNKNOWN)
+        } else {
+            if (day != null && hours.week != null) {
+                Text(hours.textAt(day, scope.now), style = Type.small, fontWeight = FontWeight.SemiBold)
+            }
+            for (line in hours.text) Text(line, style = Type.small, color = palette.ink)
+            val source =
+                when (idea.placeRef?.substringBefore(':')) {
+                    "osm" -> "OpenStreetMap"
+                    "wikivoyage" -> "Wikivoyage"
+                    else -> "Google"
+                }
+            Quiet("From $source, checked ${dayText(hours.checked)}. Hours can be out of date.")
+        }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -308,6 +347,8 @@ fun DayChoice(
     scope: TripScope,
     without: String,
     around: String = without,
+    /** Of the place that goes on a day: the days it is closed on say so. */
+    hours: PlaceHours? = null,
     onPick: (String) -> Unit,
 ) {
     val trip = scope.trip
@@ -327,7 +368,9 @@ fun DayChoice(
             }
         ListRow(
             dayText(day.date),
-            meta = "${trip.destinationOf(stop)?.name ?: trip.trip.homeName} · $visits",
+            meta =
+                "${trip.destinationOf(stop)?.name ?: trip.trip.homeName} · $visits" +
+                    if (hours.isClosedOn(day.date)) " · closed" else "",
             onClick = { onPick(day.date) },
         )
     }

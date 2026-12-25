@@ -145,6 +145,8 @@ class CoverViews(
                 setTextViewText(R.id.label, if (time.isEmpty()) "Next up" else "Next up · $time")
                 setTextViewText(R.id.name, idea?.let(::nameOf))
                 sub(item.hop?.let { hopText(it) }, item.hop?.mode, plan?.warningFor(item))
+                // What is wrong can take two lines: closed, and late as well.
+                setInt(R.id.sub, "setMaxLines", 2)
                 show(R.id.top, true)
                 show(R.id.buttons, true)
                 go(R.id.top, Page.Place(state.date, item.key))

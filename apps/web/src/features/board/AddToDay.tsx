@@ -1,3 +1,4 @@
+import { isClosedOn } from "@travelog/domain/rules";
 import { Button, Menu, type MenuItem } from "../../components/index.ts";
 import type { Idea, Visit } from "../../data/board.ts";
 import { DayChoice } from "../day/DayChoice.tsx";
@@ -38,6 +39,7 @@ export function AddToDayGrid({
       today={today}
       nameOf={dayName}
       chosen={(date) => !!visitOn(date)}
+      hours={idea.hours}
       onPick={(date) => {
         const visit = visitOn(date);
         if (visit) onRemove(visit);
@@ -54,7 +56,7 @@ export function AddToDayButton({
   days,
   onAdd,
 }: {
-  idea: Pick<Idea, "name">;
+  idea: Pick<Idea, "name" | "hours">;
   /** The day shown, or undefined to choose one. */
   day: string | undefined;
   days: readonly BoardDay[];
@@ -74,7 +76,7 @@ export function AddToDayButton({
   if (!days.length) return null;
   const items: MenuItem[] = days.map((d) => ({
     id: d.date,
-    label: `${dayName(d)}${d.isTravelDay ? " · Travel Day" : ""}`,
+    label: `${dayName(d)}${d.isTravelDay ? " · Travel Day" : ""}${isClosedOn(idea.hours, d.date) ? " · closed" : ""}`,
     icon: d.isTravelDay ? "train" : "event",
     onSelect: () => onAdd(d.date),
   }));

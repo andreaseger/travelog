@@ -1,4 +1,4 @@
-import { distanceMeters, guessCategory, onRoute, outingText } from "@travelog/domain/rules";
+import { distanceMeters, guessCategory, hoursText, onRoute, outingText } from "@travelog/domain/rules";
 import { z } from "zod";
 import type { Integrations, LatLng } from "../integrations/types.ts";
 import { addEntries, createIdeas, within } from "../services/batch.ts";
@@ -242,10 +242,17 @@ const CHANGES_AT_ONCE = 50;
 /** Day Plans of the given dates with the Day Trips and Stopovers their Visits make. */
 function dayPlans(ctx: Ctx, trip: string, dates: string[]) {
   const outings = outingsOf(ctx.db, loadRoute(ctx.db, trip)).byDate;
-  return dates.map((date) => ({
-    ...days.getDayPlan(ctx, trip, date),
-    outings: (outings.get(date) ?? []).map(outingText),
-  }));
+  return dates.map((date) => {
+    const plan = days.getDayPlan(ctx, trip, date);
+    // A week of hours for each Visit is more than an agent needs to read.
+    const items = plan.items.map((item) => {
+      if (!("entry" in item) || !item.entry.idea) return item;
+      const { hours, ...idea } = item.entry.idea;
+      const openingHours = hours && hoursText(hours, date);
+      return { ...item, entry: { ...item.entry, idea: { ...idea, openingHours } } };
+    });
+    return { ...plan, items, outings: (outings.get(date) ?? []).map(outingText) };
+  });
 }
 
 type DayPlan = ReturnType<typeof dayPlans>[number];
@@ -269,6 +276,7 @@ function shortItem(item: DayPlan["items"][number]) {
         name: item.entry.idea?.name ?? null,
         note: item.entry.note,
         status: item.entry.status,
+        hoursProblem: "hoursProblem" in item ? item.hoursProblem : null,
       };
     case "segment":
     case "arrival":
@@ -429,7 +437,7 @@ export const TOOLS: Tool[] = [
   read(
     "list_ideas",
     "List Ideas",
-    "The Trip's Ideas with category, priority, duration, location, notes, links and the Visits that schedule them (date, dayNumber, status). With a stopId: that Stop's Ideas in its city (inCity), near it by distance (near) and on the way to the next Stop (onTheWay). Without: all Ideas by area, each area with what it is to the route (place: in or near a Stop, onTheWay between two, or alone, which means no Stop covers it), and those without a location or pin (withoutPlace).",
+    "The Trip's Ideas with category, priority, duration, location, notes, links, openingHours (null when unknown) and the Visits that schedule them (date, dayNumber, status). With a stopId: that Stop's Ideas in its city (inCity), near it by distance (near) and on the way to the next Stop (onTheWay). Without: all Ideas by area, each area with what it is to the route (place: in or near a Stop, onTheWay between two, or alone, which means no Stop covers it), and those without a location or pin (withoutPlace).",
     { tripId, stopId: id("Stop").optional() },
     (ctx, a) => {
       member(ctx, a.tripId);
@@ -446,14 +454,14 @@ export const TOOLS: Tool[] = [
   read(
     "get_day_plan",
     "Get a Day Plan",
-    'The Day Plan of one date: items in order (stay/checkOut/checkIn, segment, ride and overnight arrival blocks derived from the route, and visit/note entries; a ride goes to or from a Stopover and has no times yet, so it is an estimate), each with estimated arrive/leave times, the Hop leading to it, Anchors, plus warnings, travel totals and the Day Trips and Stopovers its Visits make (outings). Entry ids and block keys (e.g. "checkOut", "segment:<id>") are what reorder_day_plan takes.',
+    'The Day Plan of one date: items in order (stay/checkOut/checkIn, segment, ride and overnight arrival blocks derived from the route, and visit/note entries; a ride goes to or from a Stopover and has no times yet, so it is an estimate), each with estimated arrive/leave times, the Hop leading to it, Anchors, and for a Visit its openingHours that day and hoursProblem (why it does not fit them, when that is certain), plus warnings, travel totals and the Day Trips and Stopovers its Visits make (outings). Entry ids and block keys (e.g. "checkOut", "segment:<id>") are what reorder_day_plan takes.',
     { tripId, date: DateString.describe("YYYY-MM-DD within the Trip.") },
     (ctx, a) => (member(ctx, a.tripId), dayPlans(ctx, a.tripId, [a.date])[0]),
   ),
   read(
     "get_day_plans",
     "Get the Day Plans of several days",
-    `The Day Plans of the days from one date to another (both included, within the Trip, at most ${DAYS_AT_ONCE} days), in short: for each day its settings (start and end time, notes), warnings, outings and items in order (key, kind, arrive, leave, anchor, the hop to it, and for a Visit its ideaId, name, note and status; for a Segment its mode, number, from and to). detail: true returns each day in full, as get_day_plan does.`,
+    `The Day Plans of the days from one date to another (both included, within the Trip, at most ${DAYS_AT_ONCE} days), in short: for each day its settings (start and end time, notes), warnings, outings and items in order (key, kind, arrive, leave, anchor, the hop to it, and for a Visit its ideaId, name, note, status and hoursProblem; for a Segment its mode, number, from and to). detail: true returns each day in full, as get_day_plan does.`,
     { tripId, from: DateString, to: DateString, detail: z.boolean().optional() },
     (ctx, a) => {
       member(ctx, a.tripId);

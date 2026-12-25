@@ -114,12 +114,13 @@ test("the answers still have all the Android app reads", async () => {
   expect(todos.generated.filter((t: { conflict?: object }) => t.conflict)).toHaveLength(1);
   // What the travel guide lists; one of them is an Idea already, whose details the app keeps.
   const ref = "wikivoyage:Osaka/Minami#see/Lantern Museum";
-  await call("ana", "POST", `/trips/${trip}/ideas/from-place`, { ref });
   const near = (what: string) =>
     all(destinations.map((d: { id: string }) => `/trips/${trip}/destinations/${d.id}/${what}`));
+  const suggestions = await near("suggestions");
+  expect((await call("ana", "POST", `/trips/${trip}/ideas/from-place`, { ref })).status).toBe(201);
   const answers = {
     config: [await get("/config")],
-    suggestions: await near("suggestions"),
+    suggestions,
     place: [await get(`/places/details?ref=${encodeURIComponent(ref)}`)],
     known: await near("places"),
     trips: await get("/trips"),

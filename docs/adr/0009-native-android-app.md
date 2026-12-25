@@ -28,7 +28,7 @@ It is Kotlin and Compose with few libraries: OkHttp (which the map brings along 
 ## Consequences
 
 - **Planning screens exist twice,** on the web and in the app, and a change to one has to be thought through for the other. That is the price of planning with only a phone.
-- **Some rules exist twice:** the time where you are, what is next, what is near. They are in `rules/` in Kotlin and in `packages/domain` or the web app in TypeScript, and say so.
+- **Some rules exist twice:** the time where you are, what is next, what is near, and opening hours in words (`hours-now.json` in `apps/server/test/android-api` tests both; reading what the sources write is the server's alone). They are in `rules/` in Kotlin and in `packages/domain` or the web app in TypeScript, and say so.
 - **A field the app reads can't just go.** Keep it, or raise `API.current`, and `API.oldest` once no installed app needs it.
 - **The PWA stays until the app has replaced it on a real trip.** Missing in the app so far: editing Stays and Legs, linking and uploading Documents and keeping them for offline, other map apps than Google Maps, transit lines on the map and coloured Stops.
 - **Planning needs a connection.** What moves with a Stop is worked out by the server, and doing that in the app too would be a third copy of the rules. Without a connection the form says so and keeps what was typed.

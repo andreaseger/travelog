@@ -17,7 +17,8 @@
     "city": {
       "lang": "ja"
     },
-    "visits": []
+    "visits": [],
+    "hours": null
   },
   {
     "id": "id-2",
@@ -28,7 +29,7 @@
     "category": "photoSpot",
     "priority": "want",
     "durationMin": 90,
-    "placeRef": null,
+    "placeRef": "osm:demo-1",
     "lat": 37.5826,
     "lng": 126.983,
     "address": null,
@@ -43,7 +44,35 @@
         "date": "2026-12-06",
         "status": "done"
       }
-    ]
+    ],
+    "hours": {
+      "week": [
+        [],
+        [[540, 1020]],
+        null,
+        [[1080, 1620]],
+        [
+          [540, 720],
+          [780, 1020]
+        ],
+        [[0, 1440]],
+        [[540, 1020]]
+      ],
+      "days": [
+        {
+          "date": "2026-12-24",
+          "open": [],
+          "holiday": false
+        },
+        {
+          "date": "2027-01-01",
+          "open": null,
+          "holiday": true
+        }
+      ],
+      "text": ["Mon closed", "Tue 09:00–17:00"],
+      "checked": "2026-12-24"
+    }
   },
   {
     "id": "id-4",
@@ -61,6 +90,12 @@
     "notes": "",
     "links": [],
     "city": null,
-    "visits": []
+    "visits": [],
+    "hours": {
+      "week": null,
+      "days": [],
+      "text": ["by appointment"],
+      "checked": "2026-12-24"
+    }
   }
 ]

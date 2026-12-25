@@ -62,6 +62,7 @@ import io.a6.travelog.rules.isVisit
 import io.a6.travelog.rules.metersBetween
 import io.a6.travelog.rules.nextUp
 import io.a6.travelog.rules.stopsOn
+import io.a6.travelog.rules.textAt
 import io.a6.travelog.rules.weekdayText
 import io.a6.travelog.rules.with
 import kotlinx.serialization.builtins.ListSerializer
@@ -226,7 +227,7 @@ fun OutScreen(
                     Column(Modifier.padding(horizontal = Side)) {
                         Row(verticalAlignment = Alignment.Top) {
                             Column(Modifier.weight(1f).padding(top = 12.dp)) {
-                                IdeaText(scope, selected.place, selected.city?.lang)
+                                IdeaText(scope, selected.place, selected.city?.lang, date)
                             }
                             IconAction(R.drawable.ic_close, "Close") { selectedId = null }
                         }
@@ -244,6 +245,7 @@ fun OutScreen(
                                 spot?.planned?.let { "on ${dayText(it.date)}" },
                             ).joinToString(" · "),
                         )
+                        item?.hoursProblem?.takeIf { item.entry?.status == "planned" }?.let { Problem(it) }
                         Row(Modifier.padding(vertical = 12.dp), Arrangement.spacedBy(8.dp)) {
                             Action("Navigate", Modifier.weight(1f), Weight.PRIMARY) {
                                 context.open(directionsLink(selected.name, selected.at, selected.placeRef))
@@ -283,7 +285,7 @@ fun OutScreen(
             LazyColumn(Modifier.fillMaxSize()) {
                 if (showNearby) {
                     items(spots, key = { it.idea.id }) { spot ->
-                        SpotRow(scope, spot, dayLabel(date, scope), { selectedId = spot.idea.id }) {
+                        SpotRow(scope, spot, date, { selectedId = spot.idea.id }) {
                             planner.plan(spot.idea, date, spot.planned)
                         }
                     }
@@ -304,9 +306,14 @@ fun OutScreen(
                         ListRow(
                             placeName("${visits.indexOf(item) + 1}. ${idea.name}", scope.localName(idea)),
                             meta =
-                                listOf(item.arrive.take(5), durationText(entry.durationMin ?: idea.durationMin))
-                                    .filter { it.isNotEmpty() }
-                                    .joinToString(" · "),
+                                listOfNotNull(
+                                    item.arrive.take(5).ifEmpty { null },
+                                    durationText(entry.durationMin ?: idea.durationMin),
+                                    idea.hours
+                                        .textAt(date, scope.now)
+                                        .takeIf { entry.status == "planned" && item.hoursProblem == null },
+                                ).joinToString(" · "),
+                            problem = item.hoursProblem.takeIf { entry.status == "planned" },
                             faded = entry.status != "planned",
                             trailing = {
                                 if (entry.status != "skipped") {
@@ -366,11 +373,12 @@ private fun Choice(
 private fun SpotRow(
     scope: TripScope,
     spot: Around,
-    day: String,
+    date: String,
     onOpen: () -> Unit,
     onPlan: () -> Unit,
 ) {
     val (idea, planned, done, meters) = spot
+    val day = dayLabel(date, scope)
     ListRow(
         placeName(idea.name, scope.localName(idea.place, idea.city?.lang)),
         meta =
@@ -381,6 +389,7 @@ private fun SpotRow(
                     planned != null -> "on ${weekdayText(planned.date)}"
                     else -> idea.priority.replaceFirstChar(Char::uppercase)
                 },
+                idea.hours.textAt(date, scope.now).takeIf { done == null },
             ).joinToString(" · "),
         faded = done != null,
         leading = { Symbol(categoryIcons[idea.category] ?: R.drawable.ic_attractions, tint = palette.muted) },

@@ -16,6 +16,7 @@ import { and, asc, eq, gte } from "drizzle-orm";
 import { type Ctx, DomainError, deleteRow, insertRow, must, notFound, patchRow, type Q } from "./core.ts";
 import { getIdea } from "./ideas.ts";
 import type { DaySettings, EntryCreate, EntryPatch, In } from "./inputs.ts";
+import { withHours } from "./place-hours.ts";
 import { getDestination } from "./route.ts";
 import { outingsOf } from "./nearness.ts";
 import { currencyFor, visitDestination, withCurrency } from "./settings.ts";
@@ -121,6 +122,13 @@ export function getDayPlan(
     .where(and(eq(schema.planEntry.tripId, tripId), eq(schema.planEntry.date, date)))
     .all();
   const travel = travelOn(ctx.db, route, date);
+  const ideas = new Map(
+    withHours(
+      ctx.db,
+      route.trip,
+      rows.flatMap((row) => row.idea ?? []),
+    ).map((idea) => [idea.id, idea]),
+  );
   const plan = buildDayPlan({
     date,
     tripDayStart: route.trip.dayStart,
@@ -129,7 +137,7 @@ export function getDayPlan(
     stays: route.stays,
     selectedSegments: travelSegments(route),
     travel,
-    entries: rows.map(({ entry, idea }) => ({ ...entry, idea })),
+    entries: rows.map(({ entry, idea }) => ({ ...entry, idea: (idea && ideas.get(idea.id)) ?? null })),
     lookupRoute: cachedRoutes(ctx.db, options.onRouteMiss),
   });
   return {

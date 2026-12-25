@@ -315,15 +315,6 @@
   padding: var(--space-4) 0 var(--space-2);
 }
 
-/* Opening hours from Google, today's line in bold. */
-.hours {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.hours li[aria-current] {
-  font-weight: 600;
-}
 .draggable {
   cursor: grab;
 }

@@ -4,6 +4,7 @@ import { overviewQuery, useOverview } from "../../../data/trip.ts";
 import { dayContext, tripToday } from "../../../features/day/context.ts";
 import { dayLink } from "../../../features/stop/links.ts";
 import { OutNow } from "../../../features/out/OutNow.tsx";
+import { useMinute } from "../../../lib/useMinute.ts";
 
 const isPhone = () => window.matchMedia("(max-width: 599.98px)").matches;
 
@@ -19,6 +20,7 @@ export const Route = createFileRoute("/trips/$tripId/map")({
 });
 
 function Page() {
+  useMinute();
   const { tripId } = Route.useParams();
   const { date } = Route.useSearch();
   const overview = useOverview(tripId).data;

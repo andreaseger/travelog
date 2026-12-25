@@ -7,6 +7,7 @@ import { schema } from "@travelog/domain/db";
 import { addDays } from "@travelog/domain/rules";
 import { eq } from "drizzle-orm";
 import type { IdeaCategory, Priority } from "@travelog/domain/schema";
+import type { PlaceDetails } from "./integrations/types.ts";
 
 export function seedDemoTrip(db: Db, userId: string, now = new Date()) {
   // Day 21 is in Osaka: today is the date there, as the app reckons it, whatever the server's zone.
@@ -500,6 +501,48 @@ export function seedDemoTrip(db: Db, userId: string, now = new Date()) {
       ["Meiji Jingu", "明治神宮", "temple", "want", 60, 35.6764, 139.6993],
       ["Takao-san hike", "高尾山", "hike", "maybe", 300, 35.6251, 139.2436],
     ]);
+
+    // Opening hours, made up like the rest: days of the week move with today, so that the same Visits
+    // always have a problem. The refs are nobody's, or a real place would get these hours too.
+    const closedOn = (n: number) => ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"][new Date(day(n)).getUTCDay()];
+    const hours: Record<string, string> = {
+      "Osaka Castle": "Mo-Su,PH 09:00-18:00",
+      "Umeda Sky Building": "Mo-Su,PH 09:30-22:30",
+      "Kuromon Market": "Mo-Su,PH 09:00-17:00",
+      "Teamwork okonomiyaki dinner": "Mo-Su,PH 11:30-15:00,17:00-23:00",
+      "Todai-ji": "Mo-Su,PH 08:00-17:00",
+      "Kasuga Taisha": "Mo-Su,PH 07:00-17:00",
+      "Kiyomizu-dera": "Mo-Su,PH 06:00-18:00",
+      "Nishiki Market": "Mo-Su,PH 10:00-18:00",
+      "teamLab Planets": "Mo-Su,PH 10:30-20:00",
+      "Senso-ji": "Mo-Su,PH 06:00-17:00",
+      "Tsukiji Outer Market": `Mo-Su,PH 05:00-14:00; ${closedOn(35)} off`,
+      "Shibuya Sky": `Mo-Su,PH 10:00-22:30; ${closedOn(36)} off`,
+    };
+    for (const [name, value] of Object.entries(hours)) {
+      const ideaId = ideas[name]!;
+      const ref = `osm:demo-${name.toLowerCase().replaceAll(" ", "-")}`;
+      const { lat, lng } = tx.select().from(schema.idea).where(eq(schema.idea.id, ideaId)).get()!;
+      tx.update(schema.idea).set({ placeRef: ref }).where(eq(schema.idea.id, ideaId)).run();
+      const place: PlaceDetails = {
+        ref,
+        name,
+        address: null,
+        location: { lat: lat!, lng: lng! },
+        types: [],
+        primaryType: null,
+        website: null,
+        phone: null,
+        googleMapsUri: null,
+        utcOffsetMinutes: null,
+        openingHours: { weekdayDescriptions: value.split("; "), periods: [] },
+      };
+      const row = { data: place, full: true, fetchedAt: now.toISOString() };
+      tx.insert(schema.placeCache)
+        .values({ ref, language: "en", ...row })
+        .onConflictDoUpdate({ target: [schema.placeCache.ref, schema.placeCache.language], set: row })
+        .run();
+    }
 
     // Day Plans. [Idea, extra fields]
     const plan = (n: number, entries: [string, Partial<typeof schema.planEntry.$inferInsert>?][]) =>

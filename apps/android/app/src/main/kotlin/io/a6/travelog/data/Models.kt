@@ -251,6 +251,8 @@ data class PlanItem(
     val segment: Segment? = null,
     val ride: DayRide? = null,
     val entry: Entry? = null,
+    /** Why a planned Visit doesn't fit the opening hours, in words. */
+    val hoursProblem: String? = null,
 )
 
 @Serializable
@@ -341,6 +343,7 @@ data class Place(
     val address: String?,
     val notes: String,
     val links: List<String>,
+    val hours: PlaceHours? = null,
 ) : Spot
 
 @Serializable
@@ -362,6 +365,7 @@ data class Idea(
     val city: City?,
     /** Not in the answer to a new one. */
     val visits: List<Badge> = emptyList(),
+    val hours: PlaceHours? = null,
 ) : Spot {
     val place
         get() =
@@ -380,8 +384,29 @@ data class Idea(
                 address,
                 notes,
                 links,
+                hours,
             )
 }
+
+/** Opening hours as the server worked them out; rules/Hours.kt says them. */
+@Serializable
+data class PlaceHours(
+    /** The usual ones, from Monday: from and to in minutes. None is closed, null isn't known. */
+    val week: List<List<List<Int>>?>?,
+    /** The days of the Trip that differ. */
+    val days: List<OpenDay>,
+    /** To read: the usual week, or the source's own words. */
+    val text: List<String>,
+    val checked: String,
+)
+
+@Serializable
+data class OpenDay(
+    val date: String,
+    val open: List<List<Int>>?,
+    /** A public holiday the hours say nothing about. */
+    val holiday: Boolean,
+)
 
 @Serializable
 data class City(

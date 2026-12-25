@@ -4,6 +4,7 @@ import { and, asc, eq, gte, lte } from "drizzle-orm";
 import { type Ctx, insertRow, must, patchRow, type Q } from "./core.ts";
 import type { IdeaCreate, IdeaPatch, In } from "./inputs.ts";
 import { areasOf, cityAt, stopsNear } from "./nearness.ts";
+import { withHours } from "./place-hours.ts";
 import { deleteIdeaRows, getDestination, getStop, readDestination } from "./route.ts";
 import { getTrip, loadRoute } from "./trips.ts";
 
@@ -38,29 +39,38 @@ export function listIdeas(ctx: Ctx, tripId: string) {
   for (const { ideaId, ...visit } of rows) {
     if (ideaId) visits.set(ideaId, [...(visits.get(ideaId) ?? []), visit]);
   }
-  return ctx.db
+  const ideas = ctx.db
     .select()
     .from(schema.idea)
     .where(eq(schema.idea.tripId, tripId))
     .orderBy(asc(schema.idea.name))
-    .all()
-    .map((idea) => ({
-      ...idea,
-      city: cityAt(idea),
-      visits: (visits.get(idea.id) ?? []).map((v) => ({
-        entryId: v.entryId,
-        date: v.date,
-        dayNumber: dayNumberOf(trip, v.date),
-        status: v.status as (typeof rows)[number]["status"],
-        /** Its place in that Day Plan, so a list of a day's Visits can keep their order. */
-        position: v.position,
-      })),
-    }));
+    .all();
+  return withHours(ctx.db, trip, ideas).map((idea) => ({
+    ...idea,
+    city: cityAt(idea),
+    visits: (visits.get(idea.id) ?? []).map((v) => ({
+      entryId: v.entryId,
+      date: v.date,
+      dayNumber: dayNumberOf(trip, v.date),
+      status: v.status as (typeof rows)[number]["status"],
+      /** Its place in that Day Plan, so a list of a day's Visits can keep their order. */
+      position: v.position,
+    })),
+  }));
 }
 
-/** An Idea as an agent reads it: with its area and what that is to the route. */
+/** An Idea just written, with what those of the list have, so the app can show it without asking again. */
+export function shownIdea(ctx: Ctx, idea: typeof schema.idea.$inferSelect) {
+  const [shown] = withHours(ctx.db, getTrip(ctx.db, idea.tripId), [idea]);
+  return { ...shown!, city: cityAt(idea) };
+}
+
+/** An Idea as an agent reads it: with its area and what that is to the route, and its opening hours in words. */
 type Told = ReturnType<typeof listIdeas>[number];
-const told = ({ tripId: _t, city: _c, coordsFetchedAt: _f, ...idea }: Told) => idea;
+const told = ({ tripId: _t, city: _c, coordsFetchedAt: _f, hours, ...idea }: Told) => ({
+  ...idea,
+  openingHours: hours?.text ?? null,
+});
 
 /** The Ideas of the Trip by area, each area with what it is to the route; those without a place last. */
 export function ideasByArea(ctx: Ctx, tripId: string) {

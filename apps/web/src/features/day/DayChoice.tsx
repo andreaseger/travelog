@@ -1,3 +1,4 @@
+import { isClosedOn, type PlaceHours } from "@travelog/domain/rules";
 import { useLayoutEffect, useRef } from "react";
 import { Icon } from "../../components/index.ts";
 import { weekdayOf } from "./plan.ts";
@@ -23,6 +24,7 @@ export function DayChoice<D extends ChoiceDay>({
   onPick,
   strip,
   wordOf,
+  hours,
 }: {
   /** Names the list: "Add Senso-ji to a day". */
   label?: string;
@@ -39,6 +41,8 @@ export function DayChoice<D extends ChoiceDay>({
   strip?: { from: string };
   /** What a day holds in a word, in place of the dots. */
   wordOf?: (day: D) => string;
+  /** Of the place that is put on a day: the days it is closed on say so. */
+  hours?: PlaceHours | null;
 }) {
   const list = useRef<HTMLUListElement>(null);
   const from = strip?.from;
@@ -55,10 +59,12 @@ export function DayChoice<D extends ChoiceDay>({
     <ul ref={list} className={strip ? styles.strip : styles.days} aria-label={label}>
       {days.map((day) => {
         const on = chosen?.(day.date);
+        const closed = isClosedOn(hours, day.date);
         const name = [
           nameOf(day),
           !day.isTravelDay && wordOf?.(day),
           day.isTravelDay && "Travel Day",
+          closed && "closed",
           day.date === today && "today",
         ]
           .filter(Boolean)
@@ -78,9 +84,11 @@ export function DayChoice<D extends ChoiceDay>({
             >
               <span className={styles.weekday}>{weekdayOf(day.date)}</span>
               <span className={styles.date}>{+day.date.slice(8, 10)}</span>
-              <span className={wordOf && !on ? styles.word : styles.holds}>
+              <span className={(wordOf || closed) && !on ? styles.word : styles.holds}>
                 {on ? (
                   <Icon name="check" size={14} />
+                ) : closed ? (
+                  "Closed"
                 ) : wordOf ? (
                   wordOf(day)
                 ) : (

@@ -15,6 +15,26 @@
           "directions": "Next to the canal",
           "price": "¥600"
         }
+      },
+      {
+        "ref": "wikivoyage:Osaka/Minami#see/Lantern Museum",
+        "address": null,
+        "openingHours": null,
+        "phone": null,
+        "website": null,
+        "guide": {
+          "url": "https://en.wikivoyage.org/wiki/Osaka/Minami#Lantern_Museum",
+          "description": null,
+          "directions": null,
+          "price": null
+        }
+      },
+      {
+        "ref": "osm:node/1",
+        "address": null,
+        "openingHours": null,
+        "phone": null,
+        "website": null
       }
     ]
   }

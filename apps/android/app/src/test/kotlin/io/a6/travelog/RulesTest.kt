@@ -14,6 +14,7 @@ import io.a6.travelog.data.Idea
 import io.a6.travelog.data.NewStop
 import io.a6.travelog.data.Overview
 import io.a6.travelog.data.Place
+import io.a6.travelog.data.PlaceHours
 import io.a6.travelog.data.PlanItem
 import io.a6.travelog.data.SelectedOption
 import io.a6.travelog.data.SignIn
@@ -24,6 +25,7 @@ import io.a6.travelog.data.Suggestion
 import io.a6.travelog.data.Todo
 import io.a6.travelog.data.Todos
 import io.a6.travelog.data.Travelog
+import io.a6.travelog.data.Warning
 import io.a6.travelog.data.Write
 import io.a6.travelog.rules.Clock
 import io.a6.travelog.rules.IdeaFinder
@@ -33,8 +35,10 @@ import io.a6.travelog.rules.around
 import io.a6.travelog.rules.fixesFor
 import io.a6.travelog.rules.freeNights
 import io.a6.travelog.rules.groupSuggestions
+import io.a6.travelog.rules.isClosedOn
 import io.a6.travelog.rules.isNewer
 import io.a6.travelog.rules.legFix
+import io.a6.travelog.rules.minutesOf
 import io.a6.travelog.rules.moved
 import io.a6.travelog.rules.movedNextTo
 import io.a6.travelog.rules.movedStop
@@ -48,7 +52,11 @@ import io.a6.travelog.rules.shiftProblem
 import io.a6.travelog.rules.shownLocalName
 import io.a6.travelog.rules.stayFix
 import io.a6.travelog.rules.suggestedNights
+import io.a6.travelog.rules.textAt
+import io.a6.travelog.rules.textOn
+import io.a6.travelog.rules.warningFor
 import io.a6.travelog.rules.with
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
@@ -103,6 +111,62 @@ class RulesTest {
         // Where it is already.
         assertNull(plan.movedNextTo("b", "a", after = true))
         assertNull(plan.movedNextTo("b", "c", after = false))
+    }
+
+    @Serializable
+    private data class HoursExample(
+        val hours: String?,
+        val date: String,
+        val time: String,
+        val now: String,
+        val day: String,
+    )
+
+    @Serializable
+    private data class HoursExamples(
+        val hours: Map<String, PlaceHours>,
+        val cases: List<HoursExample>,
+    )
+
+    @Test
+    fun `opening hours read as on the web, today by the clock`() {
+        val json = checkNotNull(javaClass.getResource("/hours-now.json")).readText()
+        val examples = Json.decodeFromString<HoursExamples>(json)
+        for (case in examples.cases) {
+            val hours = examples.hours[case.hours]
+            assertEquals("$case", case.now, hours.textAt(case.date, Clock(case.date, minutesOf(case.time))))
+            assertEquals("$case", case.day, hours.textOn(case.date))
+        }
+        val usual = examples.hours["usual"]
+        assertEquals("Closed", usual.textAt("2027-04-05", Clock("2027-04-04", 600)))
+        assertTrue(usual.isClosedOn("2027-04-05"))
+        assertFalse(usual.isClosedOn("2027-05-03"))
+        assertFalse(null.isClosedOn("2027-04-05"))
+    }
+
+    @Test
+    fun `new times drop what the server said about the opening hours`() {
+        val item = visit("a").copy(hoursProblem = "Closed at 08:00, open 09:00–17:00")
+        val old = item.entry!!
+
+        fun after(new: Entry) =
+            day(item)
+                .with(Write.EditEntry("k", "t", "2027-01-02", old, new))
+                .items
+                .single()
+                .hoursProblem
+        assertNull(after(old.copy(anchorTime = "10:00")))
+        assertNull(after(old.copy(durationMin = 30)))
+        assertEquals(item.hoursProblem, after(old.copy(hopMinutes = 5)))
+    }
+
+    @Test
+    fun `a Visit outside the opening hours still says that you arrive late`() {
+        val item = visit("a").copy(anchor = "08:00", hoursProblem = "Closed at 08:00, open 09:00–17:00")
+        val plan = day(item, visit("b")).copy(warnings = listOf(Warning("lateForAnchor", "a", 20.0)))
+        assertEquals("Closed at 08:00, open 09:00–17:00 · Arrives 20 min late for 08:00", plan.warningFor(item))
+        assertEquals("Arrives 20 min late for 08:00", plan.warningFor(item.copy(hoursProblem = null)))
+        assertNull(plan.warningFor(visit("b")))
     }
 
     @Test

@@ -3,6 +3,7 @@ import { overviewQuery, useOverview } from "../../../data/trip.ts";
 import { dayContext, tripToday } from "../../../features/day/context.ts";
 import { PhoneDay } from "../../../features/day/PhoneDay.tsx";
 import { dayLink } from "../../../features/stop/links.ts";
+import { useMinute } from "../../../lib/useMinute.ts";
 
 const isPhone = () => window.matchMedia("(max-width: 599.98px)").matches;
 
@@ -17,6 +18,7 @@ export const Route = createFileRoute("/trips/$tripId/today")({
 });
 
 function Page() {
+  useMinute();
   const { tripId } = Route.useParams();
   const overview = useOverview(tripId).data;
   if (!overview) return null;

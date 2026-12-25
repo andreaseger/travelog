@@ -85,8 +85,16 @@ private fun PlanItem.with(write: Write.EditEntry): PlanItem {
             hopMode = pick { it.hopMode },
             hopMinutes = pick { it.hopMinutes },
         )
-    if (changed.anchorTime == now.anchorTime) return copy(entry = changed)
-    return copy(entry = changed, anchor = changed.anchorTime, arrive = changed.anchorTime ?: arrive)
+    // Whether the new times fit the opening hours is the server's to say.
+    val fits = changed.anchorTime == now.anchorTime && changed.durationMin == now.durationMin
+    val problem = hoursProblem.takeIf { fits }
+    if (changed.anchorTime == now.anchorTime) return copy(entry = changed, hoursProblem = problem)
+    return copy(
+        entry = changed,
+        hoursProblem = problem,
+        anchor = changed.anchorTime,
+        arrive = changed.anchorTime ?: arrive,
+    )
 }
 
 private fun DaySettings.with(write: Write.SetDayTimes): DaySettings {

@@ -85,7 +85,12 @@ export function VisitSheet({
           <Icon name="event" size={22} />
           Move to another day
         </h3>
-        <DayStrip ctx={ctx} current={ctx.date} onPick={(date) => (onClose(), actions.moveTo(item, date))} />
+        <DayStrip
+          ctx={ctx}
+          current={ctx.date}
+          hours={idea?.hours}
+          onPick={(date) => (onClose(), actions.moveTo(item, date))}
+        />
       </section>
       {order.length > 1 && (
         <div className={styles.order}>

@@ -8,6 +8,7 @@ import {
   type PlaceDetails,
   type PlaceProvider,
 } from "../integrations/types.ts";
+import type { Q } from "./core.ts";
 
 // Everything a source says about a place is fetched once and kept (ADR 0005): the app reads its
 // own server, not Google or OpenStreetMap. Old copies are still served at once and renewed behind
@@ -16,6 +17,7 @@ import {
 /** Opening hours change, but rarely: a copy older than this is renewed the next time it is shown. */
 export const RENEW_AFTER_DAYS = 90;
 const DAY = 86_400_000;
+export const isStale = (fetchedAt: string) => Date.now() - Date.parse(fetchedAt) > RENEW_AFTER_DAYS * DAY;
 
 const languageOf = (options?: LookupOptions) => options?.language ?? "en";
 
@@ -56,8 +58,8 @@ export function cachedPlaces(db: Db, provider: PlaceProvider): PlaceProvider {
   };
   const details = async (ref: string, options?: LookupOptions): Promise<PlaceDetails> => {
     const kept = read(db, ref, languageOf(options));
-    if (!kept?.full) return fetchDetails(ref, options);
-    if (Date.now() - Date.parse(kept.fetchedAt) > RENEW_AFTER_DAYS * DAY)
+    if (!kept?.full || options?.renew) return fetchDetails(ref, options);
+    if (isStale(kept.fetchedAt))
       fetchDetails(ref, { language: options?.language }).catch((err) =>
         console.error(`Renewing ${ref}: ${(err as Error).message}`),
       );
@@ -89,9 +91,17 @@ export function cachedPlaces(db: Db, provider: PlaceProvider): PlaceProvider {
 }
 
 /** What is already known about these places; asks no outside service. */
-export function knownPlaces(db: Db, refs: string[]): PlaceDetails[] {
-  return db
-    .select({ data: schema.placeCache.data })
+export const knownPlaces = (q: Q, refs: string[]): PlaceDetails[] =>
+  knownDetails(q, refs).map(({ place }) => place);
+
+/** The same with the ref each was asked for by, and when. */
+export function knownDetails(q: Q, refs: string[]) {
+  return q
+    .select({
+      ref: schema.placeCache.ref,
+      data: schema.placeCache.data,
+      fetchedAt: schema.placeCache.fetchedAt,
+    })
     .from(schema.placeCache)
     .where(
       and(
@@ -101,5 +111,5 @@ export function knownPlaces(db: Db, refs: string[]): PlaceDetails[] {
       ),
     )
     .all()
-    .map((row) => row.data as PlaceDetails);
+    .map(({ ref, data, fetchedAt }) => ({ ref, place: data as PlaceDetails, fetchedAt }));
 }

@@ -39,7 +39,7 @@ test("suggested Ideas: look through them, add the ones you like, and they are in
 
   // The Idea keeps what the guide says, and says where from.
   await expect(page.getByText("You fry it yourself at the table.")).toBeVisible();
-  await expect(page.getByText("11:00-23:00")).toBeVisible();
+  await expect(page.getByText("Every day 11:00–23:00")).toBeVisible();
   await expect(page.getByRole("link", { name: "Wikivoyage" })).toHaveAttribute(
     "href",
     "https://en.wikivoyage.org/wiki/Osaka/Minami#Okonomiyaki_Hana",

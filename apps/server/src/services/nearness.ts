@@ -51,6 +51,15 @@ export function cityAt(at: { lat: number | null; lng: number | null }) {
   }
 }
 
+/** The country a place is in, by the listed city it goes by, or null far from all of them. */
+export function countryAt({ lat, lng }: { lat: number; lng: number }) {
+  try {
+    return broken ? null : (loadCities(citiesPath).near(lat, lng)?.countryCode ?? null);
+  } catch {
+    return null;
+  }
+}
+
 /** What a country writes its local names in, or null when it has no one main language. */
 export function countryLanguage(countryCode: string): string | null {
   try {
@@ -59,12 +68,6 @@ export function countryLanguage(countryCode: string): string | null {
     return null;
   }
 }
-
-/** An Idea just written, with its city like those of the list, so the web app can name its area at once. */
-export const withCity = <T extends { lat: number | null; lng: number | null }>(idea: T) => ({
-  ...idea,
-  city: cityAt(idea),
-});
 
 /** The area of every Idea of the Trip. */
 export function areasOf(q: Q, route: Route): Map<string, Area> {

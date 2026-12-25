@@ -65,7 +65,7 @@ class IdeaPlanner(
             Sheet({ choosing = null }) {
                 Heading("${idea.name} on", Modifier.padding(horizontal = Side).padding(bottom = 8.dp))
                 val planned = idea.visits.filter { it.status == "planned" }.minByOrNull { it.date }
-                DayChoice(scope, without = planned?.date.orEmpty(), around = date) {
+                DayChoice(scope, without = planned?.date.orEmpty(), around = date, hours = idea.hours) {
                     choosing = null
                     plan(idea, it, planned)
                 }

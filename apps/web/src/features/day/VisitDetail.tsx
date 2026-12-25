@@ -28,6 +28,8 @@ import { useMapLinks } from "../../lib/mapApp.ts";
 import { visitCurrency } from "../price.ts";
 import { PriceField } from "../PriceField.tsx";
 import { DocumentsSection } from "../documents/DocumentsSection.tsx";
+import { OpeningHours, useLoadHours } from "../OpeningHours.tsx";
+import { tripClock } from "../tripClock.ts";
 import { useDraft } from "../useDraft.ts";
 import styles from "./day.module.css";
 
@@ -64,6 +66,7 @@ export function VisitDetail({
   const update = useUpdateEntry(ctx.tripId);
   const { entry } = item;
   const idea = entry.idea!;
+  useLoadHours(ctx.tripId, idea);
   const save = (patch: EntryPatch) => update.mutate({ id: entry.id, date: ctx.date, patch });
   const [duration, setDuration] = useDraft(entry.durationMin == null ? "" : String(entry.durationMin));
   const [hopMinutes, setHopMinutes] = useDraft(entry.hopMinutes == null ? "" : String(entry.hopMinutes));
@@ -110,6 +113,10 @@ export function VisitDetail({
             ),
           },
           { label: "Priority", value: <PriorityText priority={idea.priority as Priority} /> },
+          (!!idea.hours || !!idea.placeRef) && {
+            label: "Opening hours",
+            value: <OpeningHours idea={idea} date={ctx.date} now={tripClock(ctx.overview)} />,
+          },
           idea.address && { label: "Address", value: idea.address },
           idea.notes && { label: "Notes", value: <span className={styles.notes}>{idea.notes}</span> },
         ]}
@@ -203,6 +210,7 @@ export function VisitDetail({
           days={ctx.stopDays}
           ctx={ctx}
           current={ctx.date}
+          hours={idea.hours}
           onPick={(date) => actions.moveTo(item, date)}
         />
         <div className={styles.textActions}>

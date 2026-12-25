@@ -5,12 +5,16 @@ import type { PlaceProvider } from "../integrations/types.ts";
 import { GUIDE_REF } from "../integrations/wikitext.ts";
 import { ROUTE_CACHE_DAYS } from "./days.ts";
 import { purgeRemovedDocuments } from "./documents.ts";
+import { lookUpPlaces, placesAhead } from "./place-hours.ts";
 
-// Daily upkeep of what came from outside services (ADR 0005). Places keep their coordinates for
+// Upkeep of what came from outside services (ADR 0005). Places keep their coordinates for
 // good; this only fills in the ones saved without (the source didn't answer, or an agent gave a
-// bare ref) and drops travel times too old to be used, and links to Documents removed days ago.
+// bare ref), looks up places ahead whose opening hours aren't known or old, and drops travel times too
+// old to be used, and links to Documents removed days ago.
 
-const DAY = 86_400_000;
+const HOUR = 3_600_000;
+const DAY = 24 * HOUR;
+const isoDate = (at: number) => new Date(at).toISOString().slice(0, 10);
 /** Lookups per run and table: a long import is spread over days instead of spending a day's quota. */
 const PER_RUN = 20;
 
@@ -52,7 +56,7 @@ export function purgeRouteCache(db: Db, now = new Date()) {
   return db.delete(schema.routeCache).where(lt(schema.routeCache.fetchedAt, expiredBefore)).run().changes;
 }
 
-/** Runs the upkeep at startup and then once a day. Returns a function that stops it. */
+/** Runs the upkeep at startup and then once a day, and looks up places every hour. Returns a function that stops it. */
 export function scheduleUpkeep(db: Db, places: PlaceProvider | null): () => void {
   const run = () => {
     try {
@@ -68,10 +72,22 @@ export function scheduleUpkeep(db: Db, places: PlaceProvider | null): () => void
       })
       .catch((err) => console.error(`Filling in coordinates failed: ${(err as Error).message}`));
   };
+  // Only a few at a time, so every hour. From yesterday on, because it still is somewhere.
+  const lookUp = () => {
+    try {
+      void lookUpPlaces(db, places, placesAhead(db, isoDate(Date.now() - DAY)));
+    } catch (err) {
+      console.error(`Looking up places failed: ${(err as Error).message}`);
+    }
+  };
   const first = setTimeout(run, 10_000);
   const daily = setInterval(run, DAY);
+  const firstLookUp = setTimeout(lookUp, 60_000);
+  const hourly = setInterval(lookUp, HOUR);
   return () => {
     clearTimeout(first);
     clearInterval(daily);
+    clearTimeout(firstLookUp);
+    clearInterval(hourly);
   };
 }

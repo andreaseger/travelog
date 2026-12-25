@@ -1,0 +1,16 @@
+/* Opening hours in details. Tokens only: see docs/design/design-language.md. */
+.lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.day {
+  margin: 0;
+  font-weight: 600;
+}
+.source {
+  margin: var(--space-1) 0 0;
+  color: var(--muted);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+}

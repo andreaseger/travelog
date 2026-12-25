@@ -6,11 +6,10 @@ import type { AppEnv } from "../app.ts";
 import { timeZoneAt } from "../integrations/timezone.ts";
 import type { LatLng } from "../integrations/types.ts";
 import { cityFromPlace, loadCities, searchCities } from "../services/cities.ts";
-import { placeRefsNear } from "../services/ideas.ts";
+import { placeRefsNear, shownIdea } from "../services/ideas.ts";
 import { IdeaFromPlace } from "../services/inputs.ts";
 import { checkRef, createIdeaFromPlace, requirePlaces, staySuggestions } from "../services/places.ts";
 import { knownPlaces } from "../services/place-cache.ts";
-import { withCity } from "../services/nearness.ts";
 import { suggestions } from "../services/suggestions.ts";
 import { transitLines } from "../services/transit-cache.ts";
 import { ctxOf } from "./middleware.ts";
@@ -144,7 +143,10 @@ export const placeRoutes = new Hono<AppEnv>()
 export const placeIdeaRoutes = new Hono<AppEnv>()
   .post("/ideas/from-place", zValidator("json", IdeaFromPlace), async (c) =>
     c.json(
-      withCity(await createIdeaFromPlace(ctxOf(c), c.var.integrations, c.var.tripId, c.req.valid("json"))),
+      shownIdea(
+        ctxOf(c),
+        await createIdeaFromPlace(ctxOf(c), c.var.integrations, c.var.tripId, c.req.valid("json")),
+      ),
       201,
     ),
   )

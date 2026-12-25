@@ -513,17 +513,19 @@ private fun linked(link: Pair<String, String>) =
 fun GuideOf(
     scope: TripScope,
     placeRef: String,
+    /** Whether to say its opening hours too, when they aren't shown already. */
+    hours: Boolean,
 ) {
     val answer by scope.app.answer(Paths.place(placeRef), PlaceDetails.serializer())
     val place = answer.value
     val guide = place?.guide
     if (guide != null) {
         Column(Modifier.padding(vertical = 8.dp)) {
-            val hours = place.openingHours?.weekdayDescriptions?.joinToString("\n")
+            val lines = place.openingHours?.weekdayDescriptions?.takeIf { hours }
             GuideText(
                 guide.description,
                 place.address,
-                hours,
+                lines?.joinToString("\n"),
                 guide.price,
                 guide.directions,
                 place.phone,

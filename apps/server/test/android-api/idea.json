@@ -16,6 +16,34 @@
     "links": [],
     "city": {
       "lang": "ja"
+    },
+    "hours": {
+      "week": [
+        [],
+        [[540, 1020]],
+        null,
+        [[1080, 1620]],
+        [
+          [540, 720],
+          [780, 1020]
+        ],
+        [[0, 1440]],
+        [[540, 1020]]
+      ],
+      "days": [
+        {
+          "date": "2026-12-24",
+          "open": [],
+          "holiday": false
+        },
+        {
+          "date": "2027-01-01",
+          "open": null,
+          "holiday": true
+        }
+      ],
+      "text": ["Mon closed", "Tue 09:00–17:00"],
+      "checked": "2026-12-24"
     }
   },
   {
@@ -33,6 +61,7 @@
     "address": null,
     "notes": "",
     "links": [],
-    "city": null
+    "city": null,
+    "hours": null
   }
 ]
