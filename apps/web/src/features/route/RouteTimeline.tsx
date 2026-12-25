@@ -1,3 +1,4 @@
+import { SEGMENT_MODE_LABEL } from "@travelog/domain/rules";
 import { Fragment, useEffect, useRef, type ReactNode } from "react";
 import {
   Icon,
@@ -17,7 +18,6 @@ import { formatDate, formatDateRange, formatDuration, plural } from "./format.ts
 import {
   legSummary,
   byModes,
-  modeWords,
   moreOptionsText,
   rideEnds,
   ridesOfTodo,
@@ -344,23 +344,18 @@ export function LegMark({
   );
 }
 
-const named = (modes: readonly string[]) => {
-  const words = modeWords(modes, "and");
-  return words[0]!.toUpperCase() + words.slice(1);
-};
-
-/** How it is travelled: the first way of several (its name has them all), or all that are still open, "train or bus". */
+/** How it is travelled, each way once: "train bus" when it takes both, "train or bus" when that is still open. */
 export function ModeIcons({ modes, tentative }: { modes: OverviewLeg["modes"]; tentative: boolean }) {
   return (
     <span className={styles.modes}>
-      {(tentative ? modes : modes.slice(0, 1)).map((mode, i) => (
+      {[...new Set(modes)].map((mode, i) => (
         <Fragment key={mode}>
           {tentative && i > 0 && <span className={styles.or}>or</span>}
           <Icon
             name={transportIcons[mode] ?? "commute"}
             filled={mode === "flight"}
             size={20}
-            label={named(tentative ? [mode] : modes)}
+            label={SEGMENT_MODE_LABEL[mode]}
           />
         </Fragment>
       ))}

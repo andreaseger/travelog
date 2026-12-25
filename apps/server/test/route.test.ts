@@ -606,7 +606,7 @@ describe("route", () => {
     });
     const detail = (await f.call(OWNER, "GET", `${f.base}/legs/${f.backLeg.id}`)).body;
     const bus = detail.options.find((o: any) => o.id === nested.body.id);
-    expect(bus).toMatchObject({ title: "Bus", mode: "bus" });
+    expect(bus).toMatchObject({ title: "Bus + Ferry", mode: "bus" });
     expect(bus.segments.map((s: any) => s.mode)).toEqual(["bus", "ferry"]);
 
     // The tag can be cleared; then nothing tells a new Segment or title what to be.
@@ -783,6 +783,57 @@ describe("a Leg between every pair of neighbours", () => {
     expect((await f.call(OWNER, "PATCH", url(named.id), { mode: "flight" })).body).toMatchObject({
       title: "JR Pass",
       titleCustom: true,
+    });
+  });
+
+  test("a Leg by train and then bus shows both, whatever it is tagged with", async () => {
+    const f = await routeFixture();
+    const at = (mode: string, departTime: string, arriveTime: string) => ({
+      mode,
+      fromName: "Busan",
+      toName: "Osaka",
+      departDate: "2027-04-07",
+      departTime,
+      departTz: "Asia/Tokyo",
+      arriveDate: "2027-04-07",
+      arriveTime,
+      arriveTz: "Asia/Tokyo",
+    });
+    const option = (
+      await f.call(OWNER, "POST", `${f.base}/legs/${f.ferryLeg.id}/options`, {
+        mode: "train",
+        select: true,
+        segments: [at("train", "09:00", "10:00"), at("train", "10:10", "11:00"), at("bus", "11:30", "12:30")],
+      })
+    ).body;
+    expect(option.title).toBe("Train + Bus");
+    const seen = async () => {
+      const overview = (await f.call(OWNER, "GET", f.base)).body;
+      const leg = overview.legs.find((l: any) => l.id === f.ferryLeg.id);
+      const todo = overview.todos.find((t: any) => t.key === `leg-unbooked:${leg.id}`);
+      return { leg, todo: todo?.title };
+    };
+    const { leg, todo } = await seen();
+    expect(leg.modes).toEqual(["train", "bus"]);
+    // One for each Segment: the Android app looks up a Segment's mode by its place among them.
+    expect(leg.rides[0].modes).toEqual(["train", "train", "bus"]);
+    expect(leg.rides[0].segmentIds).toEqual(leg.selected.segments.map((s: any) => s.id));
+    expect(todo).toBe("Book the train and bus Busan → Osaka");
+    const { shareToken } = (await f.call(OWNER, "POST", `${f.base}/sharing/link`)).body;
+    const shared = await (await f.app.request(`/api/share/${shareToken}`)).json();
+    expect(shared.legs.find((l: any) => l.id === leg.id).modes).toEqual(["train", "bus"]);
+
+    // With several Segments the tag is only a tag; with one left, a new mode is that vehicle's.
+    const change = (mode: string) =>
+      f.call(OWNER, "PATCH", `${f.base}/leg-options/${option.id}`, { mode }).then((r) => r.body.title);
+    expect(await change("car")).toBe("Train + Bus");
+    for (const s of leg.selected.segments.slice(0, 2))
+      await f.call(OWNER, "DELETE", `${f.base}/segments/${s.id}`);
+    expect((await seen()).leg).toMatchObject({ modes: ["bus"], selected: { title: "Bus" } });
+    expect(await change("train")).toBe("Train");
+    expect((await seen()).leg).toMatchObject({
+      modes: ["train"],
+      selected: { segments: [{ mode: "train" }] },
     });
   });
 

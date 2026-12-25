@@ -103,7 +103,7 @@ export type ToolCtx = Ctx & {
  */
 export const INSTRUCTIONS = `Travelog plans long multi-city trips. Words:
 - Trip: from Home and back. Destination: a city stayed in or passed through. Stop: one stay at a Destination, arriveDate to departDate (the day you leave).
-- Leg: travel between neighbouring Stops (a null Stop is Home); the route keeps one for every pair, so add Leg Options to it (ways to travel, one selected), each with Segments (one vehicle each). Stopover: a place on a Leg without a night. Ride: the part of a Leg between Stopovers.
+- Leg: travel between neighbouring Stops (a null Stop is Home); the route keeps one for every pair, so add Leg Options to it (ways to travel, one selected), each with Segments (one vehicle each: a train, then a bus are two). Stopover: a place on a Leg without a night. Ride: the part of a Leg between Stopovers.
 - Stay: accommodation at a Stop. Idea: a place or something to do; it belongs to the Trip and its lat/lng, and shows at every Stop near it. Day Plan: one date's Visits (an Idea scheduled that day) and notes. Visits away from the city make a Day Trip, on a Travel Day a Stopover; one too far away is a Conflict.
 - Booking Status: idea | planned | booked (confirmed only) | cancelled; Leg Options also noBooking.
 - Settings inherit from all Trips to the Trip to a Destination; null inherits.
@@ -416,7 +416,7 @@ export const TOOLS: Tool[] = [
   read(
     "get_trip_overview",
     "Trip overview",
-    "The Trip at a glance: Destinations, Stops in route order (with Stays in summary), Legs with their selected Leg Option and Segments the Stopovers on the way (stopovers) and what is chosen for each ride between them (rides), every Day (date, dayNumber, stopIds, isTravelDay) and the generated To-dos (gaps such as a Stop without a Stay, and Conflicts; a Conflict about Visits too far from where the route is lists them in conflict.entries, with a day to move them to in conflict.moveTo and the Destination it would be a Day Trip from in conflict.dayTrip). Settings: trip and each Destination have the values that apply; settings has what all Trips and the Trip set themselves, own what a Destination sets (null: inherited). Use it to find ids.",
+    "The Trip at a glance: Destinations, Stops in route order (with Stays in summary), Legs with their selected Leg Option and Segments, the Stopovers on the way (stopovers) and what is chosen for each ride between them (rides), each with its modes in order (one per vehicle; with modesTentative nothing is chosen yet and they are alternatives), every Day (date, dayNumber, stopIds, isTravelDay) and the generated To-dos (gaps such as a Stop without a Stay, and Conflicts; a Conflict about Visits too far from where the route is lists them in conflict.entries, with a day to move them to in conflict.moveTo and the Destination it would be a Day Trip from in conflict.dayTrip). Settings: trip and each Destination have the values that apply; settings has what all Trips and the Trip set themselves, own what a Destination sets (null: inherited). Use it to find ids.",
     { tripId },
     (ctx, a) => tripOverview(ctx, a.tripId, member(ctx, a.tripId)),
   ),
@@ -685,14 +685,14 @@ export const TOOLS: Tool[] = [
   write(
     "create_leg_option",
     "Create a Leg Option",
-    `Adds one way to travel a Leg (the Legs between neighbouring Stops already exist; their ids are in get_trip_overview), optionally with all its Segments in order and select: true to make it the chosen option. Use bookingStatus "booked" when entering a confirmed booking, "noBooking" when none is needed. mode (flight, train, bus, ferry, car) says how you mean to travel even without Segments; the title then defaults to the mode's name and follows the mode until a title is given, and Segments without a mode take it. On a Leg with Stopovers, ride says which rides it is for (Stopover keys from get_leg; null is the Leg's own Stop); left out, it is for the whole Leg.`,
+    `Adds one way to travel a Leg (the Legs between neighbouring Stops already exist; their ids are in get_trip_overview), optionally with all its Segments in order and select: true to make it the chosen option. One that takes several vehicles (a train, then a bus) is a single Leg Option with a Segment for each, every one with its own mode. Use bookingStatus "booked" when entering a confirmed booking, "noBooking" when none is needed. mode (flight, train, bus, ferry, car) says how you mean to travel as long as there are no Segments; once there are, only their modes show, so enter every vehicle. Segments without a mode take it. Without a title it is named after its modes ("Train + Bus") and follows them. On a Leg with Stopovers, ride says which rides it is for (Stopover keys from get_leg; null is the Leg's own Stop); left out, it is for the whole Leg.`,
     { tripId, legId: id("Leg"), ...LegOptionCreate.shape },
     (ctx, { tripId: t, legId, ...input }) => (member(ctx, t), route.createLegOption(ctx, t, legId, input)),
   ),
   write(
     "update_leg_option",
     "Update a Leg Option",
-    "Changes a Leg Option's title (null goes back to the mode's name, which then follows the mode), mode (null clears it), Booking Status, price, notes, or which rides of a Leg with Stopovers it is for (ride).",
+    "Changes a Leg Option's title (null goes back to the names of its modes, which it then follows), mode (null clears it; with one Segment a new mode is that Segment's too, with several change each with update_segment), Booking Status, price, notes, or which rides of a Leg with Stopovers it is for (ride).",
     { tripId, legOptionId: id("Leg Option"), ...LegOptionPatch.shape },
     (ctx, { tripId: t, legOptionId, ...patch }) => (
       member(ctx, t),
@@ -723,7 +723,7 @@ export const TOOLS: Tool[] = [
   write(
     "create_segment",
     "Create a Segment",
-    "Adds a vehicle ride to a Leg Option. Times are local at each end with that end's IANA zone. position is 0-based (the end when left out). mode defaults to the Leg Option's mode.",
+    "Adds one vehicle to a Leg Option, e.g. the bus after the train; the Leg then shows both. Times are local at each end with that end's IANA zone. position is 0-based (the end when left out). mode defaults to the Leg Option's mode.",
     { tripId, legOptionId: id("Leg Option"), ...SegmentCreate.shape },
     (ctx, { tripId: t, legOptionId, ...input }) => (
       member(ctx, t),
@@ -733,7 +733,7 @@ export const TOOLS: Tool[] = [
   write(
     "update_segment",
     "Update a Segment",
-    "Changes a Segment, e.g. adds seat, coach, platform or bookingRef from a confirmation.",
+    "Changes a Segment: its mode, times or places, or adds seat, coach, platform or bookingRef from a confirmation.",
     { tripId, segmentId: id("Segment"), ...SegmentPatch.shape },
     (ctx, { tripId: t, segmentId, ...patch }) => (
       member(ctx, t),

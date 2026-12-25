@@ -68,8 +68,9 @@ export const clockText = (minutes: number) =>
 export const clockWords = (minutes: number) =>
   minutes !== 0 && `Clocks go ${minutes > 0 ? "forward" : "back"} ${formatDuration(Math.abs(minutes))}`;
 
-/** "train or bus": the modes a Leg shows, in words. */
-export function modeWords(modes: readonly string[], joiner: "or" | "and" = "or"): string {
+/** "train or bus": the modes a Leg shows, in words, each once. */
+export function modeWords(all: readonly string[], joiner: "or" | "and" = "or"): string {
+  const modes = [...new Set(all)];
   if (modes.length < 2) return modes.join("");
   return `${modes.slice(0, -1).join(", ")} ${joiner} ${modes.at(-1)}`;
 }

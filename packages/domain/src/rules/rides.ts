@@ -136,6 +136,11 @@ export type Ride = {
   /** The title of its Leg Option. */
   title: string | null;
   bookingStatus: string | null;
+  /**
+   * One for each of its Segments, in the same order: the Android app reads a Segment's mode here.
+   * Without any, the mode its Leg Option is tagged with, or all of the Leg Option's when it can't be
+   * told which are travelled on it.
+   */
   modes: SegmentMode[];
   /**
    * The Segments of its Leg Option that are travelled on it. One that runs straight through a
@@ -147,24 +152,39 @@ export type Ride = {
 type RideSegment = {
   id: string;
   mode?: SegmentMode;
+  fromName: string;
+  fromLat?: number | null;
+  fromLng?: number | null;
   toName: string;
   toLat?: number | null;
   toLng?: number | null;
 };
 type RideOption = RouteLegOption & { title?: string | null; segments: readonly RideSegment[] };
 
-/** The Segments of a Leg Option by the rides it covers; `between` are the Stopovers it goes through. */
+/**
+ * The Segments of a Leg Option by the rides it covers; `between` are the Stopovers it goes through.
+ * A ride nothing is entered for yet has none. Null when they can't be told apart, such as one that
+ * runs straight through.
+ */
 function segmentsByRide<S extends RideSegment>(
   segments: readonly S[],
   between: readonly (Located & { name: string })[],
-): S[][] {
-  const cuts = between.map(
-    (at) => segments.findLastIndex((s) => isAt(s.toLat ?? null, s.toLng ?? null, s.toName, at)) + 1,
-  );
-  const known = cuts.every((cut, i) => cut > (cuts[i - 1] ?? 0) && cut < segments.length);
-  if (known) return [0, ...cuts].map((cut, i) => segments.slice(cut, cuts[i]));
-  if (segments.length === between.length + 1) return segments.map((s) => [s]);
-  return [[...segments], ...between.map(() => [])];
+): S[][] | null {
+  // Where the next ride begins: after the last Segment that arrives there with more to come, else
+  // with the first one that leaves from there.
+  const cuts = between.map((at) => {
+    const arrivals = segments.flatMap((s, i) =>
+      isAt(s.toLat ?? null, s.toLng ?? null, s.toName, at) ? [i + 1] : [],
+    );
+    return (
+      arrivals.findLast((cut) => cut < segments.length) ??
+      arrivals[0] ??
+      segments.findIndex((s) => isAt(s.fromLat ?? null, s.fromLng ?? null, s.fromName, at))
+    );
+  });
+  if (cuts.every((cut, i) => cut >= (cuts[i - 1] ?? 0)))
+    return [0, ...cuts].map((cut, i) => segments.slice(cut, cuts[i]));
+  return segments.length === between.length + 1 ? segments.map((s) => [s]) : null;
 }
 
 /** The rides of a Leg, one more than it has Stopovers. */
@@ -175,10 +195,10 @@ export function legRides<O extends RideOption>(
   options: readonly O[],
 ): Ride[] {
   return legRuns(leg, stopovers, stored, options).flatMap(({ from, to, option }) => {
-    const split = segmentsByRide(option?.segments ?? [], stopovers.slice(from, to - 1));
-    return split.map((segments, i) => {
-      // A Segment on each ride says which one is the ferry; otherwise the Leg Option speaks for all.
-      const own = split.every((s) => s.length) && !option?.mode ? segments : (option?.segments ?? []);
+    const all = option?.segments ?? [];
+    const split = segmentsByRide(all, stopovers.slice(from, to - 1));
+    return Array.from({ length: to - from }, (_, i) => {
+      const segments = split ? split[i]! : i === 0 ? all : [];
       return {
         from: stopovers[from + i - 1]?.key ?? null,
         to: stopovers[from + i]?.key ?? null,
@@ -189,7 +209,7 @@ export function legRides<O extends RideOption>(
         modes: option
           ? legOptionModes({
               mode: option.mode ?? null,
-              segments: own.flatMap(({ mode }) => (mode ? [{ mode }] : [])),
+              segments: (split ? segments : all).flatMap(({ mode }) => (mode ? [{ mode }] : [])),
             })
           : [],
         segmentIds: segments.map((s) => s.id),

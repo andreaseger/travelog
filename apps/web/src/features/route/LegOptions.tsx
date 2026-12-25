@@ -299,6 +299,8 @@ function OptionPart({
   const isOpen = option.bookingStatus === "idea" || option.bookingStatus === "planned";
   const hasBooking = segments.length === 1 && !flexible;
   const changes = segments.length - 1;
+  /** Each Segment has its own mode, changed on the All details page. */
+  const isMixed = segments.length > 1;
   return (
     <article className={styles.option} aria-label={`${title}${option.selected ? ", selected" : ""}`}>
       <div className={styles.head}>
@@ -315,12 +317,21 @@ function OptionPart({
         {hasBooking ? (
           <IconButton icon="edit" label="Edit booking" onClick={onBook} />
         ) : (
-          <IconButton icon="edit" label={`Change the mode of ${title}`} onClick={onEdit} />
+          <IconButton
+            icon="edit"
+            label={`Change the ${isMixed ? "title" : "mode"} of ${title}`}
+            onClick={onEdit}
+          />
         )}
         <Menu
           label={`Actions for ${title}`}
           items={[
-            { id: "edit", label: "Change mode or title", icon: "edit", onSelect: onEdit },
+            {
+              id: "edit",
+              label: isMixed ? "Change title" : "Change mode or title",
+              icon: "edit",
+              onSelect: onEdit,
+            },
             ...legBookingStatuses.map((s, i) => ({
               id: s.value,
               label: `Mark as ${s.label.toLowerCase()}`,

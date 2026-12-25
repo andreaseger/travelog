@@ -22,7 +22,7 @@ import type {
   StayInput,
 } from "../../data/route.ts";
 import type { Overview } from "../../data/trip.ts";
-import { addDays, SEGMENT_MODE_LABEL } from "@travelog/domain/rules";
+import { addDays, defaultOptionTitle, SEGMENT_MODE_LABEL } from "@travelog/domain/rules";
 import { type City, CityField, type Row } from "../CityField.tsx";
 import type { DateRange } from "../dateRange.ts";
 import { type CalendarBand, RangeCalendar } from "../RangeCalendar.tsx";
@@ -549,7 +549,8 @@ export type LegPlace = { name: string; timeZone: string; date: string };
 
 /**
  * A Leg Option's mode and title. An empty title is the mode's name ("Train"), which then follows
- * the mode; the server keeps track of which titles were given.
+ * the mode; the server keeps track of which titles were given. Once it has Segments they say the
+ * mode: a single one changes with it here, several are changed one by one.
  */
 export function OptionEditForm({
   option,
@@ -568,12 +569,15 @@ export function OptionEditForm({
   onSubmit: (patch: OptionPatch) => Promise<unknown>;
   onCancel: () => void;
 }) {
-  const [mode, setMode] = useState<SegmentMode | null>(option.mode);
+  const [mode, setMode] = useState<SegmentMode | null>(option.segments[0]?.mode ?? option.mode);
+  const hasSegments = option.segments.length > 0;
+  const isMixed = option.segments.length > 1;
+  const modeTitle = isMixed ? defaultOptionTitle(option) : mode && SEGMENT_MODE_LABEL[mode];
   const [error, setError] = useState<string | null>(null);
   const submit = async (data: FormData) => {
     setError(null);
     const title = text(data, "title");
-    if (!title && !mode && option.segments.length === 0) return setError("Pick a mode or give it a title.");
+    if (!title && !mode && !hasSegments) return setError("Pick a mode or give it a title.");
     let more: OptionPatch = {};
     if (full) {
       const price = readPrice(data, currency);
@@ -585,7 +589,7 @@ export function OptionEditForm({
       };
     }
     try {
-      await onSubmit({ mode, title: title || null, ...more });
+      await onSubmit({ ...(!isMixed && { mode }), title: title || null, ...more });
     } catch (e) {
       setError((e as Error).message);
     }
@@ -599,14 +603,16 @@ export function OptionEditForm({
       busy={busy}
       error={error}
     >
-      <ModePicker value={mode} onChange={setMode} clearable={full} />
+      {!isMixed && <ModePicker value={mode} onChange={setMode} clearable={full && !hasSegments} />}
       <TextField
         label="Title"
         name="title"
         autoComplete="off"
         defaultValue={option.titleCustom ? option.title : ""}
-        placeholder={mode ? SEGMENT_MODE_LABEL[mode] : "e.g. KTX 09:00"}
-        hint={mode ? "Leave it empty and the title follows the mode." : undefined}
+        placeholder={modeTitle ?? "e.g. KTX 09:00"}
+        hint={
+          modeTitle ? `Leave it empty and the title follows the ${isMixed ? "Segments" : "mode"}.` : undefined
+        }
       />
       {full && (
         <>
