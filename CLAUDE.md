@@ -80,7 +80,7 @@ Tests exist to prove the app works, not to raise a number.
 
 ## CI
 
-GitHub Actions, and the repository is private, so minutes count: each push to a pull request costs about 6, and about 5 more when it touches the Android app. Push finished work rather than every step, and open a pull request as a draft while more pushes will follow (a draft only gets the checks). What still has to run is decided in `.github/scripts/plan.sh`; a new kind of file that isn't part of the server's image belongs in its list.
+GitHub Actions, and the repository is private, so minutes count: each push to a pull request costs about 3, about 2 more when dependencies or the `Containerfile` change, and about 5 more when it touches the Android app. Push finished work rather than every step, and open a pull request as a draft while more pushes will follow (a draft only gets the checks). What still has to run is decided in `.github/scripts/plan.sh`; a new kind of file that isn't part of the server's image belongs in its list.
 
 ## Commits
 
