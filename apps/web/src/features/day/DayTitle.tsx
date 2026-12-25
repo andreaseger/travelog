@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { TextField, type MenuItem } from "../../components/index.ts";
 import { useSetDayTitle, titleId } from "../../data/day.ts";
 import { useWaitingIds } from "../../data/offline.ts";
@@ -17,6 +17,7 @@ export function useDayTitle(ctx: DayContext) {
   const title = ctx.day?.title ?? null;
   // By date, so that another day doesn't open with the field of this one.
   const [typing, setTyping] = useState<string | null>(null);
+  if (typing !== null && typing !== date) setTyping(null);
   const item: MenuItem = {
     id: "title",
     label: title ? "Change the title" : "Add a title",
@@ -27,13 +28,23 @@ export function useDayTitle(ctx: DayContext) {
     typing === date ? (
       <TitleField key={date} ctx={ctx} title={title} onClose={() => setTyping(null)} />
     ) : title ? (
-      <TitleLine date={date} title={title} onEdit={() => setTyping(date)} />
+      <TitleLine tripId={ctx.tripId} date={date} title={title} onEdit={() => setTyping(date)} />
     ) : null;
   return { item, line };
 }
 
-function TitleLine({ date, title, onEdit }: { date: string; title: string; onEdit: () => void }) {
-  const waiting = useWaitingIds().has(titleId(date));
+function TitleLine({
+  tripId,
+  date,
+  title,
+  onEdit,
+}: {
+  tripId: string;
+  date: string;
+  title: string;
+  onEdit: () => void;
+}) {
+  const waiting = useWaitingIds().has(titleId(tripId, date));
   return (
     <p className={styles.line}>
       <button type="button" className={styles.title} data-tip="Change the title" onClick={onEdit}>
@@ -50,15 +61,23 @@ function TitleField({ ctx, title, onClose }: { ctx: DayContext; title: string | 
   const [text, setText] = useState(title ?? "");
   // Taking the field away makes the browser leave it once more.
   const closed = useRef(false);
+  const saveText = () => {
+    const next = text.trim() || null;
+    if (next !== title) save.mutate({ date: ctx.date, title: next });
+  };
   const close = (keep: boolean) => {
     if (closed.current) return;
     closed.current = true;
-    const next = text.trim() || null;
-    if (keep && next !== title) save.mutate({ date: ctx.date, title: next });
+    if (keep) saveText();
     onClose();
   };
+  // A swipe to the next day takes the field away without leaving it first.
+  const onGone = useEffectEvent(() => {
+    if (!closed.current) saveText();
+  });
+  useEffect(() => () => onGone(), []);
   return (
-    <div className={styles.field}>
+    <div className={styles.field} data-no-swipe="">
       <TextField
         // oxlint-disable-next-line jsx-a11y/no-autofocus -- it opens because someone asked for it
         autoFocus

@@ -365,7 +365,7 @@ export function useAddVisit(tripId: string) {
 }
 
 /** What marks the title of a day as waiting, see `useWaitingIds`. */
-export const titleId = (date: string) => `title:${date}`;
+export const titleId = (tripId: string, date: string) => `title:${tripId}:${date}`;
 
 const setTitle = defineOfflineMutation("day.setTitle", {
   mutationFn: async (
@@ -373,7 +373,7 @@ const setTitle = defineOfflineMutation("day.setTitle", {
     init: Init,
   ) => send(await dayApi.$patch({ param: { tripId, date }, json: { title } }, init)),
   describe: ({ date, title }) => (title ? `Title “${title}” for ${date}` : `Take the title off ${date}`),
-  touches: ({ date }) => [titleId(date)],
+  touches: ({ tripId, date }) => [titleId(tripId, date)],
   replaces: (newer, older) => newer.tripId === older.tripId && newer.date === older.date,
   onSettled: (client, { tripId, date }) => {
     void refreshDay(client, tripId, date);

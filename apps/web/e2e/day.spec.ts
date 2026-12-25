@@ -222,14 +222,14 @@ test("phone: a title given to today without a connection waits, and All days lis
 }, info) => {
   phoneOnly(info.project.name);
   const { tripId, today } = await signInWithDemoTrip(page);
-  await page.goto(`/trips/${tripId}/today`);
+  await page.goto(`/trips/${tripId}/days`);
   await expect(page.getByRole("article", { name: "Next up" })).toBeVisible();
   await context.setOffline(true);
   await page.getByRole("button", { name: "Actions for this day" }).click();
   await page.getByRole("menuitem", { name: "Add a title" }).click();
   await page.getByRole("textbox", { name: "Title of the day" }).fill("Neon and kushikatsu");
   await page.getByRole("textbox", { name: "Title of the day" }).press("Enter");
-  await expect(page.getByRole("button", { name: "Neon and kushikatsu" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Neon and kushikatsu", exact: true })).toBeVisible();
   await expect(page.getByText("waiting", { exact: true })).toBeVisible();
 
   const titleOnServer = async () => {
@@ -239,6 +239,17 @@ test("phone: a title given to today without a connection waits, and All days lis
   await context.setOffline(false);
   await expect.poll(titleOnServer).toBe("Neon and kushikatsu");
   await expect(page.getByText("waiting", { exact: true })).toBeHidden();
+
+  // A swipe to the next day keeps what was typed.
+  await page.getByRole("button", { name: "Neon and kushikatsu", exact: true }).click();
+  await page.getByRole("textbox", { name: "Title of the day" }).fill("Neon at night");
+  await page.getByRole("main").evaluate((main) => {
+    const touch = { pointerType: "touch", bubbles: true, clientY: 400 };
+    main.dispatchEvent(new PointerEvent("pointerdown", { ...touch, clientX: 300 }));
+    main.dispatchEvent(new PointerEvent("pointerup", { ...touch, clientX: 100 }));
+  });
+  await expect(page).toHaveURL(/date=/);
+  await expect.poll(titleOnServer).toBe("Neon at night");
 
   await page.getByRole("button", { name: "All days" }).click();
   await page
