@@ -108,7 +108,7 @@ Rules worth spelling out:
 
 ### Ideas view
 
-The second tab of the Route level (Route, Ideas, To-dos, Notes; on the phone Route and Ideas), and where a Trip without Stops opens. It holds every Idea of the Trip, so planning can start with places.
+The second tab of the Route level (Route, Ideas, To-dos, Notes; on the phone each has a tab of its own or is under More), and where a Trip without Stops opens. It holds every Idea of the Trip, so planning can start with places.
 
 - **By area, open decisions first:** "Not near a Stop" (on the way "Datong → Pingyao", or on its own with the distance to the nearest Stop), "Near a Stop" ("59 km from Beijing"), "In your Stops" (folded with counts), and Ideas without a place.
 - **Make it a Stop** opens the New Stop form filled in with the area's city and time zone, at its place in the route. It is a button while the Trip has no Stops, and in the area's ··· menu after that. **Plan from Beijing** opens that Stop.
@@ -120,7 +120,7 @@ The second tab of the Route level (Route, Ideas, To-dos, Notes; on the phone Rou
 
 **Purpose:** collect what you might do in a city, long before choosing days, and turn it into days, without changing pages.
 
-**Address:** `/trips/:trip/stops/:stop`, with `?day=YYYY-MM-DD` for one day. A Stop opens on all of it, or on today while you are there. A Travel Day belongs to both its Stops; the address says which one you are in.
+**Address:** `/trips/:trip/stops/:stop`, with `?day=YYYY-MM-DD` for one day. A Stop opens on all of it, or on today while you are there (on the phone always on all of it). A Travel Day belongs to both its Stops; the address says which one you are in.
 
 **Layout:** the scope (All and the days) in the top bar, where the Route has its night bar, the list on the left, the map of the whole Stop on the right, details in a third pane. On the phone a Stop is always all of it, with a button to the map and details in a sheet; a day there opens in Days (section 6).
 
@@ -143,7 +143,7 @@ The second tab of the Route level (Route, Ideas, To-dos, Notes; on the phone Rou
 
 ## 5. Day Plans
 
-**Purpose:** turn Ideas into a realistic order for each day. A Day Plan is what the Stop view shows on one of its days. A day outside every Stop (at Home, a gap in the route) keeps a page of its own, `/days/:date`. On the phone every day has that address (section 6).
+**Purpose:** turn Ideas into a realistic order for each day. A Day Plan is what the Stop view shows on one of its days. A day outside every Stop (at Home, a gap in the route) keeps a page of its own, `/days/:date`. On the phone every day is in Days, `/trips/:trip/days?date=YYYY-MM-DD` (section 6).
 
 - **Each Day Plan starts and ends at the Stay automatically.** On a Travel Day it starts out as: check-out → (luggage note) → Ride → Stopover Visits → Ride → check-in. Visits near the city left come before the first Ride, Visits near the city reached after check-in; an order set by hand stays. A Ride without times takes an estimate from the distance.
 - **Drag Ideas** from the list below into the plan. **Reorder by dragging** any row (desktop and phone), with arrival times updating live while you drag.
