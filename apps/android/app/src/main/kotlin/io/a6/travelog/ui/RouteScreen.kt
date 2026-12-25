@@ -3,8 +3,10 @@ package io.a6.travelog.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -256,9 +258,15 @@ fun StopScreen(
                 )
                 Action(
                     "Find or add a place",
-                    Modifier.fillMaxWidth().padding(horizontal = Side, vertical = 12.dp),
+                    Modifier.fillMaxWidth().padding(horizontal = Side).padding(top = 12.dp),
                     icon = R.drawable.ic_search,
                 ) { scope.pages.open(Page.Search(stopId = stop.id)) }
+                SuggestIdeas(
+                    scope,
+                    stop.destinationId,
+                    Modifier.fillMaxWidth().padding(horizontal = Side).padding(top = 8.dp),
+                )
+                Spacer(Modifier.height(12.dp))
             }
             val detail = answer.value
             if (detail == null) {

@@ -68,6 +68,10 @@ _Avoid_: Attachment, file, upload
 Something you might do on the Trip. It belongs to the Trip and its spot on the map, and every Stop near it shows it. It usually has a location, but it doesn't have to ("try sannakji"). It can be kept with a Destination, which then counts it as in the city. Its priority is must, want or maybe.
 _Avoid_: Location, place, POI, wishlist item
 
+**Suggested Idea**:
+A place that the travel guide Wikivoyage lists for a Destination, offered under "Suggest Ideas". It becomes an Idea when you add it, and until then belongs to nothing.
+_Avoid_: Recommendation, listing, POI
+
 **Reach**:
 How far around a Destination counts as near, in a straight line: 130 km unless changed for all Trips, a Trip or the Destination. A Visit beyond it is a Conflict. The settings call it "Day trip distance".
 _Avoid_: Radius, range

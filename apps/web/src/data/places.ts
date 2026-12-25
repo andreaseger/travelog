@@ -17,7 +17,7 @@ export type PlaceSuggestion = InferResponseType<
   typeof placesApi.autocomplete.$get,
   200
 >["suggestions"][number];
-export type PlaceDetails = InferResponseType<(typeof placesApi)[":ref"]["$get"], 200>;
+export type PlaceDetails = InferResponseType<typeof placesApi.details.$get, 200>;
 export type IdeaFromPlaceInput = InferRequestType<(typeof tripApi.ideas)["from-place"]["$post"]>["json"];
 
 export type LatLng = { lat: number; lng: number };
@@ -88,7 +88,7 @@ export function useStayPlaces(
 export const placeDetailsQuery = (ref: string, lang?: string | null) =>
   queryOptions({
     queryKey: ["place", ref, lang ?? ""],
-    queryFn: () => send(placesApi[":ref"].$get({ param: { ref }, query: { lang: lang ?? undefined } })),
+    queryFn: () => send(placesApi.details.$get({ query: { ref, lang: lang ?? undefined } })),
     staleTime: 24 * 60 * 60_000,
     retry: false,
   });
@@ -102,7 +102,8 @@ export async function keepPlaces(client: QueryClient, tripId: string, destinatio
 }
 
 /** Where a place's details come from, for the credit its licence asks for. */
-export const placeSourceName = (ref: string) => (ref.startsWith("osm:") ? "OpenStreetMap" : "Google");
+export const placeSourceName = (ref: string) =>
+  ref.startsWith("osm:") ? "OpenStreetMap" : ref.startsWith("wikivoyage:") ? "Wikivoyage" : "Google";
 
 export function usePlaceDetails(ref: string | null, lang?: string | null) {
   const { enabled } = usePlacesEnabled();
@@ -123,11 +124,11 @@ export type PickedPlace = {
  * lookup closes the Autocomplete session.
  */
 export async function pickPlace(ref: string, session: string, lang: string | null): Promise<PickedPlace> {
-  const place = await send(placesApi[":ref"].$get({ param: { ref }, query: { session } }));
+  const place = await send(placesApi.details.$get({ query: { ref, session } }));
   const code = lang?.toLowerCase();
   const local =
     code && !code.startsWith("en")
-      ? (await send(placesApi[":ref"].$get({ param: { ref }, query: { lang: code } }))).name
+      ? (await send(placesApi.details.$get({ query: { ref, lang: code } }))).name
       : null;
   return {
     ref: place.ref,

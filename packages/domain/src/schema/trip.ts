@@ -464,6 +464,16 @@ export const transitCache = sqliteTable("transit_cache", {
   fetchedAt: text("fetched_at").notNull(),
 });
 
+/**
+ * What the travel guide (Wikivoyage) says, read into listings (ADR 0005). `key` is a page of it, or a
+ * search for the page about a place; see services/guide-cache.ts.
+ */
+export const guideCache = sqliteTable("guide_cache", {
+  key: text("key").primaryKey(),
+  data: text("data", { mode: "json" }).$type<unknown>().notNull(),
+  fetchedAt: text("fetched_at").notNull(),
+});
+
 /** Travel times between two places, from Google Routes or an estimate; kept for a year. */
 export const routeCache = sqliteTable(
   "route_cache",

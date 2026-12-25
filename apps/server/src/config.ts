@@ -38,8 +38,8 @@ const Env = z.object({
     .transform((v) => v || undefined),
   /**
    * Maps on open data, no key needed: place search (Photon, Nominatim), walking and driving times
-   * (Valhalla) and the map itself (OpenFreeMap, loaded by the browser). "0" turns all of it off
-   * (tests, or a server that must not call out).
+   * (Valhalla), suggested Ideas (Wikivoyage) and the map itself (OpenFreeMap, loaded by the browser).
+   * "0" turns all of it off (tests, or a server that must not call out).
    */
   OPEN_DATA: z
     .enum(["0", "1"])

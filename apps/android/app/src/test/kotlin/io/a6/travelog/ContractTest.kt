@@ -8,17 +8,21 @@ import io.a6.travelog.data.Entry
 import io.a6.travelog.data.FoundCities
 import io.a6.travelog.data.FoundCity
 import io.a6.travelog.data.FoundPlaces
+import io.a6.travelog.data.FoundSuggestions
 import io.a6.travelog.data.Idea
 import io.a6.travelog.data.IdeaFields
 import io.a6.travelog.data.IdeaSource
 import io.a6.travelog.data.InboxItem
 import io.a6.travelog.data.KeptWith
+import io.a6.travelog.data.KnownPlaces
 import io.a6.travelog.data.NewTrip
 import io.a6.travelog.data.Outbox
 import io.a6.travelog.data.Overview
 import io.a6.travelog.data.Place
+import io.a6.travelog.data.PlaceDetails
 import io.a6.travelog.data.Plan
 import io.a6.travelog.data.RouteChanged
+import io.a6.travelog.data.ServerConfig
 import io.a6.travelog.data.StopDates
 import io.a6.travelog.data.StopDetail
 import io.a6.travelog.data.StopEnds
@@ -87,6 +91,12 @@ class ContractTest {
         // Only a city that was looked up has it.
         check("cities", FoundCities.serializer(), without = "[].cities[].placeRef")
         check("city", FoundCity.serializer())
+        check("config", ServerConfig.serializer())
+        check("suggestions", FoundSuggestions.serializer())
+        check("place", PlaceDetails.serializer())
+        strict.decodeFromString<List<KnownPlaces>>(fixture("known")).flatMap { it.places }.forEach {
+            strict.decodeFromJsonElement(PlaceDetails.serializer(), it)
+        }
         check("changed", RouteChanged.serializer())
     }
 
@@ -204,6 +214,12 @@ class ContractTest {
                 IdeaSource(name = "Try sannakji"),
                 "s",
                 IdeaFields(keptWith = osaka),
+            ),
+            Plan.createIdea(
+                "{trip}",
+                "{guideIdea}",
+                IdeaSource(ref = "wikivoyage:Osaka#see/Moon Bridge"),
+                fields = IdeaFields(keptWith = osaka),
             ),
             Plan.updateIdea(
                 "{trip}",

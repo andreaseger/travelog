@@ -2,10 +2,14 @@ import type { HopMode } from "@travelog/domain/schema";
 import { fold } from "@travelog/domain/rules";
 import { TYPES } from "./google-places.ts";
 import { resolveLinkWithSearch } from "./maps-link.ts";
+import { guideUrl, listingsIn } from "./wikitext.ts";
 import {
   IntegrationError,
   type AppReleases,
   type EurRate,
+  type FoundGuide,
+  type Guide,
+  type GuideProvider,
   type LatLng,
   type OpeningHours,
   type PaperlessClient,
@@ -264,6 +268,67 @@ export function fakeTransitLines(lines: TransitLine[]): FakeTransitLines {
       return lines;
     },
   };
+}
+
+/** A guide made of wikitext, by the title of each of its pages: the city's first, then its districts. */
+export function guideFrom(location: LatLng | null, pages: Record<string, string>): Guide {
+  const title = Object.keys(pages)[0]!;
+  const listings = Object.entries(pages).flatMap(([page, text]) => listingsIn(page, text));
+  return { title, url: guideUrl(title), location, listings };
+}
+
+/** The travel guide of the e2e server, for the demo Trip's Osaka. All made up. */
+export const E2E_GUIDES: Guide[] = [
+  guideFrom(
+    { lat: 34.69, lng: 135.5 },
+    {
+      Osaka: `
+== See ==
+* {{see|name=Lantern Festival Grounds|alt=提灯祭り会場; Chōchin Matsuri Kaijō|lat=34.6901|long=135.5102|hours=Daily 10:00-22:00|price=Free|url=https://lanterns.example.com/|content=Thousands of paper lanterns hang over the old '''canal''' in summer. Come after dark.}}
+* {{see|name=Moon Bridge|alt=月の橋|content=A steep wooden bridge that nobody has put on a map yet.}}
+== Do ==
+* {{do|name=River Boat Ride|lat=34.6931|long=135.5041|price=¥1500|content=An hour on the water between the bridges.}}
+== Sleep ==
+* {{sleep|name=Paper Crane Hostel|alt=折り鶴ホステル|lat=34.7011|long=135.4971|content=Bunks and a roof terrace.}}`,
+      "Osaka/Minami": `
+== See ==
+=== Museums ===
+* {{see|name=Lantern Museum|alt=提灯博物館|lat=34.6812|long=135.4959|hours=09:30-17:00, closed on Mondays|price=¥600|content=How lanterns are made, with a workshop on Sundays.}}
+* {{see|name=Museum of Umbrellas|alt=傘の博物館|lat=34.6672|long=135.5011|content=Small and odd.}}
+=== Temples ===
+* {{see|name=Maple Gate Temple|alt=紅葉門寺|lat=34.6592|long=135.5061|hours=06:00-17:00|content=The garden is best in November.}}
+== Eat ==
+* {{eat|name=Okonomiyaki Hana|alt=お好み焼き 花|lat=34.6683|long=135.5031|hours=11:00-23:00|price=¥900-1500|content=You fry it yourself at the table.}}
+* {{eat|name=Corner Coffee House|lat=34.6701|long=135.5001|content=Thick toast until noon.}}`,
+    },
+  ),
+];
+
+export type FakeGuides = GuideProvider & {
+  calls: string[];
+  /** Set it to have the source refuse. */
+  failing: boolean;
+};
+
+/** Finds a guide by its title; `others` is what any other name leads to. */
+export function fakeGuides(guides: Guide[], others: FoundGuide["others"] = []): FakeGuides {
+  const calls: string[] = [];
+  const fake: FakeGuides = {
+    calls,
+    failing: false,
+    async find(name) {
+      calls.push(`find ${name}`);
+      if (fake.failing) throw new IntegrationError("Wikivoyage isn't answering. Try again in a few minutes.");
+      const found = guides.find((g) => g.title === name);
+      return found ? { title: found.title, others: [] } : { title: null, others };
+    },
+    async page(title) {
+      calls.push(`page ${title}`);
+      if (fake.failing) throw new IntegrationError("Wikivoyage isn't answering. Try again in a few minutes.");
+      return guides.find((g) => g.title === title) ?? null;
+    },
+  };
+  return fake;
 }
 
 export type FakeDocument = {

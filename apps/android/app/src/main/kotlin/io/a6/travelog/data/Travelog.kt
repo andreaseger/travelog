@@ -15,6 +15,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -365,6 +366,8 @@ class Travelog(
             if (!_online.value || _signedOut.value) return false
             complete = false
         }
+        // Not worth starting all over for: an Idea fetches its own when it is opened.
+        for (id in stops.map { it.destinationId }.distinct()) keepPlaces(tripId, id)
         return complete
     }
 
@@ -594,6 +597,49 @@ class Travelog(
         }
     }
 
+    /** The suggestions looked at last, for coming back to them. */
+    private var suggested: Pair<String, Suggestions>? = null
+
+    fun suggested(path: String) = suggested?.takeIf { it.first == path }?.second
+
+    /** Asks for suggestions until the server has them, which can take minutes, and tells when it does. */
+    suspend fun suggest(
+        path: String,
+        onWait: () -> Unit,
+    ): Loaded<Suggestions> {
+        repeat(SUGGEST_TRIES) {
+            val answer = ask(path, FoundSuggestions.serializer())
+            answer.problem?.let { return Loaded(problem = it, pending = false) }
+            answer.value?.found?.let {
+                suggested = path to it
+                return Loaded(it, pending = false)
+            }
+            onWait()
+            delay(1000)
+        }
+        return Loaded(problem = "Wikivoyage is slow to answer. Try again in a few minutes.", pending = false)
+    }
+
+    /** What the travel guide says about the Ideas in and near a Destination: a copy for each. */
+    private suspend fun keepPlaces(
+        tripId: String,
+        destinationId: String,
+    ): Boolean {
+        val asked = session.value
+        val answer = ask(Paths.places(tripId, destinationId), KnownPlaces.serializer())
+        val places = answer.value?.places ?: return false
+        if (asked != session.value) return true
+        for (place in places) {
+            val details = runCatching { json.decodeFromJsonElement(PlaceDetails.serializer(), place) }.getOrNull()
+            if (details?.guide != null) {
+                val path = Paths.place(details.ref)
+                copiesLoaded.update { if (path in it) it + (path to Loaded("$place", pending = false)) else it }
+                withContext(Dispatchers.IO) { runCatching { copies.write(path, "$place") } }
+            }
+        }
+        return true
+    }
+
     /** The answer that is in memory; without what is waiting. */
     fun <T> last(
         path: String,
@@ -802,6 +848,7 @@ class Travelog(
         _writes.value = emptyList()
         _refused.value = emptyList()
         saving.withLock { withContext(Dispatchers.IO) { outbox.clear() } }
+        suggested = null
         copiesLoaded.value = emptyMap()
         withContext(Dispatchers.IO) { copies.clear() }
         updater.clear()
@@ -819,6 +866,7 @@ class Travelog(
         private const val TRIP = "trip"
         private const val OFFLINE = "No connection. This needs one; try again."
         private const val SIGNED_OUT = "You were signed out."
+        private const val SUGGEST_TRIES = 30
         private const val KEEP_MS = 10 * 60_000L
 
         /** Whether app and server understand each other; null when the answer isn't Travelog's. */

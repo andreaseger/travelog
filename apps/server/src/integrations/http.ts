@@ -21,7 +21,13 @@ export async function fetchJson<T>(
     try {
       detail = JSON.parse(text).error?.message ?? detail;
     } catch {}
-    throw new IntegrationError(`${service} answered ${res.status}: ${detail}`, 502, res.status);
+    const seconds = Number(res.headers.get("retry-after") ?? Number.NaN);
+    throw new IntegrationError(
+      `${service} answered ${res.status}: ${detail}`,
+      502,
+      res.status,
+      Number.isFinite(seconds) ? seconds * 1000 : undefined,
+    );
   }
   try {
     return JSON.parse(text) as T;

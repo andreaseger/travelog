@@ -21,7 +21,9 @@ import { defaultsRoutes, ratesRoutes } from "./routes/settings.ts";
 import { shareRoutes, sharingRoutes } from "./routes/sharing.ts";
 import { tripRoutes } from "./routes/trips.ts";
 import { type AppUpdate, createAppUpdate } from "./services/app-update.ts";
+import { cachedGuides } from "./services/guide-cache.ts";
 import { cachedPlaces } from "./services/place-cache.ts";
+import { withGuidePlaces } from "./services/suggestions.ts";
 import { cachedTransitLines } from "./services/transit-cache.ts";
 import { DomainError } from "./services/core.ts";
 import { createDocuments, type Documents } from "./services/documents.ts";
@@ -60,12 +62,16 @@ export function createApp(deps: AppDeps) {
     routes: [],
     rates: null,
     transit: null,
+    guides: null,
     paperless: null,
     appReleases: null,
     fetch,
     ...deps.integrations,
   };
   // Whatever a source said about a place once is served from our database (ADR 0005).
+  const guides = integrations.guides && cachedGuides(deps.db, integrations.guides);
+  integrations.guides = guides;
+  if (integrations.places && guides) integrations.places = withGuidePlaces(integrations.places, guides);
   if (integrations.places) integrations.places = cachedPlaces(deps.db, integrations.places);
   if (integrations.transit) integrations.transit = cachedTransitLines(deps.db, integrations.transit);
   setCityList(deps.config.CITIES_PATH);
@@ -147,6 +153,8 @@ export function createApp(deps: AppDeps) {
         googleMapsApiKey: deps.config.GOOGLE_MAPS_API_KEY ?? null,
         /** Place search and details; pasted map links work without. */
         placesEnabled: integrations.places !== null,
+        /** The travel guide can be asked for Ideas; they are looked up like places. */
+        suggestionsEnabled: integrations.places !== null && integrations.guides !== null,
         /** Google can be asked for places that open data misses. */
         googlePlaces: integrations.places !== null && !!deps.config.GOOGLE_SERVER_API_KEY,
         /** Where an agent connects, or null when MCP is off (BASE_URL isn't https or localhost). */

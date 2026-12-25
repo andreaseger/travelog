@@ -1,6 +1,5 @@
 import { useState, type ReactNode } from "react";
 import { Icon, StopNumber } from "../../components/index.ts";
-import type { Idea } from "../../data/board.ts";
 import styles from "./IdeaFold.module.css";
 
 /** Names shown on a closed fold, so it says what is in it. */
@@ -24,7 +23,8 @@ export function IdeaFold({
   /** The Stop whose own city it is. */
   stop?: number;
   meta?: ReactNode;
-  ideas: readonly Idea[];
+  /** What is in it; suggested ones too. */
+  ideas: readonly { name: string }[];
   defaultOpen?: boolean;
   /** What to do with all of it, below the name whether open or not. */
   actions?: ReactNode;

@@ -58,6 +58,62 @@ data class FoundTown(
     val countryCode: String?,
 )
 
+/** What the travel guide lists in a Destination; [found] is null while the server is still asking it. */
+@Serializable
+data class FoundSuggestions(
+    val found: Suggestions?,
+)
+
+@Serializable
+data class Suggestions(
+    /** Null when none is clearly about the Destination; then [others] are to choose from. */
+    val page: GuidePage?,
+    val others: List<GuideTitle>,
+    /** Spoken there. */
+    val lang: String?,
+    val suggestions: List<Suggestion>,
+)
+
+@Serializable
+data class GuidePage(
+    val title: String,
+    val url: String,
+)
+
+@Serializable
+data class GuideTitle(
+    val title: String,
+    val km: Double?,
+)
+
+/** A place that could be an Idea. */
+@Serializable
+data class Suggestion(
+    val ref: String,
+    /** One of see, do, buy, eat, drink and sleep. */
+    val kind: String,
+    val name: String,
+    val localName: String?,
+    val category: String,
+    /** The part of a big city. */
+    val district: String?,
+    /** The heading it stands under. */
+    val section: String?,
+    val description: String?,
+    val address: String?,
+    val directions: String?,
+    val hours: String?,
+    val price: String?,
+    val phone: String?,
+    val website: String?,
+    /** On Wikivoyage. */
+    val url: String,
+    override val lat: Double?,
+    override val lng: Double?,
+    /** From the middle of the Destination. */
+    val km: Double?,
+) : Spot
+
 /** The answer to a change of the route; an older server doesn't say how to undo it. */
 @Serializable
 data class RouteChanged(
@@ -123,6 +179,13 @@ object Plan {
             ?.let { "&near=${it.lat.toBigDecimal().toPlainString()},${it.lng.toBigDecimal().toPlainString()}" }
             .orEmpty()
 
+    /** [title] is a page picked from the others there were. */
+    fun suggestions(
+        tripId: String,
+        destinationId: String,
+        title: String? = null,
+    ) = "trips/$tripId/destinations/$destinationId/suggestions" + title?.let { "?page=${enc(it)}" }.orEmpty()
+
     fun cities(
         typed: String,
         session: String,
@@ -134,7 +197,7 @@ object Plan {
     ) = "places/cities/${enc(town.ref)}?name=${enc(town.name)}&session=$session" +
         town.countryCode?.let { "&country=$it" }.orEmpty()
 
-    private fun enc(text: String) = URLEncoder.encode(text, "UTF-8").replace("+", "%20")
+    internal fun enc(text: String) = URLEncoder.encode(text, "UTF-8").replace("+", "%20")
 
     /** [session] is that of the search the place was found with. What is null, the server fills in. */
     fun createIdea(

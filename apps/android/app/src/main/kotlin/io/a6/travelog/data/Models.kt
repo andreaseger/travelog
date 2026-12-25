@@ -20,6 +20,44 @@ data class ApiVersion(
     val oldest: Int,
 )
 
+/** What the server can do. */
+@Serializable
+data class ServerConfig(
+    /** Not said by one from before there were suggestions. */
+    val suggestionsEnabled: Boolean = false,
+)
+
+/** What a place's source says about it. */
+@Serializable
+data class PlaceDetails(
+    val ref: String,
+    val address: String?,
+    val openingHours: OpeningHours?,
+    val phone: String?,
+    val website: String?,
+    /** Only of a place from the travel guide. */
+    val guide: GuideWords? = null,
+)
+
+/** Each as it came, to be kept as the answer about that place. */
+@Serializable
+data class KnownPlaces(
+    val places: List<JsonElement>,
+)
+
+@Serializable
+data class OpeningHours(
+    val weekdayDescriptions: List<String>,
+)
+
+@Serializable
+data class GuideWords(
+    val url: String,
+    val description: String?,
+    val directions: String?,
+    val price: String?,
+)
+
 /** The newest version of this app that the server knows of. */
 @Serializable
 data class AppUpdate(

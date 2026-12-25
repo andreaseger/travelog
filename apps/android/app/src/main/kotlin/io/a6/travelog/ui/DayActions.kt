@@ -287,6 +287,7 @@ fun IdeaText(
     if (!idea.address.isNullOrBlank()) Quiet(idea.address)
     if (idea.notes.isNotBlank()) Notes(idea.notes, Modifier.padding(vertical = 8.dp))
     for (link in idea.links) Notes(link)
+    if (idea.placeRef?.startsWith("wikivoyage:") == true) GuideOf(scope, idea.placeRef)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

@@ -1,7 +1,8 @@
 import type { Db } from "@travelog/domain/db";
 import { schema } from "@travelog/domain/db";
-import { and, eq, isNotNull, isNull, lt } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, lt, notLike } from "drizzle-orm";
 import type { PlaceProvider } from "../integrations/types.ts";
+import { GUIDE_REF } from "../integrations/wikitext.ts";
 import { ROUTE_CACHE_DAYS } from "./days.ts";
 import { purgeRemovedDocuments } from "./documents.ts";
 
@@ -17,7 +18,12 @@ const PER_RUN = 20;
 export async function fillCoordinates(db: Db, places: PlaceProvider) {
   const result = { filled: 0, failed: 0 };
   for (const table of [schema.idea, schema.stay, schema.destination]) {
-    const missing = and(isNotNull(table.placeRef), isNull(table.lat));
+    // A guide that gives no position won't have one tomorrow: those would take the places of others.
+    const missing = and(
+      isNotNull(table.placeRef),
+      isNull(table.lat),
+      notLike(table.placeRef, `${GUIDE_REF}%`),
+    );
     const rows = db.selectDistinct({ ref: table.placeRef }).from(table).where(missing).limit(PER_RUN).all();
     for (const ref of rows.map((r) => r.ref!).filter((r) => places.owns(r))) {
       let location: { lat: number; lng: number } | null = null;

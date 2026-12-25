@@ -110,6 +110,6 @@ function Face({ marker, large }: { marker: MapMarker; large: boolean }) {
   if (kind === "stay") return <Icon name="bed" filled size={21} />;
   if (kind === "stop" || kind === "cluster" || (isTile(kind) && number !== undefined))
     return <span>{number}</span>;
-  if (isTile(kind) && icon) return <Icon name={icon} filled size={large ? 22 : 18} />;
+  if ((isTile(kind) || kind === "preview") && icon) return <Icon name={icon} filled size={large ? 22 : 18} />;
   return null;
 }

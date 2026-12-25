@@ -1,0 +1,74 @@
+[
+  {
+    "found": {
+      "page": {
+        "title": "Osaka",
+        "url": "https://en.wikivoyage.org/wiki/Osaka"
+      },
+      "others": [],
+      "lang": "ja",
+      "suggestions": [
+        {
+          "ref": "wikivoyage:Osaka/Minami#see/Lantern Museum",
+          "kind": "see",
+          "name": "Lantern Museum",
+          "localName": "提灯博物館",
+          "category": "museum",
+          "district": "Minami",
+          "section": "Museums",
+          "description": "How lanterns are made.",
+          "address": "1-2 Lantern Alley",
+          "directions": "Next to the canal",
+          "hours": "09:30-17:00",
+          "price": "¥600",
+          "phone": "+81 6 0000 0000",
+          "website": "https://lanterns.example.com/",
+          "url": "https://en.wikivoyage.org/wiki/Osaka/Minami#Lantern_Museum",
+          "lat": 34.6812,
+          "lng": 135.4959,
+          "km": 1.5
+        },
+        {
+          "ref": "wikivoyage:Osaka/Minami#see/Lantern Museum",
+          "kind": "see",
+          "name": "Lantern Museum",
+          "localName": null,
+          "category": "museum",
+          "district": null,
+          "section": null,
+          "description": null,
+          "address": null,
+          "directions": null,
+          "hours": null,
+          "price": null,
+          "phone": null,
+          "website": null,
+          "url": "https://en.wikivoyage.org/wiki/Osaka/Minami#Lantern_Museum",
+          "lat": null,
+          "lng": null,
+          "km": null
+        }
+      ]
+    }
+  },
+  {
+    "found": {
+      "page": null,
+      "others": [
+        {
+          "title": "Osaka",
+          "km": 12.5
+        },
+        {
+          "title": "Osaka (Texas)",
+          "km": null
+        }
+      ],
+      "lang": null,
+      "suggestions": []
+    }
+  },
+  {
+    "found": null
+  }
+]
