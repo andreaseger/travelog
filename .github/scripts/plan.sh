@@ -20,7 +20,7 @@ green="$("$here/tested.sh" "tested-$key")"
 not_in_image=(
   '*.md' docs charts assets .github .gitignore mise.toml
   'apps/*/test/*' 'packages/*/test/*' '*.test.ts' '*.test.tsx'
-  apps/android apps/web/e2e apps/web/playwright.config.ts 'apps/*/scripts/*'
+  apps/android apps/web/ui apps/web/bunfig.toml apps/web/e2e apps/web/playwright.config.ts 'apps/*/scripts/*'
 )
 release=false
 if ! $main; then
