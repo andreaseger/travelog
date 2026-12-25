@@ -1005,7 +1005,13 @@ test("undo after moving everything puts back the Trip's dates too, and refuses h
 
   // Without the Trip's own change, the Stop and Visit would go back to May outside a June Trip.
   const { changes } = await call(client, "list_changes", { tripId, limit: 10 });
-  const partial = changes.filter((c: any) => c.entity !== "trip" && c.at >= changes[0].at);
+  // The move's changes are the newest ones, back to the Visit added before it.
+  const move = changes.slice(
+    0,
+    changes.findIndex((c: any) => c.action === "create"),
+  );
+  const partial = move.filter((c: any) => c.entity !== "trip");
+  expect(partial.length).toBeGreaterThan(0);
   const refused = await client.callTool({
     name: "undo",
     arguments: { tripId, changes: partial.map((c: any) => c.id), idempotencyKey: "half" },
