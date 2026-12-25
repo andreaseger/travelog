@@ -63,80 +63,34 @@ test("a document found in Paperless is linked to a Stay, read, and taken away ag
   await expect(documents.getByRole("button", { name: title, exact: true })).toBeVisible();
 });
 
-test("a new document in Paperless waits in the Inbox with where it belongs", async ({ page }) => {
-  const { tripId, stayPath, bookingRef } = await demoTrip(page, PAPERLESS_USER);
-  const title = `Invoice ${bookingRef}`;
-  await addToPaperless(page, { title, text: `Booking ${bookingRef}` });
-  await page.goto(`/trips/${tripId}/inbox`);
-  const news = page.getByRole("region", { name: "New in Paperless" });
-  const item = news.getByRole("listitem").filter({ hasText: title });
-  await expect(item).toContainText("The booking reference matches");
+test(
+  "anyone in the Trip uploads a file; the phone keeps it until signing out",
+  { tag: "@phone" },
+  async ({ page, context }) => {
+    const { tripId, stayPath } = await demoTrip(page);
+    await page.goto(stayPath);
+    const documents = documentsOf(page, "Namba Lantern Inn");
+    // Only the user whose Paperless it is may search it.
+    await expect(documents.getByRole("button", { name: "Upload a Document" })).toBeVisible();
+    await expect(documents.getByRole("button", { name: "Add a Document" })).toHaveCount(0);
 
-  await item.getByRole("button", { name: "Not for this Trip" }).click();
-  await expect(item).toHaveCount(0);
-  await page.getByRole("button", { name: "Undo" }).click();
-  await item.getByRole("button", { name: "Link to Namba Lantern Inn" }).click();
-  await expect(item).toHaveCount(0);
+    await documents.locator("input[type=file]").setInputFiles(PHOTO);
+    await expect(documents.getByText(/Sending it to Paperless|Paperless is reading it/)).toBeVisible();
+    const row = documents.getByRole("button", { name: "way-in", exact: true });
+    await expect(row).toBeVisible();
 
-  await page.goto(stayPath);
-  await expect(
-    documentsOf(page, "Namba Lantern Inn").getByRole("button", { name: title, exact: true }),
-  ).toBeVisible();
-});
-
-test("phone: Show ticket on a Travel Day opens the Document of that Leg", async ({ page }, info) => {
-  test.skip(info.project.name !== "phone", "phone screen");
-  const { tripId, bookingRef } = await demoTrip(page, PAPERLESS_USER);
-  const trip = await (await page.request.get(`/api/trips/${tripId}`)).json();
-  // The flight out: its day is outside every Stop.
-  const out = trip.legs.find((leg: { fromStopId: string | null }) => !leg.fromStopId);
-  const title = `Boarding pass ${bookingRef}`;
-  const { id } = await (await addToPaperless(page, { title, text: bookingRef })).json();
-  const linked = await page.request.post(`/api/trips/${tripId}/documents`, {
-    data: { ownerType: "legOption", ownerId: out.selected.id, paperlessId: id },
-  });
-  expect(linked.status()).toBe(201);
-  await page.goto(`/trips/${tripId}/days/${out.selected.segments[0].departDate}`);
-  await page
-    .getByRole("button", { name: /KE 9934/ })
-    .first()
-    .click();
-  await page.getByRole("button", { name: "Show ticket" }).click();
-  await expect(page.getByRole("img", { name: `${title}, page 1 of 1` })).toBeVisible();
-});
-
-test("anyone in the Trip uploads a file; the phone keeps it until signing out", async ({
-  page,
-  context,
-}, info) => {
-  const { tripId, stayPath } = await demoTrip(page);
-  await page.goto(stayPath);
-  const documents = documentsOf(page, "Namba Lantern Inn");
-  // Only the user whose Paperless it is may search it.
-  await expect(documents.getByRole("button", { name: "Upload a Document" })).toBeVisible();
-  await expect(documents.getByRole("button", { name: "Add a Document" })).toHaveCount(0);
-
-  await documents.locator("input[type=file]").setInputFiles(PHOTO);
-  await expect(documents.getByText(/Sending it to Paperless|Paperless is reading it/)).toBeVisible();
-  const row = documents.getByRole("button", { name: "way-in", exact: true });
-  await expect(row).toBeVisible();
-  if (info.project.name !== "phone") {
+    await expect(documents.getByRole("img", { name: "Kept on this phone" })).toBeVisible();
+    await context.setOffline(true);
     await row.click();
     await expect(page.getByRole("img", { name: "way-in" })).toBeVisible();
-    return;
-  }
+    await page.getByRole("button", { name: "Close the Document" }).click();
+    await context.setOffline(false);
 
-  await expect(documents.getByRole("img", { name: "Kept on this phone" })).toBeVisible();
-  await context.setOffline(true);
-  await row.click();
-  await expect(page.getByRole("img", { name: "way-in" })).toBeVisible();
-  await page.getByRole("button", { name: "Close the Document" }).click();
-  await context.setOffline(false);
-
-  await page.goto(`/trips/${tripId}/more`);
-  const kept = () => page.evaluate(() => caches.has("travelog-documents"));
-  expect(await kept()).toBe(true);
-  await page.getByRole("button", { name: "Sign out" }).click();
-  await page.waitForURL("**/login");
-  expect(await kept()).toBe(false);
-});
+    await page.goto(`/trips/${tripId}/more`);
+    const kept = () => page.evaluate(() => caches.has("travelog-documents"));
+    expect(await kept()).toBe(true);
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await page.waitForURL("**/login");
+    expect(await kept()).toBe(false);
+  },
+);

@@ -12,9 +12,10 @@
     "check": "vp check",
     "check:chart": "helm lint --strict charts/travelog -f charts/travelog/ci/full-values.yaml && helm template travelog charts/travelog -f charts/travelog/ci/full-values.yaml | kubeconform -strict -summary",
     "fix": "vp check --fix",
-    "test": "bun run test:server && bun run test:web",
+    "test": "bun run test:server && bun run test:web && bun run test:ui",
     "test:server": "bun test --cwd packages/domain && bun test --cwd apps/server",
     "test:web": "cd apps/web && vp test run --passWithNoTests",
+    "test:ui": "bun test --cwd apps/web --parallel",
     "e2e": "cd apps/web && ./node_modules/.bin/playwright test",
     "build": "cd apps/web && vp build",
     "start": "bun apps/server/src/main.ts"

@@ -6,6 +6,8 @@ Working list. The first release is PR #1 (`dev` → `main`). New issues go under
 
 <!-- New issues go here, one line each. -->
 
+- [ ] When the server refuses the format of a field (a 400 from `zValidator`), a form shows "[object Object]": `error` is an object there, and `apps/web/src/data/route.ts` takes it for text.
+
 ## In progress
 
 ## Next
@@ -124,6 +126,7 @@ The Google project is closed since 23 Dec; the app runs on open data. Only if th
 
 ## Done
 
+- **Lighter end-to-end tests**: 48 browser runs instead of 142; each test runs on one screen size unless its steps differ, without the service worker (except offline) and traces; what needs no browser moved to server, unit and screen tests, the last a new kind in `apps/web/ui` (`bun run test:ui`) (`chore/review-e2e-tests`).
 - Google Maps links (web, Android, KML) land on the place in mainland China: shifted to GCJ-02 there, not in Hong Kong, Macau or Taiwan (`rules/china.ts`); coordinates from Google (pasted links, its places) are shifted back when they come in.
 - **Day titles** (decision 108): a day can have a title, on the web, in the Android app and through the MCP; it moves with its Stop and is on Share links, in the calendar and in KML (`feat/add-day-titles`).
 - **Place search under load** (ADR 0005): an agent's burst of searches goes to Photon one a second and is tried again when refused; the same search is kept for an hour; `PHOTON_URL` for a server of our own; no raw error pages in messages (`fix/photon-503-search-handling`).

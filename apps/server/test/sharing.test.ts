@@ -62,6 +62,18 @@ test("invite → sign-in → Co-editor: the invited email becomes a member and c
   expect((await requestLink(t, "carol@example.com")).status).toBe(403);
 });
 
+test("a withdrawn invite no longer lets them in", async () => {
+  const t = makeApp({ ALLOWED_EMAILS: "owner@example.com" });
+  const dates = { startDate: "2027-04-01", endDate: "2027-04-03" };
+  const { id } = (await t.call(OWNER, "POST", "/trips", { name: "Japan", ...dates })).body;
+  await t.call(OWNER, "POST", `/trips/${id}/sharing/members`, { email: "kim@example.com" });
+  const invites = async () => (await t.call(OWNER, "GET", `/trips/${id}/sharing`)).body.invites;
+  const [invite] = await invites();
+  expect((await t.call(OWNER, "DELETE", `/trips/${id}/sharing/invites/${invite.id}`)).status).toBe(204);
+  expect(await invites()).toEqual([]);
+  expect((await requestLink(t, "kim@example.com")).status).toBe(403);
+});
+
 test("inviting someone who already has an account makes them a Co-editor at once", async () => {
   const t = makeApp();
   await signInByMail(t, "dan@example.com");

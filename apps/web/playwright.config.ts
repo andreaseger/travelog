@@ -12,12 +12,21 @@ export default defineConfig({
   reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
   use: {
     baseURL: `http://localhost:${PORT}`,
-    trace: "retain-on-failure",
+    // Recording every test costs about a quarter of the time. Locally: `bun run e2e --trace on`.
+    trace: process.env.CI ? "on-first-retry" : "off",
+    // Each test starts with an empty browser, which would install the app and its fonts anew.
+    // offline.spec.ts allows it again.
+    serviceWorkers: "block",
     screenshot: "only-on-failure",
   },
+  // A test runs once, on the desktop, unless its tag says @phone, or @both when the steps differ.
   projects: [
-    { name: "desktop", use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } } },
-    { name: "phone", use: { ...devices["Pixel 7"] } },
+    {
+      name: "desktop",
+      grepInvert: /@phone/,
+      use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } },
+    },
+    { name: "phone", grep: /@phone|@both/, use: { ...devices["Pixel 7"] } },
   ],
   webServer: {
     command: `vp build && rm -rf ../../.data/e2e && bun ../server/src/main.ts`,

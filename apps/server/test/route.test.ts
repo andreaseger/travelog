@@ -201,6 +201,22 @@ describe("route", () => {
     expect((await f.call(OWNER, "DELETE", `${f.base}/destinations/${f.osakaD.id}`)).status).toBe(409);
     expect((await f.call(OWNER, "DELETE", `${f.base}/destinations/${nara.id}`)).status).toBe(204);
   });
+  test("deleting a Stop keeps its Ideas on the Trip", async () => {
+    const f = await routeFixture();
+    const spot = { lat: 35.1587, lng: 129.1604 };
+    const { id } = (await f.call(OWNER, "POST", `${f.base}/ideas`, { name: "Haeundae Beach", ...spot })).body;
+    await f.call(OWNER, "PATCH", `${f.base}/leg-options/${f.ktx.id}`, { bookingStatus: "cancelled" });
+    expect((await f.call(OWNER, "DELETE", `${f.base}/stops/${f.busan.id}`)).status).toBe(204);
+    expect((await f.call(OWNER, "GET", `${f.base}/ideas`)).body).toMatchObject([{ id, ...spot }]);
+  });
+
+  test("a Leg's notes come with the overview, for its Travel Day", async () => {
+    const f = await routeFixture();
+    await f.call(OWNER, "PATCH", `${f.base}/legs/${f.ferryLeg.id}`, { notes: "Tickets at the pier" });
+    const { legs } = (await f.call(OWNER, "GET", f.base)).body;
+    expect(legs.find((l: any) => l.id === f.ferryLeg.id).notes).toBe("Tickets at the pier");
+  });
+
   test("deleting a Stop records every Stay, Leg, Leg Option and Segment it takes along", async () => {
     const f = await routeFixture();
     const stay = (

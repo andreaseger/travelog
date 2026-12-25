@@ -3,8 +3,7 @@ import { signInWithDemoTrip } from "./fixtures.ts";
 
 test("the night bar: a name opens the Stop, a block that day, a Visit dropped on a day lands there", async ({
   page,
-}, info) => {
-  test.skip(info.project.name !== "desktop", "the phone has no night bar");
+}) => {
   const { tripId } = await signInWithDemoTrip(page);
   await page.goto(`/trips/${tripId}/route`);
   const route = page.getByRole("link", { name: "Route", exact: true });
