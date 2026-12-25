@@ -92,6 +92,10 @@ _Avoid_: Unsorted, drafts
 The ordered route for one calendar date.
 _Avoid_: Itinerary, schedule, day
 
+**Day title**:
+A few words that say what a day is about ("Imperial core on foot"), if you want one. It belongs to the Day Plan and moves with it. Without one, a day is its number and date.
+_Avoid_: Theme, day name, headline
+
 **Travel Day**:
 A calendar date on which a Leg happens. Its Day Plan starts out with check-out, the Leg and check-in, and anything else is added around them.
 _Avoid_: Transit day, moving day

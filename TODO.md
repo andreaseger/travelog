@@ -38,6 +38,7 @@ Working list. The first release is PR #1 (`dev` → `main`). New issues go under
   - Refuse to start on a database from a newer version.
   - A full content security policy (only framing is blocked so far).
 
+- [ ] Once Day titles are deployed: move the bold first lines of day notes written before into titles, through the MCP (`update_day_settings`).
 - [ ] **After the first release**: check the release run, the image, the git tag and the version in `/api/health`.
 - [ ] **Not tried yet**: the calendar feed in Google and Apple Calendar, Safari and Firefox, a deployment on Kubernetes.
 
@@ -48,7 +49,6 @@ Working list. The first release is PR #1 (`dev` → `main`). New issues go under
 - [ ] **New Stop quick picks** open with the panel and cover the top of the calendar until you type or press Escape. Keep, or open only on click/typing?
 
 - [ ] **Idea categories for an import from TREK**: there is none for landmarks and historic sites (Forbidden City, city walls, old towns), neighbourhoods to wander (hutongs, Sham Shui Po) or nature that isn't a hike (rice terraces, karst scenery). MCP agents are told to use activity, photoSpot, park or viewpoint. Add `sight`, `neighbourhood`, `nature` (icons, labels, the phone app)?
-- [ ] **A short Day title** ("Imperial core on foot"), which TREK users rely on? For now an agent puts it on the first line of the day's notes.
 
 - [ ] **Share link shows Booking Status** per Leg (booked solid, planned dashed on the map). Not on the spec's hidden list; fine?
 
@@ -58,6 +58,7 @@ From the logs, reviews and our own notes. "Idea" lines are a first thought, not 
 
 ### Route and Day Plans
 
+- [ ] A day's notes are shown neither in the web app nor in the Android app; only agents read and write them. Idea: show them on the day, below its title.
 - [ ] To-dos and Inbox hints linked to a deleted Destination keep pointing at it (Inbox shows "No Destination hint").
 - [ ] The delete Stop dialog says "The Stop's 0 Stays" when there are none.
 
@@ -121,6 +122,7 @@ The Google project is closed since 23 Dec; the app runs on open data. Only if th
 
 ## Done
 
+- **Day titles** (decision 108): a day can have a title, on the web, in the Android app and through the MCP; it moves with its Stop and is on Share links, in the calendar and in KML (`feat/add-day-titles`).
 - **Place search under load** (ADR 0005): an agent's burst of searches goes to Photon one a second and is tried again when refused; the same search is kept for an hour; `PHOTON_URL` for a server of our own; no raw error pages in messages (`fix/photon-503-search-handling`).
 - **Days on the phone** (decision 107): Today and Out now are one screen for every day, with its map, plan and what is near, on the web and in the Android app; free time in a day leads to what is near it; Ideas is a tab (`feat/mobile-day-plan-view`).
 - **Opening hours that help** (decision 104): a Visit on a closed day or outside the hours says so, on the web and in the Android app; days to choose from say "closed"; Out now has today's hours by the clock of the Trip, also offline; what isn't known says so (`feat/opening-hours`).
