@@ -114,7 +114,7 @@ export function createApp(deps: AppDeps) {
   // (RFC 9728 protected resource metadata, RFC 8414 authorization server metadata at the issuer
   // /api/auth). The OAuth endpoints themselves live under /api/auth/oauth2/*.
   if (mcpAvailable(deps.config)) {
-    const mcp = createMcpHandler({ ...deps, documents });
+    const mcp = createMcpHandler({ ...deps, documents, integrations });
     app.on(["GET", "POST", "DELETE"], "/mcp", (c) => mcp(c.req.raw));
     app.get("/.well-known/oauth-protected-resource/*", (c) => deps.auth.handler(c.req.raw));
     const authServerMetadata = oauthProviderAuthServerMetadata(deps.auth);

@@ -80,15 +80,20 @@ export const SuggestionAnswer = z.object({ countryCode: z.string().length(2), ac
 
 const TripFields = z.object({
   name: Name,
-  startDate: DateString,
-  endDate: DateString,
+  startDate: DateString.describe("The day you leave Home, YYYY-MM-DD"),
+  endDate: DateString.describe("The day you are back Home, YYYY-MM-DD"),
   ...OwnSettings,
-  notes: Text.optional(),
+  notes: Text.describe("Markdown; replaces the whole text").optional(),
 });
 export const TripCreate = TripFields.extend({ id: Id.optional() });
 export const TripPatch = TripFields.partial().extend({
   /** With a new start: move every Stop, Stay, Segment and Day Plan along (booked ones excepted). */
-  moveEverything: z.boolean().optional(),
+  moveEverything: z
+    .boolean()
+    .describe(
+      "With a new startDate: move every Stop, Stay, Segment and Day Plan by as many days (booked ones stay)",
+    )
+    .optional(),
 });
 
 const HideLocalName = z
@@ -98,12 +103,17 @@ const HideLocalName = z
 
 const DestinationFields = z.object({
   name: Name,
-  localName: z.string().max(200).nullable().optional(),
+  localName: z.string().max(200).nullable().describe("Name in the local script, e.g. 北京").optional(),
   localNameHidden: HideLocalName,
-  lang: z.string().max(35).nullable().optional(),
-  countryCode: z.string().length(2).nullable().optional(),
+  lang: z.string().max(35).nullable().describe("BCP 47 tag of localName, e.g. zh-Hans").optional(),
+  countryCode: z.string().length(2).nullable().describe("ISO 3166-1 alpha-2, e.g. CN").optional(),
   /** Set when picked from Google's city suggestions: its coordinates are then refreshed. */
-  placeRef: z.string().max(300).nullable().optional(),
+  placeRef: z
+    .string()
+    .max(300)
+    .nullable()
+    .describe('The place source\'s ref, e.g. "osm:R123" or "google:ChIJ…"')
+    .optional(),
   lat: Lat.nullable().optional(),
   lng: Lng.nullable().optional(),
   /** Looked up from lat/lng when left out. */
@@ -123,17 +133,22 @@ export const DestinationPatch = DestinationFields.partial();
 
 export const StopCreate = z.object({
   id: Id.optional(),
-  destinationId: Id,
+  destinationId: Id.describe("The Destination the Stop is at"),
   arriveDate: DateString,
   departDate: DateString,
-  /** 0-based place in the route; the end when left out. */
-  position: z.number().int().min(0).optional(),
+  position: z.number().int().min(0).describe("0-based place in the route; the end when left out").optional(),
 });
 export const StopPatch = StopCreate.omit({ id: true, position: true }).partial();
-export const StopOrder = z.object({ ids: z.array(Id) });
+export const StopOrder = z.object({
+  ids: z.array(Id).describe("Every Stop id of the Trip, in the new order"),
+});
 export const StopResize = z.object({
-  nights: z.number().int().min(1),
-  mode: z.enum(["shift", "shorten"]),
+  nights: z.number().int().min(1).describe("The Stop's new number of nights"),
+  mode: z
+    .enum(["shift", "shorten"])
+    .describe(
+      "shift: the later Stops move by as many days; shorten: only the next Stop gives or takes the nights (the last Stop always shifts)",
+    ),
 });
 
 /** The dates bookings ask for: only the ends sent move (see `setStopDates`). */
@@ -269,7 +284,7 @@ export const LegOptionBooking = z.object({
 
 const IdeaFields = z.object({
   name: Name,
-  localName: z.string().max(200).nullable().optional(),
+  localName: z.string().max(200).nullable().describe("Name in the local script, e.g. 故宫").optional(),
   localNameHidden: HideLocalName,
   category: z.enum(IDEA_CATEGORY).optional(),
   priority: z.enum(PRIORITY).optional(),
@@ -278,10 +293,16 @@ const IdeaFields = z.object({
     .int()
     .min(0)
     .max(24 * 60)
+    .describe("Expected time spent, in minutes")
     .optional(),
-  placeRef: z.string().max(300).nullable().optional(),
-  lat: Lat.nullable().optional(),
-  lng: Lng.nullable().optional(),
+  placeRef: z
+    .string()
+    .max(300)
+    .nullable()
+    .describe('The place source\'s ref, e.g. "osm:N123" or "google:ChIJ…"')
+    .optional(),
+  lat: Lat.nullable().describe("WGS-84").optional(),
+  lng: Lng.nullable().describe("WGS-84").optional(),
   address: z.string().max(500).nullable().optional(),
   notes: Text.optional(),
   links: z.array(z.url()).max(50).optional(),
@@ -303,8 +324,8 @@ export const IdeaFromPlace = IdeaFields.omit({ placeRef: true, lat: true, lng: t
   .extend({
     id: Id.optional(),
     destinationId: KeptWith,
-    ref: z.string().min(3).max(300).optional(),
-    url: z.url().max(2000).optional(),
+    ref: z.string().min(3).max(300).describe("A place ref from a place search").optional(),
+    url: z.url().max(2000).describe("A Google Maps, Apple Maps or OpenStreetMap link").optional(),
     /** The Autocomplete session token, so the lookup closes that session. */
     session: z.string().max(200).optional(),
   })
@@ -345,6 +366,28 @@ export const NoteCreate = EntryFields.extend({
   note: z.string().min(1).max(2000),
 });
 export const EntryCreate = z.discriminatedUnion("kind", [VisitCreate, NoteCreate]);
+/** Several entries for one date, appended in this order, all or none (agents: ids are made for them). */
+export const EntriesCreate = z.object({
+  entries: z
+    .array(z.discriminatedUnion("kind", [VisitCreate.omit({ id: true }), NoteCreate.omit({ id: true })]))
+    .min(1)
+    .max(100),
+});
+/** Several Ideas, each with the Visits that schedule it, all or none. */
+export const IdeasCreate = z.object({
+  ideas: z
+    .array(
+      IdeaCreate.omit({ id: true }).extend({
+        visits: z
+          .array(VisitCreate.omit({ id: true, kind: true, ideaId: true }).extend({ date: DateString }))
+          .max(10)
+          .describe("Visits to schedule it on, each appended to the end of its date's Day Plan")
+          .optional(),
+      }),
+    )
+    .min(1)
+    .max(100),
+});
 export const EntryPatch = EntryFields.extend({ status: z.enum(ENTRY_STATUS) }).partial();
 /** Entry ids and derived block keys ("checkOut", "segment:<id>", …) in the new order. */
 export const DayOrder = z.object({ ids: z.array(z.string().min(1)) });
@@ -358,8 +401,8 @@ export const EntriesDayTrip = z.object({
     "The Destination you make the Day Trip from; null takes the acceptance back",
   ),
 });
-/** The changes to take back, as a write that can be undone returned them. */
-export const Undo = z.object({ changes: z.array(Id).min(1).max(5000) });
+/** The changes to take back, as a write that can be undone returned them, or from the history. */
+export const Undo = z.object({ changes: z.array(Id).min(1).max(5000).describe("Change ids") });
 export const DaySettings = z.object({
   startTime: TimeString.nullable().optional(),
   endTime: TimeString.nullable().optional(),

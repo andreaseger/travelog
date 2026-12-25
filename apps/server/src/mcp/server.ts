@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { requireMcpAuth } from "@better-auth/mcp";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
@@ -8,7 +9,8 @@ import { agentTokenPrincipal, isAgentToken } from "../auth/agent-tokens.ts";
 import { type Auth, MCP_SCOPES, mcpResource, SCOPE, userAllowed } from "../auth/auth.ts";
 import type { Principal } from "../auth/principal.ts";
 import type { Config } from "../config.ts";
-import { IntegrationError } from "../integrations/types.ts";
+import { IntegrationError, type Integrations } from "../integrations/types.ts";
+import { loadCities } from "../services/cities.ts";
 import { DomainError } from "../services/core.ts";
 import { findIdempotent, storeIdempotent } from "../services/idempotency.ts";
 import type { Documents } from "../services/documents.ts";
@@ -53,6 +55,34 @@ const failed = (message: string): CallToolResult => ({
   content: [{ type: "text", text: message }],
 });
 
+/** The same arguments give the same text, whatever order their keys came in. */
+function argsHash(args: unknown) {
+  const sorted = (value: unknown): unknown =>
+    Array.isArray(value)
+      ? value.map(sorted)
+      : value && typeof value === "object"
+        ? Object.fromEntries(
+            Object.keys(value)
+              .sort()
+              .map((k) => [k, sorted((value as Record<string, unknown>)[k])]),
+          )
+        : value;
+  return createHash("sha256")
+    .update(JSON.stringify(sorted(args)))
+    .digest("base64url");
+}
+
+/** A write's answer as stored under its key, with what it was asked so a reused key is noticed. */
+type Stored = { args: string; result: unknown };
+const isStored = (body: unknown): body is Stored =>
+  !!body && typeof body === "object" && "args" in body && "result" in body;
+
+const reused = () =>
+  failed("This idempotencyKey was used for a different call. Use a new key for a new change.");
+
+/** Writes running now, by key: a retry that comes before the first has finished waits for it. */
+const running = new Map<string, { args: string; done: Promise<CallToolResult> }>();
+
 /** Runs a tool; writes go through the shared idempotency store, keyed by agent, client and tool. */
 async function callTool(
   ctx: ToolCtx,
@@ -62,29 +92,48 @@ async function callTool(
 ): Promise<CallToolResult> {
   if (!allowed(tool, ctx.principal)) return failed(`This grant does not allow ${tool.access} tools`);
   const { idempotencyKey, ...rest } = args;
+  if (tool.access === "read") return attempt(() => tool.run(ctx, rest));
+
   const principal = `${ctx.principal.kind}:${ctx.principal.userId}`;
-  const key =
-    tool.access === "read" ? null : `${principal}:mcp:${clientKey}:${tool.name}:${str(idempotencyKey)}`;
-  if (key) {
-    const stored = findIdempotent(ctx.db, key);
-    if (stored) return ok(stored.body);
+  const key = `${principal}:mcp:${clientKey}:${tool.name}:${str(idempotencyKey)}`;
+  const hash = argsHash(rest);
+  const now = running.get(key);
+  if (now) return now.args === hash ? now.done : reused();
+  const stored = findIdempotent(ctx.db, key)?.body;
+  if (stored !== undefined) {
+    if (!isStored(stored)) return ok(stored);
+    return stored.args === hash ? ok(stored.result) : reused();
   }
-  try {
+  const done = attempt(async () => {
     const result = (await tool.run(ctx, rest)) ?? null;
-    if (key) storeIdempotent(ctx.db, { key, principal, status: 200, body: result });
-    return ok(result);
+    storeIdempotent(ctx.db, { key, principal, status: 200, body: { args: hash, result } satisfies Stored });
+    return result;
+  });
+  running.set(key, { args: hash, done });
+  try {
+    return await done;
+  } finally {
+    running.delete(key);
+  }
+}
+
+/** A tool's answer, or what went wrong in words an agent can act on; nothing of the database leaks. */
+async function attempt(run: () => unknown): Promise<CallToolResult> {
+  try {
+    return ok(await run());
   } catch (err) {
     if (err instanceof DomainError || err instanceof IntegrationError) return failed(err.message);
-    if (err instanceof Error && err.message.includes("UNIQUE constraint failed")) {
-      return failed("Already exists (an id you sent is taken)");
-    }
-    throw err;
+    const text = `${String(err)} ${String((err as Error)?.cause)}`;
+    if (/UNIQUE constraint failed/.test(text)) return failed("Already exists (an id you sent is taken)");
+    if (/FOREIGN KEY constraint failed/.test(text)) return failed("Something it refers to no longer exists");
+    console.error(err);
+    return failed("Something went wrong on the server; nothing was changed");
   }
 }
 
 /** A server with the tools this principal may use. Hidden tools can't be called either. */
-function buildServer(ctx: ToolCtx, clientKey: string) {
-  const server = new McpServer({ name: "travelog", version: "1.0.0" }, { instructions: INSTRUCTIONS });
+function buildServer(ctx: ToolCtx, clientKey: string, version: string) {
+  const server = new McpServer({ name: "travelog", version }, { instructions: INSTRUCTIONS });
   for (const tool of TOOLS) {
     if (!allowed(tool, ctx.principal) || (tool.documents && !ctx.documents)) continue;
     server.registerTool(
@@ -96,9 +145,9 @@ function buildServer(ctx: ToolCtx, clientKey: string) {
         annotations: {
           title: tool.title,
           readOnlyHint: tool.access === "read",
-          destructiveHint: tool.access === "delete",
+          destructiveHint: tool.access !== "read" && !tool.additive,
           idempotentHint: true,
-          openWorldHint: false,
+          openWorldHint: !!tool.openWorld,
         },
       },
       (args: Record<string, unknown>) => callTool(ctx, clientKey, tool, args),
@@ -111,8 +160,8 @@ const noLongerAllowed = () =>
   Response.json({ error: "This account can't use Travelog any more" }, { status: 403 });
 
 /** Serves one JSON-RPC request with the tools this principal may use. */
-async function serve(ctx: ToolCtx, clientKey: string, req: Request) {
-  const server = buildServer(ctx, clientKey);
+async function serve(ctx: ToolCtx, clientKey: string, req: Request, version: string) {
+  const server = buildServer(ctx, clientKey, version);
   const transport = new WebStandardStreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
     enableJsonResponse: true,
@@ -129,14 +178,27 @@ async function serve(ctx: ToolCtx, clientKey: string, req: Request) {
  * The /mcp request handler: an Agent token made in Settings (agent-tokens.ts), or else an OAuth
  * access token, which it verifies before serving the request.
  */
-export function createMcpHandler(deps: { db: Db; config: Config; auth: Auth; documents: Documents | null }) {
-  const { db, documents } = deps;
+export function createMcpHandler(deps: {
+  db: Db;
+  config: Config;
+  auth: Auth;
+  documents: Documents | null;
+  integrations: Integrations;
+}) {
+  const { db, documents, integrations, config } = deps;
+  const answer = (principal: Principal, clientKey: string, req: Request) =>
+    serve(
+      { db, documents, integrations, cities: () => loadCities(config.CITIES_PATH), principal },
+      clientKey,
+      req,
+      config.TRAVELOG_VERSION,
+    );
   const oauth = requireMcpAuth(
     deps.auth,
     async (req, claims) => {
       // Tokens live up to an hour: someone who lost access in the meantime is refused at once.
       if (!userAllowed(db, deps.config, str(claims.sub))) return noLongerAllowed();
-      return serve({ db, documents, principal: agentPrincipal(db, claims) }, str(claims.azp), req);
+      return answer(agentPrincipal(db, claims), str(claims.azp), req);
     },
     {
       resource: mcpResource(deps.config),
@@ -151,7 +213,7 @@ export function createMcpHandler(deps: { db: Db; config: Config; auth: Auth; doc
       const found = agentTokenPrincipal(db, deps.config, bearer);
       if (found === "not allowed") return noLongerAllowed();
       // An unknown, expired or revoked token gets the same answer as a bad OAuth token.
-      if (found) return serve({ db, documents, principal: found.principal }, found.clientKey, req);
+      if (found) return answer(found.principal, found.clientKey, req);
     }
     return oauth(req);
   };

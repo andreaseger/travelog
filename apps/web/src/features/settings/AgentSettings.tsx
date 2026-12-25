@@ -31,8 +31,8 @@ export function AgentSettings({ url }: { url: string }) {
     <>
       <CopyField label="MCP URL" value={url} />
       <p className={styles.small}>
-        They read your Trips, enter bookings from confirmation emails and turn Inbox items into Ideas. What
-        they change shows in a Trip's history as made by the agent.
+        They read your Trips, build new ones, enter bookings from confirmation emails and turn Inbox items
+        into Ideas. What they change shows in a Trip's history as made by the agent.
       </p>
       <ol className={`${styles.steps} ${styles.small}`}>
         <li>

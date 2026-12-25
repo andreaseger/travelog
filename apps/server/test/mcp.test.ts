@@ -1,7 +1,7 @@
 import { schema } from "@travelog/domain/db";
 import { expect, test } from "bun:test";
 import { CLIENT_IP_HEADER } from "../src/auth/auth.ts";
-import { fakePaperless } from "../src/integrations/fakes.ts";
+import { type FakePlace, fakePaperless, fakePlaces } from "../src/integrations/fakes.ts";
 import type { Integrations } from "../src/integrations/types.ts";
 import { makeApp } from "./helpers.ts";
 import { ALL_SCOPES, connectAgent, mcpClient, signIn } from "./oauth.ts";
@@ -629,4 +629,566 @@ test("no Agent tokens are made where MCP is off", async () => {
     expiresInDays: null,
   });
   expect(res.status).toBe(404);
+});
+
+/** Places the China tests find: two parks of one name far apart, and a town not in the city list. */
+const CHINA_PLACES: FakePlace[] = [
+  {
+    ref: "google:beihai-beijing",
+    name: "Beihai Park",
+    localNames: { "zh-hans": "北海公园" },
+    location: { lat: 39.9254, lng: 116.3889 },
+    types: ["park"],
+    primaryType: "park",
+    address: "1 Wenjin St, Xicheng, Beijing",
+  },
+  {
+    ref: "google:beihai-guangxi",
+    name: "Beihai Park Square",
+    location: { lat: 21.4811, lng: 109.1201 },
+    types: ["park"],
+    address: "Beihai, Guangxi",
+  },
+  {
+    ref: "google:pingyao",
+    name: "Pingyao",
+    localNames: { "zh-CN": "平遥县" },
+    location: { lat: 37.2018, lng: 112.1757 },
+    types: ["locality"],
+    countryCode: "CN",
+  },
+];
+
+/** Everything after the start, through MCP alone: the agent's first and only way in. */
+async function agentOnly(
+  scopes = ALL_SCOPES,
+  env: Record<string, string> = {},
+  places = fakePlaces(CHINA_PLACES),
+) {
+  const t = makeApp({ E2E: "1", ...env }, {}, { places });
+  const ana = await signIn(t, "ana@example.com", "Ana");
+  const client = await mcpClient(t, (await connectAgent(t, ana.cookie, scopes)).access_token);
+  let n = 0;
+  /** A write with a fresh idempotencyKey. */
+  const write = (name: string, args: Record<string, unknown>) =>
+    call(client, name, { ...args, idempotencyKey: `${name}-${++n}` });
+  return { t, ana, client, places, write };
+}
+
+test("an agent builds a multi-Stop Trip from nothing through MCP alone", async () => {
+  const { t, ana, client, write } = await agentOnly();
+  expect(await call(client, "list_trips", {})).toEqual([]);
+
+  const trip = await write("create_trip", {
+    name: "China",
+    startDate: "2027-05-01",
+    endDate: "2027-05-10",
+    notes: "From the TREK plan",
+  });
+  const tripId = trip.id;
+
+  // Destinations: one from the city list, one from a place suggestion that only has a ref.
+  const [beijingCity] = (await call(client, "search_cities", { query: "Beijing" })).cities;
+  expect(beijingCity).toMatchObject({
+    country: "China",
+    destination: { name: "Beijing", countryCode: "CN", timeZone: "Asia/Shanghai" },
+  });
+  const beijing = await write("create_destination", { tripId, ...beijingCity.destination });
+  const pingyao = await write("create_destination", {
+    tripId,
+    name: "Pingyao",
+    countryCode: "CN",
+    placeRef: "google:pingyao",
+  });
+  expect(pingyao).toMatchObject({
+    lat: 37.2018,
+    timeZone: "Asia/Shanghai",
+    localName: "平遥县",
+    lang: "zh-Hans",
+  });
+  const [shanghaiCity] = (await call(client, "search_cities", { query: "Shanghai" })).cities;
+  const shanghai = await write("create_destination", { tripId, ...shanghaiCity.destination });
+
+  // Stops in route order; the Legs between them appear by themselves.
+  const stop = (destinationId: string, arriveDate: string, departDate: string) =>
+    write("create_stop", { tripId, destinationId, arriveDate, departDate });
+  const b = (await stop(beijing.id, "2027-05-01", "2027-05-04")).stop;
+  const p = (await stop(pingyao.id, "2027-05-04", "2027-05-06")).stop;
+  const { stop: s, legs } = await stop(shanghai.id, "2027-05-06", "2027-05-10");
+  expect(legs.map((l: any) => [l.fromStopId, l.toStopId])).toEqual([
+    [null, b.id],
+    [b.id, p.id],
+    [p.id, s.id],
+    [s.id, null],
+  ]);
+  await write("create_leg_option", { tripId, legId: legs[1].id, mode: "train", select: true });
+
+  // Places: the right Beihai Park is the one near Beijing.
+  const found = await call(client, "search_places", {
+    query: "Beihai Park",
+    tripId,
+    destinationId: beijing.id,
+  });
+  const near = found.results.toSorted((x: any, y: any) => x.km - y.km);
+  expect(near[0]).toMatchObject({ placeRef: "google:beihai-beijing", category: "park", city: "Beijing" });
+  expect(near[1].km).toBeGreaterThan(1500);
+  const beihai = await write("create_idea_from_place", {
+    tripId,
+    placeRef: near[0].placeRef,
+    durationMin: 90,
+  });
+  expect(beihai).toMatchObject({ name: "Beihai Park", localName: "北海公园", category: "park" });
+
+  // Many Ideas with their Visits in one call, then a day filled in order.
+  const { ideas } = await write("create_ideas", {
+    tripId,
+    ideas: [
+      {
+        name: "Forbidden City",
+        localName: "故宫",
+        lat: 39.9163,
+        lng: 116.3972,
+        durationMin: 180,
+        visits: [{ date: "2027-05-02", anchorTime: "08:30" }],
+      },
+      { name: "Pingyao Ancient City Wall", lat: 37.2, lng: 112.18, visits: [{ date: "2027-05-05" }] },
+    ],
+  });
+  await write("add_to_day_plan", {
+    tripId,
+    date: "2027-05-02",
+    entries: [
+      { kind: "note", note: "Passport for the ticket check" },
+      { kind: "visit", ideaId: beihai.id },
+    ],
+  });
+  await write("update_day_settings", { tripId, date: "2027-05-02", notes: "Imperial core on foot" });
+
+  const plans = await call(client, "get_day_plans", { tripId, from: "2027-04-28", to: "2027-05-03" });
+  expect(plans.map((d: any) => d.date)).toEqual(["2027-05-01", "2027-05-02", "2027-05-03"]);
+  const day2 = plans[1];
+  expect(day2.settings.notes).toBe("Imperial core on foot");
+  expect(
+    day2.items.filter((i: any) => i.kind === "visit" || i.kind === "note").map((i: any) => i.key),
+  ).toEqual([ideas[0].visits[0].id, expect.any(String), expect.any(String)]);
+
+  const overview = await call(client, "get_trip_overview", { tripId });
+  expect(overview.trip).toMatchObject({ name: "China", notes: "From the TREK plan" });
+  expect(overview.stops.map((x: any) => x.nights)).toEqual([3, 2, 4]);
+  expect(overview.days.find((d: any) => d.date === "2027-05-05").visits).toBe(1);
+
+  // The user sees it all in the app, made by the agent.
+  const changes = (await t.call(ana.userId, "GET", `/trips/${tripId}/changes?limit=500`)).body;
+  expect(changes.every((c: any) => c.actorType === "agent")).toBe(true);
+  const page = await call(client, "list_changes", { tripId, byMe: true, limit: 3 });
+  expect(page.changes).toHaveLength(3);
+  const older = await call(client, "list_changes", { tripId, byMe: true, limit: 3, before: page.next });
+  expect(older.changes[0].id).toBe(changes[3].id);
+});
+
+test("Stops through MCP: the Legs follow inserts, reorders and deletes; dates move with resize and set_stop_dates", async () => {
+  const { client, write } = await agentOnly();
+  const { id: tripId } = await write("create_trip", {
+    name: "T",
+    startDate: "2027-05-01",
+    endDate: "2027-05-12",
+  });
+  const dest = async (name: string, lat: number, lng: number) =>
+    (await write("create_destination", { tripId, name, lat, lng })).id;
+  const [a, b, c] = [
+    await dest("A", 39.9, 116.4),
+    await dest("B", 34.3, 108.9),
+    await dest("C", 31.2, 121.5),
+  ];
+  const s1 = (
+    await write("create_stop", {
+      tripId,
+      destinationId: a,
+      arriveDate: "2027-05-01",
+      departDate: "2027-05-04",
+    })
+  ).stop;
+  const s3 = (
+    await write("create_stop", {
+      tripId,
+      destinationId: c,
+      arriveDate: "2027-05-06",
+      departDate: "2027-05-09",
+    })
+  ).stop;
+  const pairs = (legs: any[]) => legs.map((l) => [l.fromStopId, l.toStopId]);
+  const before = await call(client, "get_trip_overview", { tripId });
+  const direct = before.legs.find((l: any) => l.fromStopId === s1.id && l.toStopId === s3.id);
+
+  // Inserted between them: their empty Leg goes, two new ones come.
+  const inserted = await write("create_stop", {
+    tripId,
+    destinationId: b,
+    arriveDate: "2027-05-04",
+    departDate: "2027-05-06",
+    position: 1,
+  });
+  const s2 = inserted.stop;
+  expect(pairs(inserted.legs)).toEqual([
+    [null, s1.id],
+    [s1.id, s2.id],
+    [s2.id, s3.id],
+    [s3.id, null],
+  ]);
+  expect(inserted.legs.map((l: any) => l.id)).not.toContain(direct.id);
+
+  // One more night in A: shift moves B and C along.
+  const resized = await write("resize_stop", { tripId, stopId: s1.id, nights: 4, mode: "shift" });
+  expect(resized.stops.map((x: any) => [x.arriveDate, x.departDate])).toEqual([
+    ["2027-05-01", "2027-05-05"],
+    ["2027-05-05", "2027-05-07"],
+    ["2027-05-07", "2027-05-10"],
+  ]);
+  // A booking says C starts on the 6th: B gives way, and it can be undone.
+  const dated = await write("set_stop_dates", { tripId, stops: [{ id: s3.id, arriveDate: "2027-05-06" }] });
+  expect(dated.stops.find((x: any) => x.id === s2.id).departDate).toBe("2027-05-06");
+  await write("undo", { tripId, undoId: dated.undoId });
+  const stops = async () => (await call(client, "get_trip_overview", { tripId })).stops;
+  expect((await stops()).find((x: any) => x.id === s3.id).arriveDate).toBe("2027-05-07");
+
+  // update_stop changes only that Stop.
+  await write("update_stop", { tripId, stopId: s3.id, departDate: "2027-05-11" });
+  expect((await stops()).map((x: any) => x.nights)).toEqual([4, 2, 4]);
+
+  const reordered = await write("reorder_stops", { tripId, ids: [s1.id, s3.id, s2.id] });
+  expect(pairs(reordered.legs)).toEqual([
+    [null, s1.id],
+    [s1.id, s3.id],
+    [s3.id, s2.id],
+    [s2.id, null],
+  ]);
+
+  const deleted = await write("delete_stop", { tripId, id: s3.id });
+  expect(deleted.deleted).toBe(s3.id);
+  expect(pairs(deleted.legs)).toEqual([
+    [null, s1.id],
+    [s1.id, s2.id],
+    [s2.id, null],
+  ]);
+});
+
+test("batch writes are all or none, and undo takes them back with the grant to delete", async () => {
+  const { t, ana, client, write } = await agentOnly();
+  const { id: tripId } = await write("create_trip", {
+    name: "T",
+    startDate: "2027-05-01",
+    endDate: "2027-05-03",
+  });
+  const ideas = async () => (await t.call(ana.userId, "GET", `/trips/${tripId}/ideas`)).body;
+
+  // A Visit outside the Trip spoils the whole batch.
+  const bad = await client.callTool({
+    name: "create_ideas",
+    arguments: {
+      tripId,
+      ideas: [
+        { name: "Temple of Heaven", lat: 39.88, lng: 116.41 },
+        { name: "Summer Palace", lat: 40.0, lng: 116.27, visits: [{ date: "2027-06-01" }] },
+      ],
+      idempotencyKey: "bad",
+    },
+  });
+  expect(bad.isError).toBe(true);
+  expect(await ideas()).toEqual([]);
+
+  const made = await write("create_ideas", {
+    tripId,
+    ideas: [
+      { name: "Temple of Heaven", lat: 39.88, lng: 116.41, visits: [{ date: "2027-05-02" }] },
+      { name: "Summer Palace", lat: 40.0, lng: 116.27 },
+    ],
+  });
+  const kept = await write("create_idea", { tripId, name: "Mine", lat: 39.9, lng: 116.4 });
+  await write("add_visit", { tripId, date: "2027-05-02", ideaId: kept.id });
+
+  // Without the grant to delete, taking back what was added is refused.
+  const writer = await mcpClient(t, (await connectAgent(t, ana.cookie, WRITE)).access_token);
+  const refused = await writer.callTool({
+    name: "undo",
+    arguments: { tripId, undoId: made.undoId, idempotencyKey: "u" },
+  });
+  expect(refused.isError).toBe(true);
+  expect(await ideas()).toHaveLength(3);
+
+  await write("undo", { tripId, undoId: made.undoId });
+  expect((await ideas()).map((i: any) => i.name)).toEqual(["Mine"]);
+  const [plan] = await call(client, "get_day_plans", {
+    tripId,
+    from: "2027-05-02",
+    to: "2027-05-02",
+    detail: true,
+  });
+  expect(plan.items.filter((i: any) => i.kind === "visit")).toMatchObject([
+    // The day closes the gap the taken-back Visit left.
+    { entry: { idea: { name: "Mine" }, position: 0 } },
+  ]);
+});
+
+test("an agent changes a Trip's dates with everything in it, and only an Owner's agent deletes it", async () => {
+  const { t, ana, client, write } = await agentOnly();
+  const { id: tripId } = await write("create_trip", {
+    name: "T",
+    startDate: "2027-05-01",
+    endDate: "2027-05-05",
+  });
+  const { id: destinationId } = await write("create_destination", {
+    tripId,
+    name: "A",
+    lat: 39.9,
+    lng: 116.4,
+  });
+  const { stop } = await write("create_stop", {
+    tripId,
+    destinationId,
+    arriveDate: "2027-05-01",
+    departDate: "2027-05-05",
+  });
+
+  const refused = await client.callTool({
+    name: "update_trip",
+    arguments: { tripId, startDate: "2027-05-03", idempotencyKey: "x" },
+  });
+  expect(refused.isError).toBe(true);
+  const moved = await write("update_trip", {
+    tripId,
+    startDate: "2027-05-03",
+    moveEverything: true,
+    notes: "Later",
+  });
+  expect(moved).toMatchObject({ startDate: "2027-05-03", endDate: "2027-05-07", notes: "Later" });
+  const after = await call(client, "get_stop", { tripId, stopId: stop.id });
+  expect([after.arriveDate, after.departDate]).toEqual(["2027-05-03", "2027-05-07"]);
+
+  // A Co-editor's agent may not delete the Trip; the Owner's may.
+  const ben = await signIn(t, "ben@example.com", "Ben");
+  t.db.insert(schema.tripMember).values({ tripId, userId: ben.userId, role: "coeditor" }).run();
+  const bens = await mcpClient(t, (await connectAgent(t, ben.cookie, ALL_SCOPES)).access_token);
+  expect(call(bens, "delete_trip", { tripId, idempotencyKey: "d" })).rejects.toThrow("Only the Owner");
+  expect(await write("delete_trip", { tripId })).toEqual({ deleted: tripId });
+  expect(await call(client, "list_trips", {})).toEqual([]);
+  expect((await t.call(ana.userId, "GET", `/trips/${tripId}`)).status).toBe(404);
+});
+
+test("the MCP server says which version of Travelog it is", async () => {
+  const { client } = await agentOnly(READ, { TRAVELOG_VERSION: "2026.12.4" });
+  expect(client.getServerVersion()).toMatchObject({ name: "travelog", version: "2026.12.4" });
+});
+
+test("undo after moving everything puts back the Trip's dates too, and refuses half of it", async () => {
+  const { client, write } = await agentOnly();
+  const { id: tripId } = await write("create_trip", {
+    name: "T",
+    startDate: "2027-05-01",
+    endDate: "2027-05-05",
+  });
+  const { id: destinationId } = await write("create_destination", {
+    tripId,
+    name: "A",
+    lat: 39.9,
+    lng: 116.4,
+  });
+  const { stop } = await write("create_stop", {
+    tripId,
+    destinationId,
+    arriveDate: "2027-05-01",
+    departDate: "2027-05-05",
+  });
+  const idea = await write("create_idea", { tripId, name: "Hutong walk", lat: 39.94, lng: 116.4 });
+  await write("add_visit", { tripId, date: "2027-05-02", ideaId: idea.id });
+  const moved = await write("update_trip", { tripId, startDate: "2027-06-01", moveEverything: true });
+  expect(moved).toMatchObject({ startDate: "2027-06-01", endDate: "2027-06-05" });
+
+  // Without the Trip's own change, the Stop and Visit would go back to May outside a June Trip.
+  const { changes } = await call(client, "list_changes", { tripId, limit: 10 });
+  // The move's changes are the newest ones, back to the Visit added before it.
+  const move = changes.slice(
+    0,
+    changes.findIndex((c: any) => c.action === "create"),
+  );
+  const partial = move.filter((c: any) => c.entity !== "trip");
+  expect(partial.length).toBeGreaterThan(0);
+  const refused = await client.callTool({
+    name: "undo",
+    arguments: { tripId, changes: partial.map((c: any) => c.id), idempotencyKey: "half" },
+  });
+  expect(refused.isError).toBe(true);
+  expect((refused.content as { text: string }[])[0]!.text).toContain("changed since");
+
+  await write("undo", { tripId, undoId: moved.undoId });
+  const overview = await call(client, "get_trip_overview", { tripId });
+  expect(overview.trip).toMatchObject({ startDate: "2027-05-01", endDate: "2027-05-05" });
+  expect(overview.stops[0]).toMatchObject({ id: stop.id, arriveDate: "2027-05-01" });
+  expect(overview.days.find((d: any) => d.date === "2027-05-02").visits).toBe(1);
+});
+
+test("undo refuses in words, not SQL, and never deletes what someone added since", async () => {
+  const { t, ana, client, write } = await agentOnly();
+  const { id: tripId } = await write("create_trip", {
+    name: "T",
+    startDate: "2027-05-01",
+    endDate: "2027-05-03",
+  });
+  const kyoto = await write("create_destination", { tripId, name: "Kyoto", lat: 35.01, lng: 135.77 });
+  const idea = await write("create_idea", { tripId, name: "Kinkaku-ji" });
+  await write("update_idea", { tripId, ideaId: idea.id, destinationId: kyoto.id });
+  await write("delete_destination", { tripId, id: kyoto.id });
+  // Taking back the unpinning would point the Idea at a Destination that is gone.
+  const { changes } = await call(client, "list_changes", { tripId, limit: 20 });
+  const pin = changes.find((c: any) => c.entity === "idea" && c.fields.destinationId?.[0] === kyoto.id);
+  const refused = await client.callTool({
+    name: "undo",
+    arguments: { tripId, changes: [pin.id], idempotencyKey: "pin" },
+  });
+  expect(refused.isError).toBe(true);
+  expect((refused.content as { text: string }[])[0]!.text).toBe(
+    "This can't be undone any more: the Trip has changed since then",
+  );
+
+  // A Visit Ana added to an Idea the agent made stays: undoing the batch is refused.
+  const made = await write("create_ideas", {
+    tripId,
+    ideas: [{ name: "Fushimi Inari", lat: 34.97, lng: 135.77 }],
+  });
+  await t.call(ana.userId, "POST", `/trips/${tripId}/days/2027-05-02/entries`, {
+    kind: "visit",
+    ideaId: made.ideas[0].id,
+  });
+  const kept = await client.callTool({
+    name: "undo",
+    arguments: { tripId, undoId: made.undoId, idempotencyKey: "batch" },
+  });
+  expect(kept.isError).toBe(true);
+  expect((await t.call(ana.userId, "GET", `/trips/${tripId}/ideas`)).body.map((i: any) => i.name)).toContain(
+    "Fushimi Inari",
+  );
+
+  // Something that can't be undone says what it is.
+  const added = changes.find((c: any) => c.entity === "destination" && c.action === "create");
+  const named = await client.callTool({
+    name: "undo",
+    arguments: { tripId, changes: [added.id], idempotencyKey: "dest" },
+  });
+  expect((named.content as { text: string }[])[0]!.text).toBe(
+    "Adding a Destination can't be undone: delete it instead",
+  );
+});
+
+test("a retry while the first call still runs waits for it; a key used for other arguments is refused", async () => {
+  // The place lookup waits until both calls are in.
+  const gate = Promise.withResolvers<void>();
+  const places = fakePlaces(CHINA_PLACES);
+  const area = places.area.bind(places);
+  places.area = async (...args) => (await gate.promise, area(...args));
+  const { client, write } = await agentOnly(ALL_SCOPES, {}, places);
+  const { id: tripId } = await write("create_trip", {
+    name: "T",
+    startDate: "2027-05-01",
+    endDate: "2027-05-03",
+  });
+  const args = {
+    tripId,
+    name: "Pingyao",
+    countryCode: "CN",
+    placeRef: "google:pingyao",
+    idempotencyKey: "same",
+  };
+  const first = call(client, "create_destination", args);
+  const retry = call(client, "create_destination", args);
+  // Lets the retry reach the server while the first still waits for the lookup.
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  gate.resolve();
+  const [a, b] = await Promise.all([first, retry]);
+  expect(b).toEqual(a);
+  const overview = await call(client, "get_trip_overview", { tripId });
+  expect(overview.destinations.map((d: any) => d.name)).toEqual(["Pingyao"]);
+
+  const other = await client.callTool({ name: "create_destination", arguments: { ...args, name: "Datong" } });
+  expect(other.isError).toBe(true);
+  expect((other.content as { text: string }[])[0]!.text).toContain("used for a different call");
+});
+
+test("tools say what they do to the Trip: hints, strict arguments", async () => {
+  const { client, write } = await agentOnly();
+  const { tools } = await client.listTools();
+  const hints = (name: string) => tools.find((tool) => tool.name === name)!.annotations;
+  expect(hints("get_trip_overview")).toMatchObject({ readOnlyHint: true, openWorldHint: false });
+  expect(hints("search_places")).toMatchObject({ readOnlyHint: true, openWorldHint: true });
+  expect(hints("create_ideas")).toMatchObject({
+    readOnlyHint: false,
+    destructiveHint: false,
+    openWorldHint: true,
+  });
+  expect(hints("undo")).toMatchObject({ destructiveHint: true });
+  expect(hints("update_stop")).toMatchObject({ destructiveHint: true });
+  expect(hints("delete_trip")).toMatchObject({ destructiveHint: true });
+  // No client-made ids, and a misspelt argument is refused instead of ignored.
+  expect(tools.find((tool) => tool.name === "create_stop")!.inputSchema.properties).not.toHaveProperty("id");
+  const typo = await client.callTool({
+    name: "create_trip",
+    arguments: { name: "T", startDate: "2027-05-01", endDate: "2027-05-03", note: "x", idempotencyKey: "k" },
+  });
+  expect(typo.isError).toBe(true);
+  expect(await call(client, "list_trips", {})).toEqual([]);
+  await write("create_trip", { name: "T", startDate: "2027-05-01", endDate: "2027-05-03" });
+});
+
+test("Stops land in date order, place refs are checked and located, day ranges are checked", async () => {
+  const { client, write } = await agentOnly();
+  const { id: tripId } = await write("create_trip", {
+    name: "T",
+    startDate: "2027-05-01",
+    endDate: "2027-05-09",
+  });
+  const dest = async (name: string, lat: number) =>
+    (await write("create_destination", { tripId, name, lat, lng: 116 })).id;
+  const late = (
+    await write("create_stop", {
+      tripId,
+      destinationId: await dest("B", 35),
+      arriveDate: "2027-05-05",
+      departDate: "2027-05-09",
+    })
+  ).stop;
+  const early = await write("create_stop", {
+    tripId,
+    destinationId: await dest("A", 39),
+    arriveDate: "2027-05-01",
+    departDate: "2027-05-05",
+  });
+  expect(early.legs.filter((l: any) => l.onRoute).map((l: any) => [l.fromStopId, l.toStopId])).toEqual([
+    [null, early.stop.id],
+    [early.stop.id, late.id],
+    [late.id, null],
+  ]);
+
+  const unknown = await client.callTool({
+    name: "create_idea",
+    arguments: { tripId, name: "Somewhere", placeRef: "bogus:1", idempotencyKey: "bogus" },
+  });
+  expect(unknown.isError).toBe(true);
+  const located = await write("create_idea", { tripId, name: "Beihai", placeRef: "google:beihai-beijing" });
+  expect(located).toMatchObject({ lat: 39.9254, lng: 116.3889 });
+  const fromLink = await write("create_idea_from_place", {
+    tripId,
+    url: "https://www.google.com/maps/place/Beihai+Park/@39.9254,116.3889,17z",
+  });
+  expect(fromLink).toMatchObject({ placeRef: "google:beihai-beijing", category: "park" });
+
+  const tooMany = await client.callTool({
+    name: "get_day_plans",
+    arguments: { tripId, from: "2027-05-09", to: "2027-05-01" },
+  });
+  expect((tooMany.content as { text: string }[])[0]!.text).toBe("to comes before from");
+  const outside = await client.callTool({
+    name: "get_day_plans",
+    arguments: { tripId, from: "2028-01-01", to: "2028-01-05" },
+  });
+  expect((outside.content as { text: string }[])[0]!.text).toBe(
+    "The Trip runs from 2027-05-01 to 2027-05-09",
+  );
 });

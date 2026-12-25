@@ -37,7 +37,6 @@ Working list. The first release is PR #1 (`dev` → `main`). Andreas drops issue
   - The first visit stores 6.4 MB on the device.
   - Refuse to start on a database from a newer version.
   - A full content security policy (only framing is blocked so far).
-  - The MCP server always says it is version 1.0.0.
   - Before the repository goes public: real trip details in `docs/research/`, and a licence.
 
 - [ ] **After the first release**: check the release run, the image, the git tag and the version in `/api/health`.
@@ -48,6 +47,9 @@ Working list. The first release is PR #1 (`dev` → `main`). Andreas drops issue
 - [ ] **Very long Trips in the night bar**: how they should look. Until then the blocks shrink and the bar scrolls sideways.
 - [ ] **Date fields in the Segment form** follow the browser's language (`01/03/2027` for 3 January in an English one), like the time fields did. Use our own?
 - [ ] **New Stop quick picks** open with the panel and cover the top of the calendar until you type or press Escape. Keep, or open only on click/typing?
+
+- [ ] **Idea categories for an import from TREK**: there is none for landmarks and historic sites (Forbidden City, city walls, old towns), neighbourhoods to wander (hutongs, Sham Shui Po) or nature that isn't a hike (rice terraces, karst scenery). MCP agents are told to use activity, photoSpot, park or viewpoint. Add `sight`, `neighbourhood`, `nature` (icons, labels, the phone app)?
+- [ ] **A short Day title** ("Imperial core on foot"), which TREK users rely on? For now an agent puts it on the first line of the day's notes.
 
 - [ ] **Share link shows Booking Status** per Leg (booked solid, planned dashed on the map). Not on the spec's hidden list; fine?
 
@@ -91,7 +93,11 @@ From the logs, reviews and our own notes. "Idea" lines are a first thought, not 
 
 ### Agents (MCP)
 
-- [ ] No tools to create a Trip, a Destination or a Stop, and no city lookup: `list_trips` on a new account is empty and an agent can add Stays and Leg Options but can't start a route, so it can't import a Trip from scratch (REST has `createTrip` / `createStop`).
+- [ ] `search_places` has no local names (each would be one more lookup); `create_idea_from_place` adds them, `create_ideas` takes them from the agent.
+- [ ] Undo takes back an added Idea or Visit, but not an added Trip, Destination, Stop, Stay or To-do (deleted with their tools), nor changes to a Destination, To-do or Inbox item.
+- [ ] Granted before the agent could create and delete Trips: a grant with "Also allow deleting" now covers deleting whole Trips too. The consent page says so for new grants.
+- [ ] A retry of a write that is still running waits for it only within one server process (fine for the single container).
+- [ ] 64 tools (67 with Documents). Could merge: `get_day_plan` into `get_day_plans`, `add_visit`/`add_note` into `add_to_day_plan`, `move_visit`/`remove_visit` into their batch tools, `create_idea` into `create_ideas`.
 - [ ] Not tried with claude.ai (needs Tailscale Funnel) or Claude Code (`claude mcp add`, then `/mcp` to sign in).
 - [ ] Agent tokens: try the documented setups for real (Claude Code `--header`, Codex `bearer_token_env_var`, T3 Code) against the deployment; the Codex commands in the guide are from its docs, not tried here.
 - [ ] Connected OAuth clients aren't listed in Settings, so a grant can only be ended from the client's side (or by waiting out its 90-day refresh token). Idea: list them next to the Agent tokens, with Disconnect.
@@ -117,6 +123,7 @@ The Google project is closed since 23 Dec; the app runs on open data. Only if th
 
 ## Done
 
+- MCP fills a Trip from nothing: `create_trip`, `update_trip` (with `moveEverything`; replaces `update_trip_settings`), `delete_trip`; `search_cities` and `create_destination` (a place ref alone is looked up); `create_stop` (in date order when no position is sent), `update_stop`, `resize_stop`, `set_stop_dates`, `reorder_stops`, `delete_stop` (those that change neighbours answer with the Legs as they are now); `search_places` near a Destination with the distance and city of each result, `create_idea_from_place`, place refs checked and located; all-or-none `create_ideas` (with Visits) and `add_to_day_plan`; one `undoId` per write that changes much, `undo` also of added Ideas and Visits (with the grant to delete, refused once someone changed them), of the Trip's dates, and refused when it would leave anything outside the Trip; `list_changes` in pages; `get_day_plans` for a range, in short. Hints say which tools only read, only add or ask outside services; arguments are strict; a retry while the first call runs waits for it, a key reused for other arguments is refused; errors never show SQL; instructions under 2048 characters. The MCP server reports Travelog's version (`mcp-tool-gaps`).
 - **Agents without a browser** (decision 102): Agent tokens in Settings → Agents for `/mcp` (named, read / change / delete, expiry, last used, revoke); clients with a loopback or app redirect (Claude Code, Codex, Cursor, T3 Code) register without `application_type`; registration allows 30 a minute (`mcp-headless-connect`).
 - **Suggest Ideas from Wikivoyage** (decision 103, ADR 0005), on the web and in the Android app: a city's listings by kind and district, added with one tap, with local name, hours and credit; what is already an Idea has a tick (`feat/wikivoyage-ideas`).
 - **Before the first release**: the offline copy survives several starts without a connection; someone else signing in, or a Trip that is gone, clears it; headers against framing; an empty Today says what to do; running a release again keeps its version; the README on mail, volumes, backups and going back.

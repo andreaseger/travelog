@@ -171,7 +171,10 @@ function ConsentForm({ query }: { query: string }) {
           />
           <span>
             Read and change
-            <small>Also add and edit Legs, bookings, Stays, Ideas, Day Plans, To-dos and Inbox items.</small>
+            <small>
+              Also create Trips, Destinations and Stops, and add and edit Legs, bookings, Stays, Ideas, Day
+              Plans, To-dos and Inbox items.
+            </small>
           </span>
         </label>
         <label className={s.choice}>
@@ -183,7 +186,10 @@ function ConsentForm({ query }: { query: string }) {
           />
           <span>
             Also allow deleting
-            <small>Off unless you need it. Without it, the app can't delete anything.</small>
+            <small>
+              Off unless you need it. With it, the app can delete anything it can see, whole Trips included;
+              without it, nothing.
+            </small>
           </span>
         </label>
       </fieldset>
