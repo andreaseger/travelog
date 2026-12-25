@@ -80,6 +80,7 @@ test("phone: another day has the same map, plan and Nearby, and today is one tap
 
 test("phone: free time in a day to come leads to what is near, and what is added goes into it", async ({
   page,
+  context,
 }) => {
   const { tripId } = await signInWithDemoTrip(page);
   await page.goto(`/trips/${tripId}/days`);
@@ -92,10 +93,14 @@ test("phone: free time in a day to come leads to what is near, and what is added
   await gap.getByRole("button", { name: /see what's near$/ }).click();
   const nearby = nearbyOf(page);
   await expect(nearby.getByRole("button", { name: /^Near .+ Show what is near the day/ })).toBeVisible();
-  const { add, name } = await firstToAdd(nearby, "\\w{3} \\d+");
-  await add.click();
-
+  // In its place at once, also before the server has it.
+  await context.setOffline(true);
+  await nearby.getByRole("button", { name: /^Move Shinsekai kushikatsu to / }).click();
+  const name = "Shinsekai kushikatsu";
   await expect(rows.nth(at + 1)).toContainText(name);
+  await expect(rows.nth(at + 1)).toContainText("waiting");
+  await context.setOffline(false);
+  await expect(rows.nth(at + 1)).not.toContainText("waiting");
   await page.reload();
   await expect(rows.nth(at + 1)).toContainText(name);
 });

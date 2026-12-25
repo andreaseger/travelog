@@ -11,7 +11,7 @@ import {
   type IdeaCategory,
   type SheetDetent,
 } from "../../components/index.ts";
-import { useIdeas } from "../../data/board.ts";
+import { useIdeas, type Idea } from "../../data/board.ts";
 import { useDayPlan } from "../../data/day.ts";
 import { ideaCategoryIcons } from "../../design/tokens.ts";
 import { DayRow } from "../../layouts/DayRow.tsx";
@@ -75,7 +75,6 @@ export function Days({ ctx }: { ctx: DayContext }) {
   const all = useIdeas(tripId).data ?? [];
   const { areas } = useNearness(tripId, overview);
   const actions = useDayActions(ctx, plan);
-  const me = useMyLocation((message) => toast.show({ message }));
 
   // The sheet stays as it is from day to day.
   const [detent, setDetent] = useState<SheetDetent>("half");
@@ -92,6 +91,7 @@ export function Days({ ctx }: { ctx: DayContext }) {
   const [detailId, setDetailId] = useState<string | null>(null);
 
   const isToday = date === ctx.today;
+  const me = useMyLocation(isToday, (message) => toast.show({ message }));
   const now = { date: ctx.today, minutes: nowMinutes(ctx.timeZone) };
   const dayWord = isToday ? "Today" : shortDate(date);
   /** On a button: "Today", "Thu 23". */
@@ -172,7 +172,8 @@ export function Days({ ctx }: { ctx: DayContext }) {
 
   const selected = all.find((i) => i.id === selectedId);
   const selectedVisit = selected && visits.find((v) => v.entry.ideaId === selected.id);
-  const selectedSpot = selected && spots.find((s) => s.idea.id === selected.id);
+  // One found with + may be out of the day's reach, and planned elsewhere.
+  const selectedSpot = selected && nearby([selected], date, points)[0];
   const selectedBadge = selectedVisit ? { entryId: selectedVisit.key, date } : (selectedSpot?.visit ?? null);
 
   const { markers, lines } = planMapData(plan?.items ?? [], () => ctx.stopNumber, {
@@ -180,7 +181,10 @@ export function Days({ ctx }: { ctx: DayContext }) {
     past: date < ctx.today,
   });
   const numbers = new Map(markers.map((m) => [m.id, m.number]));
-  const others = shown.flatMap(({ idea, done }): MapMarker[] => {
+  // The one picked and the one to look around at show wherever they are and whatever is filtered.
+  const apart = new Set([selected, around].flatMap((i): Idea[] => (i ? [i] : [])));
+  const extra = nearby([...apart], date, points).filter((e) => !shown.some((s) => s.idea.id === e.idea.id));
+  const others = [...shown, ...extra].flatMap(({ idea, done }): MapMarker[] => {
     const position = positionOf(idea);
     if (!position) return [];
     const marker = {
@@ -230,7 +234,7 @@ export function Days({ ctx }: { ctx: DayContext }) {
       ...lookAt([
         markerOf(ideaId),
         ...closest
-          .filter((s) => s.idea.id !== ideaId && s.meters !== null)
+          .filter((s) => s.idea.id !== ideaId && s.meters !== null && !s.done)
           // Out of town the next few are more than a walk away.
           .filter((s, i) => i < 2 || (i < 5 && s.meters! < WALK_M))
           .map((s) => ideaMarker(s.idea.id)),

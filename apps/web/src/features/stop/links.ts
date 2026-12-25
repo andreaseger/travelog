@@ -27,7 +27,7 @@ export function stopLink(tripId: string, overview: Overview, stopId: string, day
 }
 
 /** The Ideas view on the Route level, on one Idea if given. */
-export const ideasLink = (tripId: string, idea?: string) =>
+const ideasLink = (tripId: string, idea?: string) =>
   ({ to: "/trips/$tripId/route", params: { tripId }, search: { tab: "ideas", idea } }) as const;
 
 /** A Destination's Stop, or the Ideas view when it has none. */
