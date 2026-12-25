@@ -1,7 +1,7 @@
 // Screenshots of the Day Plan screens with the demo Trip, against a server started with E2E=1
 // (e.g. the e2e server: BASE_URL=http://localhost:3100). Signs a fresh user in, seeds the demo
 // Trip, then shoots each path with TRIP, TODAY, TOMORROW and DAY<n> (Day n's date) replaced:
-//   BASE_URL=http://localhost:3100 bun apps/web/scripts/shot-day.ts /trips/TRIP/today /trips/TRIP/days/TODAY
+//   BASE_URL=http://localhost:3100 bun apps/web/scripts/shot-day.ts /trips/TRIP/days
 // Saves desktop (1440×900) and phone (Pixel 7) PNGs to .data/shots/. DARK=1, FULL=1 as in shot.ts.
 // ACT="click:Show driver" clicks a button by its accessible name before the shot.
 import { mkdirSync } from "node:fs";

@@ -4,6 +4,7 @@ import io.a6.travelog.data.Badge
 import io.a6.travelog.data.Destination
 import io.a6.travelog.data.Idea
 import io.a6.travelog.data.Overview
+import io.a6.travelog.data.Stopover
 import kotlin.math.asin
 import kotlin.math.cos
 import kotlin.math.pow
@@ -26,7 +27,7 @@ data class LatLng(
 )
 
 /** As far from a Destination's centre as an Idea still counts as in the city. */
-private const val CITY_KM = 20.0
+const val CITY_KM = 20.0
 private const val EARTH_M = 6_371_000.0
 
 /** In a straight line. */
@@ -40,7 +41,7 @@ fun metersBetween(
     return 2 * EARTH_M * asin(sqrt(h))
 }
 
-private fun kmBetween(
+fun kmBetween(
     a: LatLng?,
     b: LatLng?,
 ) = if (a == null || b == null) Double.POSITIVE_INFINITY else metersBetween(a, b) / 1000
@@ -51,7 +52,7 @@ fun isInCity(
     destination: Destination,
 ) = keptWith == destination.id || kmBetween(at, destination.at) <= CITY_KM
 
-private fun isWithinReach(
+fun isWithinReach(
     at: LatLng?,
     keptWith: String?,
     destination: Destination,
@@ -65,41 +66,65 @@ data class Around(
     /** The date it was done, if that is behind it. */
     val done: String?,
     val meters: Double?,
+    /** Which of the places asked for that counts from. */
+    val from: From? = null,
+)
+
+/** A place distances count from. */
+data class From(
+    val name: String,
+    val at: LatLng,
+    /** Of its marker on the map, if it has one. */
+    val id: String? = null,
 )
 
 /**
- * What else is around: in or within reach of the day's Destinations and as far around you. Nearest first,
- * what is open before what is done, and without a place last.
+ * What else is around: in or within reach of the day's Destinations, as far around you, and at the day's
+ * Stopovers. Distances count from the nearest of [from]. Nearest first, what is open before what is done, and
+ * without a place last. The same as nearby.ts on the web (`aroundYou`, `nearby`).
  */
 fun around(
     ideas: List<Idea>,
     destinations: List<Destination>,
     date: String,
     you: LatLng?,
-    from: LatLng?,
+    from: List<From>,
+    stopovers: List<Stopover> = emptyList(),
+    /** Also what is out of reach of all of them. */
+    anywhere: Boolean = false,
 ): List<Around> {
     val reach = destinations.maxOfOrNull { it.reachKm } ?: 0
     return ideas
         .filter { idea ->
             idea.visits.none { it.date == date } &&
                 (
-                    destinations.any { isWithinReach(idea.at, idea.destinationId, it) } ||
-                        kmBetween(idea.at, you) <= reach
+                    anywhere ||
+                        destinations.any { isWithinReach(idea.at, idea.destinationId, it) } ||
+                        kmBetween(idea.at, you) <= reach ||
+                        stopovers.any { kmBetween(idea.at, it.at) <= CITY_KM }
                 )
         }.map { idea ->
             val planned = idea.visits.filter { it.status == "planned" }.sortedBy { it.date }
             val done = idea.visits.filter { it.status == "done" }.maxOfOrNull { it.date }
             val at = idea.at
+            val nearest = at?.let { from.minByOrNull { point -> metersBetween(point.at, it) } }
             Around(
                 idea = idea,
                 planned = planned.firstOrNull { it.date > date } ?: planned.firstOrNull(),
                 done = done.takeIf { planned.isEmpty() },
-                meters = if (from != null && at != null) metersBetween(from, at) else null,
+                meters = nearest?.let { metersBetween(it.at, at) },
+                from = nearest,
             )
         }.sortedWith(
             compareBy({ it.done != null }, { it.meters ?: Double.POSITIVE_INFINITY }, { it.idea.name }),
         )
 }
+
+/** The Stopovers of a date. */
+fun Overview.stopoversOn(date: String) =
+    legs.flatMap { it.stopovers }.filter { stopover ->
+        if (stopover.visits.isEmpty()) stopover.date == date else stopover.visits.any { it.date == date }
+    }
 
 /** What the local names around a place are written in, as a BCP 47 tag. */
 fun languageAt(

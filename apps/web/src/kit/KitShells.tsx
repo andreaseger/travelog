@@ -11,7 +11,7 @@ import {
   SyncMark,
   VisitRow,
 } from "../components/index.ts";
-import { DayPager } from "../layouts/DayPager.tsx";
+import { DayRow } from "../layouts/DayRow.tsx";
 import { DesktopShell } from "../layouts/DesktopShell.tsx";
 import { PhoneShell, type PhoneTab } from "../layouts/PhoneShell.tsx";
 import { NightBar } from "../layouts/NightBar.tsx";
@@ -184,8 +184,9 @@ function Today() {
   );
 }
 
-function PhoneDemo({ initialTab, name }: { initialTab: PhoneTab; name: string }) {
-  const [tab, setTab] = useState<PhoneTab>(initialTab);
+/** Days: the day over its map, or with the sheet all the way up. */
+function PhoneDemo({ map, name }: { map?: boolean; name: string }) {
+  const [tab, setTab] = useState<PhoneTab>("days");
   const [day, setDay] = useState(trip.today);
   const index = trip.days.indexOf(day);
   return (
@@ -198,26 +199,20 @@ function PhoneDemo({ initialTab, name }: { initialTab: PhoneTab; name: string })
             title={`Day ${index + 1} · Tokyo`}
             status={<SyncMark state={{ kind: "offline", waiting: 0, at: "08:12" }} />}
             pager={
-              tab === "map" ? undefined : (
-                <DayPager
-                  days={trip.days}
-                  today={trip.today}
-                  selected={day}
-                  onSelect={setDay}
-                  onAllDays={() => {}}
-                />
+              tab !== "days" ? undefined : (
+                <DayRow days={trip.days} today={trip.today} selected={day} onSelect={setDay} />
               )
             }
             activeTab={tab}
             onTabChange={setTab}
             inboxCount={3}
-            fullBleed={tab === "map"}
+            fullBleed={map}
             onSwipe={(direction) => {
               const next = trip.days[index + (direction === "next" ? 1 : -1)];
               if (next) setDay(next);
             }}
           >
-            {tab === "map" ? (
+            {map ? (
               <>
                 <MapView
                   renderer="schematic"
@@ -248,8 +243,8 @@ export function KitShells() {
       <DesktopDemo name="Desktop" width={1280} height={720} />
       <DesktopDemo name="Tablet: details slide over the map" width={880} height={660} />
       <div className={styles.phones}>
-        <PhoneDemo name="Phone · Today" initialTab="today" />
-        <PhoneDemo name="Phone · Map with its sheet" initialTab="map" />
+        <PhoneDemo name="Phone · Days, the sheet up" />
+        <PhoneDemo name="Phone · Days, half map" map />
       </div>
     </div>
   );

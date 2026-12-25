@@ -6,6 +6,7 @@
         "key": "segment:id-1",
         "kind": "segment",
         "arrive": "19:25",
+        "arriveMinutes": 1165,
         "leaveMinutes": 2295,
         "hop": null,
         "anchor": "19:25",
@@ -49,6 +50,7 @@
         "key": "checkIn",
         "kind": "checkIn",
         "arrive": "15:36",
+        "arriveMinutes": 936,
         "leaveMinutes": 936,
         "hop": {
           "mode": "transit",
@@ -88,6 +90,7 @@
         "key": "id-3",
         "kind": "visit",
         "arrive": "09:19",
+        "arriveMinutes": 559,
         "leaveMinutes": 709,
         "hop": {
           "mode": "transit",
@@ -169,6 +172,7 @@
         "key": "segment:id-5",
         "kind": "segment",
         "arrive": "10:00",
+        "arriveMinutes": 600,
         "leaveMinutes": 760,
         "hop": {
           "mode": "transit",
@@ -206,6 +210,7 @@
         "key": "checkIn",
         "kind": "checkIn",
         "arrive": "13:22",
+        "arriveMinutes": 802,
         "leaveMinutes": 802,
         "hop": {
           "mode": "transit",
@@ -245,6 +250,7 @@
         "key": "id-7",
         "kind": "note",
         "arrive": "09:00",
+        "arriveMinutes": 540,
         "leaveMinutes": 540,
         "hop": null,
         "anchor": null,
@@ -267,6 +273,7 @@
         "key": "segment:id-8",
         "kind": "segment",
         "arrive": "10:30",
+        "arriveMinutes": 630,
         "leaveMinutes": 850,
         "hop": {
           "mode": "transit",
@@ -315,6 +322,7 @@
         "key": "id-9",
         "kind": "visit",
         "arrive": "19:00",
+        "arriveMinutes": 1140,
         "leaveMinutes": 717,
         "hop": {
           "mode": "walk",
@@ -369,6 +377,7 @@
         "key": "segment:id-11",
         "kind": "segment",
         "arrive": "11:45",
+        "arriveMinutes": 705,
         "leaveMinutes": 734,
         "hop": {
           "mode": "transit",
@@ -417,6 +426,7 @@
         "key": "ride:1",
         "kind": "ride",
         "arrive": "12:27",
+        "arriveMinutes": 747,
         "leaveMinutes": 892,
         "hop": null,
         "anchor": null,
@@ -433,6 +443,7 @@
         "key": "checkIn",
         "kind": "checkIn",
         "arrive": "15:37",
+        "arriveMinutes": 937,
         "leaveMinutes": 937,
         "hop": {
           "mode": "transit",
@@ -472,6 +483,7 @@
         "key": "segment:id-13",
         "kind": "segment",
         "arrive": "11:05",
+        "arriveMinutes": 665,
         "leaveMinutes": 1030,
         "hop": {
           "mode": "transit",

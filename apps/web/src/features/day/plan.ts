@@ -53,6 +53,13 @@ export function pickNextUp(items: readonly PlanItem[], nowMinutes?: number): Vis
   return null;
 }
 
+/** The Stay you sleep in after this day, if any. */
+export function tonight(plan: Pick<DayPlan, "items">) {
+  for (const item of plan.items.toReversed())
+    if (item.kind === "checkIn" || item.key === "stay:end") return "stay" in item ? item.stay : null;
+  return null;
+}
+
 /** The next Segment of the day from `after` on (a Travel Day's ticket card). */
 export function nextSegment(items: readonly PlanItem[], nowMinutes?: number): SegmentItem | null {
   const found = items.find(

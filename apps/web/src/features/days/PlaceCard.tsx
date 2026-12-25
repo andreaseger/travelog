@@ -17,11 +17,11 @@ import { OpeningHours, openText, useLoadHours } from "../OpeningHours.tsx";
 import { settingsAt } from "../settingsAt.ts";
 import { tripClock } from "../tripClock.ts";
 import sheet from "../day/VisitSheet.module.css";
-import styles from "./Out.module.css";
+import styles from "./Days.module.css";
 
 /**
- * One place picked in Out now, with what you'd do standing on the street: go there with the
- * phone's map app, show it to a driver, tick it off, or put it on another day with one tap.
+ * One place picked on a day, over the map that shows where it is: go there with the phone's map app,
+ * show it to a driver, tick it off, look what else is near, or put it on another day with one tap.
  */
 export function PlaceCard({
   idea,
@@ -32,6 +32,8 @@ export function PlaceCard({
   onPlan,
   onUnplan,
   onStatus,
+  onLookAround,
+  onEdit,
   onShowDriver,
 }: {
   idea: Idea;
@@ -44,6 +46,9 @@ export function PlaceCard({
   onPlan: (date: string) => void;
   onUnplan: () => void;
   onStatus: (status: "planned" | "done" | "skipped") => void;
+  /** Shows what else is near it. */
+  onLookAround: () => void;
+  onEdit: () => void;
   onShowDriver: () => void;
 }) {
   const maps = useMapLinks();
@@ -127,6 +132,14 @@ export function PlaceCard({
       {plannedOn && (
         <ActionRow icon="event_busy" label={`Take off ${ctx.dayName(plannedOn)}`} onClick={onUnplan} />
       )}
+      {at && <ActionRow icon="explore_nearby" label="What's near here" onClick={onLookAround} />}
+      <ActionRow
+        icon="edit"
+        label="Edit"
+        text={item ? "Time, duration, price" : "Name, category, notes"}
+        chevron
+        onClick={onEdit}
+      />
       {idea.notes && <p className={styles.notes}>{idea.notes}</p>}
       <dl className={styles.hours}>
         <dt>Opening hours</dt>

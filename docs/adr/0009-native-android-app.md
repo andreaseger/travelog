@@ -1,6 +1,6 @@
 # A native Android app for the phone, released on its own
 
-The phone gets a native Android app in `apps/android`; the web app concentrates on planning on a desktop or tablet. The app is for the trip: Today, Route, Out now, Inbox and To-dos, all of it offline too.
+The phone gets a native Android app in `apps/android`; the web app concentrates on planning on a desktop or tablet. The app is for the trip: Days, Route, Ideas, Inbox and To-dos, all of it offline too.
 
 **The app also plans** (changed on 2026-12-24; at first planning was to stay on the web). On a trip of several weeks the phone may be the only device, and the last weeks are planned during the first. So whatever it takes to plan the rest of a Trip under way comes into the app, in the order of `TODO.md`. What is set up once, at home, stays on the web: sharing, export, passkeys and the defaults for all Trips.
 

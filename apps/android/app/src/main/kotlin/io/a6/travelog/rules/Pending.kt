@@ -32,7 +32,9 @@ fun DayPlan.with(write: Write): DayPlan =
             if (write.date == date) {
                 // What isn't in the order is new since: it stays where it is, at the end.
                 val place = write.ids.withIndex().associate { (i, id) -> id to i }
-                copy(items = items.sortedBy { place[it.key] ?: Int.MAX_VALUE }.withFrame())
+                val sorted = items.sortedBy { place[it.key] ?: Int.MAX_VALUE }.withFrame()
+                // In another order the times say nothing about the room between two rows.
+                if (sorted == items) this else copy(items = sorted.map { it.copy(arriveMinutes = null) })
             } else {
                 this
             }
@@ -116,6 +118,7 @@ private fun DayPlan.plus(entry: Entry): DayPlan {
             kind = if (entry.idea == null) "note" else "visit",
             arrive = entry.anchorTime.orEmpty(),
             leaveMinutes = 0,
+            arriveMinutes = null,
             hop = null,
             anchor = entry.anchorTime,
             entry = entry,

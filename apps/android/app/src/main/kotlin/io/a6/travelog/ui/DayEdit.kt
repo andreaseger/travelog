@@ -32,9 +32,11 @@ import io.a6.travelog.data.Paths
 import io.a6.travelog.data.PlanItem
 import io.a6.travelog.data.Write
 import io.a6.travelog.rules.dayText
+import io.a6.travelog.rules.destinationOf
 import io.a6.travelog.rules.durationText
 import io.a6.travelog.rules.hopText
 import io.a6.travelog.rules.minutesOf
+import io.a6.travelog.rules.stopsOn
 import io.a6.travelog.rules.with
 import java.util.Locale
 
@@ -173,6 +175,17 @@ fun DaySheet(
         onClose()
         scope.pages.open(Page.Note(date))
     })
+    scope.trip.stopsOn(date).lastOrNull()?.let { stop ->
+        ListRow(
+            "All of ${scope.trip.destinationOf(stop)?.name.orEmpty()}",
+            meta = "Its days, Stays, notes and Ideas",
+            leading = { Symbol(R.drawable.ic_bed) },
+            onClick = {
+                onClose()
+                scope.showStop(stop.id)
+            },
+        )
+    }
     val plan = answer.value ?: return@Sheet
     val (start, end) = plan.settings
     val usual = "As usual"

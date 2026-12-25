@@ -21,7 +21,7 @@ test("map layers: picked on the map, kept on this device, and a missing source s
     route.fulfill({ status: 502, json: { error: "Overpass answered 504" } }),
   );
   const { tripId } = await signInWithDemoTrip(page);
-  // Out now on the phone, the day in its Stop on a bigger screen.
+  // Days on the phone, the day in its Stop on a bigger screen.
   const open = () => page.goto(`/trips/${tripId}/map`);
   await open();
   const button = page.getByRole("button", { name: "Map layers" });

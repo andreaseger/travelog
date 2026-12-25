@@ -177,6 +177,10 @@
 .bare {
   padding: 0 0 var(--sheet-end);
 }
+.flush {
+  overflow: hidden;
+  padding: 0;
+}
 
 @keyframes rise {
   from {

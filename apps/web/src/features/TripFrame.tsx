@@ -84,7 +84,7 @@ export function TripFrame(props: TripFrameProps) {
   });
   const isPhone = useIsPhone();
   // Offered where the route is planned, not on a page about one Leg, on settings or out and about.
-  const planning = props.view && (!props.phone || props.phone.tab === "route");
+  const planning = props.view && (!props.phone || ["route", "ideas"].includes(props.phone.tab));
   // Inside a Stop only when it is about that Stop.
   const pageStop = overview?.stops.find((s) => s.id === props.stopId);
   const suggested =
@@ -106,13 +106,15 @@ export function TripFrame(props: TripFrameProps) {
 
   const goTab = (tab: PhoneTab) => {
     const to = {
-      today: "/trips/$tripId/today",
+      days: "/trips/$tripId/days",
       route: "/trips/$tripId/route",
-      map: "/trips/$tripId/map",
+      ideas: "/trips/$tripId/route",
       inbox: "/trips/$tripId/inbox",
       more: "/trips/$tripId/more",
     } as const;
-    void navigate({ to: to[tab], params: { tripId } });
+    // Without a route yet the Route level opens on the Ideas, so the tab says which it means.
+    const search = tab === "ideas" ? { tab } : tab === "route" ? { tab } : {};
+    void navigate({ to: to[tab], params: { tripId }, search });
   };
 
   if (isPhone) {

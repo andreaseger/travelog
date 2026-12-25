@@ -2,14 +2,14 @@
 import type { IdeaCategory } from "../components/Labels.tsx";
 import type { LocalName } from "../components/Row.tsx";
 import type { LinkProps } from "@tanstack/react-router";
-import { addDays, dateRange } from "../layouts/dayPager.ts";
+import { addDays } from "@travelog/domain/rules";
 import type { BarStop } from "../layouts/NightBar.tsx";
 import type { LatLng, MapLine, MapMarker } from "../map/types.ts";
 
 export const trip = {
   name: "Korea → Japan",
   today: "2026-04-21",
-  days: dateRange("2026-04-01", "2026-04-29"),
+  days: Array.from({ length: 29 }, (_, i) => addDays("2026-04-01", i)),
 };
 
 export type KitStop = {

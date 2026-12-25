@@ -123,7 +123,7 @@ fun NewIdeaScreen(
         val idea = made.idea
         when {
             date == null -> app.say("${idea?.name ?: "It"} is an Idea now")
-            idea != null -> planner.plan(idea, date)
+            idea != null -> planner.plan(idea, date, after = page.after)
             else -> app.say("It is an Idea now, without a day")
         }
         scope.pages.closeAll()

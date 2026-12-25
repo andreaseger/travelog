@@ -238,30 +238,50 @@ class DayActions(
                 if (entry.idea == null) {
                     Do(R.drawable.ic_edit, "Edit the note") { scope.pages.open(Page.Note(date, entry.id)) }
                 }
-                Do(R.drawable.ic_lock, "Times and the way here".takeIf { entry.idea != null } ?: "Time") {
-                    editing = item.key
-                }
-                val (up, down) = plan.moved(item.key, -1) to plan.moved(item.key, 1)
-                if (up != null || down != null) {
-                    Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        // Stays open, to go more than one place.
-                        up?.let { Action("Move up", weight = Weight.TEXT) { reorder(it) } }
-                        down?.let { Action("Move down", weight = Weight.TEXT) { reorder(it) } }
-                        Quiet("or hold it in the list and drag", Modifier.padding(start = 8.dp))
-                    }
-                }
-                Do(R.drawable.ic_event_repeat, "Move to another day") { moving = item.key }
-                if (entry.idea != null) {
-                    if (entry.status == "planned") {
-                        Do(R.drawable.ic_chevron_right, "Skip") { setStatus(item, "skipped") }
-                    } else {
-                        Do(R.drawable.ic_today, "Plan again") { setStatus(item, "planned") }
-                    }
-                }
-                Do(R.drawable.ic_close, if (entry.idea != null) "Take off this day" else "Delete the note") {
-                    remove(plan, item)
-                }
+                VisitRows(plan, item)
             }
+        }
+    }
+
+    /** What changes a Visit or note on its day. */
+    @Composable
+    fun VisitRows(
+        plan: DayPlan,
+        item: PlanItem,
+    ) {
+        val entry = item.entry ?: return
+
+        @Composable
+        fun Do(
+            icon: Int,
+            text: String,
+            action: () -> Unit,
+        ) = ListRow(text, leading = { Symbol(icon) }, onClick = {
+            opened = null
+            action()
+        })
+        Do(R.drawable.ic_lock, "Times and the way here".takeIf { entry.idea != null } ?: "Time") {
+            editing = item.key
+        }
+        val (up, down) = plan.moved(item.key, -1) to plan.moved(item.key, 1)
+        if (up != null || down != null) {
+            Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                // Stays open, to go more than one place.
+                up?.let { Action("Move up", weight = Weight.TEXT) { reorder(it) } }
+                down?.let { Action("Move down", weight = Weight.TEXT) { reorder(it) } }
+                Quiet("or hold it in the list and drag", Modifier.padding(start = 8.dp))
+            }
+        }
+        Do(R.drawable.ic_event_repeat, "Move to another day") { moving = item.key }
+        if (entry.idea != null) {
+            if (entry.status == "planned") {
+                Do(R.drawable.ic_chevron_right, "Skip") { setStatus(item, "skipped") }
+            } else {
+                Do(R.drawable.ic_today, "Plan again") { setStatus(item, "planned") }
+            }
+        }
+        Do(R.drawable.ic_close, if (entry.idea != null) "Take off this day" else "Delete the note") {
+            remove(plan, item)
         }
     }
 }
@@ -288,8 +308,10 @@ fun IdeaText(
     city: String? = null,
     /** The day it is about, for the opening hours; today when there is none. */
     date: String? = null,
+    /** Not where its name stands above already. */
+    titled: Boolean = true,
 ) {
-    Heading(idea.name)
+    if (titled) Heading(idea.name)
     scope.localName(idea, city)?.let { Text(it, style = Type.body, color = palette.muted) }
     if (!idea.address.isNullOrBlank()) Quiet(idea.address)
     HoursText(scope, idea, date)

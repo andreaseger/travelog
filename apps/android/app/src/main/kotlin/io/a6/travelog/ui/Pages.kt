@@ -22,6 +22,8 @@ sealed interface Page {
     data class Search(
         val stopId: String? = null,
         val date: String? = null,
+        /** The Visit of that day it goes right after. */
+        val after: String? = null,
     ) : Page
 
     /** What the travel guide lists in a Destination. */
@@ -43,6 +45,8 @@ sealed interface Page {
         val session: String,
         val destinationId: String?,
         val date: String?,
+        /** The Visit of that day it goes right after. */
+        val after: String? = null,
     ) : Page
 
     @Serializable

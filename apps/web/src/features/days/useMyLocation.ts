@@ -17,9 +17,9 @@ const unavailable = () =>
 
 /**
  * The phone's own position while the screen is open. It is asked for on `start` (a tap), or right
- * away when it was allowed before; it stays on the device.
+ * away when it was allowed before; it stays on the device. Without `wanted` the phone isn't asked.
  */
-export function useMyLocation(onProblem: (message: string) => void) {
+export function useMyLocation(wanted: boolean, onProblem: (message: string) => void) {
   const [on, setOn] = useState(false);
   const [position, setPosition] = useState<LatLng | null>(null);
   const [failed, setFailed] = useState(false);
@@ -45,7 +45,7 @@ export function useMyLocation(onProblem: (message: string) => void) {
   }, []);
 
   useEffect(() => {
-    if (!on) return;
+    if (!on || !wanted) return;
     const id = navigator.geolocation.watchPosition(
       ({ coords }) => {
         setFailed(false);
@@ -59,7 +59,7 @@ export function useMyLocation(onProblem: (message: string) => void) {
       { enableHighAccuracy: true, maximumAge: 15_000, timeout: 20_000 },
     );
     return () => navigator.geolocation.clearWatch(id);
-  }, [on]);
+  }, [on, wanted]);
 
   return {
     position,

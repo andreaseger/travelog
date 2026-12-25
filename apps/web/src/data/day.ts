@@ -3,6 +3,7 @@ import type { InferResponseType } from "hono/client";
 import { isEntry, recomputePlan, withEntry, type Entry, type EntryPatch } from "../features/day/plan.ts";
 import { api } from "../lib/api.ts";
 import { ideasQuery, type Idea } from "./board.ts";
+import { statusOf } from "./connectivity.ts";
 import { defineOfflineMutation, useOfflineMutation } from "./offline.ts";
 import { overviewQuery } from "./trip.ts";
 
@@ -144,6 +145,19 @@ async function putOrder(tripId: string, date: string, ids: string[], init?: Init
   return send<DayPlan>(await dayApi.order.$put({ param: { tripId, date }, json: { ids } }, init));
 }
 
+/**
+ * The order that goes with an entry just added or moved: a request of its own, with a key derived from the
+ * first one's, so a retry repeats neither. When someone changed the day meanwhile the server refuses it; the
+ * entry is there all the same, at the end, so that is no failure of the write.
+ */
+async function putOrderAfter(tripId: string, date: string, ids: string[], init: Init) {
+  const headers = { "Idempotency-Key": `${init.headers["Idempotency-Key"]}:order` };
+  await putOrder(tripId, date, ids, { headers }).catch((error: unknown) => {
+    const status = statusOf(error);
+    if (status === undefined || status >= 500 || status === 401) throw error;
+  });
+}
+
 const reorderDay = defineOfflineMutation("day.reorder", {
   mutationFn: (
     {
@@ -187,11 +201,7 @@ type Move = { tripId: string; id: string; from: string; to: string; restore?: st
 const moveVisit = defineOfflineMutation("day.moveVisit", {
   mutationFn: async ({ tripId, id, to, restore }: Move, init) => {
     await send(await tripApi.entries[":id"].move.$post({ param: { tripId, id }, json: { date: to } }, init));
-    // The order is a second request: its own key, derived from the move's, so a retry repeats neither.
-    if (restore)
-      await putOrder(tripId, to, restore, {
-        headers: { "Idempotency-Key": `${init.headers["Idempotency-Key"]}:order` },
-      });
+    if (restore) await putOrderAfter(tripId, to, restore, init);
   },
   describe: ({ from, to }) => `Move a Visit from ${from} to ${to}`,
   touches: ({ id }) => [id],
@@ -210,12 +220,16 @@ export function useMoveVisit(tripId: string) {
     moveVisit,
     { tripId },
     {
-      onMutate: async ({ id, from, to }) => {
+      onMutate: async ({ id, from, to, restore }) => {
         const entry = client.getQueryData<DayPlan>(dayKey(tripId, from))?.items.find((i) => i.key === id);
         const moved = entry && isEntry(entry) ? entry.entry : null;
         return all(
           await optimistic(client, tripId, from, (plan) => recomputePlan(plan, { remove: id })),
-          await optimistic(client, tripId, to, (plan) => (moved ? withEntry(plan, moved) : plan)),
+          await optimistic(client, tripId, to, (plan) => {
+            if (!moved) return plan;
+            const added = withEntry(plan, moved);
+            return restore ? recomputePlan(added, { keys: restore }) : added;
+          }),
           await patchBadges(client, tripId, (visits) =>
             visits.map((v) =>
               v.entryId === id
@@ -281,10 +295,7 @@ const addVisit = defineOfflineMutation("day.addVisit", {
     await send(
       await dayApi.entries.$post({ param: { tripId, date }, json: { kind: "visit", ...visit } }, init),
     );
-    if (restore)
-      await putOrder(tripId, date, restore, {
-        headers: { "Idempotency-Key": `${init.headers["Idempotency-Key"]}:order` },
-      });
+    if (restore) await putOrderAfter(tripId, date, restore, init);
   },
   describe: ({ date }) => `Add a Visit to ${date}`,
   touches: ({ visit }) => [visit.id],

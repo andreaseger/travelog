@@ -176,7 +176,7 @@ class TripScope(
     val trip: Overview,
     val now: Clock,
     val pages: Pages,
-    /** Leaves the pages for a day under Today, or for a Stop under Route. */
+    /** Leaves the pages for a day under Days, or for a Stop under Route. */
     val showDay: (String) -> Unit,
     val showStop: (String) -> Unit,
 )
@@ -186,9 +186,9 @@ enum class Tab(
     val icon: Int,
     val selectedIcon: Int,
 ) {
-    TODAY("Today", R.drawable.ic_today, R.drawable.ic_today_filled),
+    DAYS("Days", R.drawable.ic_calendar_view_day, R.drawable.ic_calendar_view_day_filled),
     ROUTE("Route", R.drawable.ic_route, R.drawable.ic_route_filled),
-    OUT("Out now", R.drawable.ic_explore, R.drawable.ic_explore_filled),
+    IDEAS("Ideas", R.drawable.ic_lightbulb, R.drawable.ic_lightbulb_filled),
     INBOX("Inbox", R.drawable.ic_inbox, R.drawable.ic_inbox_filled),
     MORE("More", R.drawable.ic_more_horiz, R.drawable.ic_more_horiz),
 }
@@ -214,7 +214,7 @@ private fun TripScreen(
     val pages = rememberPages()
     // Keeps where the lists were while a page is in front of them.
     val behind = rememberSaveableStateHolder()
-    var tab by rememberSaveable { mutableStateOf(if (trip.stops.isEmpty()) Tab.ROUTE else Tab.TODAY) }
+    var tab by rememberSaveable { mutableStateOf(if (trip.stops.isEmpty()) Tab.ROUTE else Tab.DAYS) }
     var stopId by rememberSaveable { mutableStateOf<String?>(null) }
     // Null is today, also after midnight.
     var picked by rememberSaveable { mutableStateOf<String?>(null) }
@@ -223,7 +223,7 @@ private fun TripScreen(
     fun show(day: String) {
         picked = day.takeIf { it != trip.dayOf(now) }
         stopId = null
-        tab = Tab.TODAY
+        tab = Tab.DAYS
         pages.closeAll()
     }
 
@@ -242,10 +242,10 @@ private fun TripScreen(
         DisposableEffect(id) { onDispose { if (!pages.has(id)) behind.removeState(id) } }
         return
     }
-    BackHandler(tab != Tab.TODAY || stopId != null || picked != null) {
+    BackHandler(tab != Tab.DAYS || stopId != null || picked != null) {
         when {
             stopId != null -> stopId = null
-            tab != Tab.TODAY -> tab = Tab.TODAY
+            tab != Tab.DAYS -> tab = Tab.DAYS
             else -> picked = null
         }
     }
@@ -253,8 +253,8 @@ private fun TripScreen(
         Box(Modifier.weight(1f).consumeWindowInsets(WindowInsets.navigationBars)) {
             behind.SaveableStateProvider("$tab $stopId") {
                 when (tab) {
-                    Tab.TODAY -> {
-                        TodayScreen(scope, date, onDate = { picked = it.takeIf { day -> day != trip.dayOf(now) } })
+                    Tab.DAYS -> {
+                        DaysScreen(scope, date, onDate = { picked = it.takeIf { day -> day != trip.dayOf(now) } })
                     }
 
                     Tab.ROUTE -> {
@@ -266,8 +266,8 @@ private fun TripScreen(
                         }
                     }
 
-                    Tab.OUT -> {
-                        OutScreen(scope, date)
+                    Tab.IDEAS -> {
+                        IdeasScreen(scope)
                     }
 
                     Tab.INBOX -> {
@@ -290,7 +290,7 @@ private fun TripScreen(
                         .selectable(selected, role = Role.Tab) {
                             // The tab you are on leads back to where it starts.
                             if (selected || entry == Tab.ROUTE) stopId = null
-                            if (selected && entry == Tab.TODAY) picked = null
+                            if (selected && entry == Tab.DAYS) picked = null
                             tab = entry
                         },
                     horizontalAlignment = Alignment.CenterHorizontally,

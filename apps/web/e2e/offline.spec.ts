@@ -274,7 +274,7 @@ test("phone: Next up marked done offline stays done after a reload, then syncs",
 }, info) => {
   phoneOnly(info.project.name);
   const { tripId, today } = await signInWithDemoTrip(page);
-  await page.goto(`/trips/${tripId}/today`);
+  await page.goto(`/trips/${tripId}/days`);
   const nextUp = page.getByRole("article", { name: "Next up" });
   await expect(nextUp).toContainText("Shinsekai kushikatsu");
   await serviceWorkerReady(page);

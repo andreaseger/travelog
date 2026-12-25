@@ -27,7 +27,9 @@ import io.a6.travelog.data.Leg
 import io.a6.travelog.data.Paths
 import io.a6.travelog.data.Stop
 import io.a6.travelog.data.StopDetail
+import io.a6.travelog.data.TripDay
 import io.a6.travelog.rules.addDays
+import io.a6.travelog.rules.byPriority
 import io.a6.travelog.rules.dayText
 import io.a6.travelog.rules.destinationOf
 import io.a6.travelog.rules.freeNights
@@ -237,7 +239,7 @@ fun StopScreen(
             .orEmpty()
             .filter { idea ->
                 destination != null && idea.visits.isEmpty() && isInCity(idea.at, idea.destinationId, destination)
-            }.sortedWith(compareBy({ priorities.indexOf(it.priority) }, { it.name }))
+            }.byPriority()
     val planner =
         rememberIdeaPlanner(scope, today.takeIf { it in stop.arriveDate..stop.departDate } ?: stop.arriveDate)
     var nights by rememberSaveable { mutableStateOf(false) }
@@ -291,11 +293,7 @@ fun StopScreen(
             items(trip.days.filter { it.date in stop.arriveDate..stop.departDate }, key = { it.date }) { day ->
                 ListRow(
                     dayText(day.date),
-                    meta =
-                        listOfNotNull(
-                            "Travel Day".takeIf { day.isTravelDay },
-                            if (day.visits > 0) plural(day.visits, "Visit") else "Free".takeIf { !day.isTravelDay },
-                        ).joinToString(" · "),
+                    meta = metaOf(day),
                     faded = day.date < scope.now.date,
                     leading = {
                         if (day.date == today) Text("Today", style = Type.small, color = palette.now)
@@ -306,20 +304,7 @@ fun StopScreen(
             if (open.isNotEmpty()) {
                 item("ideas") { Heading("Ideas without a day", Modifier.padding(Side, 24.dp, Side, 4.dp)) }
                 items(open, key = { it.id }) { idea ->
-                    ListRow(
-                        placeName(idea.name, scope.localName(idea.place, idea.city?.lang)),
-                        meta = idea.priority.replaceFirstChar(Char::uppercase),
-                        leading = {
-                            Symbol(categoryIcons[idea.category] ?: R.drawable.ic_attractions, tint = palette.muted)
-                        },
-                        trailing = {
-                            val label = "Put ${idea.name} on a day"
-                            Action("Day", weight = Weight.TEXT, icon = R.drawable.ic_add, label = label) {
-                                planner.choose(idea)
-                            }
-                        },
-                        onClick = { openedId = idea.id },
-                    )
+                    IdeaRow(scope, idea, { planner.choose(idea) }) { openedId = idea.id }
                 }
             }
         }
@@ -333,4 +318,9 @@ fun StopScreen(
     DeleteStop(scope, stop.takeIf { deleting }) { deleting = false }
 }
 
-private val priorities = listOf("must", "want", "maybe")
+/** `Travel Day · 2 Visits`, or `Free`. */
+fun metaOf(day: TripDay) =
+    listOfNotNull(
+        "Travel Day".takeIf { day.isTravelDay },
+        if (day.visits > 0) plural(day.visits, "Visit") else "Free".takeIf { !day.isTravelDay },
+    ).joinToString(" · ")
