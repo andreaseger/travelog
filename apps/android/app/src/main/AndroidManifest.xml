@@ -60,7 +60,7 @@
             </intent-filter>
         </activity>
 
-        <!-- Out now on the cover screen of a Galaxy Z Flip. Only Samsung's launcher there offers "keyguard" widgets. -->
+        <!-- What is next on the cover screen of a Galaxy Z Flip. Only Samsung's launcher there offers "keyguard" widgets. -->
         <receiver
             android:name=".cover.CoverWidget"
             android:exported="false"

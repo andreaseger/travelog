@@ -8,8 +8,12 @@ export type HopEstimate = { mode: HopMode; minutes: number; meters: number };
 
 /** Streets and tracks are longer than the straight line; 1.3 is a common urban detour factor. */
 const DETOUR = 1.3;
-/** Up to this route distance we walk. */
-const WALK_MAX_METERS = 1500;
+/** Up to this route distance we walk, whatever the travel mode: 20 minutes. */
+export const WALK_MAX_METERS = 1500;
+/** Where the travel mode is to walk, up to this one: 40 minutes. Beyond it a day would be all walking. */
+export const LONG_WALK_MAX_METERS = 3000;
+/** Up to this route distance a taxi is taken where that is the travel mode: far enough for most airports. */
+export const TAXI_MAX_METERS = 50_000;
 /** 4.5 km/h, an unhurried city pace. */
 const WALK_METERS_PER_MIN = 75;
 /** Getting to the station, buying a ticket and waiting for the next train or bus. */
@@ -35,11 +39,25 @@ export function distanceMeters(a: LatLng, b: LatLng): number {
   return 2 * EARTH_RADIUS_M * Math.asin(Math.sqrt(h));
 }
 
-/** Estimates a Hop in the given mode; without one, walk for short distances and take transit otherwise. */
-export function estimateHop(from: LatLng, to: LatLng, mode?: HopMode): HopEstimate {
-  const meters = Math.round(distanceMeters(from, to) * DETOUR);
-  const chosen = mode ?? (meters <= WALK_MAX_METERS ? "walk" : "transit");
-  return { mode: chosen, minutes: estimateMinutes(meters, chosen), meters };
+const routeMeters = (from: LatLng, to: LatLng) => Math.round(distanceMeters(from, to) * DETOUR);
+
+/**
+ * The mode of a Hop that has none of its own, from the travel mode that applies where it starts
+ * (`travelModeFrom`). Short ones are always walked, and one too far for walking or a taxi goes by
+ * transit; a car is there anyway, so it has no limit.
+ */
+export function suggestedHopMode(from: LatLng, to: LatLng, travelMode: HopMode): HopMode {
+  const meters = routeMeters(from, to);
+  if (meters <= WALK_MAX_METERS) return "walk";
+  if (travelMode === "walk") return meters <= LONG_WALK_MAX_METERS ? "walk" : "transit";
+  if (travelMode === "taxi") return meters <= TAXI_MAX_METERS ? "taxi" : "transit";
+  return travelMode;
+}
+
+/** Estimates a Hop in the given mode. */
+export function estimateHop(from: LatLng, to: LatLng, mode: HopMode): HopEstimate {
+  const meters = routeMeters(from, to);
+  return { mode, minutes: estimateMinutes(meters, mode), meters };
 }
 
 function estimateMinutes(meters: number, mode: HopMode): number {

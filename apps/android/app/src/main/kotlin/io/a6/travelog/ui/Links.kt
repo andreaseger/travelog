@@ -24,7 +24,7 @@ fun directionsLink(
         .toUri()
         .buildUpon()
         .appendQueryParameter("api", "1")
-        .appendQueryParameter("destination", spot(name, at, placeRef))
+        .appendQueryParameter("destination", spot(name, at))
         .apply {
             googleId(placeRef)?.let { appendQueryParameter("destination_place_id", it) }
             when (mode) {
@@ -44,15 +44,14 @@ fun placeLink(
         .toUri()
         .buildUpon()
         .appendQueryParameter("api", "1")
-        .appendQueryParameter("query", spot(name, at, placeRef))
+        .appendQueryParameter("query", spot(name, at))
         .apply { googleId(placeRef)?.let { appendQueryParameter("query_place_id", it) } }
         .build()
 
 private fun spot(
     name: String,
     at: LatLng?,
-    placeRef: String?,
-) = at?.let { googleSpot(it, placeRef) } ?: name
+) = at?.let(::googleSpot) ?: name
 
 private fun googleId(ref: String?) = ref?.takeIf { it.startsWith("google:") }?.removePrefix("google:")
 

@@ -42,11 +42,15 @@ test("a Trip starts with places: collect them, make their area a Stop, and they 
   await expect(page.getByRole("list", { name: "Ideas in Osaka" }).getByRole("listitem")).toHaveCount(2);
 });
 
-test("an Idea near a Stop makes its day a day trip, and the reach decides what is near", async ({ page }) => {
+test("an Idea near a Stop makes its day a day trip, and the reach decides what is near", async ({
+  page,
+  isMobile,
+}) => {
   const { tripId, today } = await signInWithDemoTrip(page);
   const overview = await (await page.request.get(`/api/trips/${tripId}`)).json();
   const osaka = overview.stops.find((s: { number: number }) => s.number === 3);
-  await page.goto(`/trips/${tripId}/stops/${osaka.id}?day=${nextDay(today, 2)}`);
+  // The phone's Stop view is always all of it.
+  await page.goto(`/trips/${tripId}/stops/${osaka.id}${isMobile ? "" : `?day=${nextDay(today, 2)}`}`);
   const near = page.getByRole("region", { name: "Near Osaka" });
   const himeji = near.getByRole("region", { name: "Himeji Castle" });
   await expect(himeji).toContainText(/7\d km from Osaka/);
@@ -62,6 +66,15 @@ test("an Idea near a Stop makes its day a day trip, and the reach decides what i
   await page.reload();
   await expect(near.getByRole("button", { name: /^Within 90 km of Osaka/ })).toBeVisible();
 
+  if (isMobile) {
+    await page.goto(`/trips/${tripId}/days?date=${nextDay(today, 2)}`);
+    await page.getByRole("button", { name: /^Nearby · / }).click();
+    await page.getByRole("button", { name: /^Add Himeji Castle to / }).click();
+    await page.getByRole("button", { name: /^Plan · / }).click();
+    await expect(page.getByRole("list", { name: /^Day Plan/ })).toContainText("Himeji Castle");
+    await expect(page.getByText("Day Trip to Himeji Castle")).toBeVisible();
+    return;
+  }
   await himeji.getByRole("button", { name: /^Himeji Castle/ }).click();
   await himeji.getByRole("button", { name: /^Add Himeji Castle to / }).click();
   await expect(page.getByRole("list", { name: /^Day Plan/ })).toContainText("Himeji Castle");
@@ -95,7 +108,10 @@ test("removing a Stop keeps its Ideas on the Trip, by area in the Ideas view", a
     await expect(dialog).toBeHidden();
   }
 
-  await page.getByRole("group", { name: "Show" }).getByRole("button", { name: "Ideas" }).click();
+  const tabs = isMobile
+    ? page.getByRole("navigation", { name: "Main" })
+    : page.getByRole("group", { name: "Show" });
+  await tabs.getByRole("button", { name: "Ideas" }).click();
   const group = page
     .getByRole("region", { name: "Not near a Stop" })
     .getByRole("region", { name: "Sokcho", exact: true });

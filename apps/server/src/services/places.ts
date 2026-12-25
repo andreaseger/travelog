@@ -6,6 +6,7 @@ import {
   IntegrationError,
   type LatLng,
   type PlaceProvider,
+  type SearchOptions,
 } from "../integrations/types.ts";
 import { type Ctx, DomainError, insertRow } from "./core.ts";
 import type { IdeaFromPlace, In } from "./inputs.ts";
@@ -41,6 +42,7 @@ export async function createIdeaFromPlace(
   integrations: Integrations,
   tripId: string,
   input: In<typeof IdeaFromPlace>,
+  options?: SearchOptions,
 ) {
   if (input.destinationId) getDestination(ctx.db, tripId, input.destinationId);
   const { places } = integrations;
@@ -50,7 +52,9 @@ export async function createIdeaFromPlace(
   let pin: LatLng | undefined;
   let linkName: string | undefined;
   if (url) {
-    const target = places ? await places.resolveLink(url) : await resolveMapsLink(url, integrations.fetch);
+    const target = places
+      ? await places.resolveLink(url, options)
+      : await resolveMapsLink(url, integrations.fetch);
     if (!target) throw new DomainError("invalid", "No place or location found in this link");
     ref = target.ref;
     pin = target.location;

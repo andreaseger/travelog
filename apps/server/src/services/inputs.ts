@@ -55,6 +55,12 @@ const Reach = z
 const NewPrices = Currency.describe("Currency new prices get, ISO 4217");
 const INHERITED = "null inherits it again";
 
+const TravelMode = z
+  .enum(HOP_MODE)
+  .describe(
+    "How you get around: walk, transit, taxi or car, for Hops without a mode of their own. Hops up to 1.5 km are walked anyway; with walk those up to 3 km too, and longer ones go by transit; with taxi those over 50 km go by transit; car has no limit",
+  );
+
 /** The settings that inherit (all Trips → Trip → Stop): null takes the value of the level above. */
 const OwnSettings = {
   homeName: Name.nullable().describe(`Where Trips start and end; ${INHERITED}`).optional(),
@@ -73,6 +79,7 @@ const OwnSettings = {
     )
     .optional(),
   reachKm: Reach.nullable().optional(),
+  travelMode: TravelMode.nullable().describe(`${TravelMode.description}; ${INHERITED}`).optional(),
 };
 export const DefaultsPatch = z.object(OwnSettings);
 export const TripSettings = z.object(OwnSettings);
@@ -125,6 +132,9 @@ const DestinationFields = z.object({
     .optional(),
   currency: NewPrices.nullable()
     .describe("Currency new prices here get, ISO 4217; null what the Trip says")
+    .optional(),
+  travelMode: TravelMode.nullable()
+    .describe(`${TravelMode.description}. It counts for Hops that start here; null what the Trip says`)
     .optional(),
   notes: Text.optional(),
 });
@@ -340,7 +350,11 @@ const EntryFields = z.object({
     .max(24 * 60)
     .nullable()
     .optional(),
-  hopMode: z.enum(HOP_MODE).nullable().optional(),
+  hopMode: z
+    .enum(HOP_MODE)
+    .nullable()
+    .describe("The mode of the Hop leading here; null follows the travelMode of where it starts")
+    .optional(),
   hopMinutes: z
     .number()
     .int()

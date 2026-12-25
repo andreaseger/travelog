@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { fakeFetch } from "../src/integrations/fakes.ts";
-import { parseMapsLink, resolveMapsLink } from "../src/integrations/maps-link.ts";
+import { parseMapsLink, resolveLinkWithSearch, resolveMapsLink } from "../src/integrations/maps-link.ts";
+import { IntegrationError } from "../src/integrations/types.ts";
 
 const target = (url: string) => {
   const parsed = parseMapsLink(url);
@@ -101,5 +102,56 @@ describe("resolveMapsLink", () => {
       location: { lat: 37.55, lng: 126.99 },
     });
     expect(await resolveMapsLink("https://maps.app.goo.gl/unknown", fetchFn)).toBeNull();
+  });
+});
+
+test("a link's pin and name count when the search for its place fails; a name alone doesn't", async () => {
+  const busy = () => Promise.reject(new IntegrationError("busy"));
+  const link = "https://www.google.com/maps/place/Jogyesa/@37.57,126.98,17z";
+  expect(await resolveLinkWithSearch(link, fakeFetch({}), busy)).toEqual({
+    name: "Jogyesa",
+    location: { lat: 37.57, lng: 126.98 },
+  });
+  const named = resolveLinkWithSearch("https://maps.google.com/?q=Jogyesa", fakeFetch({}), busy);
+  expect(await named.catch((err: Error) => err.message)).toBe("busy");
+});
+
+describe("mainland China, where Google's map is shifted", () => {
+  const summary = (name: string, lat: number, lng: number) => ({
+    ref: "osm:W1",
+    name,
+    address: null,
+    location: { lat, lng },
+    types: [],
+  });
+  const noFetch = fakeFetch({});
+
+  test.each([
+    "https://www.google.com/maps/place/x/@31.2,121.4,17z/data=!4m2!3m1!8m2!3d31.239947!4d121.499710",
+    "https://www.google.com/maps/search/?api=1&query=31.239947,121.499710",
+    "https://www.google.com/maps/@31.239947,121.499710,17z",
+  ])("a pin comes back as GPS: %s", (url) => {
+    const { lat, lng } = target(url).location!;
+    expect(lat).toBeCloseTo(31.2419464, 5);
+    expect(lng).toBeCloseTo(121.4952604, 5);
+  });
+
+  test("a named place is found again in open data, which has GPS coordinates", async () => {
+    const tower = "https://www.google.com/maps/place/Pearl+Tower/data=!8m2!3d31.2396889!4d121.4997553";
+    const found = await resolveLinkWithSearch(tower, noFetch, async () => [
+      summary("Oriental Pearl Tower", 31.2419464, 121.4952604),
+    ]);
+    expect(found?.ref).toBe("osm:W1");
+  });
+
+  test("at the border the name tells which side is meant", async () => {
+    // Google has Zhuhai's station where Macau is.
+    const station = "https://www.google.com/maps/place/Zhuhai+Station/data=!8m2!3d22.2149453!4d113.5492275";
+    const found = await resolveLinkWithSearch(station, noFetch, async () => [
+      summary("Zhuhai", 22.2180959, 113.5439406),
+    ]);
+    expect(found?.ref).toBe("osm:W1");
+    const macau = "https://www.google.com/maps/place/Ruins/data=!8m2!3d22.1976!4d113.5409";
+    expect((await resolveMapsLink(macau, noFetch))?.location).toEqual({ lat: 22.1976, lng: 113.5409 });
   });
 });

@@ -98,11 +98,8 @@ fun toGcj02(at: LatLng): LatLng {
     return LatLng(at.lat + Math.toDegrees(north / meridian), at.lng + Math.toDegrees(east / parallel))
 }
 
-/** Where a place is on Google's street map. Google's own places come with shifted coordinates. */
-fun googleSpot(
-    at: LatLng,
-    placeRef: String? = null,
-): String {
-    if (placeRef?.startsWith("google:") == true || !isInMainlandChina(at)) return "${at.lat},${at.lng}"
+/** Where a spot is on Google's street map, for a link to it. */
+fun googleSpot(at: LatLng): String {
+    if (!isInMainlandChina(at)) return "${at.lat},${at.lng}"
     return toGcj02(at).run { String.format(Locale.ROOT, "%.6f,%.6f", lat, lng) }
 }

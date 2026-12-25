@@ -39,16 +39,6 @@ jobs:
           echo "revision=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
           echo "branch=$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
           echo "Version: $version" >> "$GITHUB_STEP_SUMMARY"
-      # Before the image: should the build fail, the version is taken, and running it again uses it.
-      - name: Tag the release
-        env:
-          TAG: v${{ steps.version.outputs.version }}
-        run: |
-          git rev-parse -q --verify "refs/tags/$TAG" || git tag "$TAG" "$GITHUB_SHA"
-          git push origin "$TAG"
-      - uses: docker/setup-qemu-action@v4.4.0
-        with:
-          platforms: arm64
       - uses: docker/setup-buildx-action@v4.4.1
       - uses: docker/login-action@v4.8.0
         with:
@@ -84,13 +74,14 @@ jobs:
             BRANCH=${{ steps.version.outputs.branch }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
-      # Last, so a release means that its image is there.
-      - name: GitHub release
+      # Last, and together with the tag: a run that failed or was cancelled before this leaves no tag, so
+      # the next one releases the changes under the same version.
+      - name: Tag and GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.version.outputs.version }}
         run: |
           if gh release view "v$VERSION" >/dev/null 2>&1; then exit 0; fi
           last="$(git describe --tags --match 'v20*' --abbrev=0 HEAD^ 2>/dev/null || true)"
-          gh release create "v$VERSION" --verify-tag --latest --title "Server $VERSION" --generate-notes \
+          gh release create "v$VERSION" --target "$GITHUB_SHA" --latest --title "Server $VERSION" --generate-notes \
             --notes "Image: \`ghcr.io/$GITHUB_REPOSITORY:$VERSION\`" ${last:+--notes-start-tag "$last"}

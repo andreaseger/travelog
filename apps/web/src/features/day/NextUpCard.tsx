@@ -7,7 +7,7 @@ import { DocumentsSection } from "../documents/DocumentsSection.tsx";
 import { modeWords } from "../route/timeline.ts";
 import type { DayContext } from "./context.ts";
 import { HopLine, visitName } from "./DayPlanList.tsx";
-import type { SegmentItem, VisitItem } from "./plan.ts";
+import type { ArrivalItem, SegmentItem, VisitItem } from "./plan.ts";
 import type { DayActions } from "./useDayActions.tsx";
 import { knownHours, openText } from "../OpeningHours.tsx";
 import { tripClock } from "../tripClock.ts";
@@ -29,7 +29,7 @@ function fromName(items: readonly PlanItem[], key: string): string | undefined {
 }
 
 /**
- * Next up on Today: the time as the largest thing on the screen and in blue, the place, how to get
+ * Next up on today: the time as the largest thing on the screen and in blue, the place, how to get
  * there, then Navigate (directions in the phone's map app), Show driver, everything else, done.
  */
 export function NextUpVisit({
@@ -37,24 +37,34 @@ export function NextUpVisit({
   items,
   ctx,
   actions,
+  compact,
+  onOpen,
 }: {
   item: VisitItem;
   items: readonly PlanItem[];
   ctx: DayContext;
   actions: DayActions;
+  /** In a few lines, where it shares the screen with the map. */
+  compact?: boolean;
+  /** Opens the place's card. */
+  onOpen: () => void;
 }) {
   const maps = useMapLinks();
   const idea = item.entry.idea!;
   const local = ctx.localOf(idea);
   return (
-    <article className={styles.nextUp} aria-label="Next up">
+    <article className={styles.nextUp} data-compact={compact || undefined} aria-label="Next up">
       <NextTime
         time={item.arrive}
         label={`${item.anchor ? "At" : "About"} ${item.arrive}`}
         fixed={!!item.anchor}
       />
-      <h2 className={styles.nextName}>{idea.name}</h2>
-      {local && (
+      <h2 className={styles.nextName}>
+        <button type="button" onClick={onOpen}>
+          {idea.name}
+        </button>
+      </h2>
+      {local && !compact && (
         <p className={styles.nextLocal} lang={local.lang}>
           {local.text}
         </p>
@@ -117,7 +127,20 @@ function NextTime({ time, label, fixed }: { time: string; label?: string; fixed?
  * The next Segment with what its ticket says: car, seat, platform and booking reference, Show ticket and
  * directions to the station. As Next up it looks like any Next up, else it is a part of the day.
  */
-export function TicketCard({ tripId, item, nextUp }: { tripId: string; item: SegmentItem; nextUp: boolean }) {
+export function TicketCard({
+  tripId,
+  item,
+  nextUp,
+  compact,
+  alone,
+}: {
+  tripId: string;
+  item: SegmentItem | ArrivalItem;
+  nextUp: boolean;
+  compact?: boolean;
+  /** Opened by hand, so not "next". */
+  alone?: boolean;
+}) {
   const maps = useMapLinks();
   const s = item.segment;
   const details = [
@@ -130,9 +153,10 @@ export function TicketCard({ tripId, item, nextUp }: { tripId: string; item: Seg
   return (
     <article
       className={nextUp ? styles.nextUp : styles.ticket}
-      aria-label={nextUp ? "Next up" : "Next ticket"}
+      data-compact={compact || undefined}
+      aria-label={nextUp ? "Next up" : alone ? "Ticket" : "Next ticket"}
     >
-      {nextUp ? <NextTime time={s.departTime} /> : <p className={styles.ticketWord}>Next ticket</p>}
+      {nextUp ? <NextTime time={s.departTime} /> : !alone && <p className={styles.ticketWord}>Next ticket</p>}
       <h2 className={nextUp ? styles.nextName : styles.ticketName}>
         {s.fromName} → {s.toName}
       </h2>

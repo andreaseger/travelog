@@ -1,9 +1,9 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
+import { isPhoneNow } from "../../../lib/useMediaQuery.ts";
 
-/** A Trip opens on Today while it is under way on a phone, else on the Route (decided client-side). */
+/** A Trip opens on Days on a phone, else on the Route (decided client-side). */
 export const Route = createFileRoute("/trips/$tripId/")({
   beforeLoad: ({ params }) => {
-    const phone = window.matchMedia("(max-width: 599.98px)").matches;
-    throw redirect({ to: phone ? "/trips/$tripId/today" : "/trips/$tripId/route", params });
+    throw redirect({ to: isPhoneNow() ? "/trips/$tripId/days" : "/trips/$tripId/route", params });
   },
 });

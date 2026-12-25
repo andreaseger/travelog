@@ -8,6 +8,7 @@ import {
   type Located,
   type OwnSettings,
   resolveSetting,
+  type STOP_SETTINGS,
   type SettingLevels,
   type SettingValues,
   shownLocalName,
@@ -25,8 +26,16 @@ import { loadRoute, type Route, tripRow } from "./trips.ts";
 
 type Columns = Pick<
   typeof schema.trip.$inferSelect,
-  "homeName" | "homeTimeZone" | "dayStart" | "currency" | "totalsCurrency" | "localNames" | "reachKm"
+  | "homeName"
+  | "homeTimeZone"
+  | "dayStart"
+  | "currency"
+  | "totalsCurrency"
+  | "localNames"
+  | "reachKm"
+  | "travelMode"
 >;
+type DestinationColumns = Pick<typeof schema.destination.$inferSelect, (typeof STOP_SETTINGS)[number]>;
 
 /** What a row of settings sets itself. */
 export function ownOfTrip(row: Columns): OwnSettings {
@@ -36,6 +45,7 @@ export function ownOfTrip(row: Columns): OwnSettings {
     totalsCurrency: row.totalsCurrency,
     localNames: row.localNames,
     dayStart: row.dayStart,
+    travelMode: row.travelMode,
     home:
       row.homeName !== null && row.homeTimeZone !== null
         ? { name: row.homeName, timeZone: row.homeTimeZone }
@@ -43,9 +53,10 @@ export function ownOfTrip(row: Columns): OwnSettings {
   };
 }
 
-export const ownOfDestination = (row: { reachKm: number | null; currency: string | null }) => ({
+export const ownOfDestination = (row: DestinationColumns) => ({
   reachKm: row.reachKm,
   currency: row.currency,
+  travelMode: row.travelMode,
 });
 
 const ALL = "all";
@@ -68,7 +79,7 @@ export function withTripSettings<T extends Columns>(row: T, allTrips: OwnSetting
   return { ...row, ...columnsOf(effectiveSettings({ allTrips, trip: ownOfTrip(row) })) };
 }
 
-export function withDestinationSettings<T extends { reachKm: number | null; currency: string | null }>(
+export function withDestinationSettings<T extends DestinationColumns>(
   row: T,
   levels: Pick<SettingLevels, "allTrips" | "trip">,
 ) {
@@ -77,6 +88,7 @@ export function withDestinationSettings<T extends { reachKm: number | null; curr
     ...row,
     reachKm: resolveSetting("reachKm", { ...levels, stop }).value,
     currency: resolveSetting("currency", { ...levels, stop }).value,
+    travelMode: resolveSetting("travelMode", { ...levels, stop }).value,
   };
 }
 

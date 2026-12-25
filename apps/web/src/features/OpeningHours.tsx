@@ -12,9 +12,9 @@ type WithHours = { placeRef: string | null; hours: PlaceHours | null };
 export const openText = (hours: PlaceHours | null, date: string, now: LocalNow) =>
   date === now.date ? nowText(hours, date, now.minutes) : hoursText(hours, date);
 
-/** The same for a row that has more to say: nothing when it isn't known. */
-export const knownHours = (hours: PlaceHours | null, date: string) => {
-  const text = hoursText(hours, date);
+/** The same for a row that has more to say: nothing when it isn't known. Without `now` it is the day's hours. */
+export const knownHours = (hours: PlaceHours | null, date: string, now?: LocalNow) => {
+  const text = now ? openText(hours, date, now) : hoursText(hours, date);
   return text === "Hours unknown" ? null : text;
 };
 

@@ -107,6 +107,7 @@ export function tripFields(trip: Trip) {
     totalsCurrency: trip.totalsCurrency,
     localNames: trip.localNames,
     reachKm: trip.reachKm,
+    travelMode: trip.travelMode,
     notes: trip.notes,
   };
 }
@@ -377,6 +378,7 @@ export function tripOverview(ctx: Ctx, tripId: string, role: MemberRole) {
       timeZone: d.timeZone,
       reachKm: d.reachKm,
       currency: d.currency,
+      travelMode: d.travelMode,
       own: d.own,
     })),
     stops: route.stops.map((s, i) => ({

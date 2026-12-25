@@ -45,6 +45,8 @@
     "legs": [
       {
         "id": "id-6",
+        "modes": ["flight"],
+        "modesTentative": false,
         "fromStopId": null,
         "toStopId": "id-3",
         "notes": "",
@@ -73,6 +75,8 @@
       },
       {
         "id": "id-8",
+        "modes": [],
+        "modesTentative": true,
         "fromStopId": "id-3",
         "toStopId": "id-9",
         "notes": "",
@@ -84,12 +88,25 @@
       },
       {
         "id": "id-10",
+        "modes": [],
+        "modesTentative": true,
         "fromStopId": "id-11",
         "toStopId": "id-12",
         "notes": "",
         "stopovers": [
           {
-            "name": "Nagoya"
+            "name": "Nagoya",
+            "lat": 35.18,
+            "lng": 136.91,
+            "date": "2026-12-05",
+            "visits": [{ "date": "2026-12-05" }]
+          },
+          {
+            "name": "Himeji",
+            "lat": 34.82,
+            "lng": 134.69,
+            "date": null,
+            "visits": []
           }
         ],
         "rides": [
@@ -107,6 +124,8 @@
       },
       {
         "id": "id-13",
+        "modes": [],
+        "modesTentative": true,
         "fromStopId": "id-12",
         "toStopId": null,
         "notes": "",

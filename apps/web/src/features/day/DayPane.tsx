@@ -18,7 +18,7 @@ import styles from "./day.module.css";
 export const IDEA_TYPE = "application/x-travelog-idea";
 
 /** The day's own start and end time (empty goes back to the Trip default). */
-function DaySettings({ plan, ctx }: { plan: DayPlan; ctx: DayContext }) {
+export function DaySettings({ plan, ctx }: { plan: DayPlan; ctx: DayContext }) {
   const settings = useDaySettings(ctx.tripId);
   const save = (field: "startTime" | "endTime", time: string) =>
     settings.mutate({ date: ctx.date, [field]: time || null });
@@ -49,7 +49,6 @@ export function DayPane({
   ctx,
   query,
   actions,
-  phone,
   search,
   nextUpKey,
   selectedId,
@@ -62,7 +61,6 @@ export function DayPane({
   ctx: DayContext;
   query: ReturnType<typeof useDayPlan>;
   actions: DayActions;
-  phone?: boolean;
   /** The field to find places for the day, between its heading and its rows. */
   search?: ReactNode;
   nextUpKey?: string | null;
@@ -106,15 +104,13 @@ export function DayPane({
       onDrop={onDrop}
     >
       <header className={styles.head}>
-        {/* The phone says it in the bar above. */}
-        {!phone &&
-          (ctx.stop && ctx.destination ? (
-            <Link {...stopLink(ctx.tripId, ctx.overview, ctx.stop.id, null)} className={styles.where}>
-              {ctx.destination.name}
-            </Link>
-          ) : (
-            <span className={styles.where}>{ctx.overview.trip.homeName}</span>
-          ))}
+        {ctx.stop && ctx.destination ? (
+          <Link {...stopLink(ctx.tripId, ctx.overview, ctx.stop.id, null)} className={styles.where}>
+            {ctx.destination.name}
+          </Link>
+        ) : (
+          <span className={styles.where}>{ctx.overview.trip.homeName}</span>
+        )}
         <div className={styles.titleLine}>
           <DayTitle date={date} />
           {plan && (
@@ -155,7 +151,6 @@ export function DayPane({
             plan={plan}
             ctx={ctx}
             actions={actions}
-            phone={phone}
             nextUpKey={nextUpKey}
             selectedId={selectedId}
             onSelect={onSelect}

@@ -27,6 +27,7 @@ import type { DayActions } from "./useDayActions.tsx";
 import { useMapLinks } from "../../lib/mapApp.ts";
 import { visitCurrency } from "../price.ts";
 import { PriceField } from "../PriceField.tsx";
+import { hopModeText } from "../settings/settingText.ts";
 import { DocumentsSection } from "../documents/DocumentsSection.tsx";
 import { OpeningHours, useLoadHours } from "../OpeningHours.tsx";
 import { tripClock } from "../tripClock.ts";
@@ -178,10 +179,11 @@ export function VisitDetail({
             onChange={(event) => save({ hopMode: (event.target.value || null) as EntryPatch["hopMode"] })}
           >
             <option value="">Suggested</option>
-            <option value="walk">Walk</option>
-            <option value="transit">Transit</option>
-            <option value="taxi">Taxi</option>
-            <option value="car">Car</option>
+            {Object.entries(hopModeText).map(([mode, text]) => (
+              <option key={mode} value={mode}>
+                {text}
+              </option>
+            ))}
           </Select>
           <TextField
             label="Minutes"

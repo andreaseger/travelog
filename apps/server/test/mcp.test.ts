@@ -2,7 +2,8 @@ import { schema } from "@travelog/domain/db";
 import { expect, test } from "bun:test";
 import { CLIENT_IP_HEADER } from "../src/auth/auth.ts";
 import { type FakePlace, fakePaperless, fakePlaces } from "../src/integrations/fakes.ts";
-import type { Integrations } from "../src/integrations/types.ts";
+import { stackPlaces } from "../src/integrations/place-stack.ts";
+import type { Integrations, SearchOptions } from "../src/integrations/types.ts";
 import { makeApp } from "./helpers.ts";
 import { ALL_SCOPES, connectAgent, mcpClient, signIn } from "./oauth.ts";
 
@@ -974,6 +975,42 @@ test("an agent changes a Trip's dates with everything in it, and only an Owner's
   expect((await t.call(ana.userId, "GET", `/trips/${tripId}`)).status).toBe(404);
 });
 
+test("an agent says how to get around in a city, and the Hops there follow", async () => {
+  const { client, write } = await agentOnly();
+  const trip = { name: "T", startDate: "2027-05-01", endDate: "2027-05-05", travelMode: "walk" };
+  const created = await write("create_trip", trip);
+  expect(created.travelMode).toBe("walk");
+  const tripId = created.id;
+  const beijing = { tripId, name: "Beijing", lat: 39.9042, lng: 116.4074 };
+  const { id: destinationId } = await write("create_destination", beijing);
+  await write("create_stop", { tripId, destinationId, arriveDate: "2027-05-01", departDate: "2027-05-05" });
+  for (const [name, lat, lng] of [
+    ["Temple of Heaven", 39.8822, 116.4066],
+    ["Summer Palace", 39.9999, 116.2755],
+  ] as const) {
+    const idea = await write("create_idea", { tripId, name, lat, lng });
+    await write("add_visit", { tripId, date: "2027-05-02", ideaId: idea.id });
+  }
+  const day = () => call(client, "get_day_plan", { tripId, date: "2027-05-02" });
+  // 22 km is no walk.
+  expect((await day()).items.at(-1).hop.mode).toBe("transit");
+  await write("update_destination", { tripId, destinationId, travelMode: "taxi" });
+  expect((await day()).items.at(-1).hop.mode).toBe("taxi");
+  expect(await call(client, "get_destination", { tripId, destinationId })).toMatchObject({
+    travelMode: "taxi",
+    own: { travelMode: "taxi" },
+  });
+  expect(await write("update_destination", { tripId, destinationId, travelMode: null })).toMatchObject({
+    travelMode: "walk",
+    own: { travelMode: null },
+  });
+  // A setting of the Trip can be taken back.
+  const { undoId } = await write("update_trip", { tripId, travelMode: "car" });
+  expect((await day()).items.at(-1).hop.mode).toBe("car");
+  await write("undo", { tripId, undoId });
+  expect((await call(client, "get_trip_overview", { tripId })).trip.travelMode).toBe("walk");
+});
+
 test("the MCP server says which version of Travelog it is", async () => {
   const { client } = await agentOnly(READ, { TRAVELOG_VERSION: "2026.12.4" });
   expect(client.getServerVersion()).toMatchObject({ name: "travelog", version: "2026.12.4" });
@@ -1175,7 +1212,7 @@ test("Stops land in date order, place refs are checked and located, day ranges a
   expect(located).toMatchObject({ lat: 39.9254, lng: 116.3889 });
   const fromLink = await write("create_idea_from_place", {
     tripId,
-    url: "https://www.google.com/maps/place/Beihai+Park/@39.9254,116.3889,17z",
+    url: "https://www.google.com/maps/place/Beihai+Park/@39.926801,116.395142,17z",
   });
   expect(fromLink).toMatchObject({ placeRef: "google:beihai-beijing", category: "park" });
 
@@ -1191,4 +1228,26 @@ test("Stops land in date order, place refs are checked and located, day ranges a
   expect((outside.content as { text: string }[])[0]!.text).toBe(
     "The Trip runs from 2027-05-01 to 2027-05-09",
   );
+});
+
+test("an agent's searches may wait for their turn at the open source, someone typing may not", async () => {
+  const open = fakePlaces(CHINA_PLACES);
+  const asked: (SearchOptions | undefined)[] = [];
+  const plain = fakePlaces(CHINA_PLACES);
+  open.search = (query, near, options) => (asked.push(options), plain.search(query, near));
+  open.autocomplete = (input, session, near, kind, source, options) => (
+    asked.push(options),
+    plain.autocomplete(input, session, near, kind, source)
+  );
+  const { t, ana, client, write } = await agentOnly(ALL_SCOPES, {}, { ...open, ...stackPlaces(open, null) });
+  await call(client, "search_places", { query: "Beihai Park" });
+  await call(client, "search_cities", { query: "Pingyao" });
+  const trip = await write("create_trip", { name: "China", startDate: "2027-05-01", endDate: "2027-05-10" });
+  const url = "https://www.google.com/maps/place/Beihai+Park/@39.926801,116.395142,17z";
+  await write("create_idea_from_place", { tripId: trip.id, url });
+  const typed = await t.app.request("/api/places/autocomplete?input=beihai&session=s", {
+    headers: { cookie: ana.cookie },
+  });
+  expect(typed.status).toBe(200);
+  expect(asked).toEqual([{ patient: true }, { patient: true }, { patient: true }, undefined]);
 });

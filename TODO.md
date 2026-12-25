@@ -1,6 +1,6 @@
 # TODO
 
-Working list. The first release is PR #1 (`dev` → `main`). Andreas drops issues under **Inbox**; they get sorted into the sections below. Done items move to **Done** with the commit or merge that fixed them.
+Working list. The first release is PR #1 (`dev` → `main`). New issues go under **Inbox**; they get sorted into the sections below. Done items move to **Done** with the commit or merge that fixed them.
 
 ## Inbox
 
@@ -15,18 +15,17 @@ Working list. The first release is PR #1 (`dev` → `main`). Andreas drops issue
   2. **Later:** keep Documents for offline, upload and link; route map, costs, local names and currency of a Trip, Amap and `geo:`, sending waiting changes in the background. Then take the PWA away.
   - New planning screens may need a connection; what was typed must not get lost without one.
   - Stay on the web: sharing, calendar and export, passkeys and devices, defaults for all Trips, deleting a Trip.
-- [ ] **Cover screen widget, try on the Z Flip 6** (decision 99): is it listed under Settings → Cover screen → Widgets, does it fill the screen, the map page, where Navigate opens, minutes counting down, Out now half open. Then: could it know where you are (Nearby)?
+- [ ] **Cover screen widget, try on the Z Flip 6** (decision 99): is it listed under Settings → Cover screen → Widgets, does it fill the screen, the map page, where Navigate opens, minutes counting down, Days half open. Then: could it know where you are (Nearby)?
 - [ ] Android app on a **Z Fold**: two panes on the inner screen, as decision 64 has it for the web. Live notifications for trains and flights.
-- [ ] Android app: make the signing key and set the two secrets (`apps/android/README.md`), so CI releases it.
-- [ ] **Out now, next steps** after trying it: the next ticket on a Travel Day, reordering the day there.
+- [ ] **Days, try on the phone** (decision 107): the sheet's three heights by hand, half open on the flip cover, two panes on a fold.
 - [ ] Ideas from OpenStreetMap open in Google Maps as a bare pin (Google's links take a spot or a name, not both); Apple Maps, Amap and `geo:` links carry the name.
-- [ ] **Coordinates from Google in mainland China are stored shifted** (GCJ-02): pasted links without a usable place id keep their pin (`integrations/maps-link.ts`), and Google Places answers are saved as they come (`integrations/google-places.ts`). The place then sits 100–700 m off on our map, and its Google link is shifted twice unless it has a `google:` ref. Idea: the inverse of `toGcj02` at the edge of both adapters, drop the `google:` exception in `googleSpot` (web and Android), and decide what happens to saved rows; `pinLink` (offline finds) can then be shifted too, and opens at the right spot from the Inbox.
+- [ ] **Correct what Google gave us in mainland China before `fromGoogle`**: Ideas and Destinations with a `google:` ref saved until then have shifted coordinates (42 Ideas and 2 Destinations in the copy of 23 Dec; checked against OpenStreetMap, 2–20 m off once converted, 420–690 m before). They open right in Google Maps through their place id, but are off on our map and in Amap and Apple Maps. Run `fromGoogle` once over the rows whose coordinates are older than the release, never twice; the place cache too.
 - [ ] `geo:` links in mainland China: they pass GPS coordinates, and whether Google Maps on Android shifts them is not known. Try on a phone; then the same for KML placemarks in Google My Maps.
 - [ ] Follow-up: **host the search data ourselves** in the cluster (Overture, only countries of interest; Japan and South Korea: 4.35M places, 260 MB before an index). One more source behind the same place search.
 - [ ] **Try Documents with the real Paperless** (`docs/paperless.md`): so far only tried with an empty one in a container and made-up files.
 - [ ] Documents: **share a PDF or photo to Travelog** from the phone. The share target takes links and text only (GET); files need a POST that the service worker catches, keeps and hands to the app, where you pick what it belongs to.
 - [ ] Documents: a title changed in Paperless stays old in Travelog; refresh it when the file is opened. Thumbnails, if titles aren't enough.
-- [ ] Low priority: **correct the opening hours of a place** by hand when the source's are out of date. They replace the source's everywhere (warnings, Out now, day pickers) and stay when the place is looked up again. Until then the right ones go in its notes, and the warning stays.
+- [ ] Low priority: **correct the opening hours of a place** by hand when the source's are out of date. They replace the source's everywhere (warnings, Nearby, day pickers) and stay when the place is looked up again. Until then the right ones go in its notes, and the warning stays.
 - [ ] **UX pass with lessons from the TREK trial**: collect what annoyed and what to take over, then plan it.
 
 - [ ] **From the release review (23 Dec)**, none of it urgent:
@@ -40,12 +39,11 @@ Working list. The first release is PR #1 (`dev` → `main`). Andreas drops issue
   - The first visit stores 6.4 MB on the device.
   - Refuse to start on a database from a newer version.
   - A full content security policy (only framing is blocked so far).
-  - Before the repository goes public: real trip details in `docs/research/`, and a licence.
 
 - [ ] **After the first release**: check the release run, the image, the git tag and the version in `/api/health`.
 - [ ] **Not tried yet**: the calendar feed in Google and Apple Calendar, Safari and Firefox, a deployment on Kubernetes.
 
-## Open questions (Andreas)
+## Open questions
 
 - [ ] **Very long Trips in the night bar**: how they should look. Until then the blocks shrink and the bar scrolls sideways.
 - [ ] **Date fields in the Segment form** follow the browser's language (`01/03/2027` for 3 January in an English one), like the time fields did. Use our own?
@@ -125,7 +123,9 @@ The Google project is closed since 23 Dec; the app runs on open data. Only if th
 
 ## Done
 
-- Google Maps links (web, Android, KML) land on the place in mainland China: shifted to GCJ-02 there, not in Hong Kong, Macau or Taiwan (`rules/china.ts`).
+- Google Maps links (web, Android, KML) land on the place in mainland China: shifted to GCJ-02 there, not in Hong Kong, Macau or Taiwan (`rules/china.ts`); coordinates from Google (pasted links, its places) are shifted back when they come in.
+- **Place search under load** (ADR 0005): an agent's burst of searches goes to Photon one a second and is tried again when refused; the same search is kept for an hour; `PHOTON_URL` for a server of our own; no raw error pages in messages (`fix/photon-503-search-handling`).
+- **Days on the phone** (decision 107): Today and Out now are one screen for every day, with its map, plan and what is near, on the web and in the Android app; free time in a day leads to what is near it; Ideas is a tab (`feat/mobile-day-plan-view`).
 - **Opening hours that help** (decision 104): a Visit on a closed day or outside the hours says so, on the web and in the Android app; days to choose from say "closed"; Out now has today's hours by the clock of the Trip, also offline; what isn't known says so (`feat/opening-hours`).
 - MCP fills a Trip from nothing: `create_trip`, `update_trip` (with `moveEverything`; replaces `update_trip_settings`), `delete_trip`; `search_cities` and `create_destination` (a place ref alone is looked up); `create_stop` (in date order when no position is sent), `update_stop`, `resize_stop`, `set_stop_dates`, `reorder_stops`, `delete_stop` (those that change neighbours answer with the Legs as they are now); `search_places` near a Destination with the distance and city of each result, `create_idea_from_place`, place refs checked and located; all-or-none `create_ideas` (with Visits) and `add_to_day_plan`; one `undoId` per write that changes much, `undo` also of added Ideas and Visits (with the grant to delete, refused once someone changed them), of the Trip's dates, and refused when it would leave anything outside the Trip; `list_changes` in pages; `get_day_plans` for a range, in short. Hints say which tools only read, only add or ask outside services; arguments are strict; a retry while the first call runs waits for it, a key reused for other arguments is refused; errors never show SQL; instructions under 2048 characters. The MCP server reports Travelog's version (`mcp-tool-gaps`).
 - **Agents without a browser** (decision 102): Agent tokens in Settings → Agents for `/mcp` (named, read / change / delete, expiry, last used, revoke); clients with a loopback or app redirect (Claude Code, Codex, Cursor, T3 Code) register without `application_type`; registration allows 30 a minute (`mcp-headless-connect`).
@@ -147,7 +147,7 @@ The Google project is closed since 23 Dec; the app runs on open data. Only if th
 - "Out now" on the phone (decision 78): the current Destination by distance, one tap to plan or move, New find, hand-off to the map app picked under More (decision 79). Adding and removing Visits works offline.
 - Works without Google: open map (OpenFreeMap, MapLibre), walking and driving times from Valhalla; a refused key falls back by itself. Transit times are estimates without Google.
 - Place search asks OpenStreetMap first and Google for the gaps ("Search Google instead" asks it directly); the server keeps every fetched detail, the phone too (ADR 0005, decision 77). Travel times kept for a year; an hour's pause after a Google quota error.
-- `apps/server/scripts/seed-trek.ts` loads the two real Trips from TREK exports.
+- `apps/server/scripts/seed-trek.ts` loads Trips from TREK exports.
 - Leg pane simplified: one card per Leg Option with a mode tile; the title follows the mode until you set one (`title_custom`); "Add booking" (times, reference, seat, carrier) saves in one call (`PUT /leg-options/:id/booking`); everything else on the Leg's "All details" page. Bug fixed: "Train" with a ferry icon.
 - The Trip's dates are fixed (decision 76): resizing and adding Stops never move them; the dates open from the Route header, and moving the start can move everything with it (booked items stay and become Conflicts).
 - Destination board: day chips to each Day Plan, Stays with Add and Edit (also on the phone). Stay form: dates folded, 14:00/10:00 defaults, hotel search near the Destination.

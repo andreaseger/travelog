@@ -65,6 +65,55 @@ fun DayPlan.pastEnd() =
 /** The Stay you sleep in after this day. */
 fun DayPlan.tonight() = items.lastOrNull { it.key == "checkIn" || it.key == "stay:end" }?.stay
 
+/** Free time worth filling: shorter than this is only waiting. */
+private const val GAP_MIN = 60
+
+/** A day that ends before this still has its evening free. */
+private const val EVENING = 19 * 60
+
+/** Time without a plan right after a Visit. */
+data class Gap(
+    /** Until the next thing; null when nothing comes after it. */
+    val minutes: Int?,
+    /** When it starts, since midnight. */
+    val from: Int,
+)
+
+/**
+ * Where a day has room, by the key of the Visit it comes after: at least an hour before the next thing, or the
+ * rest of a day that ends before the evening. Skipped Visits and notes without a fixed time take no time, and
+ * without a place there is nothing to look around. The same as gaps.ts on the web.
+ */
+fun DayPlan.gaps(): Map<String, Gap> {
+    val taken =
+        items.filter {
+            it.key != "stay:end" && it.entry?.status != "skipped" && (it.kind != "note" || it.anchor != null)
+        }
+    return taken
+        .mapIndexedNotNull { i, item ->
+            // Without times nothing is known, neither about it nor about what comes before it.
+            if (!item.isVisit || item.entry?.idea?.at == null ||
+                item.arriveMinutes == null
+            ) {
+                return@mapIndexedNotNull null
+            }
+            val next = taken.getOrNull(i + 1) ?: return@mapIndexedNotNull item.key to Gap(null, item.leaveMinutes)
+            val arrive = next.arriveMinutes ?: return@mapIndexedNotNull null
+            item.key to Gap(arrive - item.leaveMinutes - (next.hop?.minutes ?: 0), item.leaveMinutes)
+        }.filter { (_, gap) -> if (gap.minutes == null) gap.from < EVENING else gap.minutes >= GAP_MIN }
+        .toMap()
+}
+
+/** The day's keys with [key] right after the one at [other], wherever it is now; null when that isn't there. */
+fun DayPlan.placedAfter(
+    key: String,
+    other: String,
+): List<String>? {
+    val keys = items.map { it.key }.filter { it != key }
+    val at = keys.indexOf(other)
+    return if (at < 0) null else keys.toMutableList().apply { add(at + 1, key) }
+}
+
 /** Where the Hop to an item starts, in words. */
 fun DayPlan.startOfHop(item: PlanItem): String? =
     items.takeWhile { it.key != item.key }.reversed().firstNotNullOfOrNull {

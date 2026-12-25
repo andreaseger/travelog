@@ -15,6 +15,8 @@ export type SheetProps = {
   title: ReactNode;
   /** The content brings its own heading and close button; the title only names the sheet. */
   bare?: boolean;
+  /** What is in it scrolls by itself, up to the edges. */
+  flush?: boolean;
   children: ReactNode;
   /** One muted line below the title. */
   subtitle?: ReactNode;
@@ -41,6 +43,7 @@ export type SheetProps = {
 export function Sheet({
   title,
   bare,
+  flush,
   children,
   subtitle,
   tabs,
@@ -171,8 +174,8 @@ export function Sheet({
         </header>
       )}
       <div
-        className={bare ? `${styles.content} ${styles.bare}` : styles.content}
-        data-under-line={bare || fit ? undefined : ""}
+        className={[styles.content, bare && styles.bare, flush && styles.flush].filter(Boolean).join(" ")}
+        data-under-line={bare || fit || flush ? undefined : ""}
       >
         {children}
       </div>

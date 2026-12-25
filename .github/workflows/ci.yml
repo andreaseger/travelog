@@ -1,109 +1,83 @@
 name: CI
 
-# The Android app has a workflow of its own (android.yml).
+# The minutes of a private repository are limited, and every job is rounded up to a full one: hence
+# few jobs, the cheap one first, and nothing that was done before. The Android app has a workflow of
+# its own (android.yml).
 on:
   push:
     branches: [main, dev]
     paths-ignore: &android ["apps/android/**", ".github/workflows/android.yml"]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths-ignore: *android
 
+# A newer push replaces the run of an older one, on main too: the newer has the older's changes and
+# releases them. Cancelling is safe at any point, as a release gets its tag last (release.yml, chart.yml).
 concurrency:
   group: ci-${{ github.ref }}
-  # Runs on main release a version each: queue them, so two never pick the same patch number.
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  cancel-in-progress: true
 
 jobs:
-  # A merge usually gives main exactly the files its pull request was tested with (GitHub tests a
-  # pull request merged into its base). Then main only releases. If main had moved on, or the tests
-  # weren't green, there is no record of these files and they are tested here first.
-  tested:
-    name: What main still has to do
-    if: github.ref == 'refs/heads/main'
+  check:
+    name: Check and test
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       actions: read
       contents: read
     outputs:
-      green: ${{ steps.find.outputs.green }}
-      release: ${{ steps.changes.outputs.release }}
+      key: ${{ steps.plan.outputs.key }}
+      e2e: ${{ steps.plan.outputs.e2e }}
+      image: ${{ steps.plan.outputs.image }}
+      release: ${{ steps.plan.outputs.release }}
+      chart: ${{ steps.chart.outputs.new }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
-          fetch-depth: 0
-      # Compared with the last release, not the last push: a change whose run failed or was skipped
-      # still gets out with the next one. A file not listed here counts as part of the image.
-      - id: changes
-        name: Look for changes to the image since the last release
-        run: |
-          not_in_image=(
-            '*.md' docs charts assets .github .gitignore mise.toml
-            'apps/*/test/*' 'packages/*/test/*' '*.test.ts' '*.test.tsx'
-            apps/android apps/web/e2e apps/web/playwright.config.ts 'apps/*/scripts/*'
-          )
-          release=true
-          if [ -n "$(git tag --list 'v20*' --points-at HEAD)" ]; then
-            why="this commit is a release already, run again"
-          elif ! last="$(git describe --tags --match 'v20*' --abbrev=0)"; then
-            why="there is no release yet"
-          elif git diff --quiet "$last" HEAD -- .github/workflows/release.yml &&
-            git diff --quiet "$last" HEAD -- . "${not_in_image[@]/#/:(exclude)}"; then
-            release=false
-            why="nothing in the image changed since $last"
-          else
-            why="the image changed since $last"
-          fi
-          echo "release=$release" >> "$GITHUB_OUTPUT"
-          echo "Release: $release ($why)" | tee -a "$GITHUB_STEP_SUMMARY"
-      - id: find
-        name: Look for a green run of the same files
+          fetch-depth: 0 # The versions of the server and the chart are compared with the published ones.
+      - id: plan
+        name: Look for what is left to do
         env:
           GH_TOKEN: ${{ github.token }}
+          DRAFT: ${{ github.event.pull_request.draft }}
         run: |
-          tree="$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$GITHUB_SHA" --jq .tree.sha)"
-          # Never trust a record made by a fork's run.
-          run="$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=tested-$tree" \
-            --jq '[.artifacts[] | select((.expired | not) and .workflow_run.head_repository_id == .workflow_run.repository_id)][0].workflow_run.id // empty')"
-          if [ -n "$run" ]; then
-            echo "green=true" >> "$GITHUB_OUTPUT"
-            echo "Already tested in $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$run" >> "$GITHUB_STEP_SUMMARY"
-          fi
-
-  check:
-    name: Check and test
-    needs: tested
-    if: ${{ !cancelled() && needs.tested.outputs.green != 'true' }}
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7.0.1
-        with:
-          fetch-depth: 0 # The chart's version is compared with the published ones.
+          .github/scripts/plan.sh > plan
+          cat plan
+          cat plan >> "$GITHUB_OUTPUT"
+          rm plan
+      - id: chart
+        name: A changed chart has a new version
+        run: |
+          version="$(.github/scripts/chart-version.sh)"
+          echo "$version" | tee -a "$GITHUB_OUTPUT"
       - uses: jdx/mise-action@v5.6.2
+        if: steps.plan.outputs.check == 'true'
       - uses: actions/cache@v6.1.0
+        if: steps.plan.outputs.check == 'true'
         with:
           path: ~/.bun/install/cache
           key: bun-${{ hashFiles('bun.lock') }}
-      - run: bun install --frozen-lockfile
+      - if: steps.plan.outputs.check == 'true'
+        run: bun install --frozen-lockfile
       - name: Format, lint and type check
+        if: steps.plan.outputs.check == 'true'
         run: bun run check
       - name: Helm chart
+        if: steps.plan.outputs.check == 'true'
         run: bun run check:chart
-      - name: A changed chart has a new version
-        run: .github/scripts/chart-version.sh
       - name: Unit and integration tests
+        if: steps.plan.outputs.check == 'true'
         run: bun run test
 
+  # After the checks, so a typo doesn't cost these minutes. On one machine: split over four, they
+  # were done in two minutes instead of five, but cost half as much again. More workers are no
+  # faster on its two cores, and flaky.
   e2e:
-    name: End-to-end (${{ matrix.shard }}/${{ strategy.job-total }})
-    needs: tested
-    if: ${{ !cancelled() && needs.tested.outputs.green != 'true' }}
+    name: End-to-end
+    needs: check
+    if: needs.check.outputs.e2e == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    # More machines, not more workers: two workers on the two cores are no faster, and flaky.
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3, 4]
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: jdx/mise-action@v5.6.2
@@ -123,65 +97,47 @@ jobs:
       - name: Install Playwright browser
         run: cd apps/web && ./node_modules/.bin/playwright install --only-shell chromium
       - name: End-to-end tests
-        run: bun run e2e --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+        run: bun run e2e
       - uses: actions/upload-artifact@v7.0.2
         if: failure()
         with:
-          name: playwright-report-${{ matrix.shard }}
+          name: playwright-report
           path: apps/web/playwright-report
           retention-days: 7
-
-  # Records which files passed, for the job "tested" on main.
-  passed:
-    name: Record the green run
-    needs: [check, e2e]
-    if: ${{ !cancelled() && github.ref != 'refs/heads/main' && needs.check.result == 'success' && needs.e2e.result == 'success' }}
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    steps:
-      - id: tree
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          tree="$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$GITHUB_SHA" --jq .tree.sha)"
-          echo "$tree" > tree
-          echo "sha=$tree" >> "$GITHUB_OUTPUT"
+      # The record plan.sh looks for: these files passed the checks and the end-to-end tests.
+      - run: echo "$GITHUB_SHA" > tested
       - uses: actions/upload-artifact@v7.0.2
         with:
-          name: tested-${{ steps.tree.outputs.sha }}
-          path: tree
+          name: tested-${{ needs.check.outputs.key }}
+          path: tested
           retention-days: 30
           overwrite: true
 
-  # Proves the image builds, next to the tests. Its layers stay in the cache, for the release too.
+  # Proves the image builds, when something changed that only the image uses.
   image:
     name: Container image
-    if: github.ref != 'refs/heads/main'
+    needs: check
+    if: needs.check.outputs.image == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7.0.1
-      # For the few commands of the last stage that run in the arm64 image.
-      - uses: docker/setup-qemu-action@v4.4.0
-        with:
-          platforms: arm64
       - uses: docker/setup-buildx-action@v4.4.1
+      # Reads the cache of the releases, but writes none: main can't read a pull request's.
       - uses: docker/build-push-action@v7.4.0
         with:
           context: .
           file: Containerfile
           platforms: linux/amd64,linux/arm64
           cache-from: type=gha
-          cache-to: type=gha,mode=max
 
   release:
     name: Release
-    needs: [tested, check, e2e]
-    # Should the job "tested" fail, everything is tested and released.
+    needs: [check, e2e]
     if: >-
       ${{ !cancelled() && github.ref == 'refs/heads/main' && github.event_name == 'push' &&
-      needs.tested.outputs.release != 'false' &&
-      (needs.tested.outputs.green == 'true' || (needs.check.result == 'success' && needs.e2e.result == 'success')) }}
+      needs.check.result == 'success' && needs.check.outputs.release == 'true' &&
+      (needs.e2e.result == 'success' || needs.e2e.result == 'skipped') }}
     permissions:
       contents: write
       packages: write
@@ -190,10 +146,11 @@ jobs:
   # Independent of the app's release: the chart has its own version.
   chart:
     name: Publish
-    needs: [tested, check, e2e]
+    needs: [check, e2e]
     if: >-
       ${{ !cancelled() && github.ref == 'refs/heads/main' && github.event_name == 'push' &&
-      (needs.tested.outputs.green == 'true' || (needs.check.result == 'success' && needs.e2e.result == 'success')) }}
+      needs.check.result == 'success' && needs.check.outputs.chart == 'true' &&
+      (needs.e2e.result == 'success' || needs.e2e.result == 'skipped') }}
     permissions:
       contents: write
       packages: write

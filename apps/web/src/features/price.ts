@@ -1,10 +1,10 @@
-import { convertMoney, destinationAt, legOptionDestination } from "@travelog/domain/rules";
+import { convertMoney, legOptionDestination } from "@travelog/domain/rules";
 import { useParams } from "@tanstack/react-router";
 import { useRates } from "../data/settings.ts";
 import { useOverview, type Overview } from "../data/trip.ts";
 import type { Placed } from "./nearness.ts";
 import { currencyDigits, formatMoney } from "./route/format.ts";
-import { destinationOf, stopOn } from "./TripFrame.tsx";
+import { settingsAt } from "./settingsAt.ts";
 
 // Prices as they are shown: in the currency they were given in, with about how much that is in the
 // currency of the Trip's totals beside it, by the last known rate.
@@ -47,8 +47,5 @@ export function legOptionCurrency(
 
 /** The currency a new price of a Visit gets: that of its place, else of the Stop the day ends at. */
 export function visitCurrency(overview: Overview, date: string, place: Placed): string {
-  const stop = stopOn(overview, date);
-  const at =
-    destinationAt(place, overview.destinations) ?? (stop && destinationOf(overview, stop.destinationId));
-  return (at ?? overview.trip).currency;
+  return settingsAt(overview, date, place).currency;
 }

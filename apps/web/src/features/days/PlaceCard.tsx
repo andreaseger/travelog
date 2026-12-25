@@ -1,4 +1,4 @@
-import { distanceMeters, estimateHop, positionOf, type LatLng } from "@travelog/domain/rules";
+import { distanceMeters, positionOf, suggestedHopMode, type LatLng } from "@travelog/domain/rules";
 import {
   ActionRow,
   Button,
@@ -14,13 +14,14 @@ import { categoryLabel, type DayContext } from "../day/context.ts";
 import { DayStrip } from "../day/MoveSheet.tsx";
 import { formatDistance, formatDuration, type VisitItem } from "../day/plan.ts";
 import { OpeningHours, openText, useLoadHours } from "../OpeningHours.tsx";
+import { settingsAt } from "../settingsAt.ts";
 import { tripClock } from "../tripClock.ts";
 import sheet from "../day/VisitSheet.module.css";
-import styles from "./Out.module.css";
+import styles from "./Days.module.css";
 
 /**
- * One place picked in Out now, with what you'd do standing on the street: go there with the
- * phone's map app, show it to a driver, tick it off, or put it on another day with one tap.
+ * One place picked on a day, over the map that shows where it is: go there with the phone's map app,
+ * show it to a driver, tick it off, look what else is near, or put it on another day with one tap.
  */
 export function PlaceCard({
   idea,
@@ -31,6 +32,8 @@ export function PlaceCard({
   onPlan,
   onUnplan,
   onStatus,
+  onLookAround,
+  onEdit,
   onShowDriver,
 }: {
   idea: Idea;
@@ -39,10 +42,13 @@ export function PlaceCard({
   item: VisitItem | undefined;
   /** The date it is planned for, on this day or another. */
   plannedOn: string | null;
-  from: { at: LatLng; name: string } | null;
+  from: { at: LatLng; name: string; destinationId?: string | null } | null;
   onPlan: (date: string) => void;
   onUnplan: () => void;
   onStatus: (status: "planned" | "done" | "skipped") => void;
+  /** Shows what else is near it. */
+  onLookAround: () => void;
+  onEdit: () => void;
   onShowDriver: () => void;
 }) {
   const maps = useMapLinks();
@@ -51,7 +57,10 @@ export function PlaceCard({
   const at = positionOf(idea);
   // In a straight line, like the list; the way there is the map app's to find.
   const meters = from && at ? distanceMeters(from.at, at) : null;
-  const mode = item?.hop?.mode ?? (from && at ? estimateHop(from.at, at).mode : null);
+  const start = from && { ...from.at, destinationId: from.destinationId ?? null };
+  const mode =
+    item?.hop?.mode ??
+    (start && at ? suggestedHopMode(start, at, settingsAt(ctx.overview, ctx.date, start).travelMode) : null);
   const local = ctx.localOf(idea);
   const status = item?.entry.status;
   return (
@@ -123,6 +132,14 @@ export function PlaceCard({
       {plannedOn && (
         <ActionRow icon="event_busy" label={`Take off ${ctx.dayName(plannedOn)}`} onClick={onUnplan} />
       )}
+      {at && <ActionRow icon="explore_nearby" label="What's near here" onClick={onLookAround} />}
+      <ActionRow
+        icon="edit"
+        label="Edit"
+        text={item ? "Time, duration, price" : "Name, category, notes"}
+        chevron
+        onClick={onEdit}
+      />
       {idea.notes && <p className={styles.notes}>{idea.notes}</p>}
       <dl className={styles.hours}>
         <dt>Opening hours</dt>

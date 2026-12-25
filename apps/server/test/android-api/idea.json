@@ -15,7 +15,10 @@
     "notes": "",
     "links": [],
     "city": {
-      "lang": "ja"
+      "lang": "ja",
+      "name": "Osaka",
+      "lat": 34.69,
+      "lng": 135.5
     },
     "hours": {
       "week": [

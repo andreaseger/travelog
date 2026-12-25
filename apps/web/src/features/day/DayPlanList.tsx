@@ -32,6 +32,7 @@ import { transportIcons } from "../../design/tokens.ts";
 import { plural } from "../route/format.ts";
 import { clockText, legSummary, modeWords } from "../route/timeline.ts";
 import { knownHours } from "../OpeningHours.tsx";
+import { tripClock } from "../tripClock.ts";
 import { PriceText } from "../PriceField.tsx";
 import { useMapLinks } from "../../lib/mapApp.ts";
 import styles from "./day.module.css";
@@ -106,7 +107,15 @@ export function SegmentIcon({ mode }: { mode: string }) {
  * A Segment as a row: both ends with their times, the carrier and the booking reference.
  * Landing after an overnight Segment reads "Arrive · Incheon", with the flight in the meta.
  */
-export function SegmentRow({ item, time }: { item: SegmentItem | ArrivalItem; time: string }) {
+export function SegmentRow({
+  item,
+  time,
+  onSelect,
+}: {
+  item: SegmentItem | ArrivalItem;
+  time: string;
+  onSelect?: () => void;
+}) {
   const s = item.segment;
   const from = s.fromCode ?? s.fromName;
   const to = s.toCode ?? s.toName;
@@ -116,6 +125,7 @@ export function SegmentRow({ item, time }: { item: SegmentItem | ArrivalItem; ti
     <ListRow
       leading={<span className={styles.mono}>{time}</span>}
       media={<SegmentIcon mode={s.mode} />}
+      onSelect={onSelect}
       title={arrival ? `Arrive · ${s.toName}` : service || `${s.fromName} → ${s.toName}`}
       meta={
         <Separated
@@ -207,15 +217,21 @@ export type DayPlanListProps = {
   phone?: boolean;
   /** The key of Next up, in blue (today only). */
   nextUpKey?: string | null;
+  /** Each Visit's number on the map, by key. */
+  numbers?: ReadonlyMap<string, number | undefined>;
+  /** What stands under a row, such as the free time after a Visit. */
+  below?: (item: PlanItem) => ReactNode;
   selectedId?: string | null;
   onSelect?: (key: string) => void;
   /** The Stay whose details are open. */
   selectedStayId?: string | null;
   /** Makes the rows of the Stay framing the day open its details. */
   onSelectStay?: (stayId: string) => void;
+  /** Makes the rows of Segments open their ticket. */
+  onSelectSegment?: (item: SegmentItem | ArrivalItem) => void;
   /** Desktop: a Hop's small arrow opens the entry's detail at its Hop. */
   onChangeHop?: (key: string) => void;
-  /** A row dropped away from the list: on a day in the strip or pager. */
+  /** A row dropped away from the list: on a day in the strip or the phone's row of days. */
   onDropOnDay?: (item: VisitItem, point: { x: number; y: number }) => boolean;
   /** A row is being dragged (true) or was let go (false). */
   onDragChange?: (dragging: boolean) => void;
@@ -234,10 +250,13 @@ export function DayPlanList({
   keys,
   phone,
   nextUpKey,
+  numbers,
+  below,
   selectedId,
   onSelect,
   selectedStayId,
   onSelectStay,
+  onSelectSegment,
   onChangeHop,
   onDropOnDay,
   onDragChange,
@@ -339,7 +358,10 @@ export function DayPlanList({
   const renderRow = (item: PlanItem, index: number, handle: ReactNode) => {
     const time = timeOf(item);
     const warning = warningFor(preview ?? plan, item);
-    if (item.kind === "segment" || item.kind === "arrival") return <SegmentRow item={item} time={time} />;
+    if (item.kind === "segment" || item.kind === "arrival")
+      return (
+        <SegmentRow item={item} time={time} onSelect={onSelectSegment && (() => onSelectSegment(item))} />
+      );
     if (item.kind === "ride") return <RideRow ride={item.ride} time={time} />;
     if (!isEntry(item))
       return (
@@ -391,11 +413,13 @@ export function DayPlanList({
         timeChanged={actions.changed.has(item.key)}
         category={idea.category as IdeaCategory}
         categoryLabel={categoryLabel(idea.category)}
+        number={numbers?.get(item.key)}
         name={idea.name}
         local={ctx.localOf(idea)}
         meta={separated([
           formatDuration(duration),
-          entry.status === "planned" && knownHours(idea.hours, ctx.date),
+          entry.status === "planned" &&
+            knownHours(idea.hours, ctx.date, phone ? tripClock(ctx.overview) : undefined),
         ])}
         anchor={!!item.anchor}
         warning={warning}
@@ -463,6 +487,7 @@ export function DayPlanList({
             {!overlay && notesUnder.has(item.key) && (
               <LegNotes overview={ctx.overview} leg={notesUnder.get(item.key)!} />
             )}
+            {!overlay && !preview && below?.(item)}
           </>
         )}
       />

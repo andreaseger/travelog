@@ -88,7 +88,7 @@ test("phone: Show ticket on a Travel Day opens the Document of that Leg", async 
   test.skip(info.project.name !== "phone", "phone screen");
   const { tripId, bookingRef } = await demoTrip(page, PAPERLESS_USER);
   const trip = await (await page.request.get(`/api/trips/${tripId}`)).json();
-  // The flight out: its day is outside every Stop, so it looks like Today.
+  // The flight out: its day is outside every Stop.
   const out = trip.legs.find((leg: { fromStopId: string | null }) => !leg.fromStopId);
   const title = `Boarding pass ${bookingRef}`;
   const { id } = await (await addToPaperless(page, { title, text: bookingRef })).json();
@@ -97,6 +97,10 @@ test("phone: Show ticket on a Travel Day opens the Document of that Leg", async 
   });
   expect(linked.status()).toBe(201);
   await page.goto(`/trips/${tripId}/days/${out.selected.segments[0].departDate}`);
+  await page
+    .getByRole("button", { name: /KE 9934/ })
+    .first()
+    .click();
   await page.getByRole("button", { name: "Show ticket" }).click();
   await expect(page.getByRole("img", { name: `${title}, page 1 of 1` })).toBeVisible();
 });

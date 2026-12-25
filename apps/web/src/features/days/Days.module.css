@@ -1,4 +1,4 @@
-/* Out now: the phone's map tab. Tokens only: see docs/design/design-language.md. */
+/* Days: the phone's map with the day over it. Tokens only: see docs/design/design-language.md. */
 
 .muted {
   margin: 0;
@@ -14,6 +14,78 @@
   color: var(--problem);
   font-size: var(--text-small);
   line-height: var(--leading-small);
+}
+/* The sheet's two lists and the card, each scrolling by itself. Sideways it changes the day. */
+.scroll {
+  height: 100%;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y pinch-zoom;
+  padding: var(--space-3) var(--pane-pad) var(--space-5);
+}
+.plan {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.dayAbout {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+/* In line with the names of the rows around it. */
+.gap {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--target-min);
+  padding: 0 0 0 58px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  text-align: left;
+  cursor: pointer;
+}
+.gap:hover {
+  color: var(--ink);
+}
+.nextLine {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+}
+.nextLine > button:first-child {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.nextLineTime {
+  color: var(--now);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.nextLineName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.add {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
 }
 .nearby {
   display: flex;
@@ -41,6 +113,23 @@
   overflow-x: auto;
   scrollbar-width: none;
 }
+/* What the list looks around at, to take away again. */
+.around {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-height: var(--target-min);
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
 .filters > * {
   flex-shrink: 0;
 }
@@ -58,7 +147,7 @@
   border-radius: var(--radius);
   background: var(--ground);
 }
-.mapArea {
+.mapArea[data-locate] {
   --map-controls-top: calc(var(--space-4) + 54px);
 }
 

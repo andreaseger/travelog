@@ -10,9 +10,10 @@ describe("settings in words", () => {
       "local names Japanese, Korean and Traditional Chinese",
       "day trip distance 200 km",
     ]);
-    expect(ownText({ localNames: [], reachKm: 0 })).toEqual([
+    expect(ownText({ localNames: [], reachKm: 0, travelMode: "taxi" })).toEqual([
       "local names none",
       "day trip distance city only",
+      "travel mode taxi",
     ]);
   });
 

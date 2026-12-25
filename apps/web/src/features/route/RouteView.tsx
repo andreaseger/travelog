@@ -441,8 +441,8 @@ function LoadedRoute({ tripId, search, setSearch, overview }: RouteViewProps & {
         banner={onIdeas ? undefined : banner}
         list={null}
         phone={{
-          tab: "route",
-          title: overview.trip.name,
+          tab: onIdeas ? "ideas" : "route",
+          title: onIdeas ? <h1>Ideas</h1> : overview.trip.name,
           fullBleed: onMap,
           action: onIdeas && (
             <IconButton
@@ -455,19 +455,6 @@ function LoadedRoute({ tripId, search, setSearch, overview }: RouteViewProps & {
           ),
           content: (
             <>
-              {!onMap && (
-                <div className={styles.phoneTabs}>
-                  <Tabs
-                    label="Show"
-                    value={onIdeas ? "ideas" : "route"}
-                    onChange={showTab}
-                    options={[
-                      { value: "route", label: "Route" },
-                      { value: "ideas", label: "Ideas" },
-                    ]}
-                  />
-                </div>
-              )}
               {onIdeas ? (
                 <>{mapShown ? map : ideasPane}</>
               ) : (

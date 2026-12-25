@@ -100,7 +100,7 @@ fun SearchScreen(
         if (page.date == null) {
             planner.choose(idea)
         } else {
-            planner.plan(idea, page.date)
+            planner.plan(idea, page.date, after = page.after)
             scope.pages.close()
         }
     }
@@ -156,7 +156,8 @@ fun SearchScreen(
         onClick = {
             // What is being saved goes on a day afterwards: nothing may leave the page before.
             if (adding == null) {
-                scope.pages.open(Page.NewIdea(source, idOf(source), start, session, destination?.id, page.date))
+                scope.pages
+                    .open(Page.NewIdea(source, idOf(source), start, session, destination?.id, page.date, page.after))
             }
         },
     )

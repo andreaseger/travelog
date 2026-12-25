@@ -1,5 +1,4 @@
-export { DayPager, type DayPagerProps } from "./DayPager.tsx";
-export { addDays, dateRange, pagerDays, type PagerDay } from "./dayPager.ts";
+export { DayRow, type DayRowProps } from "./DayRow.tsx";
 export { DesktopShell, type DesktopShellProps } from "./DesktopShell.tsx";
 export { PhoneShell, type PhoneShellProps, type PhoneTab } from "./PhoneShell.tsx";
 export { NightBar, NightBlock, ScopeBar, type BarDay, type BarStop, type Neighbour } from "./NightBar.tsx";

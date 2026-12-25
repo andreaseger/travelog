@@ -2,6 +2,8 @@
 
 Self-hosted planner for long multi-city trips. Read first: `GLOSSARY.md` (domain words, use them exactly), `docs/spec/product-spec.md`, `docs/adr/`, `docs/design/design-language.md`.
 
+**Work as if the repository were public** (AGPL-3.0; it is still private, but will be opened as it is). No real trips, bookings, names, email addresses, host names or secrets in code, docs, tests, commit messages, pull requests or screenshots: take the demo Trip and made-up data. Real data stays in `.data` (gitignored).
+
 ## Tools
 
 mise pins Bun and Node (`mise.toml`); run `mise install` once. Use `mise exec -- <cmd>` if a tool is not on PATH. Use `podman`, never `docker`.
@@ -36,7 +38,8 @@ apps/web          React SPA: TanStack Router (file routes in src/routes), TanSta
 - Ideas belong to the Trip and their spot (ADR 0006): one list per Trip (`GET /trips/:id/ideas`). What is near a Stop, areas, Day Trips and Stopovers come from `packages/domain/src/rules/nearness.ts`; the web app reads them through `apps/web/src/features/nearness.ts`. Never store them; the one exception is a Stopover set on a Leg (`leg_stopover`, decision 83). Read a Leg's Stopovers and Rides from `legs[].stopovers` / `legs[].rides` (`packages/domain/src/rules/rides.ts`), not from `selectedOptionId`.
 - Settings inherit: all Trips → Trip → Stop (stored on the Destination), null = inherited. Resolve them only with `packages/domain/src/rules/settings.ts` (web: `apps/web/src/data/settings.ts`), never by reading the columns or writing a default into code. Show a local name only through `apps/web/src/features/localName.ts`; what is meant for showing to locals always uses it.
 - Documents are links to files in the user's Paperless (ADR 0008, set up in `docs/paperless.md`): `services/documents.ts` on the server, `features/documents/` in the web app. Serve a file only through a link row of a Trip (`linkOf`); anything that tells what else is in Paperless goes through `mustChoose` (only `PAPERLESS_USER`). Never log titles or the token, and keep Documents out of Share links, the ICS feed and exports. The adapter is `integrations/paperless.ts`; tests and e2e use `fakePaperless` (`fakes.ts`).
-- Coordinates are WGS-84 everywhere. Write them into a Google Maps link only with `googleSpot()` (`packages/domain/src/rules/china.ts`, Android `rules/China.kt`): Google's map of mainland China is shifted.
+- Coordinates are WGS-84 everywhere. Google's map of mainland China is shifted: write them into a Google Maps link only with `googleSpot()`, and take coordinates from Google only through `fromGoogle()` (`packages/domain/src/rules/china.ts`; links also in Android's `rules/China.kt`).
+- A Hop's mode is worked out in one place: its own, else `suggestedHopMode` (`packages/domain/src/rules/hops.ts`) with the travel mode of where it starts (`travelModeFrom` in `rules/settings.ts`, decision 105). Don't write another default.
 - A price is typed in `PriceField` and shown with `PriceText` (`apps/web/src/features/PriceField.tsx`), which add "≈ €165" by themselves.
 - Opening hours come with Ideas and Visits as `hours`, worked out on the server (`services/place-hours.ts`, parser in `integrations/opening-hours.ts`, decision 104). Word and check them only with `packages/domain/src/rules/hours.ts` (web: `features/OpeningHours.tsx`), by the Trip's clock; null is unknown, never closed.
 - A time is typed in `TimeField` (`apps/web/src/components/TimeField.tsx`: 24-hour in every browser), never in a native time input.
@@ -71,6 +74,10 @@ Tests exist to prove the app works, not to raise a number.
 - **Unit tests only for real logic** with edge cases: date/day derivation, Day Plan timing, To-do and Conflict rules, merge rules. No tests of getters, trivial mapping or framework behaviour.
 - **E2E for the key journeys** on desktop and phone viewports; keep them few and fast.
 - Every test must run in milliseconds to a few seconds; no sleeps, no network (fake Google with an injected provider).
+
+## CI
+
+GitHub Actions, and the repository is private, so minutes count: each push to a pull request costs about 6, and about 5 more when it touches the Android app. Push finished work rather than every step, and open a pull request as a draft while more pushes will follow (a draft only gets the checks). What still has to run is decided in `.github/scripts/plan.sh`; a new kind of file that isn't part of the server's image belongs in its list.
 
 ## Commits
 

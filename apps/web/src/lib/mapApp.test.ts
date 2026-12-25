@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vite-plus/test";
-import { mapLinks, pinLink } from "./mapApp.ts";
+import { mapLinks } from "./mapApp.ts";
 
 const SENSOJI = { name: "Senso-ji", lat: 35.7148, lng: 139.7967, placeRef: "google:ChIJ8T1" };
 const query = (href: string) => Object.fromEntries(new URL(href).searchParams);
@@ -23,21 +23,19 @@ describe("links to the phone's map app", () => {
     );
   });
 
-  test("mainland China: only Google's own links are shifted, and not those of a Google place", () => {
+  test("mainland China: only Google's own links are shifted", () => {
     const tower = { name: "Oriental Pearl Tower", lat: 31.2419464, lng: 121.4952604, placeRef: "osm:W1" };
     const google = mapLinks("google");
     expect(query(google.place(tower).href).query).toBe("31.239947,121.499710");
     expect(query(google.directions(tower, "walk").href).destination).toBe("31.239947,121.499710");
     expect(query(google.place({ ...tower, placeRef: "google:ChIJ1" }).href)).toEqual({
       api: "1",
-      query: "31.2419464,121.4952604",
+      query: "31.239947,121.499710",
       query_place_id: "ChIJ1",
     });
     expect(query(mapLinks("apple").place(tower).href).ll).toBe("31.2419464,121.4952604");
     expect(query(mapLinks("amap").place(tower).href).position).toBe("121.4952604,31.2419464");
     expect(mapLinks("system").place(tower).href).toContain("geo:31.2419464,121.4952604");
-    // Becomes an Idea again later, so it must keep the GPS position.
-    expect(query(pinLink(tower)).query).toBe("31.2419464,121.4952604");
   });
 
   test("Amap: longitude first, marked as GPS coordinates", () => {

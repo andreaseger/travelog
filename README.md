@@ -9,9 +9,9 @@ You plan at two levels:
 - **Route:** the Stops in order, with the Legs between them and the Options for each Leg.
 - **Stop:** the Ideas for the place and the Day Plan of each day there, with travel times between the Visits.
 
-On the trip, the phone shows Today, with Next up, Navigate and Show driver. It works offline, and changes made offline are sent once you are back online. Claude and other agents can read and edit a Trip through MCP.
+On the trip, the phone shows the day on a map, with Next up, Navigate, Show driver and what is near. It works offline, and changes made offline are sent once you are back online. Claude and other agents can read and edit a Trip through MCP.
 
-For the phone there is also a native Android app in `apps/android`, with the same Today, Route, Out now and Inbox. It signs in through the browser and has releases of its own: [apps/android/README.md](apps/android/README.md).
+For the phone there is also a native Android app in `apps/android`, with the same Days, Route, Ideas and Inbox. It signs in through the browser and has releases of its own: [apps/android/README.md](apps/android/README.md).
 
 **Newest releases:** [server with the web app](https://github.com/andreaseger/travelog/releases/latest) · [Android app](https://github.com/andreaseger/travelog/releases?q=android&expanded=true)
 
@@ -43,11 +43,14 @@ Set these as environment variables. The full list, with notes, is in `apps/serve
 | `GOOGLE_MAPS_API_KEY`                                | Browser key for the Google map. Restrict it to your site's address. Without it, the map is OpenStreetMap.                                                                                                |
 | `GOOGLE_SERVER_API_KEY`                              | Server key for Places API (New) and Routes API: fills the gaps in place search, ratings and transit times. Without it, places come from OpenStreetMap only and transit times are estimates.              |
 | `OPEN_DATA=0`                                        | Turns off the open map sources, which are on by default and need no key: place search (Photon, Nominatim), walking and driving times (Valhalla), suggested Ideas (Wikivoyage) and the map (OpenFreeMap). |
+| `PHOTON_URL`                                         | Your own [Photon](https://github.com/komoot/photon) for place search, e.g. `http://photon:2322`. The public one, asked otherwise, is for occasional use and refuses bursts.                              |
 | `DEV_LOGIN`                                          | Dev servers only: an email the sign-in page offers a one-click sign-in for. Anyone who can open the page can use it, so the server refuses it on https or with `NODE_ENV=production`.                    |
 | `TRUST_PROXY=1`                                      | Set this behind a reverse proxy (an ingress or Tailscale serve), so sign-in rate limits apply per person.                                                                                                |
 | `DATABASE_PATH`                                      | Where the SQLite database lives. The container default is `/data/travelog.sqlite`.                                                                                                                       |
 | `PAPERLESS_URL`, `PAPERLESS_TOKEN`, `PAPERLESS_USER` | Booking confirmations and tickets from your Paperless-ngx. Setup and the other variables: [docs/paperless.md](docs/paperless.md).                                                                        |
 | `GITHUB_TOKEN`                                       | Lets the Android app update itself through the server, and offers its APK in Settings → About. Which token: [apps/android/README.md](apps/android/README.md#updates).                                    |
+
+**Before you set a Google key:** Travelog keeps what it fetches from Google (names, addresses, hours, ratings, coordinates) longer than Google's terms allow, see [ADR 0005](docs/adr/0005-open-data-first-details-kept-on-the-server.md#what-this-departs-from). Without the keys nothing comes from Google, and only transit times are missing.
 
 How to get both Google keys, restricted and capped: [docs/guides/google-maps-keys.md](docs/guides/google-maps-keys.md).
 
@@ -61,7 +64,7 @@ podman run -p 3000:3000 -v travelog-data:/data \
   -e TRUST_PROXY=1 travelog
 ```
 
-Instead of building it, you can use the released image `ghcr.io/andreaseger/travelog` (amd64 and arm64; `2026.12.0` is amd64 only). It is private, so sign in first: `podman login ghcr.io` with a GitHub token that may read packages.
+Instead of building it, you can use the released image `ghcr.io/andreaseger/travelog` (amd64 and arm64; `2026.12.0` is amd64 only). While it is private, sign in first: `podman login ghcr.io` with a GitHub token that may read packages.
 
 - Without `SMTP_URL` nobody gets a sign-in email: the link is only printed in the container's log. Without `ALLOWED_EMAILS` anyone with an email address can sign in. With it, keep every Trip's owner on the list: an owner taken off it can't open their own Trips any more.
 - The app runs as uid 1000. A named volume just works. A folder of the host (`-v /srv/travelog:/data`) has to belong to that user (with rootless podman: add `:U` to the volume), and a Kubernetes volume needs `fsGroup: 1000`.
@@ -105,7 +108,7 @@ helm upgrade --install travelog charts/travelog -n travelog -f travelog-values.y
 
 All settings are in [charts/travelog/values.yaml](charts/travelog/values.yaml).
 
-The chart is also published as `oci://ghcr.io/andreaseger/charts/travelog`, private like the image. It has a version of its own: raise `version` in `Chart.yaml` with every change to the chart, or CI fails. A push to `main` publishes a new version once the tests are green (`chart.yml`) and tags the commit `chart-0.1.0`; the app's version doesn't change with it.
+The chart is also published as `oci://ghcr.io/andreaseger/charts/travelog`. It has a version of its own: raise `version` in `Chart.yaml` with every change to the chart, or CI fails. A push to `main` publishes a new version once the tests are green and tags the commit `chart-0.1.0`; the app's version doesn't change with it.
 
 ### Back up, upgrade, go back
 
@@ -114,9 +117,9 @@ Everything is in one SQLite database (Documents stay in Paperless). Stop the con
 - **Upgrade:** make that copy first, then start the new image. It changes the database at startup if needed; if that fails, nothing is changed and the server doesn't start.
 - **Go back:** restore the copy together with the older image. An older version doesn't notice that a newer one has changed the database, and may then fail in confusing ways.
 
-CI is in `.github/workflows/ci.yml`. The checks with the unit and integration tests, the end-to-end tests (split over four machines) and, except on `main`, a trial build of the image run side by side. A push to `main` skips the tests when a pull request or `dev` already passed them with exactly the same files; otherwise it runs them before the release.
+CI is in `.github/workflows/ci.yml` and is thrifty with minutes. The checks with the unit and integration tests come first, then the end-to-end tests, and a trial build of the image if its Containerfile or the dependencies changed. A draft pull request only gets the checks. What passed once isn't tested again, on any branch, while the files the tests depend on stay the same; so a push to `main` usually only releases.
 
-Only a push to `main` that passes the tests publishes the image to `ghcr.io/andreaseger/travelog`, and only when something in the image changed since the last release: docs, tests, the Helm chart or `ci.yml` alone don't make a new version (the list is in `ci.yml`), while `release.yml`, which builds the published image, does. Every published image is a release. When several come within minutes, GitHub may skip the ones in between; their changes are in the next. Running a release again keeps its version.
+Only a push to `main` that passes the tests publishes the image to `ghcr.io/andreaseger/travelog`, and only when something in the image changed since the last release: docs, tests, the Helm chart or `ci.yml` alone don't make a new version (the list is in `.github/scripts/plan.sh`), while `release.yml`, which builds the published image, does. Every release has its image. When several pushes come close together, the newest cancels the others and releases their changes with its own. Running a release again keeps its version.
 
 - **Version:** `YEAR.MONTH.PATCH`, for example `2026.12.0`. PATCH starts at 0 each month and counts up with each release. The commit gets the git tag `v2026.12.0` and a GitHub release "Server 2026.12.0", marked as the latest.
 - **Android app:** counted by itself in the same way, with the tag `android-2026.12.0` and the release "Android 2026.12.0", which has the APK. A merge that changes both makes two releases, one that changes neither makes none.
@@ -134,6 +137,10 @@ For an agent on a machine without a browser (Claude Code or Codex on a server), 
 ```sh
 claude mcp add --transport http travelog https://<host>/mcp --header "Authorization: Bearer tlg_…"
 ```
+
+## License
+
+[GNU Affero General Public License 3.0](LICENSE) (AGPL-3.0-only). You may use, change and share Travelog; who offers a changed version to others, also over the network, has to offer them its source under the same license.
 
 ## Docs
 

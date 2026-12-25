@@ -6,7 +6,6 @@ import styles from "../../../features/More.module.css";
 import { plural } from "../../../features/route/format.ts";
 import { openTodoCount } from "../../../features/route/TodoPanel.tsx";
 import { useSignOut } from "../../../features/SignOut.tsx";
-import { ideasLink } from "../../../features/stop/links.ts";
 import { TripFrame } from "../../../features/TripFrame.tsx";
 
 export const Route = createFileRoute("/trips/$tripId/more")({
@@ -33,13 +32,6 @@ function Page() {
           text={separated([conflicts > 0 && plural(conflicts, "Conflict"), open > 0 && `${open} to do`])}
           chevron
           link={{ to: "/trips/$tripId/route", params, search: { tab: "todos" } }}
-        />
-        <ActionRow
-          icon="lightbulb"
-          label="Ideas"
-          text="Every place, by area"
-          chevron
-          link={ideasLink(tripId)}
         />
         <ActionRow
           icon="sticky_note_2"

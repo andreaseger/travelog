@@ -32,7 +32,7 @@ export function useDayActions(ctx: DayContext, plan: DayPlan | undefined) {
   const removeEntry = useRemoveEntry(tripId);
   const addVisit = useAddVisit(tripId);
   const [moving, setMoving] = useState<VisitItem | null>(null);
-  const [sheet, setSheet] = useState<{ key: string; nextUp: boolean } | null>(null);
+  const [sheet, setSheet] = useState<{ key: string; nextUp: boolean; edit?: boolean } | null>(null);
   const [driver, setDriver] = useState<DriverPlace | null>(null);
   const [changed, setChanged] = useState<ReadonlySet<string>>(new Set());
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -122,6 +122,8 @@ export function useDayActions(ctx: DayContext, plan: DayPlan | undefined) {
     openMove: setMoving,
     /** The phone's sheet with everything to do with one entry. */
     openSheet: (item: VisitItem, nextUp = false) => setSheet({ key: item.key, nextUp }),
+    /** The same sheet, on the Visit's details. */
+    openEdit: (item: VisitItem) => setSheet({ key: item.key, nextUp: false, edit: true }),
     showDriver,
     showDriverFor: setDriver,
     changed,
@@ -139,6 +141,7 @@ export function useDayActions(ctx: DayContext, plan: DayPlan | undefined) {
           ctx={ctx}
           actions={act}
           nextUp={sheet.nextUp}
+          edit={sheet.edit}
           onClose={() => setSheet(null)}
         />
       )}

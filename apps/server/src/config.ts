@@ -45,6 +45,8 @@ const Env = z.object({
     .enum(["0", "1"])
     .default("1")
     .transform((v) => v === "1"),
+  /** A Photon of one's own for place search, instead of the public one, which throttles heavy use. */
+  PHOTON_URL: WebUrl,
   /**
    * Paperless-ngx for Documents (docs/paperless.md): its address as this server reaches it, and the
    * API token of a Paperless user of its own. The token never leaves the server. PAPERLESS_TOKEN_FILE

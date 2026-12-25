@@ -11,12 +11,6 @@
   border-bottom: var(--hairline) solid var(--line);
   background: var(--ground);
 }
-/* The phone's Route and Ideas. */
-.phoneTabs {
-  margin: calc(-1 * var(--space-4)) calc(-1 * var(--pane-pad)) var(--space-3);
-  padding: 0 var(--pane-pad);
-  border-bottom: var(--hairline) solid var(--line);
-}
 /* On the phone the lists reach the edges of the page. */
 .flush {
   margin: 0 calc(-1 * var(--pane-pad));

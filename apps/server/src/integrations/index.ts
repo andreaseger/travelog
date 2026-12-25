@@ -35,7 +35,9 @@ export function createIntegrations(config: Config, fetchFn: typeof fetch = fetch
   const key = config.GOOGLE_SERVER_API_KEY;
   const google = key ? createGooglePlaces(key, fetchFn) : null;
   const userAgent = `Travelog/${config.TRAVELOG_VERSION} (self-hosted trip planner)`;
-  const open = config.OPEN_DATA ? stackPlaces(createOsmPlaces(userAgent, fetchFn), google, fetchFn) : null;
+  const open = config.OPEN_DATA
+    ? stackPlaces(createOsmPlaces(userAgent, fetchFn, config.PHOTON_URL), google, fetchFn)
+    : null;
   // Fair use asks for a name of the program; this one says nothing about whose server it is.
   const program = "trip-planner/1.0";
   return {

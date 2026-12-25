@@ -1,9 +1,16 @@
 import { describe, expect, test } from "bun:test";
-import { distanceMeters, googleSpot, isInMainlandChina, toGcj02 } from "../../src/rules/index.ts";
+import {
+  distanceMeters,
+  fromGoogle,
+  googleSpot,
+  isInMainlandChina,
+  toGcj02,
+  toGoogle,
+} from "../../src/rules/index.ts";
 
 const at = (lat: number, lng: number) => ({ lat, lng });
 
-describe("links to Google's shifted map of mainland China", () => {
+describe("to and from Google's shifted map of mainland China", () => {
   // OpenStreetMap's coordinates (GPS), and where Google Maps itself has the place (25 Dec 2026).
   test.each([
     ["Oriental Pearl Tower", at(31.2419464, 121.4952604), at(31.2396889, 121.4997553)],
@@ -21,12 +28,27 @@ describe("links to Google's shifted map of mainland China", () => {
     );
   });
 
-  test("the formula gives the known pair", () => {
-    expect(googleSpot(at(31.2419464, 121.4952604), "osm:W1")).toBe("31.239947,121.499710");
+  test.each([
+    ["Oriental Pearl Tower", at(31.2419464, 121.4952604), at(31.2396889, 121.4997553)],
+    ["Bell Tower of Xi'an", at(34.2610119, 108.9423419), at(34.2594667, 108.9470197)],
+    ["Kingkey 100, Shenzhen", at(22.5456231, 114.1015812), at(22.542218, 114.106514)],
+  ])("%s comes back from Google to where it is", (_, gps, google) => {
+    expect(distanceMeters(fromGoogle(google), gps)).toBeLessThan(130);
+    expect(distanceMeters(fromGoogle(toGoogle(gps)), gps)).toBeLessThan(0.01);
   });
 
-  test("a place from Google has shifted coordinates already", () => {
-    expect(googleSpot(at(31.2396889, 121.4997553), "google:ChIJ1")).toBe("31.2396889,121.4997553");
+  test("the formula gives the known pair", () => {
+    expect(googleSpot(at(31.2419464, 121.4952604))).toBe("31.239947,121.499710");
+  });
+
+  test.each([
+    ["Ruins of St. Paul's, Macau", at(22.1976, 113.5409)],
+    ["Lo Wu station, Hong Kong", at(22.5288679, 114.1131409)],
+    ["Taipei 101", at(25.0336, 121.5646)],
+    ["Senso-ji, Tokyo", at(35.7148, 139.7967)],
+  ])("%s is the same on both", (_, spot) => {
+    expect(fromGoogle(spot)).toEqual(spot);
+    expect(toGoogle(spot)).toEqual(spot);
   });
 });
 

@@ -12,10 +12,10 @@ async function timeOf(row: Locator) {
   return (await row.textContent())?.match(/\d{2}:\d{2}/)?.[0];
 }
 
-test("phone: Today shows Next up with Navigate, and marking it done moves on", async ({ page }, info) => {
+test("phone: today shows Next up with Navigate, and marking it done moves on", async ({ page }, info) => {
   phoneOnly(info.project.name);
   const { tripId } = await signInWithDemoTrip(page);
-  await page.goto(`/trips/${tripId}/today`);
+  await page.goto(`/trips/${tripId}/days`);
 
   const nextUp = page.getByRole("article", { name: "Next up" });
   await expect(nextUp).toContainText("Shinsekai kushikatsu");
@@ -63,29 +63,14 @@ test.describe("on a device whose clock is still on another time zone", () => {
     const { tripId, today } = await signInWithDemoTrip(page);
     // 08:00 on Day 21 in Osaka is 15:00 the day before in California.
     await page.clock.setFixedTime(new Date(`${today}T08:00:00+09:00`));
-    await page.goto(`/trips/${tripId}/today`);
+    await page.goto(`/trips/${tripId}/days`);
     if (info.project.name === "phone") {
-      await expect(page.getByText("Day 21 · Osaka")).toBeVisible();
+      await expect(page.getByRole("heading", { level: 1, name: "Today · Osaka" })).toBeVisible();
       await expect(page.getByRole("article", { name: "Next up" })).toContainText("Shinsekai kushikatsu");
     } else {
       await expect(page).toHaveURL(new RegExp(`/stops/[^/?]+\\?day=${today}$`));
     }
   });
-});
-
-test("phone: the day pager switches to Tomorrow", async ({ page }, info) => {
-  phoneOnly(info.project.name);
-  const { tripId } = await signInWithDemoTrip(page);
-  await page.goto(`/trips/${tripId}/today`);
-
-  await page
-    .getByRole("navigation", { name: "Days" })
-    .getByRole("button", { name: /^Tomorrow/ })
-    .click();
-  await expect(page).toHaveURL(/\/stops\/[^/?]+\?day=\d{4}-\d{2}-\d{2}$/);
-  await expect(page.getByRole("button", { name: /^Day 22 · / })).toHaveAttribute("aria-current", "date");
-  await expect(page.getByRole("list", { name: /^Day Plan/ })).toContainText("Todai-ji");
-  await expect(page.getByRole("article", { name: "Next up" })).toHaveCount(0);
 });
 
 test("desktop: reordering with the keyboard updates the times", async ({ page }, info) => {
@@ -154,7 +139,7 @@ test("phone: a row's sheet skips a Visit, moves another to tomorrow, and edits t
 }, info) => {
   phoneOnly(info.project.name);
   const { tripId } = await signInWithDemoTrip(page);
-  await page.goto(`/trips/${tripId}/today`);
+  await page.goto(`/trips/${tripId}/days`);
   const nextUp = page.getByRole("article", { name: "Next up" });
   const dinner = "Teamwork okonomiyaki dinner";
 
@@ -184,7 +169,7 @@ test("phone: a row's sheet skips a Visit, moves another to tomorrow, and edits t
 test("phone: Show driver shows the place in local script", async ({ page }, info) => {
   phoneOnly(info.project.name);
   const { tripId } = await signInWithDemoTrip(page);
-  await page.goto(`/trips/${tripId}/today`);
+  await page.goto(`/trips/${tripId}/days`);
 
   await page.getByRole("article", { name: "Next up" }).getByRole("button", { name: "Show driver" }).click();
   const driver = page.getByRole("dialog", { name: "Show driver: Shinsekai kushikatsu" });

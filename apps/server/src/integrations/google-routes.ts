@@ -1,3 +1,4 @@
+import { toGoogle } from "@travelog/domain/rules";
 import type { HopMode } from "@travelog/domain/schema";
 import { fetchJson } from "./http.ts";
 import type { LatLng, RoutePair, RouteResult, RoutesProvider } from "./types.ts";
@@ -28,9 +29,10 @@ type Element = {
   duration?: string;
 };
 
-const waypoint = (p: LatLng) => ({
-  waypoint: { location: { latLng: { latitude: p.lat, longitude: p.lng } } },
-});
+const waypoint = (p: LatLng) => {
+  const { lat, lng } = toGoogle(p);
+  return { waypoint: { location: { latLng: { latitude: lat, longitude: lng } } } };
+};
 
 /** "1234.5s" → minutes, rounded up. */
 function minutesOf(duration: string | undefined): number | null {

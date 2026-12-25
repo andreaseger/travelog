@@ -62,7 +62,7 @@ type Shared = {
 
 /**
  * Everything about one Stay, or the form for a new one, as a detail pane or the phone's sheet: the
- * same on the Route, in the Stop view, on Today and in Out now.
+ * same on the Route, in the Stop view and in Days.
  */
 export function StayPanel({
   open,
@@ -98,7 +98,7 @@ export function StayPanel({
   );
 }
 
-/** The Stay's details on the phone's Today and Out now, over the screen. */
+/** The Stay's details on the phone's Days, over the screen. */
 export function StaySheet({
   tripId,
   overview,

@@ -11,7 +11,7 @@ One whole journey, from leaving home to coming back.
 _Avoid_: Journey, plan, collection
 
 **Destination**:
-A city or area you stay in, such as Seoul or Osaka. It has notes, a Reach and a currency for new prices, which every Stop there shares. Ideas belong to the Trip, not to it.
+A city or area you stay in, such as Seoul or Osaka. It has notes, a Reach, a currency for new prices and a Travel mode, which every Stop there shares. Ideas belong to the Trip, not to it.
 _Avoid_: Location, city, region, place
 
 **Stop**:
@@ -101,29 +101,33 @@ An Idea scheduled into a Day Plan. During the Trip it gets marked done or skippe
 _Avoid_: Stop (reserved for the route level), activity, item
 
 **Hop**:
-The travel between two consecutive entries in a Day Plan, such as hotel → temple, or the train to a Day Trip. It has a mode and an estimated duration.
+The travel between two consecutive entries in a Day Plan, such as hotel → temple, or the train to a Day Trip. It has a mode and an estimated duration. Without a mode of its own it follows the Travel mode of where it starts.
 _Avoid_: Leg (reserved for travel between Stops), segment, transfer, route
 
 **Anchor**:
 A fixed time on a Day Plan entry, such as a restaurant booking, a timed ticket or a Leg departure. Every other time in the Day Plan is an estimate.
 _Avoid_: Appointment, fixed slot
 
-**Today**:
-The phone's main screen during a Trip, showing the current Day Plan, what comes next and the next ticket or address.
-_Avoid_: Dashboard, now view
+**Days**:
+The phone's main screen: one day of the Trip at a time, any of them, with its map, its Day Plan and what is near. It opens on today; "Today" is only what the current date is called.
+_Avoid_: Today (as a screen), Out now, Explore, Dashboard
 
-**Out now**:
-The phone's map of where you are during a Trip: the day's Visits in order, and every other Idea around by distance. It is for changing plans on the spot; finding the way is handed over to the phone's map app.
-_Avoid_: Explore, map view
+**Nearby**:
+In Days, every other Idea around, by distance: on the current date from where you are, on another day from the places planned on it. It is for filling or changing a day; finding the way is handed over to the phone's map app.
+_Avoid_: Around, Discover
+
+**Gap**:
+Free time in a Day Plan after a Visit: at least an hour before the next thing, or the rest of a day that ends before the evening. Tapping it shows what is near that Visit.
+_Avoid_: Slot, break
 
 **Find**:
-A place you come across on the way and record from Out now. It becomes an Idea right away, or an Inbox item while offline.
+A place you come across on the way and record from Days. It becomes an Idea right away, or an Inbox item while offline.
 _Avoid_: Capture, discovery
 
 ### Settings
 
 **Defaults for all Trips**:
-The values every Trip uses until it sets its own: Reach, currencies, local names, when days start and Home. A Stop can differ from its Trip in Reach and in the currency of new prices.
+The values every Trip uses until it sets its own: Reach, currencies, local names, the Travel mode, when days start and Home. A Stop can differ from its Trip in Reach, in the currency of new prices and in the Travel mode.
 _Avoid_: Global settings, preferences
 
 **Local name**:
@@ -136,6 +140,10 @@ What a price starts in when it is added, resolved for the place it belongs to. C
 **Currency for totals**:
 What sums are converted to, and what "≈ €165" next to a price in another currency is in.
 _Avoid_: Base currency, main currency
+
+**Travel mode**:
+How you usually get around somewhere: walk, transit, taxi or car. It gives the Hops starting there their mode, as far as it suits the distance: short ones are walked anyway, very long ones go by transit. Transit unless changed for all Trips, a Trip or the Destination.
+_Avoid_: Transport mode, default mode, getting around
 
 ### Keeping track
 

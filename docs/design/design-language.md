@@ -150,7 +150,9 @@ One block per night, so a long Stop looks long. It takes the free width of the t
 
 ### The phone
 
-No night bar. Tabs: Today, Route, Out now, Inbox, More, each an icon with its word, the current one filled with an ink line above. Sync is at the top right of every screen. A Stop in the Route list has its blocks, the number of nights and the moon. In a Stop, All and the days are a row that scrolls sideways. **More** has what the desktop menu has, plus To-dos, Trip notes and Ideas.
+No night bar. Tabs: Days, Route, Ideas, Inbox, More, each an icon with its word, the current one filled with an ink line above. Sync is at the top right of every screen. A Stop in the Route list has its blocks, the number of nights and the moon. In a Stop, its days are a row that scrolls sideways and leads to them in Days. **More** has what the desktop menu has, plus To-dos and Trip notes.
+
+**Days** is a map with a sheet over it. Every day of the Trip is in a row that scrolls sideways, the chosen one underlined, today in blue. The sheet has a handle and three heights: half, full, and one line. It is ground with a hairline, no shadow. Two tabs with counts, Plan and Nearby; the handle and the tabs stay while the list scrolls. A Gap is a muted row with `add`, and never a box.
 
 ## Components
 
@@ -165,7 +167,7 @@ No night bar. Tabs: Today, Route, Out now, Inbox, More, each an icon with its wo
 - **Toasts:** ink fill, bottom centre, 6 s, with Undo. **Banners** stay while something is true, one at a time, a Conflict first.
 - **Empty:** what the place is for and the next step, in two lines of text. **Loading:** panel-coloured bars after 0.3 s, no shimmer.
 - **Dragging:** the row gets a 2 px ink outline, a 2 px ink line with a dot shows where it lands, times update meanwhile. The ··· menu does the same without dragging, and so does the keyboard (decision 67).
-- **Next up (phone):** "Next up" and the time in blue, the name in Heading 1, the local script below, how to get there, then Navigate (primary), Show driver, ···, the done box.
+- **Next up (phone):** on the full sheet "Next up" and the time in blue, large, the name in Heading 1, the local script below, how to get there, then Navigate (primary), Show driver, the done box, ···. On the half sheet the time is in the first line and the name in Title, so the rest of the day is in sight.
 - **Show driver:** ink on ground, no colour, the local name as large as it fits.
 
 ### The Route list
@@ -222,7 +224,7 @@ The first of the map's buttons (`layers`) opens a small popover: **Quiet** or **
 
 - **Natural colours** (`naturalMap` in `tokens.ts`, light and dark): woods, grass, parks, sand and farmland, blue water with its names, an edge on major roads. What is behind you gets a stronger grey, so that it keeps 3:1 on green and blue, and the halo of names is the new land colour.
 - **Public transport:** subway, light rail, monorail and tram lines in the colours of their signs, 3.5 px with a thin casing, over the roads and under our own lines and markers. The line's sign (M, 2) stands on it on a patch of its colour. A colour that the ground would swallow is mixed with ink, a line without one is muted. Railways get stronger, stations a dot and their name, all muted.
-- The lines are those around a Stop's Destination, so a map of a Stop, a day or Out now has them. The Route map and a Share link show railways and stations only.
+- The lines are those around a Stop's Destination, so a map of a Stop or a day has them. The Route map and a Share link show railways and stations only.
 - While lines load or can't be had, the popover says so quietly, and the map works on.
 - Small maps that only show follow the style but have no button. Google's map stays grey and shows its own transit layer. The schematic map has no layers.
 

@@ -10,14 +10,14 @@ A self-hosted planner for **long, multi-city trips**, built for one traveller (p
 1. **Route:** the Stops in order, the Legs between them, how many nights in each, and where you sleep.
 2. **Stop:** the Ideas for the city, pinned on a map, and the Day Plan of each of its days, from the Stay and back with travel times between Visits. One view, on all of the Stop or on one day (decision 80).
 
-On the trip, the phone opens on **Today**, works offline for reading, and saves new finds to the **Inbox** in one tap from the phone's share menu.
+On the trip, the phone opens on **Days**, on the current date, works offline for reading, and saves new finds to the **Inbox** in one tap from the phone's share menu.
 
 ### Problems it solves (from the Wanderlog teardown)
 
 - Wanderlog loads a whole 51-night trip at once: about 3 MB of data, and 20–25 seconds before the page settles. → Load one Stop at a time, and keep a small offline copy.
 - There is no city level: cities appear only as day headings, and idea lists had to be split per country by hand. → Destination and Stop are real entities.
 - Trains exist only as free-text notes. → Every kind of Leg is structured, made of Segments.
-- On the phone there is no "where am I today" and no easy hand-off to navigation. → A Today screen, plus "open in Google Maps" on every Visit.
+- On the phone there is no "where am I today" and no easy hand-off to navigation. → The phone opens on today's Day Plan, plus "open in Google Maps" on every Visit.
 - Copying places into Google Maps lists by hand was tedious. → KML export to Google My Maps, plus a Google Maps link on every place.
 
 ### Who it's for
@@ -32,7 +32,7 @@ On the trip, the phone opens on **Today**, works offline for reading, and saves 
 ```
 Trip ── starts/ends at Home
  ├─ Idea (location? · kept with a Destination? · category · priority · duration · opening hours · notes · links)  ← ADR 0006
- ├─ Destination (city/area; notes, reach, currency)               ← ADR 0001
+ ├─ Destination (city/area; notes, reach, currency, travel mode)  ← ADR 0001
  ├─ Stop (Destination, arrive date, depart date)     ← ordered; Seoul can appear twice
  │   └─ Stay (0..n; check-in/out time, address, booking status, price)
  ├─ Leg (from Stop → to Stop)
@@ -64,6 +64,7 @@ Rules worth spelling out:
 | --- | --- | --- | --- |
 | Day trip distance (reach) | x | x | x |
 | Currency for new prices | x | x | x |
+| Travel mode (how Hops are taken) | x | x | x |
 | Currency for totals | x | x | |
 | Local names (languages to show) | x | x | |
 | When days start (a single day can differ) | x | x | |
@@ -107,7 +108,7 @@ Rules worth spelling out:
 
 ### Ideas view
 
-The second tab of the Route level (Route, Ideas, To-dos, Notes; on the phone Route and Ideas), and where a Trip without Stops opens. It holds every Idea of the Trip, so planning can start with places.
+The second tab of the Route level (Route, Ideas, To-dos, Notes; on the phone each has a tab of its own or is under More), and where a Trip without Stops opens. It holds every Idea of the Trip, so planning can start with places.
 
 - **By area, open decisions first:** "Not near a Stop" (on the way "Datong → Pingyao", or on its own with the distance to the nearest Stop), "Near a Stop" ("59 km from Beijing"), "In your Stops" (folded with counts), and Ideas without a place.
 - **Make it a Stop** opens the New Stop form filled in with the area's city and time zone, at its place in the route. It is a button while the Trip has no Stops, and in the area's ··· menu after that. **Plan from Beijing** opens that Stop.
@@ -119,11 +120,11 @@ The second tab of the Route level (Route, Ideas, To-dos, Notes; on the phone Rou
 
 **Purpose:** collect what you might do in a city, long before choosing days, and turn it into days, without changing pages.
 
-**Address:** `/trips/:trip/stops/:stop`, with `?day=YYYY-MM-DD` for one day. A Stop opens on all of it, or on today while you are there. A Travel Day belongs to both its Stops; the address says which one you are in.
+**Address:** `/trips/:trip/stops/:stop`, with `?day=YYYY-MM-DD` for one day. A Stop opens on all of it, or on today while you are there (on the phone always on all of it). A Travel Day belongs to both its Stops; the address says which one you are in.
 
-**Layout:** the scope (All and the days) in the top bar, where the Route has its night bar, the list on the left, the map of the whole Stop on the right, details in a third pane. On the phone: the scope as a row under the top bar, the list with a button to the map, and details in a sheet.
+**Layout:** the scope (All and the days) in the top bar, where the Route has its night bar, the list on the left, the map of the whole Stop on the right, details in a third pane. On the phone a Stop is always all of it, with a button to the map and details in a sheet; a day there opens in Days (section 6).
 
-- **Scope row:** the whole Stop by its name ("3 Osaka", "2 open": Ideas without a day; "All" on the phone, whose title has the name), then each day of the Stop with its number of Visits, Travel Days marked. Arrows at its ends lead to the previous and next Stop. Dropping a Visit on a day moves it there.
+- **Scope row:** the whole Stop by its name ("3 Osaka", "2 open": Ideas without a day), then each day of the Stop with its number of Visits, Travel Days marked. Arrows at its ends lead to the previous and next Stop. Dropping a Visit on a day moves it there.
 - **One search and add field**, always there. It finds your own Ideas first, in the city, then near it, then in the rest of the Trip, each saying where it is; then new places, which are saved where they are. On a day the main action is "+ Fri 10", which creates the Idea if it is new and schedules it in one go; "Idea only" is the second. On All it is "+ Day", then the day. An Idea that is on a day already says which. Arrows and Enter work; Enter takes the main action. A name with no fitting place becomes an Idea without one, kept with this Destination, and the full form (pin on the map, category, notes, pasted map link) is one step away.
 - **Suggest Ideas** (decision 103), below the search field on All, and where a day or a Destination has no Ideas yet: a page with what Wikivoyage lists for the city. One kind at a time (See, Do, Buy, Eat, Drink, Sleep), a big city by district, with a search over everything and a map. "+" adds one, with Undo; what is already an Idea has a tick. A row opens the whole text, hours, price and way there. Without a clear page for the city the page asks which one nearby is meant.
 - **All:** the Ideas without a day (by priority, each with "+ Day"), then each day in short with its Visits, then the Stays, notes, To-dos and Delete Destination.
@@ -134,7 +135,7 @@ The second tab of the Route level (Route, Ideas, To-dos, Notes; on the phone Rou
 - **Idea details:** name (your own wording, or the place's), where it is, category, priority (must / want / maybe), estimated duration, opening hours (the usual week, today's by the clock there, where they are from and when they were checked), your notes and links, its days, "Keep with Osaka", and "open in Google Maps".
 - **Map:** opens on the city, not on all of the reach. On a day its Visits are numbered and joined, those of other days faded, Ideas without a day outlined; too close together they become one square with a count. On All, everything with a day is filled. Clicking a marker opens its details. The view stays put from day to day, unless a day leaves the city (a Day Trip, a Travel Day). Hovering a row highlights its marker, and the reverse.
 - **Several Stops at one Destination** share its Ideas, and each shows only its own days. The header says which one this is ("second of 2 Stops here"). Ideas planned only on another one are folded under "Planned on your first Stop here" and can be added again.
-- **Stay details:** the marker, the Stay's row and the Day Plan's first and last rows open them: Booking Status (changed right there), check-in and check-out, booking reference and address to copy, price and price per night, phone and website from the place, **notes** (Markdown: the way in, the door code), its Conflict with the fix, Edit, the map app, Show driver and Delete with Undo. "+" adds a Stay in the same pane. The address keeps the open Stay (`?stay=`). The same details open on the Route inside the Stop's, and on the phone's Today and Out now.
+- **Stay details:** the marker, the Stay's row and the Day Plan's first and last rows open them: Booking Status (changed right there), check-in and check-out, booking reference and address to copy, price and price per night, phone and website from the place, **notes** (Markdown: the way in, the door code), its Conflict with the fix, Edit, the map app, Show driver and Delete with Undo. "+" adds a Stay in the same pane. The address keeps the open Stay (`?stay=`). The same details open on the Route inside the Stop's, and in the phone's Days.
 - **Documents** (with Paperless set up, [ADR 0008](../adr/0008-documents-live-in-paperless.md)): a section in the details of a Stay, a Leg Option and an Idea, and for the whole Trip under its notes. A row says "PDF · 2 pages · 3 Dec" and opens the file over the map (on the phone over the whole screen). "+" searches Paperless, with what may belong here first and why, or uploads a file, which Paperless then reads; dropping a file on the section uploads it too. Only the user whose Paperless it is can search; everyone else on the Trip uploads.
 - **Destination notes:** a Markdown page per Destination (transit card, tipping, local tips).
 - **To-dos** linked to this Destination or the Ideas in the city ("book teamLab: opens 60 days before").
@@ -142,11 +143,11 @@ The second tab of the Route level (Route, Ideas, To-dos, Notes; on the phone Rou
 
 ## 5. Day Plans
 
-**Purpose:** turn Ideas into a realistic order for each day. A Day Plan is what the Stop view shows on one of its days. A day outside every Stop (at Home, a gap in the route) keeps a page of its own, `/days/:date`.
+**Purpose:** turn Ideas into a realistic order for each day. A Day Plan is what the Stop view shows on one of its days. A day outside every Stop (at Home, a gap in the route) keeps a page of its own, `/days/:date`. On the phone every day is in Days, `/trips/:trip/days?date=YYYY-MM-DD` (section 6).
 
 - **Each Day Plan starts and ends at the Stay automatically.** On a Travel Day it starts out as: check-out → (luggage note) → Ride → Stopover Visits → Ride → check-in. Visits near the city left come before the first Ride, Visits near the city reached after check-in; an order set by hand stays. A Ride without times takes an estimate from the distance.
 - **Drag Ideas** from the list below into the plan. **Reorder by dragging** any row (desktop and phone), with arrival times updating live while you drag.
-- **A Hop** sits between each pair of entries and shows its mode (walk / transit / taxi) and duration. Durations come from the Google Routes API and are kept for 30 days; where Google has no route, a distance-based estimate is used; you can override by hand.
+- **A Hop** sits between each pair of entries and shows its mode (walk / transit / taxi / car) and duration. A mode set on the Hop wins; otherwise it follows the **travel mode** of the Destination where it starts (decision 105): up to 1.5 km is walked whatever the mode, "walk" goes up to 3 km and "taxi" up to 50 km, and what is longer goes by transit. Durations come from the Google Routes API and are kept for 30 days; where Google has no route, a distance-based estimate is used; you can override by hand.
 - **Times:** each entry shows an estimated arrival time, computed from the day's start time (a Trip default of 09:00, which any Day can override; a Travel Day starts from its check-out or first Segment), the Hops and each Visit's duration. **Anchors** (a reservation at 19:00, a timed entry, a Segment's departure) are fixed. Warnings appear when an estimate misses an Anchor or the day runs past a set end time.
 - **Opening hours:** a planned Visit says so beside it when the place is closed that day, when its Anchor is outside the hours, or when the duration set on it goes past closing. Without an Anchor only a day that is closed counts. Only what is certain is a warning; it is no Conflict and no To-do (decision 104). Days to put a place on say when it is closed.
 - **Total for the day:** walking time and distance, transit time, and price.
@@ -158,15 +159,17 @@ The second tab of the Route level (Route, Ideas, To-dos, Notes; on the phone Rou
 
 The phone side exists twice for now: as the installable web app and as a **native Android app** ([ADR 0009](../adr/0009-native-android-app.md)), which is to replace it. This section describes the web app; what the native app lacks so far is listed in the ADR.
 
-**Today** (the home screen while a Trip is under way):
-- A header with the date, Stop, Day number and tonight's Stay.
-- **Next up:** the next entry, large, with its estimated time, the Hop to get there, and **Navigate**, which opens the map app chosen for this device. "Skip" and "Move to another day" are in its ··· menu, the box that marks it done stays visible. What is over folds away under "Earlier today".
-- The rest of the day as a list. The box in a row marks a Visit **done**, and not done again; **Skip** is in its ··· menu; drag to reorder.
-- On a Travel Day: the next Segment takes that place (ticket, seat, booking reference, platform note).
+**Days** (the home screen, decision 107) is one screen for every day of the Trip, today or weeks ahead. The web app and the Android app have the same one:
+- The title says which day it is ("Today · Osaka", "Sat 26 Dec · Osaka"), with all days and the day's menu beside it. Below it a row with every day of the Trip. It opens on today while the Trip is under way.
+- **The map** has the day's Visits, numbered and joined, and what is around. The view stays put unless the day is somewhere else. On a Travel Day to come it opens where you arrive.
+- **A sheet over the map** with three heights: half (as it opens), full, and one line that leaves the screen to the map. It has two lists, **Plan** and **Nearby**, each with its count, and "+" to find or add a place. Height and list stay when you change the day; a day without a plan opens on Nearby.
+- **Plan, today:** first **Next up**, the next entry with its estimated time, the Hop to get there, and **Navigate**, which opens the map app chosen for this device; large on the full sheet, one line on the lowest. Then the rest of the day. What is over folds away under "Earlier today". On a Travel Day the next Segment takes the place of Next up (ticket, seat, booking reference, platform note).
+- **Plan, any other day:** Day number and tonight's Stay, then all of it. On a day to come, a **Gap** says how long it is ("1 h 04 free · see what's near", "Free from 18:00 · …"); tapping it shows what is near the Visit before it, and what you add there goes right after that Visit.
+- **Rows:** the box marks a Visit **done**, and not done again; "Skip", "Move to another day", times and the way there are in the ··· menu; drag to reorder.
+- **Nearby:** the other Ideas in the day's Stops, within their reach and at its Stopovers, nearest first and done places last, with filters by category. Today distances count from you, else from the next Visit, the Stay, the middle of the city; on another day from the nearest of its Visits, else the Stay, else the middle of the city. Each place says how it opens that day ("Open until 17:00", "Closed today") or that its hours are unknown, by the clock of the Trip and also offline. One tap puts it on the day.
+- **A place** opens as a card in the sheet: Navigate, Show driver, done or skipped, its days, "What's near here", Edit.
 - **Show driver:** a full screen with the name in local script as large as it fits, and the address.
-- A day pager under the top bar (Today, Tomorrow, the next weekday, all days), plus swiping, to look ahead quickly.
-- **Tabs:** Today, Route, Out now, Inbox and More. More leads to the rest: To-dos, Trip notes, Ideas, sharing, Trip settings, Settings, all Trips, Sign out.
-- **Out now** is the map of where you are, with a sheet that switches between the Day Plan and what is nearby; done places come last. Each place says how it opens today ("Open until 17:00", "Opens at 09:00", "Closed today") or that its hours are unknown, by the clock of the Trip and also offline.
+- **Tabs:** Days, Route, Ideas, Inbox and More. **Ideas** has all of the Trip by area: what no Stop reaches first, then near a Stop, then in the Stops. More leads to the rest: To-dos, Trip notes, sharing, Trip settings, Settings, all Trips, Sign out.
 - **On the cover screen of a Galaxy Z Flip** (native app only) a widget shows what is next today, and the next train or flight once it is close (decision 99).
 
 **Inbox:** the installed app appears in the phone's share menu. Sharing a link or text saves it to the Inbox with the current Destination as a hint. On the desktop or by the agent, it is later turned into an Idea; a Destination is optional.
@@ -191,7 +194,7 @@ The phone side exists twice for now: as the installable web app and as a **nativ
 
 - **Login:** built-in passkeys, with an email magic link as a fallback, sent through plain SMTP (settings via environment variables, any existing mail provider). The app can be exposed publicly (for example through Tailscale Funnel or an ingress).
 - **Settings** (`/settings`): yours (theme, Stops monochrome or coloured, map app and map layers on this device, name, passkeys, devices signed in), the defaults for all Trips, whether Paperless is connected, how to connect an agent and its Agent tokens, and the app's version and credits. **Trip settings:** the Trip's name and dates, its own defaults, people, Share link, calendar and export. Changes save by themselves and a toast says for whom ("Saved for all Trips"); only the Trip's dates have a Save button, because a new start can move everything. Passkeys can be added, renamed and removed; the sign-in link by email always works, so nobody locks themselves out. The defaults belong to the instance: anyone `ALLOWED_EMAILS` lets in may change them, a Co-editor who was only invited to a Trip may not. Trip settings are open to Co-editors, except who has access, which is the Owner's.
-- **Roles:** Owner and Co-editor. Edits merge field by field, and only a clash on the very same field is resolved by "last write wins". A plain history of changes ("changed by Agent", "changed by Andreas · phone") makes merges easy to trace.
+- **Roles:** Owner and Co-editor. Edits merge field by field, and only a clash on the very same field is resolved by "last write wins". A plain history of changes ("changed by Agent", "changed by Ana · phone") makes merges easy to trace.
 - **Share link:** read-only and revocable. It shows the route, dates, Day Plans and the map; it hides booking references, Documents, costs, seats and room details. The route looks as in the planner, but every night is a filled block and Stays have no mark, because the link doesn't tell whether a Stay is booked.
 - **ICS feed:** a secret calendar URL per Trip containing the Segments, Stay check-ins and check-outs and the planned Visits, each in the time zone it happens in, so the phone and watch calendars pick them up. A Stay's notes are left out, as they may hold a door code; a Share link leaves them out too. Documents are in neither, nor in an export. A switch in the Trip settings leaves the Visits out. They have the times their Day Plan works out, don't mark you as busy, and leave out an Idea's notes; skipped ones are not in it.
 
@@ -205,7 +208,7 @@ The phone side exists twice for now: as the installable web app and as a **nativ
 - The tools tell clients what they do: read only, only adding, or changing and removing; and which ask a service outside Travelog (place search, Paperless). Arguments are checked strictly: a misspelt one is refused, not ignored.
 - Main uses:
   - **Bookings in:** the agent reads a confirmation email or PDF and writes Segments and Stays with Booking Status "booked".
-  - **Leg Options:** the agent uses Rome2Rio and web search ("options Busan→Osaka on Apr 12") and writes them in.
+  - **Leg Options:** the agent uses Rome2Rio and web search ("options Busan→Osaka on that day") and writes them in.
   - **Inbox triage:** the agent turns shared links into Ideas.
   - **Planning help:** "suggest Day Plans for the Tokyo Stop using must-do Ideas".
 
@@ -241,7 +244,7 @@ The phone side exists twice for now: as the installable web app and as a **nativ
 8. JSON export and backup (otherwise covered by database backups).
 9. After the trip: journal and photos (Immich), and a "where I've been" map.
 
-**Not doing:** transport search inside the app, creating Google Maps lists, offline map tiles, automatic route optimisation, live co-editing, and an import feature (the 2025 Wanderlog trip comes in through a one-off seed script).
+**Not doing:** transport search inside the app, creating Google Maps lists, offline map tiles, automatic route optimisation, live co-editing, and an import feature (a one-off seed script brings in trips for testing).
 
 ## 12. Non-functional requirements
 

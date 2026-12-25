@@ -3,8 +3,8 @@ import type { LatLng } from "./hops.ts";
 
 // Google draws its street map of mainland China in GCJ-02, the shifted coordinates Chinese law asks
 // for, and takes the coordinates in a link as they are. Ours are WGS-84 (GPS), so their pin lands
-// 100 to 700 m beside the place. Links to Google Maps are shifted on their way out; nothing shifted
-// is ever stored. Google's satellite pictures are not shifted, so over those the pin looks off:
+// 100 to 700 m beside the place. What goes to Google is shifted on its way out, what comes from
+// Google (pasted links, its places) is shifted back on its way in; nothing shifted is ever stored. Google's satellite pictures are not shifted, so over those the pin looks off:
 // links open on the street map, so that one counts.
 //
 // Hong Kong, Macau, Taiwan and the neighbours are drawn in WGS-84, hence the outline
@@ -88,12 +88,27 @@ export function toGcj02({ lat, lng }: LatLng): LatLng {
   };
 }
 
+/** Where a spot (WGS-84) is on Google's street map: shifted in mainland China, the same elsewhere. */
+export const toGoogle = (at: LatLng): LatLng => (isInMainlandChina(at) ? toGcj02(at) : at);
+
 /**
- * Where a place is on Google's street map, for a link to it: "31.239947,121.499710". A place from
- * Google keeps its coordinates: Google gave them out shifted already (and its link has the place id).
+ * The spot (WGS-84) of coordinates that Google gave out. Just across the border from Shenzhen and
+ * Zhuhai the same ones can mean two places, 600 m apart; there Hong Kong and Macau win.
  */
-export function googleSpot(at: LatLng, placeRef?: string | null): string {
-  if (placeRef?.startsWith("google:") || !isInMainlandChina(at)) return `${at.lat},${at.lng}`;
+export function fromGoogle(at: LatLng): LatLng {
+  if (!isInMainlandChina(at)) return at;
+  // The shift has no exact way back, but it hardly changes over its own length.
+  let spot = at;
+  for (let i = 0; i < 4; i++) {
+    const shifted = toGcj02(spot);
+    spot = { lat: spot.lat + at.lat - shifted.lat, lng: spot.lng + at.lng - shifted.lng };
+  }
+  return isInMainlandChina(spot) ? spot : at;
+}
+
+/** The same as `toGoogle`, as a link to Google Maps has it: "31.239947,121.499710". */
+export function googleSpot(at: LatLng): string {
+  if (!isInMainlandChina(at)) return `${at.lat},${at.lng}`;
   const { lat, lng } = toGcj02(at);
   return `${lat.toFixed(6)},${lng.toFixed(6)}`;
 }

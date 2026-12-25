@@ -20,6 +20,7 @@ export function VisitSheet({
   ctx,
   actions,
   nextUp,
+  edit = false,
   onClose,
 }: {
   item: VisitItem;
@@ -28,10 +29,12 @@ export function VisitSheet({
   actions: DayActions;
   /** Opened from Next up, which has Navigate and Show driver itself. */
   nextUp: boolean;
+  /** Opens on the Visit's details. */
+  edit?: boolean;
   onClose: () => void;
 }) {
   const maps = useMapLinks();
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState(edit);
   const { idea, status } = item.entry;
   const isVisit = item.kind === "visit" && !!idea;
   if (editing && isVisit)
