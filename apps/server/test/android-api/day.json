@@ -69,7 +69,8 @@
           "checkOutTime": "11:00",
           "bookingStatus": "booked",
           "bookingRef": "DEMO-SEL-1042",
-          "notes": ""
+          "notes": "",
+          "placeRef": "google:ChIJ1"
         },
         "hoursProblem": null
       }
@@ -226,7 +227,8 @@
           "checkOutTime": "09:00",
           "bookingStatus": "booked",
           "bookingRef": "DEMO-PUS-2213",
-          "notes": ""
+          "notes": "",
+          "placeRef": null
         },
         "hoursProblem": null
       }
@@ -453,7 +455,8 @@
           "checkOutTime": "10:00",
           "bookingStatus": "planned",
           "bookingRef": null,
-          "notes": ""
+          "notes": "",
+          "placeRef": null
         },
         "hoursProblem": null
       }

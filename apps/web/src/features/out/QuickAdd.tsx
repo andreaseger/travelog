@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Sheet, useToast } from "../../components/index.ts";
 import { useCreateInboxItem, useSaveIdea, type IdeaInput } from "../../data/board.ts";
 import { useIdeaFromPlace, type IdeaFromPlaceInput } from "../../data/places.ts";
-import { mapLinks } from "../../lib/mapApp.ts";
+import { pinLink } from "../../lib/mapApp.ts";
 import { IdeaForm } from "../board/IdeaForm.tsx";
 
 /**
@@ -39,12 +39,11 @@ export function QuickAdd({
   const save = (input: IdeaInput) => {
     const id = crypto.randomUUID();
     if (!onlineManager.isOnline()) {
-      const at = pin && { name: input.name, ...pin };
       inbox.mutate({
         id,
         title: input.name,
         text: input.notes || null,
-        url: at ? mapLinks("google").place(at).href : null,
+        url: pin ? pinLink(pin) : null,
         destinationHintId: destination.id,
       });
       toast.show({ message: `${input.name} saved to the Inbox while offline` });

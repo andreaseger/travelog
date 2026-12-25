@@ -173,7 +173,7 @@ class CoverViews(
                     setOnClickPendingIntent(R.id.top, app())
                 } else {
                     go(R.id.top, stayPage())
-                    button(Button.MAIN, "Navigate", directionsLink(stay.name, stay.at))
+                    button(Button.MAIN, "Navigate", directionsLink(stay.name, stay.at, stay.placeRef))
                     button(Button.SECOND, "Show driver", R.drawable.ic_local_taxi, stayPage())
                 }
                 val tomorrow = state.tomorrow?.after(null).orEmpty()
@@ -249,7 +249,7 @@ class CoverViews(
                 facts("Then" to words?.joinToString(" · "))
                 val link =
                     when {
-                        then?.stay != null -> directionsLink(then.stay.name, then.stay.at)
+                        then?.stay != null -> directionsLink(then.stay.name, then.stay.at, then.stay.placeRef)
                         then?.entry?.idea != null -> then.entry.idea.let { directionsLink(it.name, it.at, it.placeRef) }
                         else -> null
                     }
@@ -302,7 +302,7 @@ class CoverViews(
                     Button.MAIN,
                     "Navigate",
                     idea?.let { directionsLink(it.name, it.at, it.placeRef, item.hop?.mode) }
-                        ?: directionsLink(name, stay?.at),
+                        ?: directionsLink(name, stay?.at, stay?.placeRef),
                 )
                 // Not on a day that is still to come.
                 val tickable = idea != null && day.date == state.now.date

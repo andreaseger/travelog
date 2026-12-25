@@ -278,7 +278,7 @@ fun StopScreen(
                     Column(Modifier.padding(horizontal = Side, vertical = 12.dp)) {
                         StayText(stay)
                         Action("Navigate", Modifier.padding(top = 12.dp), icon = R.drawable.ic_navigation) {
-                            context.open(directionsLink(stay.name, stay.at))
+                            context.open(directionsLink(stay.name, stay.at, stay.placeRef))
                         }
                     }
                     DocumentRows(scope, "stay", stay.id, documents)

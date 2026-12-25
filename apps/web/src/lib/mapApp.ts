@@ -1,3 +1,4 @@
+import { googleSpot } from "@travelog/domain/rules";
 import { useSyncExternalStore } from "react";
 
 // Travelog plans; finding the way is the phone's own map app's job. These links hand a place over
@@ -39,15 +40,17 @@ const googlePlaceId = (ref: string | null | undefined) =>
   ref?.startsWith("google:") ? ref.slice("google:".length) : null;
 
 const googleModes = { walk: "walking", transit: "transit", taxi: "driving", car: "driving" } as const;
+/** Shifted in mainland China, where Google's map is (`rules/china.ts`). */
+const onGoogle = (place: MapsPlace) => (hasSpot(place) ? googleSpot(place, place.placeRef) : spot(place));
 const google: Links = {
   place(place) {
-    const params = new URLSearchParams({ api: "1", query: spot(place) });
+    const params = new URLSearchParams({ api: "1", query: onGoogle(place) });
     const placeId = googlePlaceId(place.placeRef);
     if (placeId) params.set("query_place_id", placeId);
     return `https://www.google.com/maps/search/?${params}`;
   },
   directions(place, mode) {
-    const params = new URLSearchParams({ api: "1", destination: spot(place) });
+    const params = new URLSearchParams({ api: "1", destination: onGoogle(place) });
     const placeId = googlePlaceId(place.placeRef);
     if (placeId) params.set("destination_place_id", placeId);
     if (mode) params.set("travelmode", googleModes[mode]);
@@ -55,7 +58,15 @@ const google: Links = {
   },
 };
 
+/**
+ * A link that Travelog itself reads again, when an Inbox item becomes an Idea: with the GPS
+ * coordinates as they are, since pasted links are not shifted back.
+ */
+export const pinLink = (at: { lat: number; lng: number }) =>
+  `https://www.google.com/maps/search/?${new URLSearchParams({ api: "1", query: `${at.lat},${at.lng}` })}`;
+
 const appleModes = { walk: "w", transit: "r", taxi: "d", car: "d" } as const;
+// Apple Maps takes GPS coordinates in China too (tried on maps.apple.com in Shanghai and Xi'an).
 const apple: Links = {
   place(place) {
     const params = new URLSearchParams({ q: place.name });

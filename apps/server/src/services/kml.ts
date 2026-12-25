@@ -1,6 +1,6 @@
 import { schema } from "@travelog/domain/db";
 import { and, asc, eq, isNotNull } from "drizzle-orm";
-import { areaOnRoute } from "@travelog/domain/rules";
+import { areaOnRoute, googleSpot } from "@travelog/domain/rules";
 import type { Ctx } from "./core.ts";
 import { getDayPlan } from "./days.ts";
 import { areasOf, stopsNear } from "./nearness.ts";
@@ -32,15 +32,15 @@ function bilingual(name: string, localName: string | null) {
   return localName && localName !== name ? `${name} (${localName})` : name;
 }
 
-/** A Google Maps link: by place id for Google places, else by coordinates. */
+/** A Google Maps link: by place id for Google places, else by coordinates (shifted in mainland China). */
 export function googleMapsUrl(place: Pick<Place, "name" | "lat" | "lng" | "placeRef">) {
   const url = new URL("https://www.google.com/maps/search/?api=1");
   const googleId = place.placeRef?.startsWith("google:") ? place.placeRef.slice("google:".length) : null;
   if (googleId) {
     url.searchParams.set("query", place.name);
     url.searchParams.set("query_place_id", googleId);
-  } else {
-    url.searchParams.set("query", `${place.lat},${place.lng}`);
+  } else if (place.lat !== null && place.lng !== null) {
+    url.searchParams.set("query", googleSpot({ lat: place.lat, lng: place.lng }));
   }
   return url.toString();
 }

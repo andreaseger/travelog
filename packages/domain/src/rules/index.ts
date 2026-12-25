@@ -1,4 +1,5 @@
 export * from "./categories.ts";
+export * from "./china.ts";
 export * from "./dates.ts";
 export * from "./daymoves.ts";
 export * from "./dayplan.ts";

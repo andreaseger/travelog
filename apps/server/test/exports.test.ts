@@ -311,3 +311,14 @@ test("KML export is for members only", async () => {
   expect((await f.app.request(`/api${f.base}/export.kml`, f.as("stranger"))).status).toBe(404);
   expect((await f.app.request(`/api${f.base}/export.kml`)).status).toBe(401);
 });
+
+test("KML in mainland China: the link is shifted to Google's map, the placemark stays GPS", async () => {
+  const f = await withIdeas();
+  await f.call(OWNER, "POST", `${f.base}/ideas`, { name: "Bell Tower", lat: 34.2610119, lng: 108.9423419 });
+  const { doc } = await kml(f, "destination");
+  const tower = doc.Folder.flatMap((folder: any) => folder.Placemark).find(
+    (p: any) => p.name === "Bell Tower",
+  );
+  expect(tower.Point.coordinates).toBe("108.9423419,34.2610119,0");
+  expect(decodeURIComponent(tower.description)).toContain("query=34.259425,108.946998");
+});
