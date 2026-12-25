@@ -38,7 +38,7 @@ app/src/main/assets   Map styles, written by the web's tests (bun run test:web -
 
 ![The widget: what is next, a train, on the train, tonight, Show driver](../../docs/design/flip-cover-widget.png)
 
-On a Galaxy Z Flip, "Out now" is a widget that fills the cover screen: **Settings → Cover screen → Widgets**. It shows what is next today; a train, bus, ferry or drive takes over 90 minutes before it leaves, a flight 4 hours (`rules/Cover.kt`). It is there without unlocking the phone.
+On a Galaxy Z Flip, "Out now" is a widget that fills the cover screen: **Settings → Cover screen → Widgets**. It shows what is next today; a train, bus, ferry or drive takes over 90 minutes before it leaves, a flight 4 hours (`rules/Cover.kt`). It is there without unlocking the phone. Navigate opens Google Maps on the cover too, once you have allowed Google Maps there in Samsung's settings.
 
 - A widget has only a few old kinds of views and no Compose. Android draws a page over the one before, so say of everything whether it shows.
 - Android delivers a tap only once the one before is done. So a tap draws and saves, no more; what needs the network is a job (`CoverSync`).

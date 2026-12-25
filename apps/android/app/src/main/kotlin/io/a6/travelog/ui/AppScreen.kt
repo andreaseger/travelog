@@ -157,7 +157,15 @@ fun AppScreen(app: Travelog) {
                 else -> androidx.compose.runtime.key(id) { TripScreen(app, id) }
             }
         }
-        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 64.dp))
+        // Above the tabs, and above the keyboard: its Undo has to be in reach while a search goes on.
+        SnackbarHost(
+            snackbar,
+            Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .imePadding()
+                .padding(bottom = 64.dp),
+        )
     }
 }
 

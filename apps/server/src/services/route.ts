@@ -1,5 +1,6 @@
 import { schema } from "@travelog/domain/db";
 import {
+  dayMonth,
   defaultOptionTitle,
   legChanges,
   legOptionDestination,
@@ -137,7 +138,7 @@ function checkInTrip(q: Q, tripId: string, arriveDate: string, departDate: strin
   const trip = getTrip(q, tripId);
   if (arriveDate < trip.startDate || departDate > trip.endDate) {
     throw invalid(
-      `A Stop must be within the Trip's dates (${trip.startDate} to ${trip.endDate}); change the Trip's dates first`,
+      `A Stop must be within the Trip's dates (${dayMonth(trip.startDate)} to ${dayMonth(trip.endDate)}); change the Trip's dates first`,
     );
   }
 }
@@ -635,7 +636,7 @@ export function updateTrip(ctx: Ctx, tripId: string, input: In<typeof TripPatch>
       .at(-1);
     if (first && last && (first < startDate || last > endDate)) {
       throw invalid(
-        `The Stops run from ${first} to ${last}, so the Trip must start by ${first} and end on ${last} or later. Move or shorten the Stops first.`,
+        `The Stops run from ${dayMonth(first)} to ${dayMonth(last)}, so the Trip must start by ${dayMonth(first)} and end on ${dayMonth(last)} or later. Move or shorten the Stops first.`,
       );
     }
     return save(patch);
