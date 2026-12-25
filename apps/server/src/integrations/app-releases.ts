@@ -1,8 +1,9 @@
 import { fetchJson } from "./http.ts";
 import { type AppRelease, type AppReleases, IntegrationError } from "./types.ts";
 
-// The Android app's releases on GitHub (.github/workflows/android.yml). The repository is private, so
-// the server asks with a token of its own and passes the APK on; the token goes to GitHub's API only.
+// The Android app's releases on GitHub (.tekton/scripts/android.sh). The repository may be
+// private, so the server asks with a token of its own and passes the APK on; the token goes to GitHub's
+// API only.
 
 const REPOSITORY = "https://api.github.com/repos/andreaseger/travelog";
 const TAG = /^android-(\d+)\.(\d+)\.(\d+)$/;

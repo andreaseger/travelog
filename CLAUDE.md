@@ -2,6 +2,8 @@
 
 Self-hosted planner for long multi-city trips. Read first: `GLOSSARY.md` (domain words, use them exactly), `docs/spec/product-spec.md`, `docs/adr/`, `docs/design/design-language.md`.
 
+**Work as if the repository were public** (AGPL-3.0; it is still private, but will be opened as it is). No real trips, bookings, names, email addresses, host names or secrets in code, docs, tests, commit messages, pull requests or screenshots: take the demo Trip and made-up data. Real data stays in `.data` (gitignored).
+
 ## Tools
 
 mise pins Bun and Node (`mise.toml`); run `mise install` once. Use `mise exec -- <cmd>` if a tool is not on PATH. Use `podman`, never `docker`.
@@ -71,6 +73,10 @@ Tests exist to prove the app works, not to raise a number.
 - **Unit tests only for real logic** with edge cases: date/day derivation, Day Plan timing, To-do and Conflict rules, merge rules. No tests of getters, trivial mapping or framework behaviour.
 - **E2E for the key journeys** on desktop and phone viewports; keep them few and fast.
 - Every test must run in milliseconds to a few seconds; no sleeps, no network (fake Google with an injected provider).
+
+## CI
+
+Tekton through Pipelines as Code, in `.tekton` (its README says how it works and what the cluster provides); there are no GitHub Actions. The jobs are plain scripts in `.tekton/scripts`. The version of the Playwright image in `.tekton/server.yaml` and `server-main.yaml` goes up together with `@playwright/test`. Releases are published on GitHub. A new kind of file that isn't part of the server's image belongs in the list in `plan.sh`.
 
 ## Commits
 

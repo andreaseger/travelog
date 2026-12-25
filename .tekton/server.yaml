@@ -1,0 +1,38 @@
+# Tests every pull request and push to dev, except those that only change the Android app.
+apiVersion: tekton.dev/v1
+kind: PipelineRun
+metadata:
+  generateName: travelog-server-
+  annotations:
+    pipelinesascode.tekton.dev/on-cel-expression: >-
+      (event == "pull_request" || (event == "push" && target_branch == "dev")) &&
+      files.all.exists(f, !f.startsWith("apps/android/") && !f.matches("^[.]tekton/(scripts/)?android"))
+    pipelinesascode.tekton.dev/cancel-in-progress: "true"
+    pipelinesascode.tekton.dev/max-keep-runs: "10"
+spec:
+  # Includes waiting for free processors: the pods' CPU requests are what limits how much runs at once.
+  timeouts: { pipeline: 1h }
+  taskRunSpecs:
+    - pipelineTaskName: check
+      computeResources:
+        requests: { cpu: "3", memory: 2Gi }
+        limits: { memory: 6Gi }
+    - pipelineTaskName: e2e
+      computeResources:
+        requests: { cpu: "4", memory: 3Gi }
+        limits: { memory: 8Gi }
+  pipelineSpec:
+    tasks:
+      - name: check
+        taskRef: { name: run }
+        params:
+          - { name: script, value: check.sh }
+      - name: e2e
+        taskRef: { name: run }
+        params:
+          - { name: script, value: e2e.sh }
+          - { name: image, value: "mcr.microsoft.com/playwright:v1.66.0-noble" }
+      - name: image
+        taskRef: { name: run }
+        params:
+          - { name: script, value: image.sh }

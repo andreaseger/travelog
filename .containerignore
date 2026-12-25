@@ -8,3 +8,4 @@ docs
 **/playwright-report
 charts
 apps/android
+.tekton
