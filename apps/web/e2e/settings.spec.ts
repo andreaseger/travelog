@@ -217,6 +217,8 @@ test("a new country's currency is offered once: accepted for its Stops, or turne
   page,
 }) => {
   const { tripId } = await signInWithDemoTrip(page);
+  // Its own, as another test changes the one for all Trips meanwhile.
+  await page.request.patch(`/api/trips/${tripId}`, { data: { currency: "EUR" } });
   const offer = page.getByRole("status").filter({ hasText: "?" });
   // The Conflict comes first, on every page. Once it is solved, a Stop asks about its own country.
   await page.goto(`/trips/${tripId}/route`);
