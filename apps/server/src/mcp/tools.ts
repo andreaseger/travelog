@@ -790,7 +790,7 @@ export const TOOLS: Tool[] = [
       if ((placeRef === undefined) === (input.url === undefined)) {
         throw new DomainError("invalid", "Send either placeRef or url");
       }
-      return createIdeaFromPlace(ctx, ctx.integrations, t, { ...input, ref: placeRef });
+      return createIdeaFromPlace(ctx, ctx.integrations, t, { ...input, ref: placeRef }, { patient: true });
     },
   ),
   write(

@@ -221,6 +221,6 @@ export function createGooglePlaces(apiKey: string, fetchFn: typeof fetch = fetch
       }
     },
 
-    resolveLink: (url) => resolveLinkWithSearch(url, fetchFn, search),
+    resolveLink: (url, options) => resolveLinkWithSearch(url, fetchFn, search, options),
   };
 }

@@ -22,8 +22,9 @@ export type PhotonPace = {
   /** How long a search may wait for its turn, tries included, before it fails. */
   typingWaitMs: number;
   patientWaitMs: number;
-  /** The quiet after a refusal; doubles with each further one. */
+  /** The quiet after a refusal; doubles with each further one, or as long as the server asks. */
   firstPauseMs: number;
+  /** Never quiet for longer than this, whatever the server asks; a 403 (banned) gets all of it. */
   longestPauseMs: number;
 };
 
@@ -36,12 +37,18 @@ const FAIR: PhotonPace = {
   firstPauseMs: 1000,
   longestPauseMs: 5 * 60_000,
 };
-/** A Photon of one's own needs no gaps. */
-const OWN: PhotonPace = { ...FAIR, typingGapMs: 0, patientGapMs: 0 };
+/** A Photon of one's own needs no gaps, and is asked again soon after it was down. */
+const OWN: PhotonPace = { ...FAIR, typingGapMs: 0, patientGapMs: 0, longestPauseMs: 5000 };
 
-const busy = () =>
+export type Clock = { now: () => number; sleep: (ms: number) => Promise<unknown> };
+const REAL_CLOCK: Clock = { now: () => Date.now(), sleep: (ms) => Bun.sleep(ms) };
+
+const inWords = (ms: number) =>
+  ms <= 10_000 ? "in a few seconds" : ms <= 60_000 ? "in a minute" : `in ${Math.ceil(ms / 60_000)} minutes`;
+
+const busy = (waitMs: number, patient: boolean) =>
   new IntegrationError(
-    "The OpenStreetMap place search (Photon) is busy. Try again in a minute, one search at a time.",
+    `The OpenStreetMap place search (Photon) is busy. Try again ${inWords(waitMs)}${patient ? ", one search at a time" : ""}.`,
     502,
     503,
   );
@@ -52,10 +59,11 @@ export function createPhoton<T>(
   fetchFn: typeof fetch,
   url: string = PUBLIC_PHOTON,
   pace: PhotonPace = url === PUBLIC_PHOTON ? FAIR : OWN,
+  clock: Clock = REAL_CLOCK,
 ) {
   const kept = new Map<string, { at: number; answer: T }>();
   const running = new Map<string, Promise<T>>();
-  let lastStart = 0;
+  let lastStart = Number.NEGATIVE_INFINITY;
   let pausedUntil = 0;
   /** Pauses so far, and how many of them without an answer since. */
   let pauses = 0;
@@ -63,27 +71,33 @@ export function createPhoton<T>(
   let patientOnes: Promise<unknown> = Promise.resolve();
 
   /** Waits until a search may start, or fails when that is after the deadline. */
-  async function turn(gapMs: number, deadline: number) {
+  async function turn(patient: boolean, fallback: boolean, deadline: number) {
+    const gapMs = patient ? pace.patientGapMs : pace.typingGapMs;
     for (;;) {
-      const now = Date.now();
+      const now = clock.now();
       const at = Math.max(now, pausedUntil, lastStart + gapMs);
-      if (at > deadline) throw busy();
+      if (at > deadline || (fallback && pausedUntil > now)) throw busy(at - now, patient);
       if (at === now) {
         lastStart = now;
         return;
       }
-      await Bun.sleep(at - now);
+      await clock.sleep(at - now);
     }
   }
 
-  async function ask(params: string, patient: boolean): Promise<T> {
-    const deadline = Date.now() + (patient ? pace.patientWaitMs : pace.typingWaitMs);
+  function pause(ms: number) {
+    pauses++;
+    pausedUntil = clock.now() + Math.min(pace.longestPauseMs, ms);
+  }
+
+  async function ask(params: string, patient: boolean, fallback: boolean): Promise<T> {
+    const deadline = clock.now() + (patient ? pace.patientWaitMs : pace.typingWaitMs);
     for (;;) {
       if (patient) {
-        const mine = patientOnes.then(() => turn(pace.patientGapMs, deadline));
+        const mine = patientOnes.then(() => turn(patient, fallback, deadline));
         patientOnes = mine.catch(() => {});
         await mine;
-      } else await turn(pace.typingGapMs, deadline);
+      } else await turn(patient, fallback, deadline);
 
       const before = pauses;
       try {
@@ -93,29 +107,38 @@ export function createPhoton<T>(
         if (before === pauses) refusals = 0;
         return answer;
       } catch (err) {
-        if (!(err instanceof IntegrationError) || !BUSY.has(err.upstreamStatus ?? 0)) throw err;
+        const status = err instanceof IntegrationError ? err.upstreamStatus : undefined;
+        const banned = status === 403;
+        if (!(err instanceof IntegrationError) || !(banned || BUSY.has(status ?? 0))) throw err;
         // Searches that were under way together are refused together: that counts once.
-        if (before !== pauses) continue;
-        console.error(err.message);
-        const pause = Math.min(pace.longestPauseMs, pace.firstPauseMs * 2 ** refusals++);
-        pauses++;
-        pausedUntil = Date.now() + Math.max(pause, err.retryAfterMs ?? 0);
+        if (before === pauses) {
+          console.error(err.message);
+          pause(
+            banned
+              ? pace.longestPauseMs
+              : Math.max(pace.firstPauseMs * 2 ** refusals++, err.retryAfterMs ?? 0),
+          );
+        }
+        if (banned) throw busy(pausedUntil - clock.now(), patient);
       }
     }
   }
 
-  return async (query: URLSearchParams, { patient = false }: SearchOptions = {}): Promise<T> => {
+  return async (
+    query: URLSearchParams,
+    { patient = false, fallback = false }: SearchOptions = {},
+  ): Promise<T> => {
     const params = query.toString();
     const known = kept.get(params);
-    if (known && Date.now() - known.at < KEEP_MS) return known.answer;
+    if (known && clock.now() - known.at < KEEP_MS) return known.answer;
     // Someone typing doesn't join a search that may take half a minute.
-    const key = `${patient}|${params}`;
+    const key = `${patient}|${fallback}|${params}`;
     let search = running.get(key);
     if (!search) {
-      search = ask(params, patient)
+      search = ask(params, patient, fallback)
         .then((answer) => {
           kept.delete(params);
-          kept.set(params, { at: Date.now(), answer });
+          kept.set(params, { at: clock.now(), answer });
           if (kept.size > MOST_KEPT) kept.delete(kept.keys().next().value!);
           return answer;
         })

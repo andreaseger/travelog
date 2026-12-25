@@ -182,7 +182,7 @@ export function fakePlaces(
       calls.push({ method: "coordinates", arg: ref });
       return byRef.get(ref)?.location ?? null;
     },
-    resolveLink: (url) => resolveLinkWithSearch(url, fakeFetch(links), search),
+    resolveLink: (url, options) => resolveLinkWithSearch(url, fakeFetch(links), search, options),
   };
 }
 

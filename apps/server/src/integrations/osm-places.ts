@@ -242,6 +242,6 @@ export function createOsmPlaces(
         throw err;
       }
     },
-    resolveLink: (url) => resolveLinkWithSearch(url, fetchFn, search),
+    resolveLink: (url, options) => resolveLinkWithSearch(url, fetchFn, search, options),
   };
 }

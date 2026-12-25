@@ -62,19 +62,22 @@ export function stackPlaces(
     query: string,
     near: LatLng | undefined,
     source: PlaceSource,
-    ask: (p: PlaceProvider) => Promise<T[]>,
+    options: SearchOptions | undefined,
+    ask: (p: PlaceProvider, options?: SearchOptions) => Promise<T[]>,
     named: (item: T) => Named,
   ): Promise<T[]> {
     if (source === "google") return askGoogle(ask);
+    const askable = !!google && query.trim().length >= GOOGLE_MIN_LENGTH;
+    const fallback = askable && Date.now() >= pausedUntil;
     let found: T[] = [];
     let failure: unknown;
     try {
-      found = await ask(open);
+      found = await ask(open, fallback ? { ...options, fallback } : options);
     } catch (err) {
       failure = err;
       console.error(`Open place search: ${(err as Error).message}`);
     }
-    if (google && query.trim().length >= GOOGLE_MIN_LENGTH && !hasGoodMatch(query, found.map(named), near)) {
+    if (askable && !hasGoodMatch(query, found.map(named), near)) {
       try {
         const more = await askGoogle(ask);
         const names = new Set(more.map((m) => fold(named(m).name)));
@@ -103,7 +106,8 @@ export function stackPlaces(
       query,
       near,
       "auto",
-      (p) => p.search(query, near, options),
+      options,
+      (p, options) => p.search(query, near, options),
       (p) => p,
     );
 
@@ -115,13 +119,14 @@ export function stackPlaces(
         input,
         near,
         source,
-        (p) => p.autocomplete(input, session, near, kind, source, options),
+        options,
+        (p, options) => p.autocomplete(input, session, near, kind, source, options),
         (s: PlaceSuggestion) => ({ name: s.mainText, location: s.location }),
       ),
     details: (ref, options) => lookup(ref, (p) => p.details(ref, options)),
     basics: (ref, options) => lookup(ref, (p) => p.basics(ref, options)),
     area: (ref, options) => lookup(ref, (p) => p.area(ref, options)),
     coordinates: (ref, options) => lookup(ref, (p) => p.coordinates(ref, options)),
-    resolveLink: (url) => resolveLinkWithSearch(url, fetchFn, search),
+    resolveLink: (url, options) => resolveLinkWithSearch(url, fetchFn, search, options),
   };
 }

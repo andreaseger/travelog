@@ -103,6 +103,8 @@ export type LookupOptions = {
 export type SearchOptions = {
   /** Nobody is typing (an agent asks): the search may wait for its turn instead of failing soon. */
   patient?: boolean;
+  /** Another source can answer: fail at once when this one refuses, instead of trying again. */
+  fallback?: boolean;
 };
 
 export interface PlaceProvider {
@@ -129,7 +131,7 @@ export interface PlaceProvider {
    */
   coordinates(ref: PlaceRef, options?: LookupOptions): Promise<LatLng | null>;
   /** Resolves a pasted map link; null when it points at nothing usable. */
-  resolveLink(url: string): Promise<LinkTarget | null>;
+  resolveLink(url: string, options?: SearchOptions): Promise<LinkTarget | null>;
 }
 
 export type RouteResult = { minutes: number; meters: number | null };

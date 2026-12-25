@@ -1203,12 +1203,15 @@ test("an agent's searches may wait for their turn at the open source, someone ty
     asked.push(options),
     plain.autocomplete(input, session, near, kind, source)
   );
-  const { t, ana, client } = await agentOnly(ALL_SCOPES, {}, { ...open, ...stackPlaces(open, null) });
+  const { t, ana, client, write } = await agentOnly(ALL_SCOPES, {}, { ...open, ...stackPlaces(open, null) });
   await call(client, "search_places", { query: "Beihai Park" });
   await call(client, "search_cities", { query: "Pingyao" });
+  const trip = await write("create_trip", { name: "China", startDate: "2027-05-01", endDate: "2027-05-10" });
+  const url = "https://www.google.com/maps/place/Beihai+Park/@39.9254,116.3889,17z";
+  await write("create_idea_from_place", { tripId: trip.id, url });
   const typed = await t.app.request("/api/places/autocomplete?input=beihai&session=s", {
     headers: { cookie: ana.cookie },
   });
   expect(typed.status).toBe(200);
-  expect(asked).toEqual([{ patient: true }, { patient: true }, undefined]);
+  expect(asked).toEqual([{ patient: true }, { patient: true }, { patient: true }, undefined]);
 });
