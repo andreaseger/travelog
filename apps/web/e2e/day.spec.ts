@@ -178,3 +178,72 @@ test("phone: Show driver shows the place in local script", async ({ page }, info
   await driver.getByRole("button", { name: "Close" }).click();
   await expect(driver).toBeHidden();
 });
+
+test("desktop: a day gets a title from its menu, which tells it apart in the Stop and is taken off again", async ({
+  page,
+}, info) => {
+  desktopOnly(info.project.name);
+  const { tripId, today } = await signInWithDemoTrip(page);
+  await page.goto(`/trips/${tripId}/days/${today}`);
+  const day = page.getByRole("region", { name: "Day plan" });
+  await day.getByRole("button", { name: "Actions for this day" }).click();
+  await page.getByRole("menuitem", { name: "Add a title" }).click();
+  const field = day.getByRole("textbox", { name: "Title of the day" });
+  await expect(field).toBeFocused();
+  await field.fill("Neon and kushikatsu");
+  await field.press("Enter");
+  const title = day.getByRole("button", { name: "Neon and kushikatsu" });
+  await expect(title).toBeVisible();
+
+  // Escape leaves it as it was.
+  await title.click();
+  await field.fill("Something else");
+  await field.press("Escape");
+  await expect(title).toBeVisible();
+
+  await page.getByRole("button", { name: /^All of Osaka/ }).click();
+  const inShort = page.getByRole("link", { name: /^Day 21 .* · Neon and kushikatsu · Today/ });
+  await expect(inShort).toBeVisible();
+  await page.reload();
+  await inShort.click();
+
+  await title.click();
+  await field.fill("");
+  await field.blur();
+  await expect(title).toBeHidden();
+  await expect(field).toBeHidden();
+  await page.getByRole("button", { name: /^All of Osaka/ }).click();
+  await expect(page.getByRole("link", { name: /^Day 21 .* · Today/ })).not.toContainText("Neon");
+});
+
+test("phone: a title given to today without a connection waits, and All days lists it", async ({
+  page,
+  context,
+}, info) => {
+  phoneOnly(info.project.name);
+  const { tripId, today } = await signInWithDemoTrip(page);
+  await page.goto(`/trips/${tripId}/today`);
+  await expect(page.getByRole("article", { name: "Next up" })).toBeVisible();
+  await context.setOffline(true);
+  await page.getByRole("button", { name: "Actions for this day" }).click();
+  await page.getByRole("menuitem", { name: "Add a title" }).click();
+  await page.getByRole("textbox", { name: "Title of the day" }).fill("Neon and kushikatsu");
+  await page.getByRole("textbox", { name: "Title of the day" }).press("Enter");
+  await expect(page.getByRole("button", { name: "Neon and kushikatsu" })).toBeVisible();
+  await expect(page.getByText("waiting", { exact: true })).toBeVisible();
+
+  const titleOnServer = async () => {
+    const res = await page.request.get(`/api/trips/${tripId}/days/${today}`);
+    return ((await res.json()) as { settings: { title: string | null } }).settings.title;
+  };
+  await context.setOffline(false);
+  await expect.poll(titleOnServer).toBe("Neon and kushikatsu");
+  await expect(page.getByText("waiting", { exact: true })).toBeHidden();
+
+  await page.getByRole("button", { name: "All days" }).click();
+  await page
+    .getByRole("dialog", { name: "All days" })
+    .getByRole("button", { name: /Deer, lanterns and old lanes/ })
+    .click();
+  await expect(page.getByRole("button", { name: "Deer, lanterns and old lanes", exact: true })).toBeVisible();
+});

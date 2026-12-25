@@ -21,6 +21,8 @@ export type BarStop = {
   nights: readonly (Night & {
     /** "Wed 22 Apr". */
     day: string;
+    /** "Imperial core on foot". */
+    title?: string | null;
     /** Opens that day. */
     link: LinkProps;
   })[];
@@ -195,8 +197,8 @@ export function NightBar({
                   preload={false}
                   className={styles.nightLink}
                   tabIndex={-1}
-                  aria-label={`${night.day} · ${stop.name}, ${night.when === "tonight" ? "tonight, " : ""}${beds[night.bed]}`}
-                  data-tip={`${night.day} · ${stop.name}`}
+                  aria-label={`${separated([night.day, stop.name, night.title])}, ${night.when === "tonight" ? "tonight, " : ""}${beds[night.bed]}`}
+                  data-tip={separated([night.day, stop.name, night.title])}
                 >
                   <NightBlock {...night} />
                 </Link>

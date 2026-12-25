@@ -364,6 +364,49 @@ export function useAddVisit(tripId: string) {
   );
 }
 
+/** What marks the title of a day as waiting, see `useWaitingIds`. */
+export const titleId = (date: string) => `title:${date}`;
+
+const setTitle = defineOfflineMutation("day.setTitle", {
+  mutationFn: async (
+    { tripId, date, title }: { tripId: string; date: string; title: string | null },
+    init: Init,
+  ) => send(await dayApi.$patch({ param: { tripId, date }, json: { title } }, init)),
+  describe: ({ date, title }) => (title ? `Title “${title}” for ${date}` : `Take the title off ${date}`),
+  touches: ({ date }) => [titleId(date)],
+  replaces: (newer, older) => newer.tripId === older.tripId && newer.date === older.date,
+  onSettled: (client, { tripId, date }) => {
+    void refreshDay(client, tripId, date);
+    void refreshOverview(client, tripId);
+  },
+});
+
+/** Gives a day a title, or takes it off with null. */
+export function useSetDayTitle(tripId: string) {
+  const client = useQueryClient();
+  return useOfflineMutation(
+    setTitle,
+    { tripId },
+    {
+      onMutate: async ({ date, title }) => {
+        const { queryKey } = overviewQuery(tripId);
+        await client.cancelQueries({ queryKey });
+        const before = client.getQueryData(queryKey);
+        client.setQueryData(
+          queryKey,
+          (overview) =>
+            overview && {
+              ...overview,
+              days: overview.days.map((d) => (d.date === date ? { ...d, title } : d)),
+            },
+        );
+        return () => client.setQueryData(queryKey, before);
+      },
+      onError: (_error, _vars, rollback) => rollback?.(),
+    },
+  );
+}
+
 /** The day's own start and end time (null goes back to the Trip default). */
 export function useDaySettings(tripId: string) {
   const client = useQueryClient();

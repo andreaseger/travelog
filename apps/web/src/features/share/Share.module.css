@@ -93,6 +93,11 @@
 }
 
 /* The whole row opens the day. */
+.dayTitle {
+  margin: 0;
+  font-size: var(--text-h2);
+  line-height: var(--leading-h2);
+}
 .dayLink {
   color: inherit;
   text-decoration: none;

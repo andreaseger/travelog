@@ -4,6 +4,7 @@ import { stopOn } from "../TripFrame.tsx";
 import type { DayContext, TripDay } from "./context.ts";
 import { DayChoice } from "./DayChoice.tsx";
 import { useDayWords } from "./dayWords.ts";
+import { weekdayOf } from "./plan.ts";
 import styles from "./day.module.css";
 
 /** A run of days of the Trip to choose from. */
@@ -111,6 +112,7 @@ export function MoveSheet({
             .map((d) => (
               <option key={d.date} value={d.date}>
                 {ctx.dayName(d.date)}
+                {d.title && ` · ${d.title}`}
                 {isClosedOn(hours, d.date) && " · closed"}
               </option>
             ))}
@@ -120,6 +122,46 @@ export function MoveSheet({
         </Button>
       </div>
     </Sheet>
+  );
+}
+
+/** Days one below the other, for a Stop where some have a title to read; the others say what they hold. */
+function DayRows({
+  days,
+  ctx,
+  onPick,
+}: {
+  days: readonly TripDay[];
+  ctx: DayContext;
+  onPick: (date: string) => void;
+}) {
+  const wordOf = useDayWords(ctx);
+  return (
+    <ul className={styles.dayRows}>
+      {days.map((day) => (
+        <li key={day.date}>
+          <button
+            type="button"
+            className={styles.dayRow}
+            data-when={day.date < ctx.today ? "past" : day.date === ctx.today ? "today" : undefined}
+            aria-label={[
+              ctx.dayName(day.date),
+              day.title ?? wordOf(day),
+              day.isTravelDay && "Travel Day",
+              day.date === ctx.today && "today",
+            ]
+              .filter(Boolean)
+              .join(", ")}
+            onClick={() => onPick(day.date)}
+          >
+            <span className={styles.dayRowDate}>
+              {weekdayOf(day.date)} {+day.date.slice(8, 10)}
+            </span>
+            {day.title ? <span>{day.title}</span> : <span className={styles.dayRowWord}>{wordOf(day)}</span>}
+          </button>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -159,7 +201,11 @@ export function AllDaysSheet({
             <SectionTitle as="h3">
               {group.stop !== undefined && <StopNumber stop={group.stop} label={group.name} />} {group.name}
             </SectionTitle>
-            <DayGrid days={group.days} ctx={ctx} onPick={onPick} />
+            {group.days.some((d) => d.title) ? (
+              <DayRows days={group.days} ctx={ctx} onPick={onPick} />
+            ) : (
+              <DayGrid days={group.days} ctx={ctx} onPick={onPick} />
+            )}
           </section>
         ))}
       </div>
