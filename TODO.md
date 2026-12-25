@@ -72,6 +72,8 @@ From the logs, reviews and our own notes. "Idea" lines are a first thought, not 
 ### Web and offline
 
 - [ ] Leg pane: an option with several Segments lists each Segment's line; the phone booking form is tall.
+- [ ] Leg pane: a second vehicle can only be added on the All details page. Idea: "Add another vehicle" in the Leg Option's menu.
+- [ ] Android app: the Route shows only the first vehicle's icon of a Leg by train and bus; its title names both unless someone gave it another.
 
 - [ ] New Stop preview pin can't be dragged to adjust the spot; Google suggestions show no pin until picked.
 
@@ -84,7 +86,6 @@ From the logs, reviews and our own notes. "Idea" lines are a first thought, not 
 ### Look
 
 - [ ] Leg Option mode chips wrap to two rows (four, then Car) in the desktop Leg detail.
-- [ ] A Leg Option's mode tag wins over its Segments' modes (tagged flight + ferry Segments shows a plane). Should Segments win once they exist?
 
 - [ ] Long Visit names wrap to three lines on desktop.
 - [ ] Some local names keep a suffix (경주시, 重庆市); Bangkok gets its full official Thai name.
@@ -106,6 +107,7 @@ From the logs, reviews and our own notes. "Idea" lines are a first thought, not 
 ### Tests
 
 - [ ] E2E "a new Trip from the list gets its first Stop" (phone) failed about 1 in 32 runs before the calendar change: the open Home list could cover "Create Trip". Watch whether it still happens.
+- [ ] E2E "a new document in Paperless waits in the Inbox" (desktop) fails in about half of repeated runs (`--repeat-each=4`), also before decision 105.
 - [ ] Still flaky under load: the same phone test timed out (33 s) once in two agents' full runs; the phone sign-out test in `offline.spec.ts` failed once. Both pass alone.
 
 ### Google (on hold)
@@ -123,6 +125,7 @@ The Google project is closed since 23 Dec; the app runs on open data. Only if th
 
 ## Done
 
+- **A Leg by train and then bus shows both** (decision 105): Segments win over the mode tag in icons, titles, To-dos, map, Share links and MCP; the tag counts only without Segments (`fix/segments-decide-leg-modes`).
 - **Opening hours that help** (decision 104): a Visit on a closed day or outside the hours says so, on the web and in the Android app; days to choose from say "closed"; Out now has today's hours by the clock of the Trip, also offline; what isn't known says so (`feat/opening-hours`).
 - MCP fills a Trip from nothing: `create_trip`, `update_trip` (with `moveEverything`; replaces `update_trip_settings`), `delete_trip`; `search_cities` and `create_destination` (a place ref alone is looked up); `create_stop` (in date order when no position is sent), `update_stop`, `resize_stop`, `set_stop_dates`, `reorder_stops`, `delete_stop` (those that change neighbours answer with the Legs as they are now); `search_places` near a Destination with the distance and city of each result, `create_idea_from_place`, place refs checked and located; all-or-none `create_ideas` (with Visits) and `add_to_day_plan`; one `undoId` per write that changes much, `undo` also of added Ideas and Visits (with the grant to delete, refused once someone changed them), of the Trip's dates, and refused when it would leave anything outside the Trip; `list_changes` in pages; `get_day_plans` for a range, in short. Hints say which tools only read, only add or ask outside services; arguments are strict; a retry while the first call runs waits for it, a key reused for other arguments is refused; errors never show SQL; instructions under 2048 characters. The MCP server reports Travelog's version (`mcp-tool-gaps`).
 - **Agents without a browser** (decision 102): Agent tokens in Settings → Agents for `/mcp` (named, read / change / delete, expiry, last used, revoke); clients with a loopback or app redirect (Claude Code, Codex, Cursor, T3 Code) register without `application_type`; registration allows 30 a minute (`mcp-headless-connect`).

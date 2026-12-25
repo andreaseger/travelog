@@ -189,7 +189,7 @@ export const LegPatch = LegCreate.omit({ id: true }).partial();
 
 const Mode = z.enum(SEGMENT_MODE);
 const SegmentFields = z.object({
-  mode: Mode,
+  mode: Mode.describe("What this one vehicle is"),
   carrier: z.string().max(200).nullable().optional(),
   number: z.string().max(50).nullable().optional(),
   fromName: Name,
@@ -217,16 +217,18 @@ const SegmentFields = z.object({
 });
 export const SegmentCreate = SegmentFields.extend({
   id: Id.optional(),
-  /** The Leg Option's mode when left out. */
-  mode: Mode.optional(),
+  mode: Mode.describe("What this one vehicle is; the Leg Option's mode when left out").optional(),
   position: z.number().int().min(0).optional(),
 });
 export const SegmentPatch = SegmentFields.partial();
 
 const LegOptionFields = z.object({
   title: Name,
-  /** How you mean to travel, even before anything is booked; null clears it. */
-  mode: Mode.nullable().optional(),
+  mode: Mode.nullable()
+    .describe(
+      "How you mean to travel while it has no Segments; once it has some, their modes are what shows. null clears it",
+    )
+    .optional(),
   bookingStatus: z
     .enum(LEG_BOOKING_STATUS)
     .describe("noBooking: travelled flexibly, the ticket is bought on the spot")
@@ -248,8 +250,12 @@ export const LegOptionCreate = LegOptionFields.extend({
   title: Name.optional(),
   /** Select this option right away. */
   select: z.boolean().optional(),
-  /** Its Segments in order, so an agent can write a whole option in one call. */
-  segments: z.array(SegmentCreate.omit({ position: true })).optional(),
+  segments: z
+    .array(SegmentCreate.omit({ position: true }))
+    .describe(
+      "Its vehicles in order, one Segment each with its own mode: a train and then a bus are two Segments",
+    )
+    .optional(),
 });
 export const LegOptionPatch = LegOptionFields.extend({
   /** null goes back to the mode's name, which then follows the mode. */

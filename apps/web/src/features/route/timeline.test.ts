@@ -2,6 +2,7 @@ import { describe, expect, test } from "vite-plus/test";
 import type { Overview } from "../../data/trip.ts";
 import { formatDuration, formatMoney, parseMoney } from "./format.ts";
 import {
+  byModes,
   clockText,
   clockWords,
   legClock,
@@ -20,6 +21,13 @@ const seg = (over: Partial<Parameters<typeof legSummary>[0][number]> = {}) => ({
   arriveTime: "12:40",
   arriveTz: "Asia/Seoul",
   ...over,
+});
+
+test("a Leg by train, train and bus says each once, unless its title does", () => {
+  const leg = { modes: ["train", "train", "bus"], modesTentative: false };
+  expect(byModes("G1234", leg)).toBe(", by train and bus");
+  expect(byModes("Train", leg)).toBe(", by train and bus");
+  expect(byModes("Train + Bus", leg)).toBe("");
 });
 
 describe("legSummary", () => {

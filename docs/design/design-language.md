@@ -171,7 +171,7 @@ No night bar. Tabs: Today, Route, Out now, Inbox, More, each an icon with its wo
 ### The Route list
 
 - A Stop: its number (18 px, muted), name, dates at the right; below, its night blocks and the number of nights with a moon; then its Stay with its mark.
-- A Leg: icon of travel, times, a muted "2 h 40 · +1 option", its mark.
+- A Leg: icon of travel (one for each vehicle it takes, each once), times, a muted "2 h 40 · +1 option", its mark.
 - A **Stopover** sits inside its Leg, between the two rides: a 10 px square at the place of the number, filled ink when it has Visits, outlined when it is only set, grey when past, then its name in 400. It never has a number.
 
 ### Settings

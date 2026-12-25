@@ -272,6 +272,23 @@ test("an agent tags a Leg Option with a mode before anything is booked", async (
   // Nobody named it, so its title follows the mode, as it does in the app.
   const detail = await call(client, "get_leg", { tripId: trip.id, legId: leg.id });
   expect(detail.options[0]).toMatchObject({ title: "Train", mode: "train" });
+
+  // Then the vehicles, which are what shows from now on.
+  const add = (values: object, idempotencyKey: string) =>
+    call(client, "create_segment", {
+      tripId: trip.id,
+      legOptionId: option.id,
+      ...ktx,
+      ...values,
+      idempotencyKey,
+    });
+  await add({ mode: undefined }, "ride-1");
+  await add({ mode: "bus", departTime: "12:00", arriveTime: "13:00" }, "ride-2");
+  const mixed = await call(client, "get_trip_overview", { tripId: trip.id });
+  expect(mixed.legs.find((l: any) => l.id === leg.id)).toMatchObject({
+    modes: ["train", "bus"],
+    rides: [{ title: "Train + Bus", modes: ["train", "bus"] }],
+  });
 });
 
 test("an agent sends a Leg via a place, chooses one ride, and goes direct again", async () => {

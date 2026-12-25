@@ -17,6 +17,7 @@ import {
   type StoredStopover,
 } from "../../src/rules/rides.ts";
 import type { RouteLeg } from "../../src/rules/route.ts";
+import type { SegmentMode } from "../../src/schema/trip.ts";
 import { generateTodos } from "../../src/rules/todos.ts";
 
 // One Leg from Onomichi to Kyoto on 20 April, with places on the way and off it.
@@ -39,11 +40,11 @@ const city = (id: Spot): NearCity => ({ name: cap(id), ...spots[id] });
 
 type OptionSpec = {
   id: string;
-  mode?: "train" | "bus";
+  mode?: "train" | "bus" | null;
   status?: string;
   from?: string;
   to?: string;
-  segments?: [from: Spot, to: Spot, depart: string, arrive: string][];
+  segments?: [from: Spot, to: Spot, depart: string, arrive: string, mode?: SegmentMode][];
 };
 type Spec = {
   /** Visits in the day's order: where, and what they follow. */
@@ -66,17 +67,17 @@ function build({ visits = [], stored: rows = [], options: specs = [], selected, 
   const options = specs.map((o) => ({
     id: o.id,
     legId: "leg",
-    mode: o.mode ?? ("train" as const),
+    mode: o.mode === undefined ? ("train" as const) : o.mode,
     bookingStatus: o.status ?? "planned",
     fromStopoverId: o.from ?? null,
     toStopoverId: o.to ?? null,
   }));
   const segments: PlanSegment[] = specs.flatMap((o) =>
-    (o.segments ?? []).map(([from, to, departTime, arriveTime], position) => ({
+    (o.segments ?? []).map(([from, to, departTime, arriveTime, mode = "train"], position) => ({
       id: `${o.id}${position}`,
       legOptionId: o.id,
       position,
-      mode: "train" as const,
+      mode,
       fromName: cap(from),
       toName: cap(to),
       fromLat: spots[from].lat,
@@ -165,6 +166,14 @@ function build({ visits = [], stored: rows = [], options: specs = [], selected, 
         stored,
         options.map((o) => ({ ...o, segments: segments.filter((s) => s.legOptionId === o.id) })),
       ).map((r) => r.segmentIds),
+    /** The modes of each ride. */
+    modes: () =>
+      legRides(
+        leg,
+        stopovers,
+        stored,
+        options.map((o) => ({ ...o, segments: segments.filter((s) => s.legOptionId === o.id) })),
+      ).map((r) => r.modes),
     todos: () =>
       generateTodos({
         trip: { startDate: "2027-04-17", endDate: "2027-04-25", homeName: "Home" },
@@ -388,5 +397,43 @@ describe("the Segments of one booking for several rides", () => {
       options: [{ id: "t", segments: [["onomichi", "kyoto", "17:00", "19:00"]] }],
     });
     expect(direct.segments()).toEqual([["t0"], []]);
+  });
+
+  const modes = (mode: OptionSpec["mode"], ...segments: NonNullable<OptionSpec["segments"]>) => {
+    const leg = build({ ...via, options: [{ id: "t", mode, segments }] });
+    return { segments: leg.segments(), modes: leg.modes() };
+  };
+
+  test("say how each ride is travelled, one mode for each of them", () => {
+    expect(
+      modes(
+        "train",
+        ["onomichi", "himeji", "08:00", "09:00", "train"],
+        ["himeji", "hiroshima", "09:10", "10:00", "train"],
+        ["hiroshima", "kyoto", "17:00", "21:00", "car"],
+      ),
+    ).toEqual({ segments: [["t0", "t1"], ["t2"]], modes: [["train", "train"], ["car"]] });
+  });
+
+  test("leave a ride nothing is entered for yet to the tag", () => {
+    const first = ["onomichi", "hiroshima", "09:00", "10:00", "bus"] as const;
+    expect(modes("train", [...first])).toEqual({ segments: [["t0"], []], modes: [["bus"], ["train"]] });
+    expect(modes(null, [...first]).modes).toEqual([["bus"], []]);
+    expect(modes("train", ["hiroshima", "kyoto", "17:00", "21:00", "car"])).toEqual({
+      segments: [[], ["t0"]],
+      modes: [["train"], ["car"]],
+    });
+    // Both Segments are before the Stopover, so neither is the ride after it.
+    expect(
+      modes(
+        "train",
+        ["onomichi", "himeji", "08:00", "09:00", "bus"],
+        ["himeji", "hiroshima", "09:10", "10:00", "car"],
+      ).modes,
+    ).toEqual([["bus", "car"], ["train"]]);
+  });
+
+  test("speak for every ride when they can't be told apart", () => {
+    expect(modes("train", ["onomichi", "kyoto", "17:00", "19:00", "bus"]).modes).toEqual([["bus"], ["bus"]]);
   });
 });

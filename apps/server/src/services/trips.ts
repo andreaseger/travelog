@@ -418,7 +418,7 @@ export function tripOverview(ctx: Ctx, tripId: string, role: MemberRole) {
         /** One more than it has Stopovers, in order, each with what is chosen for it. */
         rides: view.rides,
         optionCount: view.optionCount,
-        /** The selected Leg Option's modes; without one, the modes its Leg Options show (tentative). */
+        /** The modes of the selected Leg Option's Segments, or its tag without any; with none selected, the modes its Leg Options show (tentative). */
         modes: view.modes,
         modesTentative: view.modesTentative,
         /** What is chosen for the whole Leg, or for its rides put together. */

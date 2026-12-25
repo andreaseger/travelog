@@ -828,8 +828,9 @@ export function createLegOption(ctx: Ctx, tripId: string, legId: string, input: 
 }
 
 /**
- * Changes a Leg Option. A title nobody gave follows the mode (and, without one, the Segments'
- * modes): "Train" becomes "Ferry". A given title stays until it is set back to null.
+ * Changes a Leg Option. A title nobody gave follows the Segments' modes (and, without any, the
+ * mode): "Train" becomes "Ferry". A given title stays until it is set back to null.
+ * With a single Segment, a new mode is that vehicle's too; several have each their own.
  */
 export function updateLegOption(ctx: Ctx, tripId: string, id: string, patch: In<typeof LegOptionPatch>) {
   return ctx.db.transaction((tx) => {
@@ -851,6 +852,10 @@ export function updateLegOption(ctx: Ctx, tripId: string, id: string, patch: In<
       ...(title && { title }),
     });
     if (wasChosen) choose(tx, ctx, tripId, getLeg(tx, tripId, leg.id), option);
+    if (mode && mode !== before.mode) {
+      const segments = tx.select().from(schema.segment).where(eq(schema.segment.legOptionId, id)).all();
+      if (segments.length === 1) patchRow(tx, ctx, tripId, "segment", schema.segment, segments[0]!, { mode });
+    }
     return followMode(tx, ctx, tripId, option);
   });
 }
