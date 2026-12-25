@@ -77,9 +77,7 @@ fun rememberMapLayers(
     val app = scope.app
     val layers by app.mapLayers.collectAsStateWithLifecycle()
     val p = palette.on(layers)
-    if (!layers.transport ||
-        destinationId == null
-    ) {
+    if (!layers.transport || destinationId == null) {
         return ShownLayers(remember(p, layers) { MapGround(p, layers) }, null)
     }
     return androidx.compose.runtime.key(destinationId) {
