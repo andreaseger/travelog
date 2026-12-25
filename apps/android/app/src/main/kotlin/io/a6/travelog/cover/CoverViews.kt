@@ -94,10 +94,7 @@ class CoverViews(
         ) = ((options.getInt(option).takeIf { it > 0 } ?: otherwise) * metrics.density).roundToInt()
         val app = context.travelog
         val layers = app.mapLayers.value
-        val lines =
-            screen.destination?.takeIf { layers.transport }?.let {
-                app.current(Paths.transitLines(state.trip.trip.id, it.id), FoundLines.serializer())?.lines
-            }
+        val lines = screen.linesPath()?.let { app.current(it, FoundLines.serializer())?.lines }
         val picture =
             mapPicture(
                 context,
@@ -121,8 +118,7 @@ class CoverViews(
         private val plan = state.plan
         private val leavesToday = state.coming?.segment?.departDate == state.date
 
-        /** Whose public transport lines the map can show. */
-        val destination =
+        private val destination =
             trip.stopsOn(state.date).let { stops ->
                 // On a Travel Day the one you leave, or Home, until you have left.
                 val stop = if (leavesToday) stops.firstOrNull { it.arriveDate < state.date } else stops.lastOrNull()
@@ -342,7 +338,21 @@ class CoverViews(
                 show(R.id.credit, picture != null)
             }
 
-        fun mapKey() = listOf(markers(), path(), isDark(), context.travelog.mapLayers.value)
+        /** Where the lines are that belong on the map. */
+        fun linesPath() =
+            destination
+                ?.takeIf { context.travelog.mapLayers.value.transport }
+                ?.let { Paths.transitLines(trip.trip.id, it.id) }
+
+        /** With the age of the lines: a picture from before they came is drawn again. */
+        fun mapKey() =
+            listOf(
+                markers(),
+                path(),
+                isDark(),
+                context.travelog.mapLayers.value,
+                linesPath()?.let(context.travelog::syncedAt),
+            )
 
         fun markers(): List<Marker> {
             val next = (state.cover as? Cover.Next)?.item
