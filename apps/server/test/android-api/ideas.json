@@ -91,6 +91,11 @@
     "links": [],
     "city": null,
     "visits": [],
-    "hours": null
+    "hours": {
+      "week": null,
+      "days": [],
+      "text": ["by appointment"],
+      "checked": "2026-12-24"
+    }
   }
 ]
