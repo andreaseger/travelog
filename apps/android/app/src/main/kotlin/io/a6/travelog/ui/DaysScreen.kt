@@ -2,7 +2,7 @@ package io.a6.travelog.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -285,6 +285,7 @@ fun DaysScreen(
     }
 
     val city = trip.destinationOf(trip.stopsOn(date).lastOrNull())
+    val layers = rememberMapLayers(scope, city?.id)
     val nextUp = day.next?.takeIf { height == SheetHeight.PEEK && selected == null && list == DayList.PLAN }
     val shownDay = if (isToday) "Today" else dayText(date)
     Column(Modifier.fillMaxSize()) {
@@ -300,6 +301,7 @@ fun DaysScreen(
             map = {
                 DayMap(
                     scope,
+                    layers.ground,
                     day,
                     // The one picked and the one to look around at show whatever is filtered.
                     (
@@ -331,18 +333,16 @@ fun DaysScreen(
                         }
                     },
                 )
-                if (isToday) {
-                    IconAction(
-                        R.drawable.ic_my_location,
-                        "Show where I am",
-                        Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(12.dp)
-                            .background(palette.ground)
-                            .border(1.dp, palette.line),
-                        tint = if (me.at != null) palette.now else palette.ink,
-                        onClick = ::locate,
-                    )
+                Column(Modifier.align(Alignment.TopEnd).padding(12.dp), Arrangement.spacedBy(8.dp)) {
+                    LayersButton(scope.app, layers.hint)
+                    if (isToday) {
+                        MapButton(
+                            R.drawable.ic_my_location,
+                            "Show where I am",
+                            tint = if (me.at != null) palette.now else palette.ink,
+                            onClick = ::locate,
+                        )
+                    }
                 }
             },
             head = {
@@ -420,6 +420,7 @@ fun DaysScreen(
 @Composable
 private fun DayMap(
     scope: TripScope,
+    ground: MapGround?,
     day: DayView,
     spots: List<Around>,
     /** Whether the Ideas say their name; on the day's plan they only show where there is more. */
@@ -477,6 +478,7 @@ private fun DayMap(
             ?: spots.mapNotNull { it.idea.at }.filter { kmBetween(it, middle) <= CITY_KM }.ifEmpty { null }
             ?: day.here.mapNotNull { it.at }
     TripMap(
+        ground = ground,
         markers = markers,
         path = if (day.visits.isEmpty()) emptyList() else path,
         selected = selected,

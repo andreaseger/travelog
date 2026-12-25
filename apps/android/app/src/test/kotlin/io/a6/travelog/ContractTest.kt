@@ -7,6 +7,7 @@ import io.a6.travelog.data.Documents
 import io.a6.travelog.data.Entry
 import io.a6.travelog.data.FoundCities
 import io.a6.travelog.data.FoundCity
+import io.a6.travelog.data.FoundLines
 import io.a6.travelog.data.FoundPlaces
 import io.a6.travelog.data.FoundSuggestions
 import io.a6.travelog.data.Idea
@@ -93,6 +94,7 @@ class ContractTest {
         check("city", FoundCity.serializer())
         check("config", ServerConfig.serializer())
         check("suggestions", FoundSuggestions.serializer())
+        check("lines", FoundLines.serializer())
         check("place", PlaceDetails.serializer())
         strict.decodeFromString<List<KnownPlaces>>(fixture("known")).flatMap { it.places }.forEach {
             strict.decodeFromJsonElement(PlaceDetails.serializer(), it)

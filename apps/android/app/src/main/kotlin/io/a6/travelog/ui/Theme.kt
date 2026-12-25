@@ -17,10 +17,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import io.a6.travelog.data.MapLayers
 
 /** The colours of Quiet, docs/design/design-language.md; the values are those of the web's tokens.ts. */
 @Immutable
-class Palette(
+data class Palette(
     val dark: Boolean,
     val ground: Color,
     val panel: Color,
@@ -34,7 +35,17 @@ class Palette(
     val onNow: Color,
     val problem: Color,
     val problemTint: Color,
-)
+    /** Of the map, below everything. */
+    val land: Color,
+) {
+    /** On a map in natural colours: what is behind you gets a stronger grey, to be seen on green and blue. */
+    fun on(layers: MapLayers) =
+        when {
+            !layers.natural -> this
+            dark -> copy(past = Color(0xFF858585), land = Color(0xFF1D1E1B))
+            else -> copy(past = Color(0xFF6F6F6F), land = Color(0xFFF3F1EA))
+        }
+}
 
 val LightPalette =
     Palette(
@@ -51,6 +62,7 @@ val LightPalette =
         onNow = Color(0xFFFFFFFF),
         problem = Color(0xFFC4231A),
         problemTint = Color(0xFFFCEBE9),
+        land = Color(0xFFEDEDED),
     )
 
 val DarkPalette =
@@ -68,6 +80,7 @@ val DarkPalette =
         onNow = Color(0xFF101010),
         problem = Color(0xFFFF7D73),
         problemTint = Color(0xFF2E1614),
+        land = Color(0xFF1F1F1F),
     )
 
 private val LocalPalette = staticCompositionLocalOf { LightPalette }

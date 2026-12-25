@@ -295,19 +295,24 @@ private fun Found(
     }
     if (map) {
         val onMap = shown.filter { it.at != null }
-        TripMap(
-            markers =
-                onMap.map {
-                    val pin = if (finder.find(it) == null) Pin.SUGGESTION else Pin.IDEA
-                    Marker(it.ref, it.at!!, pin, it.name)
-                },
-            path = emptyList(),
-            selected = openedRef,
-            fit = onMap.map { it.at!! }.ifEmpty { listOfNotNull(destination.at) },
-            fitKey = listOf(picked, typed),
-            onSelect = { openedRef = it },
-            modifier = Modifier.fillMaxSize(),
-        )
+        val layers = rememberMapLayers(scope, destination.id)
+        Box(Modifier.fillMaxSize()) {
+            TripMap(
+                ground = layers.ground,
+                markers =
+                    onMap.map {
+                        val pin = if (finder.find(it) == null) Pin.SUGGESTION else Pin.IDEA
+                        Marker(it.ref, it.at!!, pin, it.name)
+                    },
+                path = emptyList(),
+                selected = openedRef,
+                fit = onMap.map { it.at!! }.ifEmpty { listOfNotNull(destination.at) },
+                fitKey = listOf(picked, typed),
+                onSelect = { openedRef = it },
+                modifier = Modifier.fillMaxSize(),
+            )
+            LayersButton(app, layers.hint, Modifier.align(Alignment.TopEnd).padding(12.dp))
+        }
     } else {
         // A big city's districts are folded but for the nearest one.
         var turned by rememberSaveable { mutableStateOf(emptyList<String>()) }

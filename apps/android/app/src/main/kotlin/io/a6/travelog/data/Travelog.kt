@@ -68,6 +68,14 @@ class SavedNotes(
     val newer: String? = null,
 )
 
+/** What this phone's maps show besides the trip, the same choices as on the web. */
+data class MapLayers(
+    /** Green for parks and blue for water, instead of our greys. */
+    val natural: Boolean = false,
+    /** Subway and tram lines in their own colours, railways and stations stronger. */
+    val transport: Boolean = false,
+)
+
 enum class Fit { OK, UPDATE_APP, UPDATE_SERVER }
 
 data class Message(
@@ -153,6 +161,20 @@ class Travelog(
     /** The Trip opened last. */
     val tripId: StateFlow<String?> = _tripId
 
+    private val _mapLayers =
+        MutableStateFlow(MapLayers(prefs.getBoolean(NATURAL, false), prefs.getBoolean(TRANSPORT, false)))
+
+    /** Of this phone, whoever is signed in; every open map follows. */
+    val mapLayers: StateFlow<MapLayers> = _mapLayers
+
+    fun setMapLayers(layers: MapLayers) {
+        _mapLayers.value = layers
+        prefs.edit {
+            putBoolean(NATURAL, layers.natural)
+            putBoolean(TRANSPORT, layers.transport)
+        }
+    }
+
     /** A screen is open. */
     private var inFront = false
 
@@ -217,8 +239,8 @@ class Travelog(
         change: (T, Write) -> T = { value, _ -> value },
     ): T? = observe(path, of).with(writes, change).first().value
 
-    /** Something may look different: an answer, a change, the Trip or who is signed in. */
-    val changes: Flow<Unit> = merge(copiesLoaded, _writes, _tripId, _session).map {}
+    /** Something may look different: an answer, a change, the Trip, who is signed in or the map. */
+    val changes: Flow<Unit> = merge(copiesLoaded, _writes, _tripId, _session, _mapLayers).map {}
 
     private suspend fun load(path: String): Loaded<String> {
         val text = withContext(Dispatchers.IO) { copies.read(path) }
@@ -367,7 +389,10 @@ class Travelog(
             complete = false
         }
         // Not worth starting all over for: an Idea fetches its own when it is opened.
-        for (id in stops.map { it.destinationId }.distinct()) keepPlaces(tripId, id)
+        val destinations = stops.map { it.destinationId }.distinct()
+        for (id in destinations) keepPlaces(tripId, id)
+        // They can take minutes, and nothing waits for them.
+        if (mapLayers.value.transport) scope.launch { for (id in destinations) keepLines(tripId, id) }
         return complete
     }
 
@@ -640,6 +665,35 @@ class Travelog(
         return true
     }
 
+    /**
+     * Sees to it that there is a copy of the lines around a Destination, not older than a day: they hardly ever
+     * change. Asks until the server has them, which can take a minute. Returns why there is nothing newer.
+     */
+    suspend fun keepLines(
+        tripId: String,
+        destinationId: String,
+    ): String? {
+        val path = Paths.transitLines(tripId, destinationId)
+        val asked = session.value
+        val keptAt = withContext(Dispatchers.IO) { copies.time(path) } ?: 0
+        if (System.currentTimeMillis() - keptAt < LINES_MS) return null
+        repeat(LINES_TRIES) {
+            val answer = ask(path, FoundLines.serializer())
+            // Signed out meanwhile: nothing of it may stay.
+            if (asked != session.value) return null
+            answer.problem?.let { return it }
+            val found = answer.value
+            if (found?.lines != null) {
+                val text = json.encodeToString(found)
+                copiesLoaded.update { it + (path to Loaded(text, pending = false)) }
+                withContext(Dispatchers.IO) { runCatching { copies.write(path, text) } }
+                return null
+            }
+            delay(3000)
+        }
+        return "The lines are still being fetched"
+    }
+
     /** The answer that is in memory; without what is waiting. */
     fun <T> last(
         path: String,
@@ -867,6 +921,12 @@ class Travelog(
         private const val OFFLINE = "No connection. This needs one; try again."
         private const val SIGNED_OUT = "You were signed out."
         private const val SUGGEST_TRIES = 30
+        private const val NATURAL = "mapNatural"
+        private const val TRANSPORT = "mapTransport"
+        private const val LINES_MS = 24 * 60 * 60_000L
+
+        /** The server's source has 75 s to answer, and a request for another city may be before this one. */
+        private const val LINES_TRIES = 20
         private const val KEEP_MS = 10 * 60_000L
 
         /** Whether app and server understand each other; null when the answer isn't Travelog's. */

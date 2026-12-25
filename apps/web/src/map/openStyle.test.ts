@@ -1,11 +1,25 @@
 import { expect, test } from "vite-plus/test";
 import { openStyle } from "./openStyle.ts";
 
-// The Android app draws the same map from these files. After changing the style, write them again with
-// `bun run test:web -u`.
-test.each(["light", "dark"] as const)("the Android app has the map's style, %s", async (mode) => {
-  const style = openStyle({ mode, colouredStops: false }, []);
+// The Android app draws the same map from these files: each look without public transport, with railways and
+// stations, and with the lines of a city, which the app puts in place of "%LINES%". After changing the
+// style, write them again with `bun run test:web -u`.
+const looks = (["light", "dark"] as const).flatMap((mode) => [
+  { mode, natural: false, name: mode },
+  { mode, natural: true, name: `${mode}-natural` },
+]);
+const transports = [
+  { layers: { transport: false }, suffix: "" },
+  { layers: { transport: true }, suffix: "-railways" },
+  { layers: { transport: true, transitUrl: "%LINES%" }, suffix: "-lines" },
+];
+const files = looks.flatMap(({ name, ...look }) =>
+  transports.map(({ layers, suffix }) => ({ file: `map-${name}${suffix}.json`, look, layers })),
+);
+
+test.each(files)("the Android app has the map's style, $file", async ({ file, look, layers }) => {
+  const style = openStyle({ ...look, colouredStops: false }, [], null, [], layers);
   await expect(`${JSON.stringify(style)}\n`).toMatchFileSnapshot(
-    `../../../android/app/src/main/assets/map-${mode}.json`,
+    `../../../android/app/src/main/assets/${file}`,
   );
 });

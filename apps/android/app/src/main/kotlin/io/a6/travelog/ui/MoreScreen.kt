@@ -40,7 +40,9 @@ fun MoreScreen(scope: TripScope) {
     val session by app.session.collectAsStateWithLifecycle()
     val update by app.update.collectAsStateWithLifecycle()
     val unsent = writes.size + refused.size + app.unreadable
+    val layers by app.mapLayers.collectAsStateWithLifecycle()
     var leaving by remember { mutableStateOf(false) }
+    var layering by remember { mutableStateOf(false) }
 
     fun signOut() {
         leaving = false
@@ -129,6 +131,15 @@ fun MoreScreen(scope: TripScope) {
                 }
                 ListRow("All Trips", onClick = { app.open(null) })
                 ListRow(
+                    "Map layers",
+                    meta =
+                        listOfNotNull(
+                            if (layers.natural) "Natural colours" else "Quiet",
+                            "public transport".takeIf { layers.transport },
+                        ).joinToString(", "),
+                    onClick = { layering = true },
+                )
+                ListRow(
                     "Open on the web",
                     meta = "Stays, Legs, sharing, adding Documents, and settings",
                     onClick = { session?.let { context.open("${it.server}/trips/${scope.tripId}/route".toUri()) } },
@@ -147,6 +158,7 @@ fun MoreScreen(scope: TripScope) {
             }
         }
     }
+    if (layering) LayersSheet(app) { layering = false }
     if (leaving) {
         AlertDialog(
             onDismissRequest = { leaving = false },

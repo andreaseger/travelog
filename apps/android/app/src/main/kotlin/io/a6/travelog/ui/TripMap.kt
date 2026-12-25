@@ -95,13 +95,15 @@ data class Marker(
 )
 
 /**
- * The map: OpenStreetMap drawn by MapLibre, in the web's grey style (ADR 0005, 0009). This file is all that
+ * The map: OpenStreetMap drawn by MapLibre, in the web's style (ADR 0005, 0009). This file is all that
  * knows MapLibre; another map would be another version of this function and of [mapPicture].
  *
  * It shows all of [fit] whenever [fitKey] changes, and otherwise stays where you moved it.
  */
 @Composable
 fun TripMap(
+    /** Null while it isn't known yet: the map waits for it. */
+    ground: MapGround?,
     markers: List<Marker>,
     path: List<LatLng>,
     selected: String?,
@@ -111,7 +113,7 @@ fun TripMap(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    val p = palette
+    val p = ground?.palette ?: palette
     val density = LocalDensity.current.density
     val view =
         remember {
@@ -159,9 +161,13 @@ fun TripMap(
             view.onDestroy()
         }
     }
-    LaunchedEffect(map, p) {
+    LaunchedEffect(map, ground) {
+        val ready = map ?: return@LaunchedEffect
+        if (ground == null) return@LaunchedEffect
+        // A city's lines are worth a few frames.
+        val drawn = withContext(Dispatchers.Default) { ground.style(context) }
         style = null
-        map?.setStyle(Style.Builder().fromJson(context.mapStyle(p))) { style = it.apply { addTrip(p) } }
+        ready.setStyle(Style.Builder().fromJson(drawn)) { style = it.apply { addTrip(ground.palette) } }
     }
     LaunchedEffect(style, markers, path, selected) {
         val current = style?.takeIf { it.isFullyLoaded || it.getSource(MARKERS) != null } ?: return@LaunchedEffect
@@ -198,9 +204,6 @@ fun TripMap(
     }
 }
 
-private fun Context.mapStyle(p: Palette) =
-    assets.open(if (p.dark) "map-dark.json" else "map-light.json").reader().use { it.readText() }
-
 /**
  * The same map as a still picture, for a widget. Null when it can't be drawn, such as offline in a place that
  * was never on the map.
@@ -209,20 +212,22 @@ suspend fun mapPicture(
     context: Context,
     markers: List<Marker>,
     path: List<LatLng>,
-    p: Palette,
+    ground: MapGround,
     width: Int,
     height: Int,
 ): Bitmap? =
     withContext(Dispatchers.Main) {
+        val p = ground.palette
         val places = markers.map { MapLatLng(it.at.lat, it.at.lng) }.distinct()
         if (places.isEmpty()) return@withContext null
         MapLibre.getInstance(context)
+        val style = withContext(Dispatchers.Default) { ground.style(context) }
         val density = context.resources.displayMetrics.density
         val options =
             MapSnapshotter
                 .Options((width / density).roundToInt(), (height / density).roundToInt())
                 .withPixelRatio(density)
-                .withStyleBuilder(Style.Builder().fromJson(context.mapStyle(p)))
+                .withStyleBuilder(Style.Builder().fromJson(style))
                 .withLogo(false)
                 .withAttribution(false)
         if (places.size == 1) {

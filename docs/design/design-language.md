@@ -220,7 +220,7 @@ Both have the section names at the left on desktop, sections separated by hairli
 
 ### Map layers
 
-The first of the map's buttons (`layers`) opens a small popover: **Quiet** or **Natural colours**, and **Public transport**. The choice is kept on the device, holds for every map at once and is also in Settings under This device. Quiet without public transport is the default. **Only these layers bring colour to the ground**; the trip on it is drawn as everywhere else.
+The first of the map's buttons (`layers`) opens a small popover: **Quiet** or **Natural colours**, and **Public transport**. The choice is kept on the device, holds for every map at once and is also in Settings under This device; the Android app has the same choices in a sheet from the map's button and under More. Quiet without public transport is the default. **Only these layers bring colour to the ground**; the trip on it is drawn as everywhere else.
 
 - **Natural colours** (`naturalMap` in `tokens.ts`, light and dark): woods, grass, parks, sand and farmland, blue water with its names, an edge on major roads. What is behind you gets a stronger grey, so that it keeps 3:1 on green and blue, and the halo of names is the new land colour.
 - **Public transport:** subway, light rail, monorail and tram lines in the colours of their signs, 3.5 px with a thin casing, over the roads and under our own lines and markers. The line's sign (M, 2) stands on it on a patch of its colour. A colour that the ground would swallow is mixed with ink, a line without one is muted. Railways get stronger, stations a dot and their name, all muted.

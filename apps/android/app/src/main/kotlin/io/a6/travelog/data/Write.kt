@@ -389,6 +389,12 @@ object Paths {
         destinationId: String,
     ) = "trips/$id/destinations/$destinationId/places"
 
+    /** The subway and tram lines around it. */
+    fun transitLines(
+        id: String,
+        destinationId: String,
+    ) = "trips/$id/destinations/$destinationId/transit-lines"
+
     fun trip(id: String) = "trips/$id"
 
     fun ideas(id: String) = "trips/$id/ideas"
