@@ -13,6 +13,32 @@ export function ServerVersion({ className }: { className?: string }) {
   );
 }
 
+/** Where the source is, which the license wants everyone who uses the app to be able to find. */
+export function SourceCode({ className }: { className?: string }) {
+  return (
+    <p className={className}>
+      Free software under the{" "}
+      <a
+        className={styles.link}
+        href="https://www.gnu.org/licenses/agpl-3.0.html"
+        target="_blank"
+        rel="noreferrer"
+      >
+        AGPL 3.0
+      </a>
+      .{" "}
+      <a
+        className={styles.link}
+        href="https://github.com/andreaseger/travelog"
+        target="_blank"
+        rel="noreferrer"
+      >
+        Source code
+      </a>
+    </p>
+  );
+}
+
 /** Credit for the bundled data, which its license asks for. */
 export function DataCredits({ className }: { className?: string }) {
   return (

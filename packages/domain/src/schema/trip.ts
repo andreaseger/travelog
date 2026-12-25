@@ -646,7 +646,7 @@ export const paperlessTripTag = sqliteTable("paperless_trip_tag", {
 
 export const ACTOR_TYPE = ["user", "agent"] as const;
 
-/** Plain history of changes ("changed by Agent", "changed by Andreas · phone"). */
+/** Plain history of changes ("changed by Agent", "changed by Ana · phone"). */
 export const change = sqliteTable(
   "change",
   {

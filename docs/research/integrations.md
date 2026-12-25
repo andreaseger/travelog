@@ -1,6 +1,6 @@
 # Travelog: external APIs and data sources
 
-Status: research, 2026-12-17. Scope: single user (plus maybe one travel partner), self-hosted on k8s, first trip South Korea + Japan.
+Status: research, 2026-12-17. Scope: one or two people, self-hosted on Kubernetes, with South Korea and Japan as the first test.
 Prices are list prices seen on the cited pages on 2026-12-17. **⚠** marks something deprecated or changed recently. **(unverified)** marks something I could not confirm from a primary source in this pass.
 
 ## Cross-cutting findings
