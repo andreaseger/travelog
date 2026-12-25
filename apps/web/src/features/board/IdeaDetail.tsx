@@ -14,7 +14,7 @@ import {
   type LocalName,
 } from "../../components/index.ts";
 import type { Idea, Visit } from "../../data/board.ts";
-import { usePlaceDetails } from "../../data/places.ts";
+import { placeSourceName, usePlaceDetails } from "../../data/places.ts";
 import { ideaCategoryIcons } from "../../design/tokens.ts";
 import { useMapLinks } from "../../lib/mapApp.ts";
 import { AddToDayGrid, dayName } from "./AddToDay.tsx";

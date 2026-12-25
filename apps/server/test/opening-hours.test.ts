@@ -107,6 +107,10 @@ describe("hours as OpenStreetMap has them", () => {
       "18:00+",
       "Mo-Fr 09:00-17:00; SH off",
       "24시간",
+      // As a travel guide writes them.
+      "09:30-17:00, closed on Mondays",
+      "M-F 09:00-17:00",
+      "Daily 10:00-22:00",
       "Mo off", // open on the other days, though it doesn't say so
       "closed",
     ])

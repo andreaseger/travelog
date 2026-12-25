@@ -295,7 +295,7 @@ fun IdeaText(
     HoursText(scope, idea, date)
     if (idea.notes.isNotBlank()) Notes(idea.notes, Modifier.padding(vertical = 8.dp))
     for (link in idea.links) Notes(link)
-    if (idea.placeRef?.startsWith("wikivoyage:") == true) GuideOf(scope, idea.placeRef)
+    if (idea.placeRef?.startsWith("wikivoyage:") == true) GuideOf(scope, idea.placeRef, hours = idea.hours == null)
 }
 
 /** The opening hours in full: the day shown, the usual week, and where they are from. */
@@ -306,7 +306,8 @@ private fun HoursText(
     date: String?,
 ) {
     val hours = idea.hours
-    if (hours == null && idea.placeRef == null) return
+    // An older server only says a travel guide's hours with the rest of its words (GuideOf).
+    if (hours == null && (idea.placeRef == null || idea.placeRef.startsWith("wikivoyage:"))) return
     val underWay = scope.now.date in scope.trip.trip.startDate..scope.trip.trip.endDate
     val day = date ?: scope.now.date.takeIf { underWay }
     Column(Modifier.padding(vertical = 8.dp)) {
@@ -317,7 +318,12 @@ private fun HoursText(
                 Text(hours.textAt(day, scope.now), style = Type.small, fontWeight = FontWeight.SemiBold)
             }
             for (line in hours.text) Text(line, style = Type.small, color = palette.ink)
-            val source = if (idea.placeRef?.startsWith("osm:") == true) "OpenStreetMap" else "Google"
+            val source =
+                when (idea.placeRef?.substringBefore(':')) {
+                    "osm" -> "OpenStreetMap"
+                    "wikivoyage" -> "Wikivoyage"
+                    else -> "Google"
+                }
             Quiet("From $source, checked ${dayText(hours.checked)}. Hours can be out of date.")
         }
     }
