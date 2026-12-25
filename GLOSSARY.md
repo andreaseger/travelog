@@ -108,16 +108,20 @@ _Avoid_: Leg (reserved for travel between Stops), segment, transfer, route
 A fixed time on a Day Plan entry, such as a restaurant booking, a timed ticket or a Leg departure. Every other time in the Day Plan is an estimate.
 _Avoid_: Appointment, fixed slot
 
-**Today**:
-The phone's main screen during a Trip, showing the current Day Plan, what comes next and the next ticket or address.
-_Avoid_: Dashboard, now view
+**Days**:
+The phone's main screen: one day of the Trip at a time, any of them, with its map, its Day Plan and what is near. It opens on today; "Today" is only what the current date is called.
+_Avoid_: Today (as a screen), Out now, Explore, Dashboard
 
-**Out now**:
-The phone's map of where you are during a Trip: the day's Visits in order, and every other Idea around by distance. It is for changing plans on the spot; finding the way is handed over to the phone's map app.
-_Avoid_: Explore, map view
+**Nearby**:
+In Days, every other Idea around, by distance: on the current date from where you are, on another day from the places planned on it. It is for filling or changing a day; finding the way is handed over to the phone's map app.
+_Avoid_: Around, Discover
+
+**Gap**:
+Free time in a Day Plan after a Visit: at least an hour before the next thing, or the rest of a day that ends before the evening. Tapping it shows what is near that Visit.
+_Avoid_: Slot, break
 
 **Find**:
-A place you come across on the way and record from Out now. It becomes an Idea right away, or an Inbox item while offline.
+A place you come across on the way and record from Days. It becomes an Idea right away, or an Inbox item while offline.
 _Avoid_: Capture, discovery
 
 ### Settings

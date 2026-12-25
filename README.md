@@ -9,9 +9,9 @@ You plan at two levels:
 - **Route:** the Stops in order, with the Legs between them and the Options for each Leg.
 - **Stop:** the Ideas for the place and the Day Plan of each day there, with travel times between the Visits.
 
-On the trip, the phone shows Today, with Next up, Navigate and Show driver. It works offline, and changes made offline are sent once you are back online. Claude and other agents can read and edit a Trip through MCP.
+On the trip, the phone shows the day on a map, with Next up, Navigate, Show driver and what is near. It works offline, and changes made offline are sent once you are back online. Claude and other agents can read and edit a Trip through MCP.
 
-For the phone there is also a native Android app in `apps/android`, with the same Today, Route, Out now and Inbox. It signs in through the browser and has releases of its own: [apps/android/README.md](apps/android/README.md).
+For the phone there is also a native Android app in `apps/android`, with the same Days, Route, Ideas and Inbox. It signs in through the browser and has releases of its own: [apps/android/README.md](apps/android/README.md).
 
 **Newest releases:** [server with the web app](https://github.com/andreaseger/travelog/releases/latest) · [Android app](https://github.com/andreaseger/travelog/releases?q=android&expanded=true)
 
