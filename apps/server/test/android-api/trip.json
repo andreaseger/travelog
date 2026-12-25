@@ -89,7 +89,18 @@
         "notes": "",
         "stopovers": [
           {
-            "name": "Nagoya"
+            "name": "Nagoya",
+            "lat": 35.18,
+            "lng": 136.91,
+            "date": "2026-12-05",
+            "visits": [{ "date": "2026-12-05" }]
+          },
+          {
+            "name": "Himeji",
+            "lat": 34.82,
+            "lng": 134.69,
+            "date": null,
+            "visits": []
           }
         ],
         "rides": [

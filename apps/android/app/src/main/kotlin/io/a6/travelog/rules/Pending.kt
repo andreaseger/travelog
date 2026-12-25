@@ -116,6 +116,7 @@ private fun DayPlan.plus(entry: Entry): DayPlan {
             kind = if (entry.idea == null) "note" else "visit",
             arrive = entry.anchorTime.orEmpty(),
             leaveMinutes = 0,
+            arriveMinutes = null,
             hop = null,
             anchor = entry.anchorTime,
             entry = entry,

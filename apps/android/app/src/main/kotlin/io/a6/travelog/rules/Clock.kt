@@ -7,6 +7,7 @@ import java.time.DateTimeException
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.util.Locale
 
 /**
  * "Now" on a Trip is the time where the traveller is, not the device's clock, which may still be on home
@@ -74,6 +75,9 @@ data class Clock(
 
 /** `19:00` → 1140; a `+1` after it is not counted. */
 fun minutesOf(time: String) = time.take(2).toInt() * 60 + time.substring(3, 5).toInt()
+
+/** 1140 → `19:00`, also past midnight. */
+fun timeOf(minutes: Int) = "%02d:%02d".format(Locale.ROOT, minutes / 60 % 24, minutes % 60)
 
 /** The Stops of a day: two on a Travel Day. */
 fun Overview.stopsOn(date: String) = stops.filter { date in it.arriveDate..it.departDate }

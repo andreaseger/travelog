@@ -15,6 +15,7 @@ import io.a6.travelog.data.Idea
 import io.a6.travelog.data.Paths
 import io.a6.travelog.data.Write
 import io.a6.travelog.rules.dayText
+import io.a6.travelog.rules.placedAfter
 import io.a6.travelog.rules.with
 
 /** Puts an Idea on a day, or moves the Visit it has. */
@@ -33,26 +34,34 @@ class IdeaPlanner(
         idea: Idea,
         to: String,
         planned: Badge? = null,
+        /** The key of the Visit it comes right after; otherwise it goes at the end of the day. */
+        after: String? = null,
     ) {
         val app = scope.app
         val trip = scope.tripId
+
+        fun dayOf(date: String) =
+            app.last(Paths.day(trip, date), DayPlan.serializer())?.let { app.writes.value.fold(it, DayPlan::with) }
+
+        fun orderOf(id: String) =
+            after?.let { dayOf(to)?.placedAfter(id, it) }?.let { Write.Reorder(newKey(), trip, to, it) }
         if (planned != null) {
             // With its times, when the day it is on is here.
             val entry =
-                app
-                    .last(Paths.day(trip, planned.date), DayPlan.serializer())
-                    ?.let { app.writes.value.fold(it, DayPlan::with) }
+                dayOf(planned.date)
                     ?.items
                     ?.find { it.key == planned.entryId }
                     ?.entry
                     ?: Entry(planned.entryId, null, planned.status, null, idea.place)
-            app.write(Write.MoveVisit(newKey(), trip, planned.date, to, entry))
+            val move = Write.MoveVisit(newKey(), trip, planned.date, to, entry)
+            app.write(*listOfNotNull(move, orderOf(entry.id)).toTypedArray())
             app.say("${idea.name} moved to ${dayText(to)}") {
                 app.write(Write.MoveVisit(newKey(), trip, to, planned.date, entry))
             }
         } else {
             val id = newKey()
-            app.write(Write.AddVisit(newKey(), trip, to, id, idea.place))
+            val add = Write.AddVisit(newKey(), trip, to, id, idea.place)
+            app.write(*listOfNotNull(add, orderOf(id)).toTypedArray())
             app.say("${idea.name} is on ${dayText(to)}") {
                 app.write(Write.RemoveVisit(newKey(), trip, to, id, idea.name))
             }

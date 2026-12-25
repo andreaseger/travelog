@@ -351,7 +351,7 @@ class CoverViews(
                 )
         }
 
-        /** From the Stay and back to it, as in Out now. */
+        /** From the Stay and back to it, as on Days. */
         fun path(): List<LatLng> {
             val stay = listOfNotNull(plan?.items?.firstNotNullOfOrNull { it.stay }?.at)
             val path = visits().filter { it.entry?.status != "skipped" }.mapNotNull { it.entry?.idea?.at }

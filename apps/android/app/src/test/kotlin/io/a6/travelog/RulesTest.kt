@@ -28,6 +28,7 @@ import io.a6.travelog.data.Travelog
 import io.a6.travelog.data.Warning
 import io.a6.travelog.data.Write
 import io.a6.travelog.rules.Clock
+import io.a6.travelog.rules.From
 import io.a6.travelog.rules.IdeaFinder
 import io.a6.travelog.rules.LatLng
 import io.a6.travelog.rules.Shared
@@ -458,7 +459,7 @@ class RulesTest {
                 idea("no place", null, keptWith = "osaka"),
             )
         val from = LatLng(34.69, 135.50)
-        val spots = around(ideas, listOf(osaka), "2027-01-02", null, from)
+        val spots = around(ideas, listOf(osaka), "2027-01-02", null, listOf(From("Hotel", from)))
         assertEquals(listOf("near", "far", "no place", "done"), spots.map { it.idea.id })
         assertEquals("2027-01-05", spots.first().planned?.date)
         assertEquals("2027-01-01", spots.last().done)

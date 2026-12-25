@@ -1,6 +1,6 @@
 # Travelog for Android
 
-The phone's side of Travelog: Today, Route, Out now, Inbox and To-dos, also offline. That includes planning a day: its order (hold and drag), fixed times, how long things take, the way between them, and notes; and writing To-dos. You can plan the rest too, with a connection: start a Trip and change its dates, add, move, lengthen and delete Stops, find places or go through the suggested ones ("Suggest Ideas" on a Stop) and keep them as Ideas, and put Conflicts right from the To-dos, write the Trip notes, and open Documents: their files are fetched when you open one, handed to an app that shows them, and deleted when you sign out. Why it is a native app and how it fits the server: [ADR 0009](../../docs/adr/0009-native-android-app.md).
+The phone's side of Travelog: Days, Route, Ideas, Inbox and To-dos, also offline. That includes planning a day: its order (hold and drag), fixed times, how long things take, the way between them, and notes; and writing To-dos. You can plan the rest too, with a connection: start a Trip and change its dates, add, move, lengthen and delete Stops, find places or go through the suggested ones ("Suggest Ideas" on a Stop) and keep them as Ideas, and put Conflicts right from the To-dos, write the Trip notes, and open Documents: their files are fetched when you open one, handed to an app that shows them, and deleted when you sign out. Why it is a native app and how it fits the server: [ADR 0009](../../docs/adr/0009-native-android-app.md).
 
 ## Build and run
 
@@ -38,7 +38,7 @@ app/src/main/assets   Map styles, written by the web's tests (bun run test:web -
 
 ![The widget: what is next, a train, on the train, tonight, Show driver](../../docs/design/flip-cover-widget.png)
 
-On a Galaxy Z Flip, "Out now" is a widget that fills the cover screen: **Settings → Cover screen → Widgets**. It shows what is next today; a train, bus, ferry or drive takes over 90 minutes before it leaves, a flight 4 hours (`rules/Cover.kt`). It is there without unlocking the phone. Navigate opens Google Maps on the cover too, once you have allowed Google Maps there in Samsung's settings.
+On a Galaxy Z Flip, "Next up" is a widget that fills the cover screen: **Settings → Cover screen → Widgets**. It shows what is next today; a train, bus, ferry or drive takes over 90 minutes before it leaves, a flight 4 hours (`rules/Cover.kt`). It is there without unlocking the phone. Navigate opens Google Maps on the cover too, once you have allowed Google Maps there in Samsung's settings.
 
 - A widget has only a few old kinds of views and no Compose. Android draws a page over the one before, so say of everything whether it shows.
 - Android delivers a tap only once the one before is done. So a tap draws and saves, no more; what needs the network is a job (`CoverSync`).

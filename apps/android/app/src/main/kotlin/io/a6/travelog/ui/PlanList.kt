@@ -1,11 +1,12 @@
 package io.a6.travelog.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -14,143 +15,76 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.a6.travelog.R
 import io.a6.travelog.data.DayPlan
-import io.a6.travelog.data.Paths
 import io.a6.travelog.data.PlanItem
 import io.a6.travelog.data.Segment
 import io.a6.travelog.data.Stay
+import io.a6.travelog.rules.Gap
 import io.a6.travelog.rules.HOURS_UNKNOWN
 import io.a6.travelog.rules.LatLng
 import io.a6.travelog.rules.dayText
-import io.a6.travelog.rules.destinationOf
 import io.a6.travelog.rules.durationText
+import io.a6.travelog.rules.gaps
 import io.a6.travelog.rules.hopText
 import io.a6.travelog.rules.isEntry
 import io.a6.travelog.rules.isVisit
-import io.a6.travelog.rules.longDayText
 import io.a6.travelog.rules.movedNextTo
 import io.a6.travelog.rules.nextUp
 import io.a6.travelog.rules.pastEnd
 import io.a6.travelog.rules.startOfHop
 import io.a6.travelog.rules.stopsOn
 import io.a6.travelog.rules.textAt
-import io.a6.travelog.rules.textOn
+import io.a6.travelog.rules.timeOf
 import io.a6.travelog.rules.tonight
 import io.a6.travelog.rules.warningFor
-import io.a6.travelog.rules.weekdayText
-import io.a6.travelog.rules.with
-import kotlinx.coroutines.flow.drop
 
-/** The days of the Trip, a page each; opens on today. */
+/**
+ * The day's plan: on today what is next up first, then the rest, with what is behind you folded away; on a day to
+ * come all of it, with the room it has between its Visits.
+ */
 @Composable
-fun TodayScreen(
+fun PlanList(
     scope: TripScope,
-    date: String,
-    onDate: (String) -> Unit,
-) {
-    val trip = scope.trip
-    val days = trip.days
-    val index = days.indexOfFirst { it.date == date }.coerceAtLeast(0)
-    val pager = rememberPagerState(index) { days.size }
-    val pick by rememberUpdatedState(onDate)
-    LaunchedEffect(index) { if (pager.currentPage != index) pager.scrollToPage(index) }
-    LaunchedEffect(pager, days) {
-        snapshotFlow { pager.settledPage }.drop(1).collect { page -> days.getOrNull(page)?.let { pick(it.date) } }
-    }
-    var menu by rememberSaveable { mutableStateOf(false) }
-    val place = trip.destinationOf(trip.stopsOn(date).lastOrNull())?.name ?: trip.trip.homeName
-    Column(Modifier.fillMaxSize()) {
-        TopBar(scope.app, "${if (date == scope.now.date) "Today" else dayText(date)} · $place") {
-            IconAction(R.drawable.ic_add, "Add to ${dayText(date)}") { scope.pages.open(Page.Search(date = date)) }
-            IconAction(R.drawable.ic_more_horiz, "More for ${dayText(date)}") { menu = true }
-        }
-        DayRow(days.map { it.date }, date, scope.now.date, onDate)
-        Line()
-        HorizontalPager(pager, Modifier.weight(1f), key = { days[it].date }) { page ->
-            DayPage(scope, days[page].date)
-        }
-    }
-    if (menu) DaySheet(scope, date) { menu = false }
-}
-
-@Composable
-private fun DayRow(
-    dates: List<String>,
-    selected: String,
-    today: String,
+    day: DayView,
+    /** The sheet is all the way up: Next up is as large as it goes. */
+    large: Boolean,
     onSelect: (String) -> Unit,
+    /** Shows what is near an Idea. */
+    onLookAround: (String) -> Unit,
+    onNearby: () -> Unit,
 ) {
-    val index = dates.indexOf(selected).coerceAtLeast(0)
-    val list = rememberLazyListState((index - 1).coerceAtLeast(0))
-    LaunchedEffect(index) { list.animateScrollToItem((index - 1).coerceAtLeast(0)) }
-    LazyRow(Modifier.fillMaxWidth().padding(horizontal = 12.dp), list) {
-        itemsIndexed(dates, key = { _, date -> date }) { _, date ->
-            val isSelected = date == selected
-            Column(
-                Modifier.selectable(isSelected, role = Role.Tab) { onSelect(date) }.padding(horizontal = 10.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Box(Modifier.height(42.dp), Alignment.Center) {
-                    Text(
-                        if (date == today) "Today" else weekdayText(date),
-                        style = Type.small,
-                        fontWeight = if (isSelected) FontWeight.SemiBold else null,
-                        color =
-                            when {
-                                date == today -> palette.now
-                                isSelected -> palette.ink
-                                else -> palette.muted
-                            },
-                    )
-                }
-                Box(Modifier.height(2.dp).width(40.dp).background(if (isSelected) palette.ink else palette.ground))
-            }
-        }
-    }
-}
-
-@Composable
-private fun DayPage(
-    scope: TripScope,
-    date: String,
-) {
-    val answer by scope.app.answer(Paths.day(scope.tripId, date), DayPlan.serializer(), DayPlan::with)
+    val date = day.date
     val actions = rememberDayActions(scope, date)
-    val plan = answer.value
+    val plan = day.plan
     if (plan == null) {
-        if (answer.pending) Loading() else Empty("This day isn't on the phone", answer.problem.orEmpty())
+        if (day.answer.pending) Loading() else Empty("This day isn't on the phone", day.answer.problem.orEmpty())
         return
     }
     val isToday = date == scope.now.date
-    val next = if (isToday) plan.nextUp(scope.now.minutes) else null
+    val next = day.next
     val nextIndex = plan.items.indexOf(next)
     val later = plan.items.drop(nextIndex + 1)
     val earlier = plan.items.take(nextIndex.coerceAtLeast(0))
-    var showEarlier by remember { mutableStateOf(false) }
+    val gaps = remember(plan) { if (date > scope.now.date) plan.gaps() else emptyMap() }
+    var showEarlier by rememberSaveable { mutableStateOf(false) }
     val list = rememberLazyListState()
     val drag =
         rememberDragOrder(
@@ -160,7 +94,10 @@ private fun DayPage(
         )
     val rows: LazyListScope.(List<PlanItem>) -> Unit = { items ->
         itemsIndexed(items, key = { _, item -> item.key }) { _, item ->
-            Column(Modifier.dragRow(drag, item.key)) { PlanRow(scope, plan, item, actions) }
+            Column(Modifier.dragRow(drag, item.key)) {
+                PlanRow(scope, plan, item, numberOf(day, item), actions, onSelect)
+                gaps[item.key]?.let { gap -> GapRow(gap) { item.entry?.idea?.let { onLookAround(it.id) } } }
+            }
         }
     }
     Box(Modifier.fillMaxSize()) {
@@ -171,25 +108,29 @@ private fun DayPage(
             list,
             userScrollEnabled = drag.dragged == null,
         ) {
-            item("head") {
-                Column(Modifier.padding(horizontal = Side, vertical = 16.dp)) {
-                    Heading(longDayText(date), style = Type.h1)
-                    plan.tonight()?.let { Quiet("Tonight: ${it.name}") }
-                    plan.pastEnd()?.let { Problem(it) }
-                }
-            }
+            plan.pastEnd()?.let { item("past-end") { Box(Modifier.padding(Side, 12.dp, Side, 0.dp)) { Problem(it) } } }
+            if (!isToday) item("about") { About(scope, day) }
             legNotes(scope, date)
             if (next != null) {
-                item(next.key) { Box(Modifier.dragRow(drag, next.key)) { NextUp(scope, plan, next, actions) } }
+                item(next.key) {
+                    Box(Modifier.dragRow(drag, next.key)) { NextUp(scope, plan, next, actions, large, onSelect) }
+                }
             }
             if (isToday && next == null && plan.items.any { it.isVisit }) {
-                item("over") {
-                    Quiet("Everything planned for today is done.", Modifier.padding(Side, 0.dp, Side, 16.dp))
-                }
+                item("over") { Quiet("Everything planned for today is done.", Modifier.padding(Side, 16.dp)) }
             }
             // Leaving the Stay and coming back alone is no plan.
             if (plan.items.none { it.kind != "stay" }) {
-                item("empty") { Empty("Nothing planned on this day", "Find an Idea or a new place with +.") }
+                item("empty") {
+                    Empty(
+                        if (isToday) "Nothing planned today" else "Nothing planned on this day",
+                        if (day.here.isEmpty()) {
+                            "This day is outside every Stop."
+                        } else {
+                            "Add a place with +, or pick one of the Ideas around ${day.here.last().name}."
+                        },
+                    ) { if (day.here.isNotEmpty()) Action("See what's near", onClick = onNearby) }
+                }
             }
             rows(later)
             if (earlier.isNotEmpty()) {
@@ -203,6 +144,7 @@ private fun DayPage(
                 }
                 if (showEarlier) rows(earlier)
             }
+            if (isToday) item("about") { About(scope, day) }
             item("end") { Box(Modifier.height(32.dp)) }
         }
         DragOverlay(drag) { key ->
@@ -214,6 +156,61 @@ private fun DayPage(
         }
     }
     actions.Overlays(plan)
+}
+
+/** Its number on the map, as long as it is planned. */
+private fun numberOf(
+    day: DayView,
+    item: PlanItem,
+) = day.visits
+    .indexOfFirst { it.key == item.key && it.entry?.status == "planned" }
+    .takeIf { it >= 0 }
+    ?.plus(1)
+
+/** Which day of the Trip it is and where you sleep. */
+@Composable
+private fun About(
+    scope: TripScope,
+    day: DayView,
+) {
+    val trip = scope.trip
+    val of = trip.days.find { it.date == day.date }
+    val stay = day.plan?.tonight()
+    val sleeping = trip.stops.any { day.date >= it.arriveDate && day.date < it.departDate }
+    Quiet(
+        listOfNotNull(
+            of?.let { "Day ${it.dayNumber}" },
+            "Travel Day".takeIf { of?.isTravelDay == true },
+            stay?.let { "Tonight: ${it.name}" } ?: "No Stay yet".takeIf { sleeping && day.date >= scope.now.date },
+        ).joinToString(" · "),
+        Modifier.padding(horizontal = Side, vertical = 12.dp),
+    )
+}
+
+/** Room for one more: a tap shows what is near the Visit before it. */
+@Composable
+private fun GapRow(
+    gap: Gap,
+    onClick: () -> Unit,
+) = Row(
+    Modifier
+        .fillMaxWidth()
+        .clickable(role = Role.Button, onClick = onClick)
+        .heightIn(min = 48.dp)
+        .padding(start = Side + 60.dp, end = Side),
+    Arrangement.spacedBy(6.dp),
+    Alignment.CenterVertically,
+) {
+    Symbol(R.drawable.ic_add, size = 20.dp, tint = palette.muted)
+    Quiet(
+        if (gap.minutes ==
+            null
+        ) {
+            "Free from ${timeOf(gap.from)} · see what's near"
+        } else {
+            "${durationText(gap.minutes)} free · see what's near"
+        },
+    )
 }
 
 private fun LazyListScope.legNotes(
@@ -238,7 +235,9 @@ private fun PlanRow(
     scope: TripScope,
     plan: DayPlan,
     item: PlanItem,
+    number: Int?,
     actions: DayActions,
+    onSelect: (String) -> Unit,
 ) {
     val local = scope.localName(item.entry?.idea)
     item.hop?.let {
@@ -294,10 +293,10 @@ private fun PlanRow(
 
         entry?.idea != null -> {
             val planned = entry.status == "planned"
-            val hours = entry.idea.hours.textOn(plan.date)
+            val hours = entry.idea.hours.textAt(plan.date, scope.now)
             val duration = durationText(entry.durationMin ?: entry.idea.durationMin)
             ListRow(
-                placeName(entry.idea.name, local),
+                placeName((number?.let { "$it. " }).orEmpty() + entry.idea.name, local),
                 meta =
                     when {
                         entry.status == "skipped" -> "Skipped"
@@ -315,7 +314,7 @@ private fun PlanRow(
                     }
                     IconAction(R.drawable.ic_more_horiz, "Actions for ${entry.idea.name}") { actions.open(item) }
                 },
-                onClick = { actions.open(item) },
+                onClick = { onSelect(entry.idea.id) },
             )
         }
 
@@ -354,47 +353,67 @@ fun segmentText(segment: Segment): String {
     return listOfNotNull(service, "${segment.departTime} → ${segment.arriveTime}$next").joinToString(" · ")
 }
 
-/** The time as the largest thing on the screen, the place, how to get there, and what you do next. */
+/**
+ * What you do next and how to get there. [large] has the time as the largest thing on the screen; otherwise it is
+ * small, so the map and the rest of the day have room.
+ */
 @Composable
 private fun NextUp(
     scope: TripScope,
     plan: DayPlan,
     item: PlanItem,
     actions: DayActions,
+    large: Boolean,
+    onSelect: (String) -> Unit,
 ) {
     val context = LocalContext.current
     val segment = item.segment
     val idea = item.entry?.idea
-    Column(Modifier.fillMaxWidth().padding(horizontal = Side)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Next up", style = Type.title, color = palette.now)
-            if (item.anchor != null) Symbol(R.drawable.ic_lock, label = "Fixed time", size = 16.dp, tint = palette.now)
-        }
-        if (item.arrive.isNotEmpty()) {
-            Text(
-                (segment?.departTime ?: item.arrive).take(5),
-                style = Type.time,
-                color = palette.now,
+    val time = (segment?.departTime ?: item.arrive).take(5)
+    val open = { if (idea != null) onSelect(idea.id) else actions.open(item) }
+    Column(Modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth().clickable(onClick = open).padding(start = Side, end = Side, top = 12.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(if (large) "Next up" else "Next up $time".trim(), style = Type.title, color = palette.now)
+                if (item.anchor != null) {
+                    Symbol(R.drawable.ic_lock, label = "Fixed time", size = 16.dp, tint = palette.now)
+                }
+            }
+            if (large && time.isNotEmpty()) Text(time, style = Type.time, color = palette.now)
+            Heading(
+                idea?.name ?: "${segment?.fromName} → ${segment?.toName}",
+                style = if (large) Type.h1 else Type.h2,
             )
-        }
-        Heading(idea?.name ?: "${segment?.fromName} → ${segment?.toName}", style = Type.h1)
-        scope.localName(idea)?.let { Text(it, style = Type.h2, fontWeight = FontWeight.Normal, color = palette.muted) }
-        item.hop?.let {
-            HopLine(hopText(it, plan.startOfHop(item)), it.mode, Modifier.padding(top = 8.dp))
-        }
-        if (item.hoursProblem != null) {
-            Problem(item.hoursProblem)
-        } else if (idea != null) {
-            val hours = idea.hours.textAt(plan.date, scope.now)
-            if (hours != HOURS_UNKNOWN) Quiet(hours, Modifier.padding(top = 4.dp))
-        }
-        if (segment != null) {
-            Quiet(segmentText(segment), Modifier.padding(top = 4.dp))
-            SegmentFacts(segment)
-        }
-        Row(Modifier.padding(vertical = 16.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+            if (large) {
+                scope.localName(idea)?.let {
+                    Text(it, style = Type.h2, fontWeight = FontWeight.Normal, color = palette.muted)
+                }
+            }
+            item.hop?.let {
+                HopLine(
+                    hopText(it, plan.startOfHop(item)),
+                    it.mode,
+                    Modifier.padding(top = if (large) 8.dp else 4.dp),
+                )
+            }
+            if (item.hoursProblem != null) {
+                Problem(item.hoursProblem)
+            } else if (idea != null && large) {
+                val hours = idea.hours.textAt(plan.date, scope.now)
+                if (hours != HOURS_UNKNOWN) Quiet(hours, Modifier.padding(top = 4.dp))
+            }
             if (segment != null) {
-                Action("To the station", Modifier.weight(1f), Weight.PRIMARY) {
+                Quiet(segmentText(segment), Modifier.padding(top = 4.dp))
+                SegmentFacts(segment)
+            }
+        }
+        Row(
+            Modifier.padding(start = Side, end = 8.dp, top = 12.dp, bottom = 12.dp),
+            Arrangement.spacedBy(8.dp),
+            Alignment.CenterVertically,
+        ) {
+            if (segment != null) {
+                Action("To the station", Modifier.weight(1f).padding(end = 12.dp), Weight.PRIMARY) {
                     context.open(stationLink(segment))
                 }
             } else if (idea != null) {
@@ -402,12 +421,50 @@ private fun NextUp(
                     context.open(directionsLink(idea.name, idea.at, idea.placeRef, item.hop?.mode))
                 }
                 Action("Show driver") { actions.showDriver(idea) }
-                IconAction(R.drawable.ic_more_horiz, "Actions for ${idea.name}") { actions.open(item) }
                 DoneBox(idea.name, false) { actions.setStatus(item, "done") }
+                IconAction(R.drawable.ic_more_horiz, "Actions for ${idea.name}") { actions.open(item) }
             }
         }
-        Line()
+        Line(Modifier.padding(horizontal = Side))
     }
+}
+
+/** What is next up in one line, while the map has the screen. */
+@Composable
+fun RowScope.NextUpLine(
+    item: PlanItem,
+    onOpen: () -> Unit,
+) {
+    val context = LocalContext.current
+    val segment = item.segment
+    val idea = item.entry?.idea
+    Column(
+        Modifier
+            .weight(1f)
+            .clickable(onClick = onOpen)
+            .padding(start = Side, end = 8.dp, top = 4.dp, bottom = 8.dp),
+    ) {
+        Text(
+            "Next up ${(segment?.departTime ?: item.arrive).take(5)}".trim(),
+            style = Type.title,
+            color = palette.now,
+        )
+        Text(
+            idea?.name ?: "${segment?.fromName} → ${segment?.toName}",
+            style = Type.title,
+            color = palette.ink,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+    IconAction(R.drawable.ic_navigation, if (segment != null) "To the station" else "Navigate") {
+        if (segment != null) {
+            context.open(stationLink(segment))
+        } else if (idea != null) {
+            context.open(directionsLink(idea.name, idea.at, idea.placeRef, item.hop?.mode))
+        }
+    }
+    Spacer(Modifier.width(8.dp))
 }
 
 fun spotOf(

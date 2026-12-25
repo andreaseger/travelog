@@ -157,7 +157,17 @@ data class Leg(
 @Serializable
 data class Stopover(
     val name: String,
-)
+    override val lat: Double? = null,
+    override val lng: Double? = null,
+    /** Set on the Leg; the Visits there say it too. */
+    val date: String? = null,
+    val visits: List<There> = emptyList(),
+) : Spot {
+    @Serializable
+    data class There(
+        val date: String,
+    )
+}
 
 @Serializable
 data class Ride(
@@ -253,6 +263,8 @@ data class PlanItem(
     val entry: Entry? = null,
     /** Why a planned Visit doesn't fit the opening hours, in words. */
     val hoursProblem: String? = null,
+    /** Null for what isn't worked out yet: it was added on this phone a moment ago, or offline. */
+    val arriveMinutes: Int? = null,
 )
 
 @Serializable
@@ -411,7 +423,10 @@ data class OpenDay(
 @Serializable
 data class City(
     val lang: String?,
-)
+    val name: String? = null,
+    override val lat: Double? = null,
+    override val lng: Double? = null,
+) : Spot
 
 /** That an Idea is on a day. */
 @Serializable

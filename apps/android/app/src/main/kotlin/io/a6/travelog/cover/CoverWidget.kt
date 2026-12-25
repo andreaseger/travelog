@@ -35,7 +35,7 @@ import java.time.Instant
 import java.time.ZoneOffset
 
 /**
- * Out now on the cover screen of a folded Galaxy Z Flip: today's plan, and the next Segment once it is close
+ * What is next on the cover screen of a folded Galaxy Z Flip: today's plan, and the next Segment once it is close
  * (rules/Cover.kt). What is on it comes from the copies on the phone, so it is there offline too.
  *
  * A widget can't run code of its own: each tap comes in here as a broadcast and the whole of it is drawn again.
