@@ -158,6 +158,7 @@ test("the Share link shows route, dates and Day Plans without private details, a
       links: ["https://example.com/private"],
     })
   ).body;
+  await call(OWNER, "PATCH", `${base}/days/2027-04-02`, { title: "Palaces", notes: "PRIVATE" });
   await call(OWNER, "POST", `${base}/days/2027-04-02/entries`, {
     kind: "visit",
     ideaId: idea.id,
@@ -187,9 +188,13 @@ test("the Share link shows route, dates and Day Plans without private details, a
   expect(view.days).toHaveLength(10);
   expect(view.days.map((d: any) => d.outings).filter((o: any) => o.length)).toEqual([["Day trip · Suwon"]]);
 
+  // A title says what the day is about, for them too.
+  expect(view.days.map((d: any) => d.title).filter(Boolean)).toEqual(["Palaces"]);
+
   const travelDay = await (await f.app.request(`/api/share/${link.shareToken}/days/2027-04-05`)).json();
   expect(travelDay.items.map((i: any) => i.kind)).toEqual(["checkOut", "segment"]);
   const day2 = await (await f.app.request(`/api/share/${link.shareToken}/days/2027-04-02`)).json();
+  expect(day2.title).toBe("Palaces");
   expect(day2.items.find((i: any) => i.kind === "visit").entry.idea.name).toBe("Gyeongbokgung");
 
   for (const body of [JSON.stringify(view), JSON.stringify(travelDay), JSON.stringify(day2)]) {

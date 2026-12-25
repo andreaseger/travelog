@@ -1,5 +1,6 @@
 import type { Outing } from "@travelog/domain/rules";
 import { useEffect, useRef, useState } from "react";
+import { separated } from "../../components/index.ts";
 import type { Overview } from "../../data/trip.ts";
 import { ScopeBar } from "../../layouts/NightBar.tsx";
 import { stopNights } from "../../layouts/nights.ts";
@@ -89,6 +90,7 @@ export function ScopeRow({
       line: isToday && line === visits ? String(d.visits) : isToday && line === "Free" ? "" : line,
       label: [
         `Day ${d.dayNumber} · ${shortDate(d.date)}`,
+        d.title,
         d.isTravelDay && "Travel Day",
         ...out.map(outingWords),
         isToday && "today",
@@ -96,7 +98,7 @@ export function ScopeRow({
       ]
         .filter(Boolean)
         .join(", "),
-      tip: `${shortDate(d.date)} · ${name}`,
+      tip: separated([shortDate(d.date), name, d.title]),
     };
   });
   const props = {

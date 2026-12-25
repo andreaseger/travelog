@@ -589,10 +589,10 @@ export function seedDemoTrip(db: Db, userId: string, now = new Date()) {
     ]);
     plan(22, [["Todai-ji"], ["Nara Park deer"], ["Kasuga Taisha"], ["Naramachi"]]);
     tx.insert(schema.dayPlan)
-      .values({ id: id(), tripId, date: day(22), startTime: "08:30" })
+      .values({ id: id(), tripId, date: day(22), title: "Deer, lanterns and old lanes", startTime: "08:30" })
       .run();
     tx.insert(schema.dayPlan)
-      .values({ id: id(), tripId, date: day(27), startTime: "06:45" })
+      .values({ id: id(), tripId, date: day(27), title: "Fushimi before the crowds", startTime: "06:45" })
       .run();
     plan(27, [["Fushimi Inari Taisha", { anchorTime: "07:30" }], ["Nishiki Market"]]);
     plan(32, [["Nagoya Castle"]]);

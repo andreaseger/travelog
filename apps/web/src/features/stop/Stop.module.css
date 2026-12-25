@@ -120,6 +120,22 @@
 .dayLink > :last-child {
   margin: 0 -5px 0 auto;
 }
+.dayText {
+  min-width: 0;
+  padding: var(--space-1) 0;
+}
+.dayLine {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.dayTitle {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.section[data-when="past"] .dayTitle {
+  color: var(--muted);
+}
 .dayName {
   flex-shrink: 0;
   margin: 0;

@@ -9,7 +9,8 @@ import { OutingsLine } from "./OutingsLine.tsx";
 import { UntimedLegNotes } from "./LegNotes.tsx";
 import { DayMissing } from "./DayMissing.tsx";
 import { DayPlanList, DayTotals, dayInShort } from "./DayPlanList.tsx";
-import { DayTitle } from "./DayTitle.tsx";
+import { DayHeading } from "./DayHeading.tsx";
+import { useDayTitle } from "./DayTitle.tsx";
 import { formatDuration } from "./plan.ts";
 import type { DayActions } from "./useDayActions.tsx";
 import styles from "./day.module.css";
@@ -77,6 +78,7 @@ export function DayPane({
   const [times, setTimes] = useState(false);
   const plan = query.data;
   const { date } = ctx;
+  const title = useDayTitle(ctx);
 
   const onDragOver = (event: DragEvent) => {
     if (!onDropIdea || !event.dataTransfer.types.includes(IDEA_TYPE)) return;
@@ -112,11 +114,12 @@ export function DayPane({
           <span className={styles.where}>{ctx.overview.trip.homeName}</span>
         )}
         <div className={styles.titleLine}>
-          <DayTitle date={date} />
+          <DayHeading date={date} />
           {plan && (
             <Menu
               label="Actions for this day"
               items={[
+                title.item,
                 {
                   id: "times",
                   label: times ? "Close start and end" : "Start and end of the day",
@@ -127,6 +130,7 @@ export function DayPane({
             />
           )}
         </div>
+        {title.line}
         <p className={styles.headMeta}>
           {separated([
             ctx.day && `Day\u00a0${ctx.day.dayNumber}`,

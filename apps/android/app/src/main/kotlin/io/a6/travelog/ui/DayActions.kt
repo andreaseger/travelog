@@ -393,7 +393,8 @@ fun DayChoice(
         ListRow(
             dayText(day.date),
             meta =
-                "${trip.destinationOf(stop)?.name ?: trip.trip.homeName} · $visits" +
+                listOfNotNull(day.title, trip.destinationOf(stop)?.name ?: trip.trip.homeName, visits)
+                    .joinToString(" · ") +
                     if (hours.isClosedOn(day.date)) " · closed" else "",
             onClick = { onPick(day.date) },
         )

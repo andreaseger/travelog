@@ -135,7 +135,7 @@ export function SharedTripPage({ token }: { token: string }) {
                     params={{ token, date: day.date }}
                     className={styles.dayLink}
                   >
-                    {formatDate(day.date)}
+                    {separated([formatDate(day.date), day.title])}
                   </Link>
                 }
                 meta={separated([
@@ -286,6 +286,7 @@ export function SharedDayPage({ token, date }: { token: string; date: string }) 
             {plan.dayNumber ? `Day ${plan.dayNumber} · ` : ""}
             {formatDate(plan.date)}
           </h1>
+          {plan.title && <p className={styles.dayTitle}>{plan.title}</p>}
           <p className={styles.muted}>
             {separated([
               plan.isHome ? "Home" : dayStops(trip, plan.stopIds),

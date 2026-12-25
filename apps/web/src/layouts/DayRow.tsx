@@ -5,8 +5,8 @@ const words = (date: string, options: Intl.DateTimeFormatOptions) =>
   new Date(`${date}T00:00:00Z`).toLocaleDateString("en-GB", { ...options, timeZone: "UTC" });
 
 export type DayRowProps = {
-  /** Every date of the Trip, `YYYY-MM-DD`, in order. */
-  days: readonly string[];
+  /** Every day of the Trip in order, its date as `YYYY-MM-DD`. The title is read out, there is no room to show it. */
+  days: readonly { date: string; title?: string | null }[];
   today: string;
   selected: string;
   onSelect: (date: string) => void;
@@ -28,7 +28,7 @@ export function DayRow({ days, today, selected, onSelect }: DayRowProps) {
   }, [selected]);
   return (
     <nav ref={row} aria-label="Days" className={styles.row}>
-      {days.map((date, i) => {
+      {days.map(({ date, title }, i) => {
         const isToday = date === today;
         const short = `${words(date, { weekday: "short" })} ${+date.slice(8, 10)}`;
         return (
@@ -39,7 +39,7 @@ export function DayRow({ days, today, selected, onSelect }: DayRowProps) {
             data-drop-date={date}
             data-today={isToday || undefined}
             aria-pressed={date === selected}
-            aria-label={`${isToday ? "Today, " : ""}Day ${i + 1} · ${short} ${words(date, { month: "short" })}`}
+            aria-label={`${isToday ? "Today, " : ""}Day ${i + 1} · ${short} ${words(date, { month: "short" })}${title ? ` · ${title}` : ""}`}
             onClick={() => onSelect(date)}
           >
             {isToday ? "Today" : short}

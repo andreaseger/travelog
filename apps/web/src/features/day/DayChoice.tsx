@@ -5,7 +5,13 @@ import { weekdayOf } from "./plan.ts";
 import styles from "./DayChoice.module.css";
 
 /** A day to choose, with what it holds. */
-export type ChoiceDay = { date: string; dayNumber: number; isTravelDay: boolean; visits: number };
+export type ChoiceDay = {
+  date: string;
+  dayNumber: number;
+  isTravelDay: boolean;
+  visits: number;
+  title: string | null;
+};
 
 /** More Visits than this look the same: a full day. */
 const DOTS = 5;
@@ -62,6 +68,7 @@ export function DayChoice<D extends ChoiceDay>({
         const closed = isClosedOn(hours, day.date);
         const name = [
           nameOf(day),
+          day.title,
           !day.isTravelDay && wordOf?.(day),
           day.isTravelDay && "Travel Day",
           closed && "closed",

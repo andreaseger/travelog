@@ -5,7 +5,7 @@ import { type Ctx, notFound } from "./core.ts";
 import { getDayPlan } from "./days.ts";
 import { outingsOf } from "./nearness.ts";
 import { shownNames } from "./settings.ts";
-import { legView, loadRoute, routeDays } from "./trips.ts";
+import { dayTitles, legView, loadRoute, routeDays } from "./trips.ts";
 
 // The read-only view behind a Share link, for family and friends without an account. Every field is
 // picked explicitly, so a column added later stays private until someone decides to show it. Hidden:
@@ -86,6 +86,7 @@ export function sharedOverview(ctx: Pick<Ctx, "db">, tripId: string) {
     .orderBy(asc(schema.planEntry.date), asc(schema.planEntry.position))
     .all();
   const days = routeDays(route);
+  const titles = dayTitles(ctx.db, tripId);
   const { byDate: outings, byLeg: stopovers } = outingsOf(ctx.db, route);
   return {
     trip: {
@@ -153,6 +154,7 @@ export function sharedOverview(ctx: Pick<Ctx, "db">, tripId: string) {
     days: days.map(({ date, dayNumber, stopIds, isTravelDay, isHome }) => ({
       date,
       dayNumber,
+      title: titles.get(date) ?? null,
       stopIds,
       isTravelDay,
       isHome,
@@ -174,6 +176,7 @@ export function sharedDayPlan(ctx: Pick<Ctx, "db">, tripId: string, date: string
   return {
     date: plan.date,
     dayNumber: plan.dayNumber,
+    title: plan.settings.title,
     stopIds: plan.stopIds,
     isTravelDay: plan.isTravelDay,
     isHome: plan.isHome,

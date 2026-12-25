@@ -383,6 +383,8 @@ export const dayPlan = sqliteTable(
       .notNull()
       .references(() => trip.id, { onDelete: "cascade" }),
     date: text("date").notNull(),
+    /** A few words to tell the day from the others: "Imperial core on foot". Null has none. */
+    title: text("title"),
     startTime: text("start_time"),
     endTime: text("end_time"),
     notes: text("notes").notNull().default(""),

@@ -5,7 +5,7 @@ import type { Ctx } from "./core.ts";
 import { getDayPlan } from "./days.ts";
 import { areasOf, stopsNear } from "./nearness.ts";
 import { shownNames } from "./settings.ts";
-import { loadRoute, routeDays } from "./trips.ts";
+import { dayTitles, loadRoute, routeDays } from "./trips.ts";
 
 // KML for Google My Maps: one Folder per Day or per Destination, which My Maps imports as layers.
 // Only Ideas with coordinates become placemarks. Names are English plus the local name
@@ -140,6 +140,7 @@ function dayFolders(ctx: Ctx, tripId: string, route: Route) {
       .all()
       .map((r) => r.date),
   );
+  const titles = dayTitles(ctx.db, tripId);
   const destinationOfStop = new Map(
     route.stops.map((s) => [s.id, route.destinations.find((d) => d.id === s.destinationId)!]),
   );
@@ -153,7 +154,9 @@ function dayFolders(ctx: Ctx, tripId: string, route: Route) {
     );
     if (visits.length === 0) return [];
     const where = day.stopIds.map((id) => destinationOfStop.get(id)?.name).filter(Boolean);
-    const name = [`Day ${day.dayNumber}`, day.date, ...(where.length ? [where.join(" → ")] : [])].join(" · ");
+    const name = [`Day ${day.dayNumber}`, day.date, where.join(" → "), titles.get(day.date)]
+      .filter(Boolean)
+      .join(" · ");
     const marks = visits.map((item, i) => {
       const idea = item.entry.idea!;
       const when = item.anchor ? `At ${item.anchor}` : `About ${item.arrive}`;

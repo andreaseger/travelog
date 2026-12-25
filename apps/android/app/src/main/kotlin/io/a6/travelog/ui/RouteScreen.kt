@@ -321,6 +321,7 @@ fun StopScreen(
 /** `Travel Day · 2 Visits`, or `Free`. */
 fun metaOf(day: TripDay) =
     listOfNotNull(
+        day.title,
         "Travel Day".takeIf { day.isTravelDay },
         if (day.visits > 0) plural(day.visits, "Visit") else "Free".takeIf { !day.isTravelDay },
     ).joinToString(" · ")

@@ -1,5 +1,5 @@
 import { useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Button, EmptyState, Icon, MarkShape, separated, Sheet } from "../../components/index.ts";
 import type { DayPlan } from "../../data/day.ts";
 import type { DayContext } from "../day/context.ts";
@@ -29,6 +29,7 @@ import styles from "./Days.module.css";
 export function PlanList({
   plan,
   ctx,
+  title,
   actions,
   next,
   large,
@@ -41,6 +42,8 @@ export function PlanList({
 }: {
   plan: DayPlan;
   ctx: DayContext;
+  /** What the day is about, or the field for it. */
+  title: ReactNode;
   actions: DayActions;
   next: VisitItem | SegmentItem | null;
   /** The sheet is all the way up: Next up is as large as it goes. */
@@ -128,6 +131,7 @@ export function PlanList({
   );
   return (
     <section aria-label="Plan" className={styles.plan}>
+      {title}
       {pastEnd && (
         <p role="alert" className={styles.warning}>
           <MarkShape status="conflict" size={11} />

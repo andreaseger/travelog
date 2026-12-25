@@ -7,8 +7,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
@@ -22,6 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import io.a6.travelog.R
@@ -161,7 +164,7 @@ fun TimeChoice(
     ) { TimePicker(state) }
 }
 
-/** What there is to do with a day as a whole: a note, and when it starts and ends. */
+/** What there is to do with a day as a whole: its title, a note, and when it starts and ends. */
 @Composable
 fun DaySheet(
     scope: TripScope,
@@ -187,21 +190,60 @@ fun DaySheet(
         )
     }
     val plan = answer.value ?: return@Sheet
-    val (start, end) = plan.settings
+    val settings = plan.settings
+    val (start, end) = settings
     val usual = "As usual"
+    Field("Title of the day", settings.title ?: "None") { picking = "title" }
     Field(if (start == null) "Starts, as usual" else "Starts, only on this day", start ?: plan.start) {
         picking = "start"
     }
     Field("Should end by; you are warned when it runs later", end ?: "Any time") { picking = "end" }
 
-    fun save(
-        startTime: String? = start,
-        endTime: String? = end,
-    ) = scope.app.write(Write.SetDayTimes(newKey(), scope.tripId, date, plan.settings, DaySettings(startTime, endTime)))
-    when (picking) {
-        "start" -> TimeChoice(start, plan.start, usual, { picking = null }) { save(startTime = it) }
-        "end" -> TimeChoice(end, "21:00", "Any time", { picking = null }) { save(endTime = it) }
+    fun save(after: DaySettings) {
+        if (after != settings) scope.app.write(Write.SetDay(newKey(), scope.tripId, date, settings, after))
     }
+    when (picking) {
+        "title" -> TitleDialog(settings.title, { picking = null }) { save(settings.copy(title = it)) }
+        "start" -> TimeChoice(start, plan.start, usual, { picking = null }) { save(settings.copy(startTime = it)) }
+        "end" -> TimeChoice(end, "21:00", "Any time", { picking = null }) { save(settings.copy(endTime = it)) }
+    }
+}
+
+/** A few words for a day; none takes its title off. */
+@Composable
+private fun TitleDialog(
+    title: String?,
+    onClose: () -> Unit,
+    onPick: (String?) -> Unit,
+) {
+    var text by rememberSaveable { mutableStateOf(title.orEmpty()) }
+
+    fun done() {
+        onPick(text.trim().ifEmpty { null })
+        onClose()
+    }
+    AlertDialog(
+        onDismissRequest = onClose,
+        confirmButton = { Action("Done", weight = Weight.TEXT, onClick = ::done) },
+        dismissButton = { Action("Cancel", weight = Weight.TEXT, onClick = onClose) },
+        text = {
+            TextField(
+                text,
+                { if (it.length <= TITLE_MAX || it.length < text.length) text = it },
+                Modifier.fillMaxWidth(),
+                label = { Text("Title of the day") },
+                placeholder = { Text("Imperial core on foot") },
+                singleLine = true,
+                keyboardOptions =
+                    KeyboardOptions(
+                        capitalization = KeyboardCapitalization.Sentences,
+                        imeAction = ImeAction.Done,
+                    ),
+                keyboardActions = KeyboardActions { done() },
+            )
+        },
+        containerColor = palette.ground,
+    )
 }
 
 /** Writes a note on a day, or changes one. It works offline, like everything on a day. */
@@ -281,3 +323,6 @@ fun cutText(
 
 /** What the server takes. */
 private const val NOTE_MAX = 2000
+
+/** What the server takes. Two titles that came together on one day can be longer: they get shorter, not cut. */
+private const val TITLE_MAX = 120

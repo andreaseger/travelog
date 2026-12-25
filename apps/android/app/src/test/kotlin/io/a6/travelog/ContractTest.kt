@@ -157,7 +157,8 @@ class ContractTest {
                 again,
                 again.copy(anchorTime = null, durationMin = null, hopMode = "walk", hopMinutes = null),
             ),
-            Write.SetDayTimes("k", "{trip}", "{date}", DaySettings(null, "21:00"), DaySettings("08:00", "21:00")),
+            Write.SetDay("k", "{trip}", "{date}", DaySettings(null, "21:00"), DaySettings("08:00", "21:00")),
+            Write.SetDay("k", "{trip}", "{date}", DaySettings(null, null), DaySettings(null, null, "Old town on foot")),
         )
     }
 

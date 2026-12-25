@@ -76,7 +76,7 @@ export function AddToDayButton({
   if (!days.length) return null;
   const items: MenuItem[] = days.map((d) => ({
     id: d.date,
-    label: `${dayName(d)}${d.isTravelDay ? " · Travel Day" : ""}${isClosedOn(idea.hours, d.date) ? " · closed" : ""}`,
+    label: `${dayName(d)}${d.title ? ` · ${d.title}` : ""}${d.isTravelDay ? " · Travel Day" : ""}${isClosedOn(idea.hours, d.date) ? " · closed" : ""}`,
     icon: d.isTravelDay ? "train" : "event",
     onSelect: () => onAdd(d.date),
   }));

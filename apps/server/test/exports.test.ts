@@ -165,6 +165,8 @@ test("the ICS feed has the planned Visits in the zone of the day, across a fligh
     ids: [breakfast.id, flight.key, dinner.id],
   });
 
+  await f.call(OWNER, "PATCH", `${f.base}/days/2027-04-02`, { title: "Markets, then tea" });
+
   const path = await icsUrl(f);
   const feed = async () => await (await f.app.request(path)).text();
   const text = await feed();
@@ -186,11 +188,20 @@ test("the ICS feed has the planned Visits in the zone of the day, across a fligh
     Dinner: ["04-10T17:00", "04-10T18:00"],
   });
 
+  // A title is on the whole day, which stays free for appointments.
+  const [title] = parseCalendar(text).events.filter((e) => e.uid.startsWith("day-"));
+  expect([title!.summary, title!.startDate.toString(), title!.endDate.toString()]).toEqual([
+    "Markets, then tea",
+    "2027-04-02",
+    "2027-04-03",
+  ]);
+  expect(title!.component.getFirstPropertyValue("transp")).toBe("TRANSPARENT");
+
   expect((await f.call(OWNER, "GET", `${f.base}/sharing`)).body.icsVisits).toBe(true);
   const off = await f.call(OWNER, "PATCH", `${f.base}/sharing/ics`, { visits: false });
   expect(off.body.icsVisits).toBe(false);
   const without = await feed();
-  expect(without).not.toContain("UID:visit-");
+  expect(without).not.toMatch(/UID:(visit|day)-/);
   expect(without).toContain("Check in: Namba Inn");
 });
 
@@ -295,9 +306,10 @@ test("KML by Destination: one folder per Stop with the Ideas around it, then the
 
 test("KML by Day: one folder per Day with its Visits in Day Plan order", async () => {
   const f = await withIdeas();
+  await f.call(OWNER, "PATCH", `${f.base}/days/2027-04-02`, { title: "Markets & palaces" });
   const { doc } = await kml(f, "day");
   expect(doc.Folder.map((folder: any) => folder.name)).toEqual([
-    "Day 2 · 2027-04-02 · Seoul",
+    "Day 2 · 2027-04-02 · Seoul · Markets & palaces",
     "Day 8 · 2027-04-08 · Osaka",
   ]);
   expect(doc.Folder[0].Placemark.map((p: any) => p.name)).toEqual([
