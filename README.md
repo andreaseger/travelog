@@ -117,9 +117,9 @@ Everything is in one SQLite database (Documents stay in Paperless). Stop the con
 - **Upgrade:** make that copy first, then start the new image. It changes the database at startup if needed; if that fails, nothing is changed and the server doesn't start.
 - **Go back:** restore the copy together with the older image. An older version doesn't notice that a newer one has changed the database, and may then fail in confusing ways.
 
-CI runs on [Tekton](https://tekton.dev) through [Pipelines as Code](https://pipelinesascode.com), in a cluster of our own; the pipelines and what they need are described in [.tekton/README.md](.tekton/README.md). For a pull request, the checks with the unit and integration tests, the end-to-end tests and a trial build of the image run side by side. A push to `main` skips the tests when a pull request or `dev` already passed them with exactly the same files; otherwise it runs them before the release.
+CI is in `.github/workflows/ci.yml` and is thrifty with minutes. The checks with the unit and integration tests come first, then the end-to-end tests, and a trial build of the image if its Containerfile or the dependencies changed. A draft pull request only gets the checks. What passed once isn't tested again, on any branch, while the files the tests depend on stay the same; so a push to `main` usually only releases.
 
-Only a push to `main` that passes the tests publishes the image to `ghcr.io/andreaseger/travelog`, and only when something in the image changed since the last release: docs, tests, the Helm chart or the pipelines alone don't make a new version (the list is in `.tekton/scripts/plan.sh`), while `release.sh`, which builds the published image, does. Every published image is a release. When several pushes come close together, the newest may be released first; it has the changes of the others, which then make no release. Running a release again keeps its version.
+Only a push to `main` that passes the tests publishes the image to `ghcr.io/andreaseger/travelog`, and only when something in the image changed since the last release: docs, tests, the Helm chart or `ci.yml` alone don't make a new version (the list is in `.github/scripts/plan.sh`), while `release.yml`, which builds the published image, does. Every release has its image. When several pushes come close together, the newest cancels the others and releases their changes with its own. Running a release again keeps its version.
 
 - **Version:** `YEAR.MONTH.PATCH`, for example `2026.12.0`. PATCH starts at 0 each month and counts up with each release. The commit gets the git tag `v2026.12.0` and a GitHub release "Server 2026.12.0", marked as the latest.
 - **Android app:** counted by itself in the same way, with the tag `android-2026.12.0` and the release "Android 2026.12.0", which has the APK. A merge that changes both makes two releases, one that changes neither makes none.
@@ -149,7 +149,6 @@ claude mcp add --transport http travelog https://<host>/mcp --header "Authorizat
 - `docs/design/design-language.md`: the Quiet design language.
 - `docs/research/`: research notes.
 - `docs/mockups/`: mockups.
-- `.tekton/README.md`: the CI pipelines.
 
 ## Data and credits
 

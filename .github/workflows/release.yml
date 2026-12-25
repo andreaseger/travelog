@@ -1,0 +1,87 @@
+name: Release
+
+# Called by ci.yml for a push to main, once the tests are green and something in the image changed.
+# Everything that shapes the published image is in this file: changing it makes a new release,
+# changing ci.yml doesn't.
+on:
+  workflow_call:
+
+jobs:
+  # The image gets the next version (YYYY.M.PATCH, PATCH from 0 each month), goes to ghcr.io and the
+  # commit is tagged vYYYY.M.PATCH and gets a GitHub release, the "latest" one. The Android app has
+  # releases of its own (android.yml): a merge that changes both makes both.
+  image:
+    name: Container image
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+      - id: version
+        name: Pick the version
+        run: |
+          # Run again, a commit keeps the version it got.
+          version="$(git tag --list 'v20*' --points-at "$GITHUB_SHA" | sed 's/^v//' | sort -V | tail -1)"
+          # An old commit must not become the newest image.
+          if [ -n "$(git tag --list 'v20*' --contains "$GITHUB_SHA" | grep -vxF "v$version")" ]; then
+            echo "::error::A newer release already has this commit; run that one again instead."
+            exit 1
+          fi
+          if [ -z "$version" ]; then
+            month="$(date -u +%Y).$(date -u +%-m)"
+            last="$(git tag --list "v$month.*" | sed "s/^v$month\.//" | sort -n | tail -1)"
+            version="$month.$(( ${last:--1} + 1 ))"
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "revision=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+          echo "branch=$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+          echo "Version: $version" >> "$GITHUB_STEP_SUMMARY"
+      - uses: docker/setup-buildx-action@v4.4.1
+      - uses: docker/login-action@v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: meta
+        uses: docker/metadata-action@v6.2.0
+        with:
+          images: ghcr.io/${{ github.repository }}
+          # 2026.12.3, 2026.12, latest (added by the action), main, sha-dae9ec1
+          tags: |
+            type=semver,pattern={{version}},value=${{ steps.version.outputs.version }}
+            type=semver,pattern={{major}}.{{minor}},value=${{ steps.version.outputs.version }}
+            type=ref,event=branch
+            type=sha,format=short
+          labels: |
+            org.opencontainers.image.title=Travelog
+            org.opencontainers.image.version=${{ steps.version.outputs.version }}
+            travelog.branch=${{ steps.version.outputs.branch }}
+            travelog.commit=${{ steps.version.outputs.revision }}
+      - uses: docker/build-push-action@v7.4.0
+        with:
+          context: .
+          file: Containerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            VERSION=${{ steps.version.outputs.version }}
+            REVISION=${{ steps.version.outputs.revision }}
+            BRANCH=${{ steps.version.outputs.branch }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      # Last, and together with the tag: a run that failed or was cancelled before this leaves no tag, so
+      # the next one releases the changes under the same version.
+      - name: Tag and GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          if gh release view "v$VERSION" >/dev/null 2>&1; then exit 0; fi
+          last="$(git describe --tags --match 'v20*' --abbrev=0 HEAD^ 2>/dev/null || true)"
+          gh release create "v$VERSION" --target "$GITHUB_SHA" --latest --title "Server $VERSION" --generate-notes \
+            --notes "Image: \`ghcr.io/$GITHUB_REPOSITORY:$VERSION\`" ${last:+--notes-start-tag "$last"}

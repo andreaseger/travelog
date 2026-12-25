@@ -9,7 +9,7 @@ new=true
 if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
   # ci/ holds test values and isn't in the package (.helmignore).
   if ! git diff --quiet "$tag" HEAD -- charts/travelog ':(exclude)charts/travelog/ci'; then
-    echo "Chart $version is published already and the chart has changed since: raise the version in Chart.yaml." >&2
+    echo "::error file=charts/travelog/Chart.yaml::Chart $version is published already and the chart has changed since: raise the version in Chart.yaml." >&2
     exit 1
   fi
   # Run again on the tagged commit, it counts as new: publishing it may have failed.

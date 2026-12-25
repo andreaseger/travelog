@@ -76,7 +76,7 @@ Tests exist to prove the app works, not to raise a number.
 
 ## CI
 
-Tekton through Pipelines as Code, in `.tekton` (its README says how it works and what the cluster provides); there are no GitHub Actions. The jobs are plain scripts in `.tekton/scripts`. The version of the Playwright image in `.tekton/server.yaml` and `server-main.yaml` goes up together with `@playwright/test`. Releases are published on GitHub. A new kind of file that isn't part of the server's image belongs in the list in `plan.sh`.
+GitHub Actions, and the repository is private, so minutes count: each push to a pull request costs about 8, and about 4 more when it touches the Android app. Push finished work rather than every step, and open a pull request as a draft while more pushes will follow (a draft only gets the checks). What still has to run is decided in `.github/scripts/plan.sh`; a new kind of file that isn't part of the server's image belongs in its list.
 
 ## Commits
 

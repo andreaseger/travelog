@@ -1,10 +1,10 @@
 # syntax=docker/dockerfile:1
 # Build: podman build -t travelog -f Containerfile .
-# A release passes VERSION (YYYY.M.PATCH), REVISION (short commit) and BRANCH; a local build is "dev".
+# CI passes VERSION (YYYY.M.PATCH), REVISION (short commit) and BRANCH; a local build is "dev".
 
 # What gets built runs on any processor, so it is built once, on the builder's own; only the last
 # stage is made for each platform (linux/amd64, linux/arm64). That one has no RUN, so building it for
-# another processor needs no emulation (CI has none).
+# another processor needs no emulation.
 FROM --platform=$BUILDPLATFORM docker.io/oven/bun:1.4.5 AS bun
 
 FROM --platform=$BUILDPLATFORM docker.io/library/node:26.15.0-bookworm-slim AS build

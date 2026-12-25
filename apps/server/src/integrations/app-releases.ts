@@ -1,7 +1,7 @@
 import { fetchJson } from "./http.ts";
 import { type AppRelease, type AppReleases, IntegrationError } from "./types.ts";
 
-// The Android app's releases on GitHub (.tekton/scripts/android.sh). The repository may be
+// The Android app's releases on GitHub (.github/workflows/android.yml). The repository may be
 // private, so the server asks with a token of its own and passes the APK on; the token goes to GitHub's
 // API only.
 

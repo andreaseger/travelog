@@ -1,0 +1,44 @@
+name: Publish the Helm chart
+
+# Called by ci.yml for a push to main with a new version of the chart, once the tests are green. The chart has a version of its own
+# (`version` in Chart.yaml), apart from the app's: a new one goes to ghcr.io and the commit is tagged
+# chart-<version>; without one there is nothing to do.
+on:
+  workflow_call:
+
+jobs:
+  chart:
+    name: Helm chart
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+      - id: version
+        name: Look for a new version
+        run: |
+          .github/scripts/chart-version.sh > version
+          cat version >> "$GITHUB_OUTPUT"
+          echo "Chart: $(paste -sd ' ' version)" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: jdx/mise-action@v5.6.2
+        if: steps.version.outputs.new == 'true'
+      - name: Publish to ghcr.io
+        if: steps.version.outputs.new == 'true'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$TOKEN" | helm registry login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          helm package charts/travelog --destination "$RUNNER_TEMP"
+          helm push "$RUNNER_TEMP/travelog-$VERSION.tgz" "oci://ghcr.io/$GITHUB_REPOSITORY_OWNER/charts"
+      # Last: a run that failed or was cancelled before this leaves no tag, and the next one publishes it.
+      - name: Tag the version
+        if: steps.version.outputs.new == 'true'
+        env:
+          TAG: chart-${{ steps.version.outputs.version }}
+        run: |
+          git rev-parse -q --verify "refs/tags/$TAG" || git tag "$TAG" "$GITHUB_SHA"
+          git push origin "$TAG"

@@ -57,12 +57,12 @@ A new app that needs a newer API than the server speaks can only read until the 
 
 ## Releases
 
-The app has versions of its own: `android-2026.12.0` is the first of December 2026. On `main`, CI releases each change to this folder with its APK, once the cluster has a signing key. Until then it only checks and builds.
+The app has versions of its own: `android-2026.12.0` is the first of December 2026. On `main`, CI releases each change to this folder with its APK, once the repository has a signing key. Until then it only checks and builds.
 
 Make the key once and keep a copy somewhere safe: **without it no later version installs over an earlier one.**
 
 ```sh
 keytool -genkeypair -keystore release.jks -alias travelog -keyalg RSA -keysize 4096 -validity 10000 -dname CN=Travelog
+base64 -w0 release.jks | gh secret set ANDROID_KEYSTORE
+gh secret set ANDROID_KEYSTORE_PASSWORD
 ```
-
-CI takes it from the Secret `travelog-signing`, with the file as `keystore` and its password as `password` ([.tekton/README.md](../../.tekton/README.md)).
