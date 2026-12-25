@@ -43,22 +43,21 @@ test("a Visit on a closed day or before opening says so, until the plan fits", a
   await expect(plan).not.toContainText("Closed at");
 });
 
-test("phone: Out now has today's hours by the clock there, and says when they aren't known", async ({
+test("phone: Days has today's hours by the clock there, and says when they aren't known", async ({
   page,
 }, info) => {
-  test.skip(info.project.name !== "phone", "Out now is a phone screen");
+  test.skip(info.project.name !== "phone", "phone screen");
   const { tripId, today } = await signInWithDemoTrip(page);
   await page.clock.install({ time: new Date(`${today}T16:58:30+09:00`) });
-  await page.goto(`/trips/${tripId}/map`);
-  const day = page.getByRole("region", { name: "Visits, Today" });
+  await page.goto(`/trips/${tripId}/days`);
+  const day = page.getByRole("region", { name: "Plan", exact: true });
   await expect(rowOf(day, /okonomiyaki/)).toContainText("Opens at 17:00");
-  await expect(rowOf(day, /Shinsekai/)).toContainText("Hours unknown");
   // Nobody touches it, and it goes on.
   await page.clock.runFor(2 * 60_000);
   await expect(rowOf(day, /okonomiyaki/)).toContainText("Open until 23:00");
 
   await page.getByRole("button", { name: /^Nearby/ }).click();
-  const nearby = page.getByRole("region", { name: "Nearby" });
+  const nearby = page.getByRole("region", { name: "Nearby", exact: true });
   await expect(rowOf(nearby, /^Kasuga Taisha/)).toContainText("Closed since 17:00");
   await expect(rowOf(nearby, /^Naramachi/)).toContainText("Hours unknown");
 });

@@ -162,31 +162,11 @@ a.where:hover {
   margin-left: -8px;
 }
 
-/* Phone Today. */
-.today {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-}
-.today > header {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-.section {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: var(--space-2);
-}
-.section > h2:first-child {
-  align-self: flex-start;
-}
 .earlier {
   border-top: var(--hairline) solid var(--line);
 }
 
-/* Next up: no card, the size does it. */
+/* Next up: no card, the size does it. Compact, the map above does the showing. */
 .nextUp {
   display: flex;
   flex-direction: column;
@@ -220,6 +200,43 @@ a.where:hover {
   font-weight: 600;
   letter-spacing: var(--tight-h1);
   overflow-wrap: anywhere;
+}
+.nextName > button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.nextUp[data-compact] {
+  padding: 0 0 var(--space-3);
+}
+.nextUp[data-compact] .nextWhen {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+}
+.nextUp[data-compact] .nextTime {
+  margin: 0;
+  font-size: inherit;
+  line-height: inherit;
+  letter-spacing: normal;
+}
+.nextUp[data-compact] .nextName {
+  font-size: var(--text-h2);
+  line-height: var(--leading-h2);
+  letter-spacing: var(--tight-h2);
+}
+.nextUp[data-compact] .nextHop {
+  padding-top: 2px;
+}
+.nextUp[data-compact] .nextActions {
+  padding-top: var(--space-2);
 }
 .nextLocal {
   margin: var(--space-1) 0 0;

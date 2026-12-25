@@ -99,6 +99,8 @@ export type VisitRowProps = {
   category: IdeaCategory;
   /** The category in words, for its icon. */
   categoryLabel?: string;
+  /** Its number on the map. */
+  number?: number;
   name: string;
   local?: LocalName;
   meta?: ReactNode;
@@ -126,6 +128,7 @@ export function VisitRow({
   time,
   category,
   categoryLabel,
+  number,
   name,
   local,
   meta,
@@ -151,6 +154,7 @@ export function VisitRow({
   );
   const title = (
     <span className={skipped ? styles.struck : undefined}>
+      {number !== undefined && `${number}. `}
       <PlaceName name={name} local={local} />
     </span>
   );

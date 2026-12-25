@@ -192,7 +192,7 @@ test("a price starts in the Stop's currency and says about how much it is", asyn
   await expect(option).toContainText("$20 · ≈ €18");
 });
 
-test("a Visit has a price too, saved when the field is left", async ({ page }) => {
+test("a Visit has a price too, saved when the field is left", async ({ page, isMobile }) => {
   const { tripId, today } = await signInWithDemoTrip(page);
   const { path } = await stopPath(page, tripId, "Osaka");
   await page.goto(`${path}?day=${today}`);
@@ -200,6 +200,7 @@ test("a Visit has a price too, saved when the field is left", async ({ page }) =
     .getByRole("button", { name: /^Shinsekai kushikatsu/ })
     .first()
     .click();
+  if (isMobile) await page.getByRole("button", { name: /^Edit/ }).click();
   const price = page.getByLabel("Price");
   await price.fill("1600");
   await page.getByLabel("Currency").fill("JPY");

@@ -76,7 +76,8 @@ type Group = ReturnType<typeof stopIdeas>["near"][number];
 /**
  * The Stop view, one level below the Route: everything about one Stop, on `day` (its Day Plan and
  * the Ideas to fill it with) or all of it (the Ideas, each day in short, Stays, notes, To-dos). Its
- * Ideas are the Trip's that are in the city, near it, or on the way to the next Stop.
+ * Ideas are the Trip's that are in the city, near it, or on the way to the next Stop. On the phone it is
+ * always all of it: its days open in Days.
  */
 export function StopPage({
   tripId,
@@ -328,7 +329,6 @@ export function StopPage({
           ctx={ctx}
           query={planQuery}
           actions={actions}
-          phone={isPhone}
           search={search}
           nextUpKey={nextUp?.key}
           selectedId={visit?.key ?? null}
@@ -598,11 +598,6 @@ export function StopPage({
       dragging={dragging}
     />
   );
-  const scopes = [undefined, ...days.map((d) => d.date)];
-  const swipe = (direction: "next" | "previous") => {
-    const to = scopes.indexOf(day) + (direction === "next" ? 1 : -1);
-    if (to >= 0 && to < scopes.length) goScope(scopes[to]);
-  };
 
   return (
     <TripFrame
@@ -616,7 +611,7 @@ export function StopPage({
       detail={detail ?? undefined}
       phone={{
         tab: "route",
-        title: day ? barTitle : <h1>{barTitle}</h1>,
+        title: <h1>{barTitle}</h1>,
         back: {
           label: "Back to the Route",
           onClick: () =>
@@ -632,8 +627,6 @@ export function StopPage({
           />
         ),
         pager: row,
-        // Swiping moves the map there, not the day.
-        onSwipe: !mapShown ? swipe : undefined,
         fullBleed: mapShown,
         content: (
           <>

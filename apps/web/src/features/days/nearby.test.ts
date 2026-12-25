@@ -30,7 +30,7 @@ test("lists what isn't on the day, nearest first, with the Visit that would move
       idea("skipped before", NAMBA, ["2026-12-22", "skipped"]),
     ],
     TODAY,
-    NAMBA,
+    [{ name: "Namba", at: NAMBA }],
   );
   expect(spots.map((s) => [s.idea.name, s.visit?.date ?? null, s.done])).toEqual([
     ["skipped before", null, null],
@@ -42,6 +42,20 @@ test("lists what isn't on the day, nearest first, with the Visit that would move
   expect(spots[1]!.meters).toBeGreaterThan(200);
   expect(spots[1]!.meters).toBeLessThan(300);
   expect(spots[3]!.meters).toBeNull();
+});
+
+test("counts from the nearest of the day's places, and says which", () => {
+  const umeda = { name: "Umeda", at: { lat: 34.7053, lng: 135.4896 } };
+  const spots = nearby(
+    [idea("by Umeda", { lat: 34.7063, lng: 135.4896 }), idea("by Namba", { lat: 34.6714, lng: 135.5011 })],
+    TODAY,
+    [{ name: "Namba", at: NAMBA }, umeda],
+  );
+  expect(spots.map((s) => [s.idea.name, s.from?.name])).toEqual([
+    ["by Umeda", "Umeda"],
+    ["by Namba", "Namba"],
+  ]);
+  expect(nearby([idea("alone", NAMBA)], TODAY, [])[0]).toMatchObject({ meters: null, from: null });
 });
 
 test("around you is what the day's cities reach and what is near you, whatever its city", () => {

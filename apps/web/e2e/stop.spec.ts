@@ -107,12 +107,23 @@ test("phone: a Stop opens from its details on the Route", async ({ page }, info)
   await expect(openIdeas(page, "Kyoto")).toBeVisible();
 });
 
-test("a place found by search goes straight onto the day, and Undo takes it back", async ({ page }) => {
+test("a place found by search goes straight onto the day, and Undo takes it back", async ({
+  page,
+  isMobile,
+}) => {
   const { tripId, today } = await signInWithDemoTrip(page);
-  await openStop(page, tripId, "Osaka", today);
-  const plan = page.getByRole("list", { name: /^Day Plan/ });
-  await expect(plan.getByRole("listitem")).toHaveCount(3);
+  if (isMobile) await page.goto(`/trips/${tripId}/days`);
+  else await openStop(page, tripId, "Osaka", today);
+  const plan = isMobile
+    ? page.getByRole("region", { name: "Plan", exact: true })
+    : page.getByRole("list", { name: /^Day Plan/ });
+  await expect(plan).toContainText("Teamwork okonomiyaki dinner");
+  /** On the phone the search is behind the sheet's +. */
+  const openSearch = async () => {
+    if (isMobile) await page.getByRole("button", { name: "Add a place to Today" }).click();
+  };
 
+  await openSearch();
   await searchField(page).fill("lantern");
   const found = page.getByRole("grid", { name: "Found" });
   await expect(found.getByText("Lantern Alley Café")).toBeVisible();
@@ -122,11 +133,12 @@ test("a place found by search goes straight onto the day, and Undo takes it back
 
   await expect(plan).toContainText("Lantern Museum");
   await expect(found).toBeHidden();
-  await expect(page.getByRole("button", { name: /^Day 21 · .*4\sVisits$/ })).toBeVisible();
+  if (!isMobile) await expect(page.getByRole("button", { name: /^Day 21 · .*4\sVisits$/ })).toBeVisible();
   await page.reload();
   await expect(plan).toContainText("Lantern Museum");
 
   // An Idea that has a day says which; a new name becomes an Idea without a place.
+  await openSearch();
   await searchField(page).fill("lantern m");
   await expect(found.getByRole("row").first()).toContainText(/Lantern Museum.*on \w{3} \d/);
   await searchField(page).fill("Wander the side streets");
@@ -140,7 +152,10 @@ test("a place found by search goes straight onto the day, and Undo takes it back
   await expect(openIdeas(page, "Osaka")).toHaveCount(0);
 });
 
-test("an Idea goes from All onto a day, and from a day's own list with one click", async ({ page }) => {
+test("an Idea goes from All onto a day, and from a day's own list with one click", async ({
+  page,
+  isMobile,
+}) => {
   const { tripId } = await signInWithDemoTrip(page);
   await openStop(page, tripId, "Tokyo");
   await expect(openIdeas(page, "Tokyo").getByRole("listitem")).toHaveCount(3);
@@ -153,17 +168,20 @@ test("an Idea goes from All onto a day, and from a day's own list with one click
 
   // Into the day: its heading is the way.
   await page.getByRole("link", { name: /^Day 33 / }).click();
-  await expect(page).toHaveURL(/\?day=\d{4}-\d{2}-\d{2}$/);
+  await expect(page).toHaveURL(/\?da(y|te)=\d{4}-\d{2}-\d{2}$/);
   const plan = page.getByRole("list", { name: /^Day Plan/ });
   await expect(plan).toContainText("Senso-ji");
-  await openIdeas(page, "Tokyo")
-    .getByRole("button", { name: /^Add Meiji Jingu to / })
-    .click();
+  if (isMobile) await page.getByRole("button", { name: /^Nearby · / }).click();
+  const ideas = isMobile
+    ? page.getByRole("region", { name: "Nearby", exact: true })
+    : openIdeas(page, "Tokyo");
+  await ideas.getByRole("button", { name: /^Add Meiji Jingu to / }).click();
+  if (isMobile) await page.getByRole("button", { name: /^Plan · / }).click();
   await expect(plan).toContainText("Meiji Jingu");
   await page.reload();
   await expect(plan).toContainText("Meiji Jingu");
   await page.goBack();
-  await expect(page.getByRole("button", { name: /^All of Tokyo/ })).toHaveAttribute("aria-current", "true");
+  await expect(page.getByRole("list", { name: /^Visits on Day 33 / })).toContainText("Senso-ji");
 });
 
 test("a second Stop at the same Destination shares the Ideas but has its own days", async ({ page }) => {
@@ -195,11 +213,16 @@ test("addresses from before the Stop view lead to the right Stop and day", async
   const stop = (name: string) =>
     overview.stops.find((s: { destinationId: string }) => s.destinationId === id(name)).id;
 
+  const isPhone = info.project.name === "phone";
+  // The phone has every day in Days, and a Stop only as a whole.
+  const day = (date: string) => (isPhone ? `days?date=${date}` : `stops/${stop("Osaka")}?day=${date}`);
   for (const [from, to] of [
-    ["board", `stops/${stop("Osaka")}?day=${today}`],
+    ["board", isPhone ? `stops/${stop("Osaka")}` : day(today)],
     [`board/${id("Kyoto")}`, `stops/${stop("Kyoto")}`],
-    ["days", `stops/${stop("Osaka")}?day=${today}`],
-    [`days/${nextDay(today)}`, `stops/${stop("Osaka")}?day=${nextDay(today)}`],
+    ["today", isPhone ? "days" : day(today)],
+    ["map", isPhone ? "days" : day(today)],
+    [`days/${nextDay(today)}`, day(nextDay(today))],
+    [`stops/${stop("Osaka")}?day=${nextDay(today)}`, day(nextDay(today))],
   ]) {
     await page.goto(`/trips/${tripId}/${from}`);
     await expect(page).toHaveURL(`/trips/${tripId}/${to}`);
@@ -207,9 +230,9 @@ test("addresses from before the Stop view lead to the right Stop and day", async
 
   // Day 1 is still at Home, outside every Stop: it keeps its own page.
   await page.goto(`/trips/${tripId}/days/${startDate}`);
-  await expect(page).toHaveURL(`/trips/${tripId}/days/${startDate}`);
+  await expect(page).toHaveURL(`/trips/${tripId}/days${isPhone ? "?date=" : "/"}${startDate}`);
   await expect(page.getByText("Korean Air KE 9934").first()).toBeVisible();
-  if (info.project.name === "desktop") {
+  if (!isPhone) {
     await page.getByRole("button", { name: "Next Stop: Seoul" }).click();
     await expect(page.getByRole("heading", { level: 1, name: /Seoul/ })).toBeVisible();
   }
@@ -394,7 +417,7 @@ test("desktop: the Stay's marker opens its details: status, notes, edit and back
   await expect(details.getByRole("strong").filter({ hasText: "blue" })).toBeVisible();
 });
 
-test("phone: a Stay opens as a sheet from its row, its marker and Today", async ({ page }, info) => {
+test("phone: a Stay opens as a sheet from its row, its marker and Days", async ({ page }, info) => {
   phoneOnly(info.project.name);
   const { tripId } = await signInWithDemoTrip(page);
   await openStop(page, tripId, "Osaka");
@@ -417,7 +440,7 @@ test("phone: a Stay opens as a sheet from its row, its marker and Today", async 
     .click();
   await expect(sheet).toBeVisible();
 
-  await page.goto(`/trips/${tripId}/today`);
+  await page.goto(`/trips/${tripId}/days`);
   await page.getByRole("button", { name: "Back at Namba Lantern Inn" }).click();
   await expect(sheet).toContainText("DEMO-OSA-3307");
 });

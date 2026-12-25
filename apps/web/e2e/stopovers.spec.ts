@@ -37,9 +37,15 @@ test("going via a place: decided on the Leg, a mode per ride, a Visit there, and
 
   // On the day itself its Ideas come first.
   await details.getByRole("button", { name: /the day in Himeji$/ }).click();
-  const there = page.getByRole("region", { name: "Ideas at the Stopover Himeji" });
-  await there.getByRole("button", { name: /^Add Himeji Castle to/ }).click();
-  await expect(there).toContainText("Every Idea in Himeji has a day.");
+  if (isMobile) {
+    await page.getByRole("button", { name: /^Nearby · / }).click();
+    await page.getByRole("button", { name: /^Add Himeji Castle to/ }).click();
+    await page.getByRole("button", { name: /^Plan · / }).click();
+  } else {
+    const there = page.getByRole("region", { name: "Ideas at the Stopover Himeji" });
+    await there.getByRole("button", { name: /^Add Himeji Castle to/ }).click();
+    await expect(there).toContainText("Every Idea in Himeji has a day.");
+  }
   const day = page.getByRole("list", { name: /^Day Plan/ });
   await expect(day.getByRole("listitem").filter({ hasText: /Himeji Castle|Himeji → Kyoto/ })).toContainText([
     "Himeji Castle",

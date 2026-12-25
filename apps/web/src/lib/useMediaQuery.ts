@@ -24,6 +24,9 @@ export function useBreakpoint(): Breakpoint {
   return wide ? "wide" : desktop ? "desktop" : tablet ? "tablet" : "phone";
 }
 
+/** Whether this is a phone right now, for a route to decide where to go before anything renders. */
+export const isPhoneNow = () => window.matchMedia(`(max-width: ${breakpoints.tablet - 0.02}px)`).matches;
+
 export const useIsPhone = () => useBreakpoint() === "phone";
 
 /** Live value of a `data-` attribute on <html>, where data/look.ts puts how the app looks. */

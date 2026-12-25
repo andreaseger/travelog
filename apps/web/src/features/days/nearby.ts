@@ -17,9 +17,14 @@ export type Spot = {
   visit: Badge | null;
   /** The date it was done on, if that is behind it. */
   done: string | null;
-  /** As the crow flies; null for an Idea without a location. */
+  /** As the crow flies, from the nearest of the places asked for; null for an Idea without a location. */
   meters: number | null;
+  /** Which of them that is. */
+  from: Point | null;
 };
+
+/** A place distances count from. */
+export type Point = { id?: string; name: string; at: LatLng };
 
 /**
  * The Ideas around the traveller, whatever their city: in or within reach of the day's
@@ -37,15 +42,22 @@ export function aroundYou(
 }
 
 /**
- * Everything else around, nearest first, what is still open before what is done: Ideas without a Visit on `date`, whether
- * unplanned, skipped before, planned for another day or done on one.
- * Ideas without a location come last.
+ * Everything else around, nearest first, what is still open before what is done: Ideas without a
+ * Visit on `date`, whether unplanned, skipped before, planned for another day or done on one.
+ * Distances count from the nearest of `from`. Ideas without a location come last.
+ *
+ * The Android app has the same rule in rules/Nearness.kt (`around`); change both together.
  */
-export function nearby(ideas: readonly Idea[], date: string, from: LatLng | null): Spot[] {
+export function nearby(ideas: readonly Idea[], date: string, from: readonly Point[]): Spot[] {
   return ideas
     .filter((idea) => !idea.visits.some((v) => v.date === date))
     .map((idea) => {
       const at = positionOf(idea);
+      const nearest =
+        at &&
+        from
+          .map((point) => ({ point, meters: distanceMeters(point.at, at) }))
+          .sort((a, b) => a.meters - b.meters)[0];
       const planned = idea.visits
         .filter((v) => v.status === "planned")
         .sort((a, b) => a.date.localeCompare(b.date));
@@ -57,7 +69,8 @@ export function nearby(ideas: readonly Idea[], date: string, from: LatLng | null
         idea,
         done: (!planned.length && done) || null,
         visit: planned.find((v) => v.date > date) ?? planned[0] ?? null,
-        meters: from && at ? distanceMeters(from, at) : null,
+        meters: nearest?.meters ?? null,
+        from: nearest?.point ?? null,
       };
     })
     .sort(

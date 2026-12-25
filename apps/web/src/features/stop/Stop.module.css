@@ -55,6 +55,12 @@
   padding: var(--space-4) 0 var(--space-3);
 }
 
+@media (max-width: 599.98px) {
+  .pane > .field:first-child {
+    padding-top: 0;
+  }
+}
+
 /* A part of the list, from edge to edge. The rows in it bring their own lines. */
 .section {
   margin: 0 calc(-1 * var(--pane-pad));
