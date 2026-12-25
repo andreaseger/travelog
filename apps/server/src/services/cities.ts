@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { distanceMeters, fold } from "@travelog/domain/rules";
 import { timeZoneAt } from "../integrations/timezone.ts";
-import { IntegrationError, type PlaceProvider } from "../integrations/types.ts";
+import { IntegrationError, type PlaceProvider, type SearchOptions } from "../integrations/types.ts";
 
 // City suggestions for naming a Destination or Home, from the GeoNames list built by
 // scripts/build-cities.ts (cities with 15,000+ people). Search runs in memory: no network. When
@@ -182,11 +182,12 @@ export async function searchCities(
   places: PlaceProvider | null,
   query: string,
   session?: string,
+  options?: SearchOptions,
 ): Promise<CitySearch> {
   const cities = index.search(query, 10);
   if (!places || !session || !needsMoreCities(query, cities)) return { cities, places: [], note: null };
   try {
-    const found = await places.autocomplete(query, session, undefined, "area");
+    const found = await places.autocomplete(query, session, undefined, "area", "auto", options);
     return {
       cities,
       places: found.map((s) => ({

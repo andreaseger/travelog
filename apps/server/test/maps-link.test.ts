@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { fakeFetch } from "../src/integrations/fakes.ts";
-import { parseMapsLink, resolveMapsLink } from "../src/integrations/maps-link.ts";
+import { parseMapsLink, resolveLinkWithSearch, resolveMapsLink } from "../src/integrations/maps-link.ts";
+import { IntegrationError } from "../src/integrations/types.ts";
 
 const target = (url: string) => {
   const parsed = parseMapsLink(url);
@@ -102,4 +103,15 @@ describe("resolveMapsLink", () => {
     });
     expect(await resolveMapsLink("https://maps.app.goo.gl/unknown", fetchFn)).toBeNull();
   });
+});
+
+test("a link's pin and name count when the search for its place fails; a name alone doesn't", async () => {
+  const busy = () => Promise.reject(new IntegrationError("busy"));
+  const link = "https://www.google.com/maps/place/Jogyesa/@37.57,126.98,17z";
+  expect(await resolveLinkWithSearch(link, fakeFetch({}), busy)).toEqual({
+    name: "Jogyesa",
+    location: { lat: 37.57, lng: 126.98 },
+  });
+  const named = resolveLinkWithSearch("https://maps.google.com/?q=Jogyesa", fakeFetch({}), busy);
+  expect(await named.catch((err: Error) => err.message)).toBe("busy");
 });

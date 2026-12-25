@@ -524,7 +524,9 @@ export const TOOLS: Tool[] = [
     "Cities and towns to make a Destination from, by English or local name, biggest first: each with its country and region (to tell same-named ones apart) and destination, the fields to pass to create_destination as they are. When the list has no good match, places has suggestions from the place search too (placeRef, name, place, countryCode): pass placeRef, name and countryCode to create_destination, which looks up the rest.",
     { query: z.string().trim().min(1).max(100).describe("A city's name, or its beginning") },
     async (ctx, a) => {
-      const found = await searchCities(ctx.cities(), ctx.integrations.places, a.query, crypto.randomUUID());
+      const found = await searchCities(ctx.cities(), ctx.integrations.places, a.query, crypto.randomUUID(), {
+        patient: true,
+      });
       return {
         cities: found.cities.map(
           ({ country, region, name, localName, lang, countryCode, lat, lng, timeZone }) => ({
@@ -541,7 +543,7 @@ export const TOOLS: Tool[] = [
   read(
     "search_places",
     "Search places",
-    "Finds places (sights, restaurants, stations, hotels…) by name, biased to a spot: near a Destination (tripId and destinationId) or near lat/lng. Each result has placeRef, name, address, lat, lng, a category guess, the city it lies in and km from the spot. Check km and city before using a result: a name can match a place far away. Make an Idea of one with create_idea_from_place (which adds the local name), or pass placeRef and lat/lng to create_ideas.",
+    "Finds places (sights, restaurants, stations, hotels…) by name, biased to a spot: near a Destination (tripId and destinationId) or near lat/lng. Each result has placeRef, name, address, lat, lng, a category guess, the city it lies in and km from the spot. Check km and city before using a result: a name can match a place far away. Searches sent together are answered about one a second. Make an Idea of one with create_idea_from_place (which adds the local name), or pass placeRef and lat/lng to create_ideas.",
     {
       query: z.string().trim().min(1).max(200).describe("The place's name, in English or the local language"),
       tripId: tripId.describe("The Trip of the destinationId").optional(),
@@ -562,7 +564,7 @@ export const TOOLS: Tool[] = [
       } else if (a.tripId) {
         throw new DomainError("invalid", "tripId only counts with a destinationId");
       }
-      const results = await places.search(a.query, near);
+      const results = await places.search(a.query, near, { patient: true });
       return {
         near: near ?? null,
         note: near ? null : "Not near anything: the results can be anywhere in the world",
@@ -788,7 +790,7 @@ export const TOOLS: Tool[] = [
       if ((placeRef === undefined) === (input.url === undefined)) {
         throw new DomainError("invalid", "Send either placeRef or url");
       }
-      return createIdeaFromPlace(ctx, ctx.integrations, t, { ...input, ref: placeRef });
+      return createIdeaFromPlace(ctx, ctx.integrations, t, { ...input, ref: placeRef }, { patient: true });
     },
   ),
   write(

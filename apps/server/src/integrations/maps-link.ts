@@ -1,5 +1,11 @@
 import { distanceMeters } from "@travelog/domain/rules";
-import type { LatLng, LinkTarget, PlaceSummary } from "./types.ts";
+import {
+  IntegrationError,
+  type LatLng,
+  type LinkTarget,
+  type PlaceSummary,
+  type SearchOptions,
+} from "./types.ts";
 
 // Google Maps links as people paste them: short links from the share menu, place pages, search
 // links, plain coordinates. Everything here is offline except following a short link's redirect.
@@ -133,11 +139,19 @@ const SAME_PLACE_M = 300;
 export async function resolveLinkWithSearch(
   url: string,
   fetchFn: typeof fetch,
-  search: (query: string, near?: LatLng) => Promise<PlaceSummary[]>,
+  search: (query: string, near?: LatLng, options?: SearchOptions) => Promise<PlaceSummary[]>,
+  options?: SearchOptions,
 ): Promise<LinkTarget | null> {
   const target = await resolveMapsLink(url, fetchFn);
   if (!target || target.ref || !target.name) return target;
-  const [best] = await search(target.name, target.location);
+  let best: PlaceSummary | undefined;
+  try {
+    [best] = await search(target.name, target.location, options);
+  } catch (err) {
+    // The pin and the name are enough to go on with.
+    if (!target.location || !(err instanceof IntegrationError)) throw err;
+    console.error(`Looking up a link's place: ${err.message}`);
+  }
   if (!best?.location) return target;
   if (target.location && distanceMeters(target.location, best.location) > SAME_PLACE_M) return target;
   return { ...target, ref: best.ref, location: target.location ?? best.location };

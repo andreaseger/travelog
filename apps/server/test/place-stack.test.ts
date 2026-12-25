@@ -57,6 +57,22 @@ describe("one place search over several sources", () => {
     expect(asked).toBe(1);
   });
 
+  test("open data is told to give up soon only while Google can step in", async () => {
+    const f = setup();
+    const told: unknown[] = [];
+    f.open.search = async (_query, _near, options) => {
+      told.push(options);
+      return [];
+    };
+    f.google.search = async () => {
+      throw new IntegrationError("Google Places answered 429: quota", 502, 429);
+    };
+    const search = () => f.stack.search("yamataro", SEOUL, { patient: true }).catch(() => {});
+    await search();
+    await search();
+    expect(told).toEqual([{ patient: true, fallback: true }, { patient: true }]);
+  });
+
   test("a good match has every typed word and is not in another part of the world", () => {
     const at = (name: string, lat = 37.58) => [{ name, location: { lat, lng: 126.98 } }];
     expect(hasGoodMatch("gyeongbokg", at("Gyeongbokgung Palace"), SEOUL)).toBe(true);

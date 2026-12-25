@@ -100,16 +100,24 @@ export type LookupOptions = {
   renew?: boolean;
 };
 
+export type SearchOptions = {
+  /** Nobody is typing (an agent asks): the search may wait for its turn instead of failing soon. */
+  patient?: boolean;
+  /** Another source can answer: fail at once when this one refuses, instead of trying again. */
+  fallback?: boolean;
+};
+
 export interface PlaceProvider {
   /** Whether a ref is one of this provider's, e.g. "google:…". */
   owns(ref: PlaceRef): boolean;
-  search(query: string, near?: LatLng): Promise<PlaceSummary[]>;
+  search(query: string, near?: LatLng, options?: SearchOptions): Promise<PlaceSummary[]>;
   autocomplete(
     input: string,
     session: string,
     near?: LatLng,
     kind?: PlaceKind,
     source?: PlaceSource,
+    options?: SearchOptions,
   ): Promise<PlaceSuggestion[]>;
   /** Details for showing (name, address, opening hours…). */
   details(ref: PlaceRef, options?: LookupOptions): Promise<PlaceDetails>;
@@ -123,7 +131,7 @@ export interface PlaceProvider {
    */
   coordinates(ref: PlaceRef, options?: LookupOptions): Promise<LatLng | null>;
   /** Resolves a pasted map link; null when it points at nothing usable. */
-  resolveLink(url: string): Promise<LinkTarget | null>;
+  resolveLink(url: string, options?: SearchOptions): Promise<LinkTarget | null>;
 }
 
 export type RouteResult = { minutes: number; meters: number | null };
