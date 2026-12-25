@@ -54,6 +54,16 @@ plugin({
     }));
   },
 });
+// Vite makes these: the address of a file.
+plugin({
+  name: "url",
+  setup(build) {
+    build.onLoad({ filter: /\?url$/ }, ({ path }) => ({
+      loader: "object",
+      exports: { default: path.slice(0, -"?url".length) },
+    }));
+  },
+});
 // Made by the build; there is no service worker here.
 void mock.module("virtual:pwa-register/react", () => ({
   useRegisterSW: () => ({ needRefresh: [false], updateServiceWorker: () => {} }),
