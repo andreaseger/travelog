@@ -27,6 +27,23 @@ data class ServerConfig(
     val suggestionsEnabled: Boolean = false,
 )
 
+/** The subway and tram lines around a Destination. */
+@Serializable
+data class FoundLines(
+    /** Null while the server is still asking for them. */
+    val lines: List<TransitLine>?,
+)
+
+@Serializable
+data class TransitLine(
+    /** What stands on its signs, such as "M" or "2". */
+    val ref: String?,
+    /** `#rrggbb` */
+    val colour: String?,
+    /** Longitude first, as in GeoJSON: they go to the map as they are. */
+    val paths: JsonElement,
+)
+
 /** What a place's source says about it. */
 @Serializable
 data class PlaceDetails(

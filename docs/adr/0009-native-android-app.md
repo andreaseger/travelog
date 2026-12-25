@@ -8,7 +8,7 @@ It is Kotlin and Compose with few libraries: OkHttp (which the map brings along 
 
 **One repository, no restructuring.** `apps/` already holds one folder per app. The Android folder has a `mise.toml` and a CI workflow of its own, so neither side installs or waits for the other's tools.
 
-**The map is OpenStreetMap drawn by MapLibre,** in the same grey style as the web's ([ADR 0005](0005-open-data-first-details-kept-on-the-server.md)); the web's tests write the style into the app. Navigating still opens Google Maps, which needs no key. Only `ui/TripMap.kt` knows MapLibre.
+**The map is OpenStreetMap drawn by MapLibre,** in the same styles as the web's ([ADR 0005](0005-open-data-first-details-kept-on-the-server.md)); the web's tests write the style into the app. Navigating still opens Google Maps, which needs no key. Only `ui/TripMap.kt` knows MapLibre.
 
 **Signing in happens in the browser,** where passkeys and links by email already work. The app opens `/login/app`, and the page sends it back a code that works once, for two minutes, and only together with a secret the app kept (as OAuth's PKCE does). The app then has a session of its own, a cookie like the browser's. A fingerprint therefore signs in to the app too, with a passkey added in the browser. A passkey sheet inside the app would need the server to publish the app's signing certificate (`/.well-known/assetlinks.json`) where Google can read it, which a server on a private network can't.
 
@@ -28,9 +28,9 @@ It is Kotlin and Compose with few libraries: OkHttp (which the map brings along 
 ## Consequences
 
 - **Planning screens exist twice,** on the web and in the app, and a change to one has to be thought through for the other. That is the price of planning with only a phone.
-- **Some rules exist twice:** the time where you are, what is next, what is near, and opening hours in words (`hours-now.json` in `apps/server/test/android-api` tests both; reading what the sources write is the server's alone). They are in `rules/` in Kotlin and in `packages/domain` or the web app in TypeScript, and say so.
+- **Some rules exist twice:** the time where you are, what is next, what is near, the colours of public transport lines, and opening hours in words (`hours-now.json` in `apps/server/test/android-api` tests both; reading what the sources write is the server's alone). They are in `rules/` in Kotlin and in `packages/domain` or the web app in TypeScript, and say so.
 - **A field the app reads can't just go.** Keep it, or raise `API.current`, and `API.oldest` once no installed app needs it.
-- **The PWA stays until the app has replaced it on a real trip.** Missing in the app so far: editing Stays and Legs, linking and uploading Documents and keeping them for offline, other map apps than Google Maps, transit lines on the map and coloured Stops.
+- **The PWA stays until the app has replaced it on a real trip.** Missing in the app so far: editing Stays and Legs, linking and uploading Documents and keeping them for offline, other map apps than Google Maps, and coloured Stops.
 - **Planning needs a connection.** What moves with a Stop is worked out by the server, and doing that in the app too would be a third copy of the rules. Without a connection the form says so and keeps what was typed.
 - **Waiting changes are sent while the app is open** or when it is opened again, not in the background. Only what is ticked off on the widget on a Flip's cover screen (decision 99) leaves in the background, as soon as there is a connection.
 - The phone has to run Android 13 or later.

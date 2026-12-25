@@ -2,7 +2,15 @@ import { expect, test } from "bun:test";
 import { schema } from "@travelog/domain/db";
 import { API } from "../src/api-version.ts";
 import { seedDemoTrip } from "../src/demo.ts";
-import { E2E_GUIDES, E2E_PLACES, fakeGuides, fakePaperless, fakePlaces } from "../src/integrations/fakes.ts";
+import {
+  E2E_GUIDES,
+  E2E_PLACES,
+  E2E_TRANSIT_LINES,
+  fakeGuides,
+  fakePaperless,
+  fakePlaces,
+  fakeTransitLines,
+} from "../src/integrations/fakes.ts";
 import { makeApp } from "./helpers.ts";
 
 // The Android app is released on its own (ADR 0009), so an older one must keep working with this server.
@@ -74,7 +82,9 @@ function demo() {
     { id: 1, title: "Travel insurance", pages: 3, date: "2026-11-20" },
     { id: 2, title: "Way in", mime: "image/jpeg" },
   ]);
-  const t = makeApp({ PAPERLESS_USER: "ana@example.com" }, {}, { appReleases, places, paperless, guides });
+  const transit = fakeTransitLines(E2E_TRANSIT_LINES);
+  const integrations = { appReleases, places, paperless, guides, transit };
+  const t = makeApp({ PAPERLESS_USER: "ana@example.com" }, {}, integrations);
   t.db.insert(schema.user).values({ id: "ana", name: "Ana", email: "ana@example.com" }).run();
   const seeded = seedDemoTrip(t.db, "ana");
   return { ...t, trip: seeded.tripId };
@@ -123,6 +133,7 @@ test("the answers still have all the Android app reads", async () => {
     suggestions,
     place: [await get(`/places/details?ref=${encodeURIComponent(ref)}`)],
     known: await near("places"),
+    lines: await near("transit-lines"),
     trips: await get("/trips"),
     trip: [overview],
     ideas: await get(`/trips/${trip}/ideas`),

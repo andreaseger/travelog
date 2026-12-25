@@ -84,6 +84,16 @@ fun IconAction(
     Alignment.Center,
 ) { Symbol(id, label = label, tint = tint) }
 
+/** One of the buttons on a map. */
+@Composable
+fun MapButton(
+    @DrawableRes id: Int,
+    label: String,
+    modifier: Modifier = Modifier,
+    tint: Color = palette.ink,
+    onClick: () -> Unit,
+) = IconAction(id, label, modifier.background(palette.ground).border(1.dp, palette.line), tint, onClick)
+
 /** DANGER is only for the step that confirms deleting. */
 enum class Weight { PRIMARY, SECONDARY, TEXT, DANGER }
 

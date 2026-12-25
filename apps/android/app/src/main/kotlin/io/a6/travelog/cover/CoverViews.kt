@@ -19,6 +19,8 @@ import android.widget.RemoteViews
 import io.a6.travelog.MainActivity
 import io.a6.travelog.R
 import io.a6.travelog.data.DayPlan
+import io.a6.travelog.data.FoundLines
+import io.a6.travelog.data.Paths
 import io.a6.travelog.data.Place
 import io.a6.travelog.data.PlanItem
 import io.a6.travelog.data.Stay
@@ -40,8 +42,10 @@ import io.a6.travelog.rules.shownLocalName
 import io.a6.travelog.rules.stopsOn
 import io.a6.travelog.rules.warningFor
 import io.a6.travelog.rules.weekdayText
+import io.a6.travelog.travelog
 import io.a6.travelog.ui.DarkPalette
 import io.a6.travelog.ui.LightPalette
+import io.a6.travelog.ui.MapGround
 import io.a6.travelog.ui.Marker
 import io.a6.travelog.ui.Pin
 import io.a6.travelog.ui.directionsLink
@@ -88,12 +92,18 @@ class CoverViews(
             option: String,
             otherwise: Int,
         ) = ((options.getInt(option).takeIf { it > 0 } ?: otherwise) * metrics.density).roundToInt()
+        val app = context.travelog
+        val layers = app.mapLayers.value
+        val lines =
+            screen.destination?.takeIf { layers.transport }?.let {
+                app.current(Paths.transitLines(state.trip.trip.id, it.id), FoundLines.serializer())?.lines
+            }
         val picture =
             mapPicture(
                 context,
                 screen.markers(),
                 screen.path(),
-                if (isDark()) DarkPalette else LightPalette,
+                MapGround((if (isDark()) DarkPalette else LightPalette).on(layers), layers, lines.orEmpty()),
                 size(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 352),
                 size(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 339) - (HEAD_DP * metrics.density).roundToInt(),
             )
@@ -110,12 +120,15 @@ class CoverViews(
         private val trip = state.trip
         private val plan = state.plan
         private val leavesToday = state.coming?.segment?.departDate == state.date
-        private val city =
+
+        /** Whose public transport lines the map can show. */
+        val destination =
             trip.stopsOn(state.date).let { stops ->
                 // On a Travel Day the one you leave, or Home, until you have left.
                 val stop = if (leavesToday) stops.firstOrNull { it.arriveDate < state.date } else stops.lastOrNull()
-                trip.destinationOf(stop)?.name ?: trip.trip.homeName
+                trip.destinationOf(stop)
             }
+        private val city = destination?.name ?: trip.trip.homeName
         private val header = "$city · ${dayText(state.now.date)}"
 
         fun of(page: Page): RemoteViews =
@@ -329,7 +342,7 @@ class CoverViews(
                 show(R.id.credit, picture != null)
             }
 
-        fun mapKey() = listOf(markers(), path(), isDark())
+        fun mapKey() = listOf(markers(), path(), isDark(), context.travelog.mapLayers.value)
 
         fun markers(): List<Marker> {
             val next = (state.cover as? Cover.Next)?.item
