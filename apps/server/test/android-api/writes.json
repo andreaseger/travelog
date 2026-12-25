@@ -103,6 +103,13 @@
     }
   },
   {
+    "method": "PATCH",
+    "path": "trips/{trip}/days/{date}",
+    "body": {
+      "title": "Old town on foot"
+    }
+  },
+  {
     "method": "POST",
     "path": "trips/{trip}/todos",
     "body": {

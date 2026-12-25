@@ -208,7 +208,7 @@ test("the server still takes every change the Android app sends", async () => {
   });
   expect(after.manual.some((t: { id: string }) => t.id === values.otherTodo)).toBe(false);
   const { body: day } = await call("ana", "GET", `/trips/${trip}/days/${values.date}`);
-  expect(day.settings).toMatchObject({ startTime: "08:00", endTime: null });
+  expect(day.settings).toMatchObject({ startTime: "08:00", endTime: null, title: "Old town on foot" });
   expect(day.items.flatMap((i: { entry?: object }) => (i.entry ? [i.entry] : []))).toMatchObject([
     {
       id: values.again,

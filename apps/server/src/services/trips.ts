@@ -275,6 +275,16 @@ export function routeDays(route: Route) {
   });
 }
 
+/** The titles of the Days that have one, by date. */
+export function dayTitles(q: Q, tripId: string): Map<string, string> {
+  const rows = q
+    .select({ date: schema.dayPlan.date, title: schema.dayPlan.title })
+    .from(schema.dayPlan)
+    .where(eq(schema.dayPlan.tripId, tripId))
+    .all();
+  return new Map(rows.flatMap(({ date, title }) => (title ? [[date, title] as const] : [])));
+}
+
 type Stopovers = ReturnType<typeof outingsOf>["byLeg"];
 
 /**
@@ -357,6 +367,7 @@ export function tripOverview(ctx: Ctx, tripId: string, role: MemberRole) {
       .all()
       .map((r) => [r.date, Number(r.n)]),
   );
+  const titles = dayTitles(ctx.db, tripId);
   const areas = areasOf(ctx.db, route);
   const stopovers = outingsOf(ctx.db, route, areas).byLeg;
   return {
@@ -460,6 +471,7 @@ export function tripOverview(ctx: Ctx, tripId: string, role: MemberRole) {
     days: routeDays(route).map(({ date, dayNumber, stopIds, isTravelDay, isHome }) => ({
       date,
       dayNumber,
+      title: titles.get(date) ?? null,
       stopIds,
       isTravelDay,
       isHome,

@@ -15,7 +15,7 @@ import { shownNames } from "./settings.ts";
 import { loadRoute, type Route } from "./trips.ts";
 
 // The ICS feed: a secret calendar URL per Trip with the Segments of the route's selected Leg Options, the Stays'
-// check-ins and check-outs and (unless switched off) the planned Visits, so phone and watch calendars
+// check-ins and check-outs and (unless switched off) the planned Visits and the titles of Days, so phone and watch calendars
 // pick them up. Times stay local with a TZID
 // per event, and every zone used gets a VTIMEZONE with its real offsets, so clients that don't know
 // IANA names (Outlook) still place events correctly.
@@ -117,7 +117,7 @@ export function tripCalendar(ctx: Pick<Ctx, "db">, tripId: string, baseUrl: stri
     });
   }
 
-  if (route.trip.icsVisits) events.push(...visitEvents(ctx, route, host));
+  if (route.trip.icsVisits) events.push(...titleEvents(ctx, route, host), ...visitEvents(ctx, route, host));
 
   const zones = new Set<string>();
   for (const e of events) {
@@ -141,6 +141,32 @@ export function tripCalendar(ctx: Pick<Ctx, "db">, tripId: string, baseUrl: stri
     "END:VCALENDAR",
   ];
   return `${lines.map(fold).join("\r\n")}\r\n`;
+}
+
+/** A Day with a title as an event on the whole day, above its Visits. */
+function titleEvents(ctx: Pick<Ctx, "db">, { trip }: Route, host: string): Event[] {
+  return ctx.db
+    .select()
+    .from(schema.dayPlan)
+    .where(eq(schema.dayPlan.tripId, trip.id))
+    .orderBy(schema.dayPlan.date)
+    .all()
+    .flatMap(({ id, date, title, updatedAt }) =>
+      title && date >= trip.startDate && date <= trip.endDate
+        ? [
+            {
+              uid: `day-${id}@${host}`,
+              stamp: updatedAt,
+              summary: title,
+              start: { date, tz: trip.homeTimeZone },
+              end: { date: addDays(date, 1), tz: trip.homeTimeZone },
+              description: [],
+              confirmed: true,
+              free: true,
+            },
+          ]
+        : [],
+    );
 }
 
 /** The least a Visit takes in a calendar, in minutes: an event has to end after it starts. */

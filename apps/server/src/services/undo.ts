@@ -37,7 +37,6 @@ const NAMES: Partial<Record<string, string>> = {
   legOption: "a Leg Option",
   legStopover: "a Stopover",
   segment: "a Segment",
-  dayPlan: "a day's settings",
   todo: "a To-do",
   inboxItem: "an Inbox item",
   document: "a Document",
@@ -55,6 +54,19 @@ function cantUndo(entity: string, action: string) {
 
 /** One row per date: these step aside before their dates change back, so two days can swap. */
 const ONE_PER_DATE = "dayPlan";
+
+/**
+ * The first settings of a day are recorded as a new row, but to the user they are a change like the
+ * next one: they go back to what a day without settings has.
+ */
+function asChange<C extends { entity: string; action: string; fields: Record<string, [unknown, unknown]> }>(
+  change: C,
+): C {
+  if (change.entity !== ONE_PER_DATE || change.action !== "create") return change;
+  const { date: _date, ...fields } = change.fields;
+  const were = Object.entries(fields).map(([key, [, now]]) => [key, [key === "notes" ? "" : null, now]]);
+  return { ...change, action: "update", fields: Object.fromEntries(were) };
+}
 
 const changedSince = () =>
   new DomainError("conflict", "This can't be undone any more: the Trip has changed since then");
@@ -125,7 +137,7 @@ export function undoChanges(ctx: Ctx, tripId: string, ids: string[]) {
       .where(and(eq(schema.change.tripId, tripId), inArray(schema.change.id, ids)))
       .orderBy(desc(sql`rowid`))
       .all()
-      .map((c) => ({ ...c, fields: c.fields ?? {} }));
+      .map((c) => asChange({ ...c, fields: c.fields ?? {} }));
     if (changes.length !== new Set(ids).size) throw new DomainError("notFound", "Change not found");
 
     const rowOf = (entity: Undoable, id: string) =>
