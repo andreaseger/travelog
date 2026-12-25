@@ -10,7 +10,7 @@ import { undoable } from "./undo.ts";
 // answer has the changes that undo it.
 
 /** The services' own transactions become savepoints of the one that is open. */
-const within = (ctx: Ctx, tx: Q): Ctx => ({ ...ctx, db: tx as Db });
+export const within = (ctx: Ctx, tx: Q): Ctx => ({ ...ctx, db: tx as Db });
 
 /** Creates Ideas, each with the Visits that schedule it. */
 export function createIdeas(ctx: Ctx, tripId: string, input: In<typeof IdeasCreate>) {

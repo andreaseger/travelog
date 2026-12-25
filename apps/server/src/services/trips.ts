@@ -469,17 +469,38 @@ export function tripOverview(ctx: Ctx, tripId: string, role: MemberRole) {
   };
 }
 
-/** The plain history of changes, newest first; with `by`, only those that principal made. */
-export function listChanges(ctx: Ctx, tripId: string, limit: number, by?: Principal) {
-  const mine = by && [
-    eq(schema.change.actorType, by.kind),
-    eq(schema.change.actorId, by.userId),
-    eq(schema.change.actorName, by.name),
-  ];
+/**
+ * The plain history of changes, newest first: with `by`, only those that principal made; with
+ * `before` (a change id), only those older than it, for the next page.
+ */
+export function listChanges(
+  ctx: Ctx,
+  tripId: string,
+  limit: number,
+  options: { by?: Principal; before?: string } = {},
+) {
+  const { by, before } = options;
+  const filters = [eq(schema.change.tripId, tripId)];
+  if (by) {
+    filters.push(
+      eq(schema.change.actorType, by.kind),
+      eq(schema.change.actorId, by.userId),
+      eq(schema.change.actorName, by.name),
+    );
+  }
+  if (before) {
+    const from = ctx.db
+      .select({ n: sql<number>`rowid` })
+      .from(schema.change)
+      .where(and(eq(schema.change.tripId, tripId), eq(schema.change.id, before)))
+      .get();
+    if (!from) throw notFound("Change");
+    filters.push(sql`rowid < ${from.n}`);
+  }
   return ctx.db
     .select()
     .from(schema.change)
-    .where(and(eq(schema.change.tripId, tripId), ...(mine ?? [])))
+    .where(and(...filters))
     .orderBy(desc(sql`rowid`))
     .limit(limit)
     .all();

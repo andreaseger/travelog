@@ -11,6 +11,7 @@ import { deleteIdeaRows, syncLegs } from "./route.ts";
 
 /** What bulk writes change or delete, by its name in the history. */
 const TABLES = {
+  trip: schema.trip,
   stop: schema.stop,
   stay: schema.stay,
   leg: schema.leg,
@@ -25,6 +26,32 @@ type Undoable = keyof typeof TABLES;
 
 /** What may be created and taken back again: rows nothing else hangs on but Visits. */
 const CREATED = new Set<string>(["idea", "planEntry"]);
+
+/** How the refusal names what can't be undone. */
+const NAMES: Partial<Record<string, string>> = {
+  trip: "a Trip",
+  destination: "a Destination",
+  stop: "a Stop",
+  stay: "a Stay",
+  leg: "a Leg",
+  legOption: "a Leg Option",
+  legStopover: "a Stopover",
+  segment: "a Segment",
+  dayPlan: "a day's settings",
+  todo: "a To-do",
+  inboxItem: "an Inbox item",
+  document: "a Document",
+};
+
+function cantUndo(entity: string, action: string) {
+  const what = NAMES[entity] ?? entity;
+  return new DomainError(
+    "invalid",
+    action === "create"
+      ? `Adding ${what} can't be undone: delete it instead`
+      : `Changes to ${what} can't be undone: change it back instead`,
+  );
+}
 
 /** One row per date: these step aside before their dates change back, so two days can swap. */
 const ONE_PER_DATE = "dayPlan";
@@ -42,8 +69,11 @@ function unlessTaken<T>(write: () => T): T {
   }
 }
 
-/** How many Stops start before the one before them ends, or lie outside the Trip. */
-function misplacedStops(q: Q, tripId: string) {
+/**
+ * How many Stops start before the one before them ends or lie outside the Trip, and how many
+ * Visits, notes and day settings lie outside it.
+ */
+function misplaced(q: Q, tripId: string) {
   const trip = must(q.select().from(schema.trip).where(eq(schema.trip.id, tripId)).get(), "Trip");
   const stops = q
     .select()
@@ -51,12 +81,27 @@ function misplacedStops(q: Q, tripId: string) {
     .where(eq(schema.stop.tripId, tripId))
     .orderBy(schema.stop.position)
     .all();
-  return stops.filter(
-    (s, i) =>
-      s.arriveDate < (stops[i - 1]?.departDate ?? trip.startDate) ||
-      s.arriveDate < trip.startDate ||
-      s.departDate > trip.endDate,
-  ).length;
+  const outside = (date: string) => date < trip.startDate || date > trip.endDate;
+  const dated = [
+    ...q
+      .select({ date: schema.planEntry.date })
+      .from(schema.planEntry)
+      .where(eq(schema.planEntry.tripId, tripId))
+      .all(),
+    ...q
+      .select({ date: schema.dayPlan.date })
+      .from(schema.dayPlan)
+      .where(eq(schema.dayPlan.tripId, tripId))
+      .all(),
+  ];
+  return (
+    stops.filter(
+      (s, i) =>
+        s.arriveDate < (stops[i - 1]?.departDate ?? trip.startDate) ||
+        s.arriveDate < trip.startDate ||
+        s.departDate > trip.endDate,
+    ).length + dated.filter((d) => outside(d.date)).length
+  );
 }
 
 /** Runs a write in a transaction and returns its result with the changes that undo it. */
@@ -93,12 +138,26 @@ export function undoChanges(ctx: Ctx, tripId: string, ids: string[]) {
     // Which Legs a new order of the Stops adds follows from the route, so they aren't taken back one by one.
     const isAddedLeg = (c: (typeof changes)[number]) => c.entity === "leg" && c.action === "create";
     const undone = changes.filter((c) => !isAddedLeg(c));
-    const movesStops = undone.some((c) => c.entity === "stop");
-    const misplaced = movesStops ? misplacedStops(tx, tripId) : 0;
+    const movesDates = undone.some((c) => ["trip", "stop", "planEntry", "dayPlan"].includes(c.entity));
+    const misplacedBefore = movesDates ? misplaced(tx, tripId) : 0;
+    const taken = new Set(ids);
+    const added = new Set(undone.filter((c) => c.action === "create").map((c) => c.entityId));
+    /** Changed since by a change not taken back too; a new place in the day's order doesn't count. */
+    const changedLater = (entityId: string) =>
+      tx
+        .select()
+        .from(schema.change)
+        .where(and(eq(schema.change.tripId, tripId), eq(schema.change.entityId, entityId)))
+        .all()
+        .some(
+          (c) =>
+            !taken.has(c.id) &&
+            !(c.action === "update" && Object.keys(c.fields ?? {}).every((key) => key === "position")),
+        );
 
     for (const { entity, entityId, action, fields } of undone) {
       if (!(entity in TABLES) || (action === "create" && !CREATED.has(entity)))
-        throw new DomainError("invalid", "This can't be undone");
+        throw cantUndo(entity, action);
       if (action === "create" && !ctx.principal.canDelete)
         throw new DomainError("forbidden", "Taking back what was added deletes it, which is not allowed");
       if (action !== "update" || entity !== ONE_PER_DATE || !fields.date || aside.has(entityId)) continue;
@@ -125,12 +184,15 @@ export function undoChanges(ctx: Ctx, tripId: string, ids: string[]) {
       if (action === "create") {
         const row = rowOf(entity as Undoable, entityId);
         if (!row) continue;
+        // Something added since to what was added (a note, a Visit) would go with it.
+        if (changedLater(entityId)) throw changedSince();
         if (entity === "idea") {
           const visits = tx
             .select()
             .from(schema.planEntry)
             .where(eq(schema.planEntry.ideaId, entityId))
             .all();
+          if (visits.some((v) => !added.has(v.id))) throw changedSince();
           for (const visit of visits) days.add(visit.date);
           deleteIdeaRows(tx, ctx, tripId, row as never);
         } else {
@@ -167,7 +229,7 @@ export function undoChanges(ctx: Ctx, tripId: string, ids: string[]) {
       }
     }
     // A Stop added or a Trip shortened in the meantime can be in the way too.
-    if (movesStops && misplacedStops(tx, tripId) > misplaced) throw changedSince();
+    if (movesDates && misplaced(tx, tripId) > misplacedBefore) throw changedSince();
     if (undone.length < changes.length) syncLegs(tx, ctx, tripId);
     // Entries added in the meantime share the day with those that came back.
     for (const date of days) renumberDay(tx, ctx, tripId, date);
