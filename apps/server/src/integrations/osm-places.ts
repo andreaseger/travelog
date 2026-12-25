@@ -1,5 +1,6 @@
 import { fetchJson } from "./http.ts";
 import { resolveLinkWithSearch } from "./maps-link.ts";
+import { createPhoton } from "./photon.ts";
 import {
   IntegrationError,
   type LatLng,
@@ -8,14 +9,15 @@ import {
   type PlaceProvider,
   type PlaceRef,
   type PlaceSummary,
+  type SearchOptions,
 } from "./types.ts";
 
 // Places from OpenStreetMap (ODbL, may be stored). Search is Photon, which is made for typing
 // ahead; details are Nominatim's lookup by OSM id, which has the tags: names in every language,
 // opening hours, website, phone. Both are public servers that ask for restraint: Nominatim allows
 // one request a second and no typing ahead, so it only gets the place someone picked or opened.
+// How often Photon is asked is in photon.ts.
 
-const PHOTON = "https://photon.komoot.io/api/";
 const NOMINATIM = "https://nominatim.openstreetmap.org/lookup";
 const NOMINATIM_GAP_MS = 1100;
 /** Long enough for the lookups around one pick (the place, then its local name). */
@@ -105,10 +107,15 @@ const typesOf = (key: string, value: string) => {
 
 const TYPE_LETTER = { node: "N", way: "W", relation: "R" } as const;
 
-export function createOsmPlaces(userAgent: string, fetchFn: typeof fetch = fetch): PlaceProvider {
+export function createOsmPlaces(
+  userAgent: string,
+  fetchFn: typeof fetch = fetch,
+  photonUrl?: string,
+): PlaceProvider {
   const headers = { "user-agent": userAgent };
+  const askPhoton = createPhoton<{ features: PhotonFeature[] }>(userAgent, fetchFn, photonUrl);
 
-  const photon = async (query: string, near?: LatLng, kind: PlaceKind = "any") => {
+  const photon = async (query: string, near?: LatLng, kind: PlaceKind = "any", options?: SearchOptions) => {
     const params = new URLSearchParams([
       ["q", query],
       ["lang", "en"],
@@ -122,9 +129,7 @@ export function createOsmPlaces(userAgent: string, fetchFn: typeof fetch = fetch
         : []),
       ...FILTERS[kind],
     ] as [string, string][]);
-    const res = await fetchJson<{ features: PhotonFeature[] }>(fetchFn, "Photon", `${PHOTON}?${params}`, {
-      headers,
-    });
+    const res = await askPhoton(params, options);
     return res.features.flatMap(({ properties: p, geometry }) => {
       if (!p.name) return [];
       const street = [p.housenumber, p.street].filter(Boolean).join(" ");
@@ -203,12 +208,13 @@ export function createOsmPlaces(userAgent: string, fetchFn: typeof fetch = fetch
     };
   };
 
-  const search = (query: string, near?: LatLng) => photon(query, near);
+  const search = (query: string, near?: LatLng, options?: SearchOptions) =>
+    photon(query, near, "any", options);
   return {
     owns: (ref) => ref.startsWith("osm:"),
     search,
-    async autocomplete(input, _session, near, kind) {
-      return (await photon(input, near, kind)).map((p) => ({
+    async autocomplete(input, _session, near, kind, _source, options) {
+      return (await photon(input, near, kind, options)).map((p) => ({
         ref: p.ref,
         mainText: p.name,
         secondaryText: p.address,

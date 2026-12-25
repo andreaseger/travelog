@@ -100,16 +100,22 @@ export type LookupOptions = {
   renew?: boolean;
 };
 
+export type SearchOptions = {
+  /** Nobody is typing (an agent asks): the search may wait for its turn instead of failing soon. */
+  patient?: boolean;
+};
+
 export interface PlaceProvider {
   /** Whether a ref is one of this provider's, e.g. "google:…". */
   owns(ref: PlaceRef): boolean;
-  search(query: string, near?: LatLng): Promise<PlaceSummary[]>;
+  search(query: string, near?: LatLng, options?: SearchOptions): Promise<PlaceSummary[]>;
   autocomplete(
     input: string,
     session: string,
     near?: LatLng,
     kind?: PlaceKind,
     source?: PlaceSource,
+    options?: SearchOptions,
   ): Promise<PlaceSuggestion[]>;
   /** Details for showing (name, address, opening hours…). */
   details(ref: PlaceRef, options?: LookupOptions): Promise<PlaceDetails>;

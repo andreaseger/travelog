@@ -17,13 +17,14 @@ export async function fetchJson<T>(
   }
   const text = await res.text();
   if (!res.ok) {
-    let detail = text.slice(0, 300);
+    // A proxy's error page says nothing the status doesn't.
+    let detail = /^\s*</.test(text) ? "" : text.slice(0, 300).trim();
     try {
       detail = JSON.parse(text).error?.message ?? detail;
     } catch {}
     const seconds = Number(res.headers.get("retry-after") ?? Number.NaN);
     throw new IntegrationError(
-      `${service} answered ${res.status}: ${detail}`,
+      `${service} answered ${res.status}${detail && `: ${detail}`}`,
       502,
       res.status,
       Number.isFinite(seconds) ? seconds * 1000 : undefined,

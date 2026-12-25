@@ -9,6 +9,7 @@ import {
   type PlaceRef,
   type PlaceSource,
   type PlaceSuggestion,
+  type SearchOptions,
 } from "./types.ts";
 
 // One place search over several sources (ADR 0005). Open data answers first; Google is asked only
@@ -97,24 +98,24 @@ export function stackPlaces(
     const owner = ownerOf(ref);
     return owner === google ? askGoogle(ask) : ask(owner);
   };
-  const search = (query: string, near?: LatLng) =>
+  const search = (query: string, near?: LatLng, options?: SearchOptions) =>
     both(
       query,
       near,
       "auto",
-      (p) => p.search(query, near),
+      (p) => p.search(query, near, options),
       (p) => p,
     );
 
   return {
     owns: (ref) => open.owns(ref) || !!google?.owns(ref),
     search,
-    autocomplete: (input, session, near, kind = "any", source = "auto") =>
+    autocomplete: (input, session, near, kind = "any", source = "auto", options) =>
       both(
         input,
         near,
         source,
-        (p) => p.autocomplete(input, session, near, kind),
+        (p) => p.autocomplete(input, session, near, kind, source, options),
         (s: PlaceSuggestion) => ({ name: s.mainText, location: s.location }),
       ),
     details: (ref, options) => lookup(ref, (p) => p.details(ref, options)),

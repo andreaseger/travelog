@@ -2,7 +2,8 @@ import { schema } from "@travelog/domain/db";
 import { expect, test } from "bun:test";
 import { CLIENT_IP_HEADER } from "../src/auth/auth.ts";
 import { type FakePlace, fakePaperless, fakePlaces } from "../src/integrations/fakes.ts";
-import type { Integrations } from "../src/integrations/types.ts";
+import { stackPlaces } from "../src/integrations/place-stack.ts";
+import type { Integrations, SearchOptions } from "../src/integrations/types.ts";
 import { makeApp } from "./helpers.ts";
 import { ALL_SCOPES, connectAgent, mcpClient, signIn } from "./oauth.ts";
 
@@ -1191,4 +1192,23 @@ test("Stops land in date order, place refs are checked and located, day ranges a
   expect((outside.content as { text: string }[])[0]!.text).toBe(
     "The Trip runs from 2027-05-01 to 2027-05-09",
   );
+});
+
+test("an agent's searches may wait for their turn at the open source, someone typing may not", async () => {
+  const open = fakePlaces(CHINA_PLACES);
+  const asked: (SearchOptions | undefined)[] = [];
+  const plain = fakePlaces(CHINA_PLACES);
+  open.search = (query, near, options) => (asked.push(options), plain.search(query, near));
+  open.autocomplete = (input, session, near, kind, source, options) => (
+    asked.push(options),
+    plain.autocomplete(input, session, near, kind, source)
+  );
+  const { t, ana, client } = await agentOnly(ALL_SCOPES, {}, { ...open, ...stackPlaces(open, null) });
+  await call(client, "search_places", { query: "Beihai Park" });
+  await call(client, "search_cities", { query: "Pingyao" });
+  const typed = await t.app.request("/api/places/autocomplete?input=beihai&session=s", {
+    headers: { cookie: ana.cookie },
+  });
+  expect(typed.status).toBe(200);
+  expect(asked).toEqual([{ patient: true }, { patient: true }, undefined]);
 });
