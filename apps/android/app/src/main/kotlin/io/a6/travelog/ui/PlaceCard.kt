@@ -34,7 +34,7 @@ fun PlaceCard(
 ) = key(idea.id) {
     val context = LocalContext.current
     val item = day.visits.find { it.entry?.idea?.id == idea.id }
-    val spot = day.spots.find { it.idea.id == idea.id }
+    val spot = day.spotOf(idea)
     val from = spot?.from ?: day.points.singleOrNull()?.takeIf { it.id != idea.id }
     val at = idea.at
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {

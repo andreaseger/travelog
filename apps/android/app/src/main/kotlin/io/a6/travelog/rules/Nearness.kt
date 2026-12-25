@@ -90,13 +90,16 @@ fun around(
     you: LatLng?,
     from: List<From>,
     stopovers: List<Stopover> = emptyList(),
+    /** Also what is out of reach of all of them. */
+    anywhere: Boolean = false,
 ): List<Around> {
     val reach = destinations.maxOfOrNull { it.reachKm } ?: 0
     return ideas
         .filter { idea ->
             idea.visits.none { it.date == date } &&
                 (
-                    destinations.any { isWithinReach(idea.at, idea.destinationId, it) } ||
+                    anywhere ||
+                        destinations.any { isWithinReach(idea.at, idea.destinationId, it) } ||
                         kmBetween(idea.at, you) <= reach ||
                         stopovers.any { kmBetween(idea.at, it.at) <= CITY_KM }
                 )

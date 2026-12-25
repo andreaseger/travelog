@@ -152,6 +152,9 @@ data class Leg(
     val stopovers: List<Stopover>,
     val rides: List<Ride>,
     val selected: SelectedOption?,
+    /** Of what is chosen; with nothing chosen those of every Leg Option, and tentative. */
+    val modes: List<String> = emptyList(),
+    val modesTentative: Boolean = true,
 )
 
 @Serializable

@@ -14,7 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -37,6 +37,11 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -47,6 +52,7 @@ import io.a6.travelog.data.Idea
 import io.a6.travelog.data.Loaded
 import io.a6.travelog.data.Paths
 import io.a6.travelog.data.PlanItem
+import io.a6.travelog.data.TripDay
 import io.a6.travelog.rules.Around
 import io.a6.travelog.rules.CITY_KM
 import io.a6.travelog.rules.From
@@ -59,6 +65,7 @@ import io.a6.travelog.rules.kmBetween
 import io.a6.travelog.rules.metersBetween
 import io.a6.travelog.rules.nextUp
 import io.a6.travelog.rules.stopoversOn
+import io.a6.travelog.rules.stopsAround
 import io.a6.travelog.rules.stopsOn
 import io.a6.travelog.rules.tonight
 import io.a6.travelog.rules.weekdayText
@@ -80,6 +87,8 @@ class DayView(
     val date: String,
     val answer: Loaded<DayPlan>,
     val here: List<Destination>,
+    /** Whose Ideas are near: those, and on a day between two Stops both. */
+    val around: List<Destination>,
     val next: PlanItem?,
     /** The Idea picked to look around at, instead of around the day. */
     val near: Idea?,
@@ -102,6 +111,17 @@ class DayView(
     val opensOn =
         if (plan != null && plan.items.all { it.kind == "stay" } && here.isNotEmpty()) DayList.NEARBY else DayList.PLAN
 
+    /** Its number on the map: only what is there has one. The same as on the web (`planMapData`). */
+    fun numberOf(item: PlanItem) =
+        visits
+            .filter { it.entry?.idea?.at != null }
+            .indexOfFirst { it.key == item.key }
+            .takeIf { it >= 0 }
+            ?.plus(1)
+
+    /** An Idea as Nearby would list it, wherever it is; null for one that is on this day. */
+    fun spotOf(idea: Idea) = around(listOf(idea), emptyList(), date, null, points, anywhere = true).firstOrNull()
+
     /** What distances count from, in words. */
     val nearestTo = if (points.size > 1) "the day's Visits" else points.firstOrNull()?.name
 }
@@ -120,9 +140,11 @@ private fun rememberDay(
     val next = answer.value?.takeIf { isToday }?.nextUp(scope.now.minutes)
     return remember(trip, date, answer, ideas, you, nearId, next) {
         val here = trip.stopsOn(date).mapNotNull(trip::destinationOf).distinct()
+        val around = trip.stopsAround(date).mapNotNull(trip::destinationOf).distinct()
         val yours =
             you?.takeIf {
-                isToday && (here.isEmpty() || here.any { it.at?.let { at -> metersBetween(you, at) < AREA_M } == true })
+                isToday &&
+                    (around.isEmpty() || around.any { it.at?.let { at -> metersBetween(you, at) < AREA_M } == true })
             }
         val visits =
             answer.value
@@ -149,8 +171,8 @@ private fun rememberDay(
                     here.lastOrNull()?.let { city -> city.at?.let { From("the middle of ${city.name}", it) } },
                 ),
             ).firstOrNull { it.isNotEmpty() }.orEmpty()
-        val spots = around(ideas, here, date, yours, points, trip.stopoversOn(date)).filter { it.idea.id != near?.id }
-        DayView(date, answer, here, next, near, points, spots)
+        val spots = around(ideas, around, date, yours, points, trip.stopoversOn(date)).filter { it.idea.id != near?.id }
+        DayView(date, answer, here, around, next, near, points, spots)
     }
 }
 
@@ -232,7 +254,7 @@ fun DaysScreen(
         picked = DayList.NEARBY
         height = SheetHeight.HALF
         val near =
-            around(ideas, day.here, date, null, listOf(From(idea.name, at)), trip.stopoversOn(date))
+            around(ideas, day.around, date, null, listOf(From(idea.name, at)), trip.stopoversOn(date))
                 .filter { it.idea.id != idea.id && it.done == null && it.meters != null }
         // Out of town the next few are more than a walk away.
         lookAt(listOf(at) + near.filterIndexed { i, it -> i < 2 || (i < 5 && it.meters!! < WALK_M) }.map { it.idea.at })
@@ -246,7 +268,12 @@ fun DaysScreen(
     }
     // Asked for the first time, it is here only a moment later.
     LaunchedEffect(me.at != null) { if (look?.places?.isEmpty() == true) locate() }
-    BackHandler(selected != null || nearId != null) { if (selected != null) selectedId = null else nearId = null }
+
+    fun lookAroundDay() {
+        nearId = null
+        look = null
+    }
+    BackHandler(selected != null || nearId != null) { if (selected != null) selectedId = null else lookAroundDay() }
 
     val index = days.indexOfFirst { it.date == date }.coerceAtLeast(0)
     val pager = rememberPagerState(index) { days.size }
@@ -265,7 +292,7 @@ fun DaysScreen(
             IconAction(R.drawable.ic_calendar_month, "All days") { choosing = true }
             IconAction(R.drawable.ic_more_horiz, "More for ${dayText(date)}") { menu = true }
         }
-        DayRow(days.map { it.date }, date, scope.now.date, onDate)
+        DayRow(days, date, scope.now.date, onDate)
         Line()
         MapSheet(
             height,
@@ -274,7 +301,13 @@ fun DaysScreen(
                 DayMap(
                     scope,
                     day,
-                    spots.filter { category == null || list == DayList.PLAN || it.idea.category == category },
+                    // The one picked and the one to look around at show whatever is filtered.
+                    (
+                        listOfNotNull(selected, day.near).mapNotNull(day::spotOf) +
+                            spots.filter {
+                                category == null || list == DayList.PLAN || it.idea.category == category
+                            }
+                    ).distinctBy { it.idea.id },
                     names = list == DayList.NEARBY,
                     you = me.at.takeIf { isToday },
                     selectedId,
@@ -355,10 +388,7 @@ fun DaysScreen(
                             shown,
                             category.takeIf { on == date },
                             onCategory = { category = it },
-                            onAround = {
-                                nearId = null
-                                look = null
-                            },
+                            onAround = ::lookAroundDay,
                             onSelect = { select(it, fromList = true) },
                         ) { planner.plan(it.idea, on, it.planned, shown.after) }
                     } else {
@@ -408,17 +438,17 @@ private fun DayMap(
                 Marker(spot.idea.id, it, if (spot.done != null) Pin.DONE else Pin.IDEA, name)
             }
         } +
-            day.visits.mapIndexedNotNull { i, item ->
+            day.visits.mapNotNull { item ->
                 val entry = item.entry
                 val idea = entry?.idea
-                val at = idea?.at ?: return@mapIndexedNotNull null
+                val at = idea?.at ?: return@mapNotNull null
                 val pin =
                     when {
                         entry.status != "planned" -> Pin.DONE
                         item.key == day.next?.key -> Pin.NEXT
                         else -> Pin.PLANNED
                     }
-                Marker(idea.id, at, pin, idea.name, (i + 1).takeIf { pin != Pin.DONE })
+                Marker(idea.id, at, pin, idea.name, day.numberOf(item).takeIf { pin != Pin.DONE })
             } +
             stays.mapNotNull { stay ->
                 stay.at?.let {
@@ -496,19 +526,31 @@ private fun Choice(
 /** Every day of the Trip in one row, the one shown in view. */
 @Composable
 private fun DayRow(
-    dates: List<String>,
+    days: List<TripDay>,
     selected: String,
     today: String,
     onSelect: (String) -> Unit,
 ) {
-    val index = dates.indexOf(selected).coerceAtLeast(0)
+    val index = days.indexOfFirst { it.date == selected }.coerceAtLeast(0)
     val list = rememberLazyListState((index - 1).coerceAtLeast(0))
     LaunchedEffect(index) { list.animateScrollToItem((index - 1).coerceAtLeast(0)) }
     LazyRow(Modifier.fillMaxWidth().padding(horizontal = 12.dp), list) {
-        itemsIndexed(dates, key = { _, date -> date }) { _, date ->
+        items(days, key = { it.date }) { day ->
+            val date = day.date
+            val said = (if (date == today) "Today, " else "") + "Day ${day.dayNumber} · ${dayText(date)}"
             val isSelected = date == selected
             Column(
-                Modifier.selectable(isSelected, role = Role.Tab) { onSelect(date) }.padding(horizontal = 10.dp),
+                Modifier
+                    .selectable(isSelected, role = Role.Tab) { onSelect(date) }
+                    .clearAndSetSemantics {
+                        contentDescription = said
+                        role = Role.Tab
+                        this.selected = isSelected
+                        onClick {
+                            onSelect(date)
+                            true
+                        }
+                    }.padding(horizontal = 10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Box(Modifier.height(42.dp), Alignment.Center) {

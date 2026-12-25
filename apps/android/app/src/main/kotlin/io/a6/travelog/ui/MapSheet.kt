@@ -133,7 +133,7 @@ fun MapSheet(
                             .fillMaxWidth()
                             .height(20.dp)
                             .clickable(role = Role.Button) {
-                                onHeight(if (height == SheetHeight.HALF) SheetHeight.FULL else SheetHeight.HALF)
+                                onHeight(SheetHeight.entries[(height.ordinal + 1) % SheetHeight.entries.size])
                             }.semantics {
                                 contentDescription = "Sheet height"
                                 stateDescription = height.words

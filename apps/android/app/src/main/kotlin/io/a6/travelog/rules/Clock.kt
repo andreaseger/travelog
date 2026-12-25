@@ -82,6 +82,15 @@ fun timeOf(minutes: Int) = "%02d:%02d".format(Locale.ROOT, minutes / 60 % 24, mi
 /** The Stops of a day: two on a Travel Day. */
 fun Overview.stopsOn(date: String) = stops.filter { date in it.arriveDate..it.departDate }
 
+/** The Stops of a day; between two Stops with none on the day itself, both. As `stopsAround` in nearness.ts. */
+fun Overview.stopsAround(date: String): List<Stop> {
+    val today = stopsOn(date)
+    if (today.isNotEmpty()) return today
+    val before = stops.lastOrNull { it.departDate < date }
+    val after = stops.firstOrNull { it.arriveDate > date }
+    return if (before != null && after != null) listOf(before, after) else emptyList()
+}
+
 fun Overview.destinationOf(stop: Stop?) = destinations.find { it.id == stop?.destinationId }
 
 /** Today, or the first or last day before and after the Trip. */

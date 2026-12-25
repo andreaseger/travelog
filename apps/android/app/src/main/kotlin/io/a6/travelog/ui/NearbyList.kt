@@ -58,12 +58,12 @@ fun NearbyList(
         item("from") {
             Quiet(
                 when {
-                    day.spots.isEmpty() && day.here.isEmpty() -> {
+                    day.spots.isEmpty() && day.around.isEmpty() -> {
                         "No Destination on this day."
                     }
 
                     day.spots.isEmpty() -> {
-                        "No other Ideas around ${day.near?.name ?: day.here.last().name}. Add a place with +."
+                        "No other Ideas around ${day.near?.name ?: day.around.last().name}. Add a place with +."
                     }
 
                     else -> {

@@ -95,7 +95,7 @@ fun PlanList(
     val rows: LazyListScope.(List<PlanItem>) -> Unit = { items ->
         itemsIndexed(items, key = { _, item -> item.key }) { _, item ->
             Column(Modifier.dragRow(drag, item.key)) {
-                PlanRow(scope, plan, item, numberOf(day, item), actions, onSelect)
+                PlanRow(scope, plan, item, day.numberOf(item), actions, onSelect)
                 gaps[item.key]?.let { gap -> GapRow(gap) { item.entry?.idea?.let { onLookAround(it.id) } } }
             }
         }
@@ -157,15 +157,6 @@ fun PlanList(
     }
     actions.Overlays(plan)
 }
-
-/** Its number on the map, as long as it is planned. */
-private fun numberOf(
-    day: DayView,
-    item: PlanItem,
-) = day.visits
-    .indexOfFirst { it.key == item.key && it.entry?.status == "planned" }
-    .takeIf { it >= 0 }
-    ?.plus(1)
 
 /** Which day of the Trip it is and where you sleep. */
 @Composable

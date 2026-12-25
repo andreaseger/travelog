@@ -134,7 +134,9 @@ private fun rank(idea: Idea) = PRIORITIES.indexOf(idea.priority).let { if (it < 
 /** The ones that matter most first. */
 fun List<Idea>.byPriority() = sortedWith(compareBy(::rank, { it.name }))
 
-private val Leg.flies get() = rides.any { "flight" in it.modes }
+/** Nothing is on the way of a flight. Still open, it counts as one when every Leg Option flies (`legFlies`). */
+private val Leg.flies
+    get() = if (modesTentative) modes.isNotEmpty() && modes.all { it == "flight" } else "flight" in modes
 
 private fun Overview.placeOf(area: Area): AreaPlace {
     val cities = stops.map(::destinationOf)

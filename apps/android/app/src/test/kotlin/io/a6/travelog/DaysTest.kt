@@ -12,6 +12,7 @@ import io.a6.travelog.data.Overview
 import io.a6.travelog.data.Place
 import io.a6.travelog.data.PlanItem
 import io.a6.travelog.data.Stopover
+import io.a6.travelog.data.Write
 import io.a6.travelog.rules.From
 import io.a6.travelog.rules.LatLng
 import io.a6.travelog.rules.around
@@ -20,7 +21,9 @@ import io.a6.travelog.rules.minutesOf
 import io.a6.travelog.rules.placedAfter
 import io.a6.travelog.rules.sectionsOf
 import io.a6.travelog.rules.stopoversOn
+import io.a6.travelog.rules.stopsAround
 import io.a6.travelog.rules.textOf
+import io.a6.travelog.rules.with
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -227,6 +230,61 @@ class DaysTest {
                     .place,
             ),
         )
+    }
+
+    @Test
+    fun `nothing is on the way of a flight, and an open Leg is one only when all it could be flies`() {
+        val trip = trip(50)
+        val leg = example.legs.first().copy(fromStopId = "at Datong", toStopId = "at Pingyao")
+
+        fun wutai(
+            tentative: Boolean,
+            vararg modes: String,
+        ) = trip.copy(legs = listOf(leg.copy(modes = modes.toList(), modesTentative = tentative))).let {
+            it.textOf(
+                it
+                    .sectionsOf(listOf(ideas[2]))
+                    .open
+                    .single()
+                    .place,
+            )
+        }
+        assertEquals("On the way Datong → Pingyao", wutai(true, "train", "flight"))
+        assertEquals("126 km from Datong", wutai(true, "flight"))
+        assertEquals("126 km from Datong", wutai(false, "train", "flight"))
+        assertEquals("On the way Datong → Pingyao", wutai(false, "train"))
+    }
+
+    @Test
+    fun `a day between two Stops is near both`() {
+        val (a, b) = trip(50).stops
+        val trip =
+            trip(50).copy(
+                stops =
+                    listOf(
+                        a.copy(arriveDate = "2027-01-01", departDate = "2027-01-03"),
+                        b.copy(arriveDate = "2027-01-05", departDate = "2027-01-06"),
+                    ),
+            )
+
+        fun near(date: String) = trip.stopsAround(date).map { it.destinationId }
+        assertEquals(listOf("Beijing"), near("2027-01-03"))
+        assertEquals(listOf("Beijing", "Datong"), near("2027-01-04"))
+        assertEquals(emptyList<String>(), near("2027-01-07"))
+    }
+
+    @Test
+    fun `a day in a new order that waits has no gaps until its times are back`() {
+        val plan = day(visit("a", "09:00", "10:00"), visit("b", "14:00", "15:00"), visit("c", "19:00", "20:00"))
+
+        fun gaps(vararg ids: String) =
+            plan
+                .with(Write.Reorder("k", "t", plan.date, ids.toList()))
+                .gaps()
+                .keys
+                .toList()
+        assertEquals(listOf("a", "b"), gaps("a", "b", "c"))
+        assertEquals(emptyList<String>(), gaps("b", "a", "c"))
     }
 
     @Test

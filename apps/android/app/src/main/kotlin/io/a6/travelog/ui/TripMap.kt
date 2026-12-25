@@ -10,7 +10,6 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import android.util.Log
 import android.view.View
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -23,6 +22,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
@@ -182,6 +182,8 @@ fun TripMap(
         current.getSourceAs<GeoJsonSource>(PATH)?.setGeoJson(LineString.fromLngLats(path.map { it.point }))
     }
     LaunchedEffect(map, fitKey, fit.isEmpty()) {
+        // The sheet may have made room in the same step: once the map has its size.
+        withFrameNanos {}
         map?.show(fit, (48 * density).roundToInt())
     }
     Box(modifier) {
