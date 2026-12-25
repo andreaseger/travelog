@@ -763,12 +763,14 @@ test("an agent builds a multi-Stop Trip from nothing through MCP alone", async (
       { kind: "visit", ideaId: beihai.id },
     ],
   });
-  await write("update_day_settings", { tripId, date: "2027-05-02", notes: "Imperial core on foot" });
+  await write("update_day_settings", { tripId, date: "2027-05-02", title: "Imperial core on foot" });
+  await write("update_day_settings", { tripId, date: "2027-05-03", title: "Great Wall" });
+  await write("update_day_settings", { tripId, date: "2027-05-03", title: null });
 
   const plans = await call(client, "get_day_plans", { tripId, from: "2027-04-28", to: "2027-05-03" });
   expect(plans.map((d: any) => d.date)).toEqual(["2027-05-01", "2027-05-02", "2027-05-03"]);
   const day2 = plans[1];
-  expect(day2.settings.notes).toBe("Imperial core on foot");
+  expect(plans.map((d: any) => d.settings.title)).toEqual([null, "Imperial core on foot", null]);
   expect(
     day2.items.filter((i: any) => i.kind === "visit" || i.kind === "note").map((i: any) => i.key),
   ).toEqual([ideas[0].visits[0].id, expect.any(String), expect.any(String)]);
@@ -777,6 +779,7 @@ test("an agent builds a multi-Stop Trip from nothing through MCP alone", async (
   expect(overview.trip).toMatchObject({ name: "China", notes: "From the TREK plan" });
   expect(overview.stops.map((x: any) => x.nights)).toEqual([3, 2, 4]);
   expect(overview.days.find((d: any) => d.date === "2027-05-05").visits).toBe(1);
+  expect(overview.days.find((d: any) => d.date === "2027-05-02").title).toBe("Imperial core on foot");
 
   // The user sees it all in the app, made by the agent.
   const changes = (await t.call(ana.userId, "GET", `/trips/${tripId}/changes?limit=500`)).body;

@@ -287,7 +287,7 @@ function seedTrekTrip(ctx: Ctx, key: string, route: TrekRoute, summary: TrekSumm
   let visits = 0;
   for (const day of summary.days) {
     if (day.title) {
-      db.insert(schema.dayPlan).values({ tripId, date: day.date, notes: day.title }).run();
+      db.insert(schema.dayPlan).values({ tripId, date: day.date, title: day.title }).run();
     }
     const seen = new Set<string>();
     let position = 0;

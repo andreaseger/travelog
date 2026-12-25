@@ -417,7 +417,7 @@ export const TOOLS: Tool[] = [
   read(
     "get_trip_overview",
     "Trip overview",
-    "The Trip at a glance: Destinations, Stops in route order (with Stays in summary), Legs with their selected Leg Option and Segments the Stopovers on the way (stopovers) and what is chosen for each ride between them (rides), every Day (date, dayNumber, stopIds, isTravelDay) and the generated To-dos (gaps such as a Stop without a Stay, and Conflicts; a Conflict about Visits too far from where the route is lists them in conflict.entries, with a day to move them to in conflict.moveTo and the Destination it would be a Day Trip from in conflict.dayTrip). Settings: trip and each Destination have the values that apply; settings has what all Trips and the Trip set themselves, own what a Destination sets (null: inherited). Use it to find ids.",
+    "The Trip at a glance: Destinations, Stops in route order (with Stays in summary), Legs with their selected Leg Option and Segments the Stopovers on the way (stopovers) and what is chosen for each ride between them (rides), every Day (date, dayNumber, title, stopIds, isTravelDay) and the generated To-dos (gaps such as a Stop without a Stay, and Conflicts; a Conflict about Visits too far from where the route is lists them in conflict.entries, with a day to move them to in conflict.moveTo and the Destination it would be a Day Trip from in conflict.dayTrip). Settings: trip and each Destination have the values that apply; settings has what all Trips and the Trip set themselves, own what a Destination sets (null: inherited). Use it to find ids.",
     { tripId },
     (ctx, a) => tripOverview(ctx, a.tripId, member(ctx, a.tripId)),
   ),
@@ -455,14 +455,14 @@ export const TOOLS: Tool[] = [
   read(
     "get_day_plan",
     "Get a Day Plan",
-    'The Day Plan of one date: items in order (stay/checkOut/checkIn, segment, ride and overnight arrival blocks derived from the route, and visit/note entries; a ride goes to or from a Stopover and has no times yet, so it is an estimate), each with estimated arrive/leave times, the Hop leading to it, Anchors, and for a Visit its openingHours that day and hoursProblem (why it does not fit them, when that is certain), plus warnings, travel totals and the Day Trips and Stopovers its Visits make (outings). Entry ids and block keys (e.g. "checkOut", "segment:<id>") are what reorder_day_plan takes.',
+    'The Day Plan of one date: its settings (title, start and end time, notes), items in order (stay/checkOut/checkIn, segment, ride and overnight arrival blocks derived from the route, and visit/note entries; a ride goes to or from a Stopover and has no times yet, so it is an estimate), each with estimated arrive/leave times, the Hop leading to it, Anchors, and for a Visit its openingHours that day and hoursProblem (why it does not fit them, when that is certain), plus warnings, travel totals and the Day Trips and Stopovers its Visits make (outings). Entry ids and block keys (e.g. "checkOut", "segment:<id>") are what reorder_day_plan takes.',
     { tripId, date: DateString.describe("YYYY-MM-DD within the Trip.") },
     (ctx, a) => (member(ctx, a.tripId), dayPlans(ctx, a.tripId, [a.date])[0]),
   ),
   read(
     "get_day_plans",
     "Get the Day Plans of several days",
-    `The Day Plans of the days from one date to another (both included, within the Trip, at most ${DAYS_AT_ONCE} days), in short: for each day its settings (start and end time, notes), warnings, outings and items in order (key, kind, arrive, leave, anchor, the hop to it, and for a Visit its ideaId, name, note, status and hoursProblem; for a Segment its mode, number, from and to). detail: true returns each day in full, as get_day_plan does.`,
+    `The Day Plans of the days from one date to another (both included, within the Trip, at most ${DAYS_AT_ONCE} days), in short: for each day its settings (title, start and end time, notes), warnings, outings and items in order (key, kind, arrive, leave, anchor, the hop to it, and for a Visit its ideaId, name, note, status and hoursProblem; for a Segment its mode, number, from and to). detail: true returns each day in full, as get_day_plan does.`,
     { tripId, from: DateString, to: DateString, detail: z.boolean().optional() },
     (ctx, a) => {
       member(ctx, a.tripId);
@@ -878,7 +878,7 @@ export const TOOLS: Tool[] = [
   write(
     "update_day_settings",
     "Update a day's settings",
-    "Sets a Day's own start time, end time or notes (Markdown, shown with the Day Plan; a theme for the day can go on its first line). null clears a time.",
+    "Sets a Day's own title, start time, end time or notes. title: a few words that tell the day from the others (\"Imperial core on foot\"), shown wherever days are listed, also behind a Share link and in the calendar; leave out the date, the city and the day number, which stand beside it. notes: Markdown, only for agents so far, the apps don't show them. null clears the title or a time, an empty text the notes.",
     { tripId, date: DateString, ...DaySettings.shape },
     (ctx, { tripId: t, date, ...patch }) => (member(ctx, t), days.updateDaySettings(ctx, t, date, patch)),
   ),

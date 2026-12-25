@@ -296,7 +296,7 @@ function CalendarSection({ tripId, sharing }: { tripId: string; sharing: Sharing
       <CopyField label="Calendar URL" value={sharing.icsUrl} />
       <label className={styles.switch}>
         <span>
-          Planned Visits
+          Planned Visits and titles of days
           <span className={styles.small}>Legs and Stays are always in it.</span>
         </span>
         <input

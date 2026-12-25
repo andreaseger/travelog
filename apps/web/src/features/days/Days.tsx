@@ -19,6 +19,7 @@ import { MapView, type MapMarker } from "../../map/index.ts";
 import { useIdeaPanel } from "../board/useIdeaPanel.tsx";
 import { tripToday, type DayContext } from "../day/context.ts";
 import { DayMissing } from "../day/DayMissing.tsx";
+import { useDayTitle } from "../day/DayTitle.tsx";
 import { DaySettings } from "../day/DayPane.tsx";
 import { AllDaysSheet } from "../day/MoveSheet.tsx";
 import { isVisit, nowMinutes, pickNextUp, shortDate, tonight, type VisitItem } from "../day/plan.ts";
@@ -75,6 +76,7 @@ export function Days({ ctx }: { ctx: DayContext }) {
   const all = useIdeas(tripId).data ?? [];
   const { areas } = useNearness(tripId, overview);
   const actions = useDayActions(ctx, plan);
+  const title = useDayTitle(ctx);
 
   // The sheet stays as it is from day to day.
   const [detent, setDetent] = useState<SheetDetent>("half");
@@ -381,6 +383,7 @@ export function Days({ ctx }: { ctx: DayContext }) {
             <PlanList
               plan={plan}
               ctx={ctx}
+              title={title.line}
               actions={actions}
               next={next}
               large={detent === "full"}
@@ -514,6 +517,16 @@ export function Days({ ctx }: { ctx: DayContext }) {
                   ...(plan
                     ? [
                         {
+                          ...title.item,
+                          onSelect: () => {
+                            // It is typed at the top of the plan.
+                            update({ selectedId: null });
+                            setPicked("plan");
+                            if (detent === "peek") setDetent("half");
+                            title.item.onSelect();
+                          },
+                        },
+                        {
                           id: "times",
                           label: "Start and end of the day",
                           icon: "schedule",
@@ -536,7 +549,7 @@ export function Days({ ctx }: { ctx: DayContext }) {
             )}
           </>
         ),
-        pager: <DayRow days={ctx.dates} today={ctx.today} selected={date} onSelect={go} />,
+        pager: <DayRow days={overview.days} today={ctx.today} selected={date} onSelect={go} />,
         fullBleed: true,
         onSwipe: swipe,
         content,

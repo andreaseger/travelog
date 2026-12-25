@@ -46,6 +46,7 @@ import {
 } from "./settings.ts";
 import {
   checkDates,
+  dayTitles,
   getTrip,
   legView,
   loadRoute,
@@ -278,6 +279,7 @@ export function getStopDetail(ctx: Ctx, tripId: string, id: string) {
   const stays = route.stays.filter((s) => s.stopId === id);
   const arriving = route.legs.find((l) => l.toStopId === id);
   const departing = route.legs.find((l) => l.fromStopId === id);
+  const titles = dayTitles(ctx.db, tripId);
   const related = new Set([id, ...stays.map((s) => s.id), arriving?.id, departing?.id]);
   return {
     ...stop,
@@ -288,7 +290,12 @@ export function getStopDetail(ctx: Ctx, tripId: string, id: string) {
     departingLeg: legOf(departing?.id),
     days: routeDays(route)
       .filter((d) => d.stopIds.includes(id))
-      .map(({ date, dayNumber, isTravelDay }) => ({ date, dayNumber, isTravelDay })),
+      .map(({ date, dayNumber, isTravelDay }) => ({
+        date,
+        dayNumber,
+        title: titles.get(date) ?? null,
+        isTravelDay,
+      })),
     todos: routeTodos(ctx.db, route).filter((t) => related.has(t.link.id)),
   };
 }
@@ -529,6 +536,7 @@ export function moveDayPlans(
       patchRow(q, ctx, tripId, "dayPlan", schema.dayPlan, there, {
         startTime: there.startTime ?? day.startTime,
         endTime: there.endTime ?? day.endTime,
+        title: [...new Set([there.title, day.title])].filter(Boolean).join(" / ") || null,
         notes: [there.notes, day.notes].filter(Boolean).join("\n\n"),
       }),
     );

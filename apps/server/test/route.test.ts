@@ -279,6 +279,46 @@ describe("route", () => {
     expect((await day(f, "2027-04-05")).notes).toBe("Seoul: palace day");
   });
 
+  test("a Day's title goes where its Day Plan goes; two that land on one day are both kept, until undone", async () => {
+    const f = await routeFixture();
+    const name = (date: string, title: string) => f.call(OWNER, "PATCH", `${f.base}/days/${date}`, { title });
+    await name("2027-04-04", "Last of Seoul");
+    await name("2027-04-05", " By KTX to the sea ");
+    const titles = async () =>
+      (await f.call(OWNER, "GET", f.base)).body.days.flatMap((d: any) =>
+        d.title ? [[d.date, d.title]] : [],
+      );
+    const before = [
+      ["2027-04-04", "Last of Seoul"],
+      ["2027-04-05", "By KTX to the sea"],
+    ];
+    expect(await titles()).toEqual(before);
+    const { body } = await f.call(OWNER, "POST", `${f.base}/stops/${f.seoul.id}/resize`, {
+      nights: 3,
+      mode: "shift",
+    });
+    expect(await titles()).toEqual([["2027-04-04", "Last of Seoul / By KTX to the sea"]]);
+    await f.call(OWNER, "POST", `${f.base}/undo`, { changes: body.undo });
+    expect(await titles()).toEqual(before);
+  });
+
+  test("the first title of a day can be taken back from the history, a newer start time stays", async () => {
+    const f = await routeFixture();
+    const path = `${f.base}/days/2027-04-03`;
+    await f.call(OWNER, "PATCH", path, { title: "Palaces" });
+    const [first] = (await f.call(OWNER, "GET", `${f.base}/changes`)).body;
+    expect(first).toMatchObject({ entity: "dayPlan", fields: { title: [null, "Palaces"] } });
+    await f.call(OWNER, "PATCH", path, { startTime: "08:00" });
+    expect((await f.call(OWNER, "POST", `${f.base}/undo`, { changes: [first.id] })).status).toBe(204);
+    const settings = async () => (await f.call(OWNER, "GET", path)).body.settings;
+    expect(await settings()).toEqual({ title: null, startTime: "08:00", endTime: null, notes: "" });
+
+    // Emptied is the same as taken off.
+    await f.call(OWNER, "PATCH", path, { title: "Palaces again" });
+    await f.call(OWNER, "PATCH", path, { title: " " });
+    expect((await settings()).title).toBeNull();
+  });
+
   test("undoing a resize or a new order puts every day, free night and Leg back", async () => {
     const f = await routeFixture();
     await f.call(OWNER, "PATCH", f.base, { endDate: "2027-04-14" });

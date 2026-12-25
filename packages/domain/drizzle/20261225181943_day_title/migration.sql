@@ -1,0 +1,1 @@
+ALTER TABLE `day_plan` ADD `title` text;

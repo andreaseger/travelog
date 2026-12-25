@@ -64,6 +64,7 @@ import io.a6.travelog.data.Write
 import io.a6.travelog.data.with
 import io.a6.travelog.rules.Clock
 import io.a6.travelog.rules.rangeText
+import io.a6.travelog.rules.with
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
@@ -198,7 +199,7 @@ private fun TripScreen(
     app: Travelog,
     tripId: String,
 ) {
-    val overview by app.answer(Paths.trip(tripId), Overview.serializer())
+    val overview by app.answer(Paths.trip(tripId), Overview.serializer(), Overview::with)
     LaunchedEffect(tripId) { app.keep(tripId) }
     val trip = overview.value
     if (trip == null) {

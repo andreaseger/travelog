@@ -200,7 +200,12 @@ function PhoneDemo({ map, name }: { map?: boolean; name: string }) {
             status={<SyncMark state={{ kind: "offline", waiting: 0, at: "08:12" }} />}
             pager={
               tab !== "days" ? undefined : (
-                <DayRow days={trip.days} today={trip.today} selected={day} onSelect={setDay} />
+                <DayRow
+                  days={trip.days.map((date) => ({ date }))}
+                  today={trip.today}
+                  selected={day}
+                  onSelect={setDay}
+                />
               )
             }
             activeTab={tab}

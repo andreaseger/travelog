@@ -184,14 +184,21 @@ sealed interface Write {
     /** Only what is different [after] from [before] is sent. */
     @Serializable
     @SerialName("day")
-    data class SetDayTimes(
+    data class SetDay(
         override val key: String,
         override val tripId: String,
         val date: String,
         val before: DaySettings,
         val after: DaySettings,
     ) : Write {
-        override val words get() = "Start and end of $date"
+        private val isRetitled get() = after.title != before.title
+        override val words
+            get() =
+                when {
+                    !isRetitled -> "Start and end of $date"
+                    after.title == null -> "No title for $date"
+                    else -> "Title of $date: ${after.title}"
+                }
         override val request
             get() =
                 WriteRequest(
@@ -200,9 +207,11 @@ sealed interface Write {
                     buildJsonObject {
                         if (after.startTime != before.startTime) put("startTime", after.startTime)
                         if (after.endTime != before.endTime) put("endTime", after.endTime)
+                        if (isRetitled) put("title", after.title)
                     },
                 )
-        override val touches get() = listOf(Paths.day(tripId, date))
+        override val touches
+            get() = listOf(Paths.day(tripId, date)) + listOfNotNull(Paths.trip(tripId).takeIf { isRetitled })
     }
 
     @Serializable

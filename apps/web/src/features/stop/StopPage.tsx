@@ -751,9 +751,14 @@ function DayInShort({
       aria-label={name}
       data-when={day.date < today ? "past" : day.date === today ? "today" : undefined}
     >
-      <Link {...link} className={styles.dayLink} aria-label={separated([name, note])}>
-        <h2 className={styles.dayName}>{shortDate(day.date)}</h2>
-        <span className={styles.dayNote}>{note}</span>
+      <Link {...link} className={styles.dayLink} aria-label={separated([name, day.title, note])}>
+        <span className={styles.dayText}>
+          <span className={styles.dayLine}>
+            <h2 className={styles.dayName}>{shortDate(day.date)}</h2>
+            <span className={styles.dayNote}>{note}</span>
+          </span>
+          {day.title && <span className={styles.dayTitle}>{day.title}</span>}
+        </span>
         <Icon name="chevron_right" size={20} />
       </Link>
       {visits.length > 0 && (

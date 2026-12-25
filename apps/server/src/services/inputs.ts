@@ -418,6 +418,15 @@ export const EntriesDayTrip = z.object({
 /** The changes to take back, as a write that can be undone returned them, or from the history. */
 export const Undo = z.object({ changes: z.array(Id).min(1).max(5000).describe("Change ids") });
 export const DaySettings = z.object({
+  title: z
+    .string()
+    .trim()
+    .max(120)
+    .nullable()
+    .describe(
+      'A few words that tell the day from the others, e.g. "Imperial core on foot"; null takes it off',
+    )
+    .optional(),
   startTime: TimeString.nullable().optional(),
   endTime: TimeString.nullable().optional(),
   notes: Text.optional(),

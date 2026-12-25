@@ -142,14 +142,16 @@
         "dayNumber": 1,
         "stopIds": [],
         "isTravelDay": true,
-        "visits": 0
+        "visits": 0,
+        "title": null
       },
       {
         "date": "2026-12-05",
         "dayNumber": 2,
         "stopIds": ["id-3"],
         "isTravelDay": true,
-        "visits": 0
+        "visits": 0,
+        "title": "Deer, lanterns and old lanes"
       }
     ]
   }

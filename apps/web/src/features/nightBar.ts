@@ -18,6 +18,7 @@ function conflictsOf(overview: Overview, stop: Overview["stops"][number]) {
 
 /** The Trip's Stops as the night bar draws them. */
 export function nightBarStops(tripId: string, overview: Overview, today: string): BarStop[] {
+  const titles = new Map(overview.days.map((d) => [d.date, d.title]));
   return overview.stops.map((stop) => {
     const destination = destinationOf(overview, stop.destinationId);
     return {
@@ -29,6 +30,7 @@ export function nightBarStops(tripId: string, overview: Overview, today: string)
       nights: stopNights(stop, today).map((night) => ({
         ...night,
         day: shortDate(night.date),
+        title: titles.get(night.date) ?? null,
         link: stopLink(tripId, overview, stop.id, night.date),
       })),
       conflicts: conflictsOf(overview, stop),

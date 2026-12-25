@@ -204,6 +204,7 @@ data class TripDay(
     val stopIds: List<String>,
     val isTravelDay: Boolean,
     val visits: Int,
+    val title: String? = null,
 )
 
 @Serializable
@@ -249,6 +250,8 @@ data class DayPlan(
 data class DaySettings(
     val startTime: String?,
     val endTime: String?,
+    /** A few words that tell it from the others: "Imperial core on foot". */
+    val title: String? = null,
 )
 
 /** One line of a day. [kind] says which of the four it has: a Stay, a Segment, a Ride or an entry. */

@@ -161,6 +161,7 @@ export function getDayPlan(
   return {
     ...day,
     settings: {
+      title: settings?.title ?? null,
       startTime: settings?.startTime ?? null,
       endTime: settings?.endTime ?? null,
       notes: settings?.notes ?? "",
@@ -173,7 +174,9 @@ export function getDayPlan(
   };
 }
 
-export function updateDaySettings(ctx: Ctx, tripId: string, date: string, patch: In<typeof DaySettings>) {
+export function updateDaySettings(ctx: Ctx, tripId: string, date: string, input: In<typeof DaySettings>) {
+  // An emptied field is no title.
+  const patch = input.title === "" ? { ...input, title: null } : input;
   return ctx.db.transaction((tx) => {
     checkDate(tx, tripId, date);
     const existing = tx
