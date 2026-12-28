@@ -12,6 +12,7 @@ Working list. The first release is PR #1 (`dev` → `main`). New issues go under
 
 ## Next
 
+- [ ] **Ideas for all Trips** (ADR 0010, decision 110). Before it goes live: rehearse the migration on a fresh copy of the database really used. After: go through "Same place?" under All Ideas, and try All Ideas, its map and Hide in the Android app on the phone.
 - [ ] **Planning in the Android app** (ADR 0009, decision 100). The measure: in week 2 of a trip, with only the phone, plan weeks 4 and 5. A new Trip, places and Ideas, Stops, Day Plans, To-dos, opening Documents and Trip notes are done and need a try on the phone. Next, in this order:
   1. **Next:** Stays (add, edit, Booking Status, times, address, reference, price, notes); Legs (choose, add and edit Leg Options and Segments, book them, Stopovers last).
   2. **Later:** keep Documents for offline, upload and link; route map, costs, local names and currency of a Trip, Amap and `geo:`, sending waiting changes in the background. Then take the PWA away.

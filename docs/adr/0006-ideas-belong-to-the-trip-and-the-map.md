@@ -1,5 +1,7 @@
 # Ideas belong to the Trip and their spot on the map
 
+> Partly superseded by [ADR 0010](0010-ideas-are-shared-by-all-trips.md): Ideas belong to no Trip, and every Trip shows the ones near its Stops. The rules below still say where each one shows.
+
 Supersedes the part of [ADR 0001](0001-destination-separate-from-stop.md) that gives Ideas to a Destination. Destination and Stop stay separate, and a Destination still holds its notes.
 
 An **Idea belongs to its Trip**, and its location decides where it shows. A Stop is a filtered view: the Ideas in its city, near it, and on the way to the next Stop. Planning can so start with places before there is a route, a day trip needs no Destination of its own, and an Idea near two Stops is in both without a copy.
