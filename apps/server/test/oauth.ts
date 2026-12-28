@@ -29,7 +29,7 @@ export async function signIn(t: App, email: string, name?: string) {
 /**
  * The whole OAuth 2.1 flow an MCP client like Claude goes through, in process: dynamic client
  * registration, authorize with PKCE and the /mcp resource, the consent page's POST (granting
- * `granted` out of everything requested), and the code exchange. Returns the access token.
+ * `granted` out of `requested`), and the code exchange. Returns the access token.
  */
 export async function connectAgent(
   t: App,
@@ -37,6 +37,7 @@ export async function connectAgent(
   granted: string,
   clientName = "Claude",
   redirect = REDIRECT,
+  requested = ALL_SCOPES,
 ) {
   const json = (body: unknown, auth = true) => ({
     method: "POST",
@@ -68,7 +69,7 @@ export async function connectAgent(
     response_type: "code",
     client_id,
     redirect_uri: redirect,
-    scope: ALL_SCOPES,
+    scope: requested,
     state: "state-1",
     code_challenge: challenge,
     code_challenge_method: "S256",
