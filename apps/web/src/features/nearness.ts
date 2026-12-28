@@ -13,7 +13,7 @@ import {
   tripAreas,
   tripOutings,
 } from "@travelog/domain/rules";
-import { useIdeas, type Idea } from "../data/board.ts";
+import { useIdeas, type Idea, type IdeaScope } from "../data/board.ts";
 import type { Overview } from "../data/trip.ts";
 
 // Where the Trip's Ideas are, seen from its Stops and days (ADR 0006): the shared nearness rules on
@@ -65,9 +65,9 @@ export const outingWords = ({ kind, area }: Pick<Outing, "kind" | "area">) =>
 /** What stands before the place: "Day Trip to". */
 export const outingKind = (kind: Outing["kind"]) => (kind === "stopover" ? "Stopover in" : "Day Trip to");
 
-/** The Trip's Ideas and where they are. */
-export function useNearness(tripId: string, overview: Overview) {
-  const query = useIdeas(tripId);
+/** The Trip's Ideas, or all there are, and where they are. */
+export function useNearness(tripId: string, overview: Overview, scope?: IdeaScope) {
+  const query = useIdeas(tripId, scope);
   const ideas = query.data ?? none;
   return { query, ideas, ...nearnessOf(overview, ideas) };
 }

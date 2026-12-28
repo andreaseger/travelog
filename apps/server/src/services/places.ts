@@ -1,4 +1,3 @@
-import { schema } from "@travelog/domain/db";
 import { guessCategory, languageAt } from "@travelog/domain/rules";
 import { resolveMapsLink } from "../integrations/maps-link.ts";
 import {
@@ -8,10 +7,12 @@ import {
   type PlaceProvider,
   type SearchOptions,
 } from "../integrations/types.ts";
-import { type Ctx, DomainError, insertRow } from "./core.ts";
-import type { IdeaFromPlace, In } from "./inputs.ts";
+import { type Ctx, DomainError } from "./core.ts";
+import { type IdeaValues, insertIdea } from "./idea-rows.ts";
+import type { IdeaFromPlace, In, SpotFromPlace } from "./inputs.ts";
 import { cityAt } from "./nearness.ts";
 import { getDestination } from "./route.ts";
+import { createSpot } from "./spots.ts";
 import { loadRoute } from "./trips.ts";
 
 // Ideas from places: an Idea keeps the place ref ("osm:N…", "google:ChIJ…") and coordinates, and
@@ -34,7 +35,7 @@ export function checkRef(places: PlaceProvider, ref: string) {
 }
 
 /**
- * Creates an Idea from a place ref or a pasted map link. A link with only a pin (or no key
+ * Creates an Idea on a Trip from a place ref or a pasted map link. A link with only a pin (or no key
  * configured) still makes an Idea at that spot. It is kept with a Destination only when asked to.
  */
 export async function createIdeaFromPlace(
@@ -45,6 +46,27 @@ export async function createIdeaFromPlace(
   options?: SearchOptions,
 ) {
   if (input.destinationId) getDestination(ctx.db, tripId, input.destinationId);
+  const { destinations } = loadRoute(ctx.db, tripId);
+  const values = await valuesFromPlace(integrations, destinations, input, options);
+  return ctx.db.transaction((tx) => insertIdea(tx, ctx, tripId, values));
+}
+
+/** The same for All Ideas, without a Trip. */
+export async function createSpotFromPlace(
+  ctx: Ctx,
+  integrations: Integrations,
+  input: In<typeof SpotFromPlace>,
+  options?: SearchOptions,
+) {
+  return createSpot(ctx, await valuesFromPlace(integrations, [], input, options));
+}
+
+async function valuesFromPlace(
+  integrations: Integrations,
+  destinations: Parameters<typeof languageAt>[1],
+  input: In<typeof IdeaFromPlace>,
+  options?: SearchOptions,
+): Promise<IdeaValues> {
   const { places } = integrations;
   const { ref: givenRef, url, session, ...fields } = input;
 
@@ -62,7 +84,7 @@ export async function createIdeaFromPlace(
   }
   const links = url ? [url, ...(fields.links ?? []).filter((l) => l !== url)] : fields.links;
 
-  let values: Omit<typeof schema.idea.$inferInsert, "tripId">;
+  let values: IdeaValues;
   // A link may name a Google place while Google is off: then only its pin counts.
   if (ref && places && (places.owns(ref) || !pin)) {
     checkRef(places, ref);
@@ -73,7 +95,6 @@ export async function createIdeaFromPlace(
       lat: location?.lat ?? null,
       lng: location?.lng ?? null,
     };
-    const { destinations } = loadRoute(ctx.db, tripId);
     const lang = languageAt({ ...at, city: cityAt(at) }, destinations)?.toLowerCase();
     const local = lang && !lang.startsWith("en") ? (await places.basics(ref, { language: lang })).name : null;
     values = {
@@ -107,7 +128,7 @@ export async function createIdeaFromPlace(
     throw new DomainError("invalid", "No place or location found in this link");
   }
 
-  return ctx.db.transaction((tx) => insertRow(tx, ctx, tripId, "idea", schema.idea, { ...values, tripId }));
+  return values;
 }
 
 // Stays from places: the name is the user's (picked from a suggestion, then theirs to change); the

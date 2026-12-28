@@ -3,6 +3,7 @@ import { and, asc, eq, isNotNull } from "drizzle-orm";
 import { areaOnRoute, googleSpot } from "@travelog/domain/rules";
 import type { Ctx } from "./core.ts";
 import { getDayPlan } from "./days.ts";
+import { shownOn } from "./idea-rows.ts";
 import { areasOf, stopsNear } from "./nearness.ts";
 import { shownNames } from "./settings.ts";
 import { dayTitles, loadRoute, routeDays } from "./trips.ts";
@@ -95,7 +96,7 @@ function destinationFolders(ctx: Ctx, route: Route) {
   const ideas = ctx.db
     .select()
     .from(schema.idea)
-    .where(and(eq(schema.idea.tripId, route.trip.id), isNotNull(schema.idea.lat), isNotNull(schema.idea.lng)))
+    .where(and(shownOn(route.trip.id), isNotNull(schema.idea.lat), isNotNull(schema.idea.lng)))
     .orderBy(asc(schema.idea.name))
     .all();
   const areas = areasOf(ctx.db, route);

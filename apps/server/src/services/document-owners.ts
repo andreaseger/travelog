@@ -3,6 +3,8 @@ import type { DocumentCandidate } from "@travelog/domain/rules";
 import type { DocumentOwner } from "@travelog/domain/schema";
 import { and, asc, eq, inArray, isNull, or, type SQL, sql } from "drizzle-orm";
 import type { Q } from "./core.ts";
+import { tripIdeas } from "./nearness.ts";
+import { loadRoute } from "./trips.ts";
 
 // What a document can belong to: a Stay, a Leg Option, an Idea or the whole Trip.
 
@@ -19,7 +21,7 @@ export type Owner = DocumentCandidate & {
 
 /** Holds for rows of `document` or `document_upload` whose owner is there and in the row's own Trip. */
 export function ownerIsThere(t: typeof schema.document | typeof schema.documentUpload): SQL {
-  const { stay, stop, legOption, leg, idea } = schema;
+  const { stay, stop, legOption, leg, tripIdea } = schema;
   return or(
     and(eq(t.ownerType, "trip"), eq(t.ownerId, t.tripId)),
     and(
@@ -32,14 +34,14 @@ export function ownerIsThere(t: typeof schema.document | typeof schema.documentU
     ),
     and(
       eq(t.ownerType, "idea"),
-      sql`exists (select 1 from ${idea} where ${idea.id} = ${t.ownerId} and ${idea.tripId} = ${t.tripId})`,
+      sql`exists (select 1 from ${tripIdea} where ${tripIdea.id} = ${t.ownerId} and ${tripIdea.tripId} = ${t.tripId})`,
     ),
   )!;
 }
 
-/** Everything in a Trip that a document can belong to, in the order of the route, Ideas last. */
-export function ownersOf(q: Q, tripId: string): Owner[] {
-  const { stay, stop, destination, leg, legOption, legStopover, segment, idea, planEntry } = schema;
+/** Everything on a Trip that a document can belong to, in the order of the route, Ideas last; `everywhere` those not near it too. */
+export function ownersOf(q: Q, tripId: string, { everywhere = false } = {}): Owner[] {
+  const { stay, stop, destination, leg, legOption, legStopover, segment, planEntry } = schema;
   const stops = q
     .select()
     .from(stop)
@@ -132,26 +134,20 @@ export function ownersOf(q: Q, tripId: string): Owner[] {
     .where(eq(planEntry.tripId, tripId))
     .orderBy(asc(planEntry.date))
     .all();
-  const ideas = q
-    .select()
-    .from(idea)
-    .where(eq(idea.tripId, tripId))
-    .orderBy(asc(idea.name))
-    .all()
-    .map((row): Owner => {
-      const dates = visits.filter((v) => v.ideaId === row.id).map((v) => v.date);
-      return {
-        ownerType: "idea",
-        ownerId: row.id,
-        name: row.name,
-        where: null,
-        date: dates[0] ?? null,
-        bookingRefs: [],
-        names: [row.name, row.localName],
-        cities: [],
-        dates,
-      };
-    });
+  const ideas = tripIdeas(q, loadRoute(q, tripId), { everywhere }).map((row): Owner => {
+    const dates = visits.filter((v) => v.ideaId === row.id).map((v) => v.date);
+    return {
+      ownerType: "idea",
+      ownerId: row.id,
+      name: row.name,
+      where: null,
+      date: dates[0] ?? null,
+      bookingRefs: [],
+      names: [row.name, row.localName],
+      cities: [],
+      dates,
+    };
+  });
   return [...stays, ...legOptions, ...ideas];
 }
 

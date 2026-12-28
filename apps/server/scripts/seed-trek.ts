@@ -263,10 +263,9 @@ function seedTrekTrip(ctx: Ctx, key: string, route: TrekRoute, summary: TrekSumm
     if (!ideaId) {
       const spot = p.lat !== null && p.lng !== null ? { lat: p.lat, lng: p.lng } : null;
       ideaId = crypto.randomUUID();
-      db.insert(schema.idea)
+      db.insert(schema.spot)
         .values({
           id: ideaId,
-          tripId,
           name: p.name,
           category: categoryOf(p),
           durationMin: p.duration_minutes ?? 60,
@@ -279,6 +278,7 @@ function seedTrekTrip(ctx: Ctx, key: string, route: TrekRoute, summary: TrekSumm
           links: p.website ? [p.website] : [],
         })
         .run();
+      db.insert(schema.tripIdea).values({ id: ideaId, tripId, spotId: ideaId }).run();
       ideaIds.set(same, ideaId);
     }
     ideaOfPlace.set(p.id, ideaId);

@@ -125,6 +125,12 @@
   background: var(--ground);
   color: var(--ink);
 }
+/* Visited on an earlier Trip. */
+.idea.past,
+.cluster.open.past {
+  border-color: var(--past);
+  color: var(--muted);
+}
 /* On another day, or on another Stop. */
 .marker.faded {
   border: 0;
@@ -177,6 +183,7 @@
   outline-offset: 3px;
 }
 .selected.idea,
+.selected.idea.past,
 .selected.marker.faded {
   border: 0;
   background: var(--ink);

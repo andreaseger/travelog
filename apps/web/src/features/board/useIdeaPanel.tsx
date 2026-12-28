@@ -1,7 +1,8 @@
 import { isInCity, positionOf } from "@travelog/domain/rules";
 import { useState, type ReactNode } from "react";
 import { Button, Details, IconButton, Menu, PaneHead, useToast } from "../../components/index.ts";
-import { useDeleteIdea, useKeepWith, useSaveIdea, type Idea, type IdeaInput } from "../../data/board.ts";
+import { useHideIdea, useKeepWith, useSaveIdea, useTakeBackIdea, type Idea } from "../../data/board.ts";
+import { useRouteMutations } from "../../data/route.ts";
 import { useIdeaFromPlace, type IdeaFromPlaceInput } from "../../data/places.ts";
 import type { Overview } from "../../data/trip.ts";
 import { useIsPhone } from "../../lib/useMediaQuery.ts";
@@ -13,7 +14,7 @@ import { tripClock } from "../tripClock.ts";
 import type { NewIdea } from "../stop/AddPlaceField.tsx";
 import { dayOfMonth } from "./AddToDay.tsx";
 import { IdeaDetail } from "./IdeaDetail.tsx";
-import { IdeaForm } from "./IdeaForm.tsx";
+import { IdeaForm, type IdeaFormInput } from "./IdeaForm.tsx";
 import type { BoardDay } from "./logic.ts";
 import { useMinute } from "../../lib/useMinute.ts";
 import styles from "./Board.module.css";
@@ -64,7 +65,9 @@ export function useIdeaPanel({
   const toast = useToast();
   const isPhone = useIsPhone();
   const saveIdea = useSaveIdea(tripId);
-  const deleteIdea = useDeleteIdea(tripId);
+  const takeBack = useTakeBackIdea(tripId);
+  const hideIdea = useHideIdea(tripId);
+  const { undo: undoChanges } = useRouteMutations(tripId);
   const fromPlace = useIdeaFromPlace(tripId);
   const keepWith = useKeepWith(tripId);
   const [form, setForm] = useState<{ kind: "new"; start: string } | { kind: "edit" } | null>(null);
@@ -103,7 +106,7 @@ export function useIdeaPanel({
   const create = async (made: Made, date: string | undefined) => {
     const idea = await made;
     onMade?.(idea);
-    const undo = () => deleteIdea.mutate(idea.id);
+    const undo = () => takeBack.mutate(idea.id);
     if (date) replan.schedule(idea, date, undo);
     else {
       const where =
@@ -138,7 +141,7 @@ export function useIdeaPanel({
   // The form shows why it failed itself.
   const saveNew = (made: Made, ideaOnly: boolean) =>
     void create(made, ideaOnly ? undefined : day).then(open, () => {});
-  const save = (input: IdeaInput, ideaOnly: boolean) => {
+  const save = (input: IdeaFormInput, ideaOnly: boolean) => {
     if (form?.kind === "edit" && picked)
       return saveIdea.mutate(
         { id: picked.id, input, isNew: false },
@@ -243,11 +246,15 @@ export function useIdeaPanel({
         setPin(positionOf(picked));
         setForm({ kind: "edit" });
       }}
-      onDelete={() => {
+      onHide={() => {
         close();
-        deleteIdea.mutate(picked.id, {
-          onSuccess: () => toast.show({ message: `${picked.name} deleted` }),
-          onError: () => toast.show({ message: `${picked.name} wasn't deleted. Try again.` }),
+        const planned = picked.visits.length > 0;
+        hideIdea.mutate(picked.id, {
+          onSuccess: (undo) =>
+            toast.undoable(`${picked.name} is hidden on this Trip${planned ? " and off its days" : ""}`, () =>
+              undoChanges.mutate(undo),
+            ),
+          onError: () => toast.show({ message: `${picked.name} wasn't hidden. Try again.` }),
         });
       }}
       onClose={close}

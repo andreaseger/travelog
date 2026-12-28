@@ -33,8 +33,8 @@ let before: Record<string, Row[]>;
 
 beforeAll(() => {
   const old = join(dir, "drizzle");
-  // The travel mode's changes a table that one makes.
-  const later = /_(settings_that_inherit|travel_mode)$/;
+  // The travel mode's changes a table that one makes; the shared Ideas' takes the Ideas apart.
+  const later = /_(settings_that_inherit|travel_mode|shared_ideas)$/;
   for (const name of readdirSync(MIGRATIONS_FOLDER).filter((n) => !later.test(n)))
     cpSync(join(MIGRATIONS_FOLDER, name), join(old, name), { recursive: true });
   (openDb(path, old).$client as Database).close();
@@ -75,7 +75,10 @@ beforeAll(() => {
     INSERT INTO change (id, trip_id, entity, entity_id, action, actor_type) VALUES ('c', 'asia', 'trip', 'asia', 'create', 'user');`);
   db.close();
   before = snapshot();
-  (openDb(path).$client as Database).close();
+  const now = join(dir, "now");
+  for (const name of readdirSync(MIGRATIONS_FOLDER).filter((n) => !n.endsWith("_shared_ideas")))
+    cpSync(join(MIGRATIONS_FOLDER, name), join(now, name), { recursive: true });
+  (openDb(path, now).$client as Database).close();
 });
 
 /** The columns the migration fills or changes; everything else must be exactly as it was. */

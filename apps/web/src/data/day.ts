@@ -2,7 +2,7 @@ import { queryOptions, useMutation, useQuery, useQueryClient, type QueryClient }
 import type { InferResponseType } from "hono/client";
 import { isEntry, recomputePlan, withEntry, type Entry, type EntryPatch } from "../features/day/plan.ts";
 import { api } from "../lib/api.ts";
-import { ideasQuery, type Idea } from "./board.ts";
+import { cachedIdea, ideasQuery, patchIdeas, type Idea } from "./board.ts";
 import { statusOf } from "./connectivity.ts";
 import { defineOfflineMutation, useOfflineMutation } from "./offline.ts";
 import { overviewQuery } from "./trip.ts";
@@ -62,13 +62,9 @@ async function patchBadges(
   tripId: string,
   change: (visits: Badges, ideaId: string) => Badges,
 ) {
-  const { queryKey } = ideasQuery(tripId);
-  await client.cancelQueries({ queryKey });
-  const before = client.getQueryData(queryKey);
-  client.setQueryData(queryKey, (ideas) =>
-    ideas?.map((idea) => ({ ...idea, visits: change(idea.visits, idea.id) })),
+  return patchIdeas(client, tripId, (ideas) =>
+    ideas.map((idea) => ({ ...idea, visits: change(idea.visits, idea.id) })),
   );
-  return () => client.setQueryData(queryKey, before);
 }
 
 /** A badge's position until the server answers: at the end of its day. */
@@ -314,7 +310,7 @@ export function useAddVisit(tripId: string) {
     { tripId },
     {
       onMutate: async ({ date, visit, restore }) => {
-        const idea = client.getQueryData(ideasQuery(tripId).queryKey)?.find((i) => i.id === visit.ideaId);
+        const idea = cachedIdea(client, tripId, visit.ideaId);
         if (!idea) return () => {};
         const { visits: _visits, city: _city, ...own } = idea;
         const entry: Entry = {

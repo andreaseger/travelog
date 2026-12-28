@@ -6,6 +6,15 @@
 /** WGS-84 coordinates, as stored. A provider with an offset system converts at its own edge. */
 export type LatLng = { lat: number; lng: number };
 
+/** A part of the map: its middle, and how many degrees wide and high it is. */
+export type MapArea = { center: LatLng; span: number; height: number };
+
+/** Whether a place is on that part of the map. */
+export const isOn = ({ center, span, height }: MapArea, { lat, lng }: LatLng) => {
+  const east = Math.abs(((lng - center.lng + 540) % 360) - 180);
+  return Math.abs(lat - center.lat) <= height / 2 && east <= span / 2;
+};
+
 export type MarkerKind =
   /** A Stop on the route: a tile with its number. */
   | "stop"
@@ -46,7 +55,10 @@ export type MapMarker = {
   time?: string;
   /** A Stay that isn't booked yet: an outline. One that nothing is said about is filled, as on a Share link. */
   unbooked?: boolean;
-  /** Behind you (grey), or where you are (blue): for a Stop, a Stopover, a Visit or (grey) a Stay. */
+  /**
+   * Behind you (grey), or where you are (blue): for a Stop, a Stopover, a Visit or (grey) a Stay. An
+   * Idea is grey once it was visited on an earlier Trip.
+   */
   when?: "past" | "now";
   /** Material Symbols name for the pictogram, usually from `ideaCategoryIcons`. */
   icon?: string;
@@ -128,8 +140,8 @@ export type MapViewProps = {
    * them; clicking it zooms in on them.
    */
   groupIdeas?: boolean;
-  /** The middle of what the map shows, and how many degrees wide that is: where a search looks. */
-  onView?: (view: { center: LatLng; span: number }) => void;
+  /** What the map shows now: where a search looks, and what a list that follows the map lists. */
+  onView?: (view: MapArea) => void;
   /** Extra room in px kept clear when fitting, e.g. `{ bottom: 112 }` for a sheet over the map. */
   fitPadding?: Partial<{ top: number; right: number; bottom: number; left: number }>;
   className?: string;

@@ -85,6 +85,18 @@
   padding: 0;
   list-style: none;
 }
+/* That the list has only what the map shows, and the way to all of it. */
+.onMap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 -8px 0 0;
+  color: var(--muted);
+}
+.scope {
+  padding-top: var(--space-3);
+}
 .hovered {
   background: var(--row-hover);
 }

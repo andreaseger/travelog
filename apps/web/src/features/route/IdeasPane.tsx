@@ -1,11 +1,21 @@
 import { useState } from "react";
-import { Button, EmptyState, Loading, Menu, SectionTitle, type MenuItem } from "../../components/index.ts";
-import { useDestination, type Idea } from "../../data/board.ts";
+import {
+  Button,
+  EmptyState,
+  Loading,
+  Menu,
+  SectionTitle,
+  Segmented,
+  type MenuItem,
+} from "../../components/index.ts";
+import { useDestination, type Idea, type IdeaScope } from "../../data/board.ts";
 import type { Overview } from "../../data/trip.ts";
 import type { LatLng } from "../../map/index.ts";
 import { DeleteDestination, DestinationNotes, DestinationTodos } from "../board/BoardSections.tsx";
 import { IdeaFold } from "../board/IdeaFold.tsx";
 import { FilterHead, IdeaRows } from "../board/IdeaList.tsx";
+import { HiddenIdeas } from "../board/HiddenIdeas.tsx";
+import { OnMapNote } from "../board/OnMapNote.tsx";
 import { byPriority, filterIdeas, noFilter, type IdeaFilter } from "../board/logic.ts";
 import type { IdeaPanel } from "../board/useIdeaPanel.tsx";
 import type { useReplan } from "../day/useReplan.ts";
@@ -14,13 +24,14 @@ import { daysNear, destinationOfStop, whereIs, type Nearness } from "../nearness
 import { SuggestIdeas } from "../suggestions/SuggestIdeas.tsx";
 import { AddPlaceField } from "../stop/AddPlaceField.tsx";
 import { ideaSections, placeText, planFrom, stopPosition, type AreaGroup } from "./ideaAreas.ts";
+import board from "../board/Board.module.css";
 import stopStyles from "../stop/Stop.module.css";
 
 /** Areas opened by themselves while no Stop covers them, as long as they are this small. */
 const OPEN_IDEAS = 4;
 
 /**
- * Every Idea of the Trip by area, on the Route level: first the areas no Stop reaches, which still
+ * The Ideas near the Trip's Stops, or all there are, by area, on the Route level: first the areas no Stop reaches, which still
  * need a decision, then what is near a Stop, then the Stops' own Ideas, folded. This is where a Trip
  * without a route starts.
  */
@@ -28,6 +39,10 @@ export function IdeasPane({
   tripId,
   overview,
   ideas,
+  listed,
+  scope,
+  onScope,
+  onShowAll,
   areas,
   status,
   panel,
@@ -41,7 +56,14 @@ export function IdeasPane({
 }: {
   tripId: string;
   overview: Overview;
+  /** All of the scope. */
   ideas: readonly Idea[];
+  /** Those of them on the part of the map shown. */
+  listed: readonly Idea[];
+  scope: IdeaScope;
+  onScope: (scope: IdeaScope) => void;
+  /** Shows all of them on the map again. */
+  onShowAll: () => void;
   areas: Nearness["areas"];
   status: "ready" | "loading" | "missing";
   panel: IdeaPanel;
@@ -56,10 +78,10 @@ export function IdeasPane({
   onPlanFrom: (stopId: string) => void;
 }) {
   const [filter, setFilter] = useState<IdeaFilter>(noFilter);
-  const sections = ideaSections(overview, ideas, areas);
+  const sections = ideaSections(overview, listed, areas);
   const hasStops = overview.stops.length > 0;
   const shown = (list: readonly Idea[]) => byPriority(filterIdeas(list, filter));
-  const filtering = filter !== noFilter && filterIdeas(ideas, filter).length < ideas.length;
+  const filtering = filter !== noFilter && filterIdeas(listed, filter).length < listed.length;
 
   const rows = (label: string, list: readonly Idea[], days: Overview["days"]) => (
     <IdeaRows
@@ -159,12 +181,24 @@ export function IdeasPane({
           days={[]}
           day={undefined}
           near={near}
-          onAddIdea={() => {}}
           onAddNew={panel.addNew}
           onShow={(idea) => panel.open(idea.id)}
           onForm={(start) => panel.openNew(start)}
         />
       </div>
+      {hasStops && (
+        <div className={board.scope}>
+          <Segmented
+            label="Which Ideas"
+            value={scope}
+            onChange={onScope}
+            options={[
+              { value: "near", label: "Near your Stops" },
+              { value: "everywhere", label: "Everywhere" },
+            ]}
+          />
+        </div>
+      )}
       {status !== "ready" ? (
         status === "loading" ? (
           <Loading label="Loading the Ideas…" />
@@ -175,7 +209,13 @@ export function IdeasPane({
         )
       ) : nothing ? (
         <EmptyState
-          title={hasStops ? "No Ideas yet" : "Where would you like to go?"}
+          title={
+            !hasStops
+              ? "Where would you like to go?"
+              : scope === "near"
+                ? "No Ideas near your Stops yet"
+                : "No Ideas yet"
+          }
           actions={
             !hasStops && (
               <Button variant="primary" icon="add" onClick={() => onMakeStop(0)}>
@@ -193,13 +233,14 @@ export function IdeasPane({
           <FilterHead
             title="Ideas"
             count={
-              filtering ? `${filterIdeas(ideas, filter).length} of ${ideas.length}` : String(ideas.length)
+              filtering ? `${filterIdeas(listed, filter).length} of ${listed.length}` : String(listed.length)
             }
-            ideas={ideas}
+            ideas={listed}
             filter={filter}
             onFilter={setFilter}
           />
-          {filtering && !filterIdeas(ideas, filter).length && (
+          <OnMapNote shown={listed.length} all={ideas.length} onShowAll={onShowAll} />
+          {filtering && !filterIdeas(listed, filter).length && (
             <p className={stopStyles.empty}>No Idea matches the filter.</p>
           )}
           {!hasStops && (
@@ -230,6 +271,7 @@ export function IdeasPane({
           )}
         </>
       )}
+      <HiddenIdeas tripId={tripId} />
     </div>
   );
 }

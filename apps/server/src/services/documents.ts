@@ -12,6 +12,7 @@ import {
 } from "../integrations/types.ts";
 import { type Ctx, DomainError, must, notFound, type Q, recordSnapshot } from "./core.ts";
 import { activeLink, ownerIsThere, ownersOf, type OwnerRef } from "./document-owners.ts";
+import { ownIdea } from "./idea-rows.ts";
 import { getTrip, listTrips } from "./trips.ts";
 
 // Documents (ADR 0008). They live in the user's Paperless; a row in `document` links one to a Stay,
@@ -121,13 +122,22 @@ export function createDocuments(deps: { db: Db; config: Config; paperless: Paper
     const there =
       ownerType === "trip"
         ? ownerId === tripId
-        : ownersOf(db, tripId).some((o) => o.ownerType === ownerType && o.ownerId === ownerId);
+        : ownersOf(db, tripId, { everywhere: true }).some(
+            (o) => o.ownerType === ownerType && o.ownerId === ownerId,
+          );
     if (!there) throw notFound(OWNER_WORD[ownerType]);
   }
 
+  /** An Idea that only showed on the Trip is one of its own once it has a document. */
+  const ownOwner = (q: Q, ctx: Ctx, tripId: string, { ownerType, ownerId }: OwnerRef): OwnerRef => ({
+    ownerType,
+    ownerId: ownerType === "idea" ? ownIdea(q, ctx, tripId, ownerId).id : ownerId,
+  });
+
   /** Links a document that was read from Paperless; linking it to the same owner again changes nothing. */
-  function addLink(ctx: Ctx, tripId: string, owner: OwnerRef, doc: PaperlessDocument, size: number | null) {
+  function addLink(ctx: Ctx, tripId: string, to: OwnerRef, doc: PaperlessDocument, size: number | null) {
     return db.transaction((tx) => {
+      const owner = ownOwner(tx, ctx, tripId, to);
       const has = tx
         .select()
         .from(document)
@@ -525,7 +535,7 @@ export function createDocuments(deps: { db: Db; config: Config; paperless: Paper
     async suggest(ctx: Ctx, tripId: string, owner: OwnerRef) {
       mustChoose(ctx);
       checkOwner(tripId, owner);
-      const it = ownersOf(db, tripId).find(
+      const it = ownersOf(db, tripId, { everywhere: true }).find(
         (o) => o.ownerType === owner.ownerType && o.ownerId === owner.ownerId,
       );
       if (!it) return [];
@@ -566,8 +576,7 @@ export function createDocuments(deps: { db: Db; config: Config; paperless: Paper
         .insert(documentUpload)
         .values({
           tripId,
-          ownerType: owner.ownerType,
-          ownerId: owner.ownerId,
+          ...ownOwner(db, ctx, tripId, owner),
           title,
           mime: file.type || "application/octet-stream",
           taskId,

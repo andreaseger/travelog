@@ -1,28 +1,33 @@
 import { schema } from "@travelog/domain/db";
 import { areaOnRoute, dayNumberOf, ideasAround, isWithinReach } from "@travelog/domain/rules";
-import { and, asc, eq, gte, lte } from "drizzle-orm";
-import { type Ctx, insertRow, must, patchRow, type Q } from "./core.ts";
+import { and, asc, eq, gte, isNotNull, lt, lte, ne } from "drizzle-orm";
+import { type Ctx, must, type Q } from "./core.ts";
+import {
+  deleteIdeaRows,
+  deleteVisits,
+  findIdea,
+  type Idea,
+  insertIdea,
+  isOnlyHere,
+  ownIdea,
+  patchIdea,
+} from "./idea-rows.ts";
 import type { IdeaCreate, IdeaPatch, In } from "./inputs.ts";
-import { areasOf, cityAt, stopsNear } from "./nearness.ts";
+import { areasOf, cityAt, stopsNear, tripIdeas } from "./nearness.ts";
 import { withHours } from "./place-hours.ts";
-import { deleteIdeaRows, getDestination, getStop, readDestination } from "./route.ts";
+import { getDestination, getStop, readDestination } from "./route.ts";
 import { getTrip, loadRoute } from "./trips.ts";
+import { undoable } from "./undo.ts";
 
-export function getIdea(q: Q, tripId: string, id: string) {
-  const row = q
-    .select()
-    .from(schema.idea)
-    .where(and(eq(schema.idea.id, id), eq(schema.idea.tripId, tripId)))
-    .get();
-  return must(row, "Idea");
-}
+export const getIdea = (q: Q, tripId: string, id: string) => must(findIdea(q, tripId, id), "Idea");
 
 /**
- * Every Idea of the Trip, with the listed city it goes by (for naming areas) and its Visit badges
+ * Every Idea the Trip shows (`tripIdeas`), with the listed city it goes by (for naming areas) and its Visit badges
  * (the Days it is scheduled on). What is near a Stop follows from it with the nearness rules.
  */
-export function listIdeas(ctx: Ctx, tripId: string) {
-  const trip = getTrip(ctx.db, tripId);
+export function listIdeas(ctx: Ctx, tripId: string, { everywhere = false } = {}) {
+  const route = loadRoute(ctx.db, tripId);
+  const { trip } = route;
   const visits = new Map<string, { entryId: string; date: string; status: string; position: number }[]>();
   const rows = ctx.db
     .select({
@@ -39,15 +44,13 @@ export function listIdeas(ctx: Ctx, tripId: string) {
   for (const { ideaId, ...visit } of rows) {
     if (ideaId) visits.set(ideaId, [...(visits.get(ideaId) ?? []), visit]);
   }
-  const ideas = ctx.db
-    .select()
-    .from(schema.idea)
-    .where(eq(schema.idea.tripId, tripId))
-    .orderBy(asc(schema.idea.name))
-    .all();
+  const ideas = tripIdeas(ctx.db, route, { everywhere });
+  const before = visitedOn(ctx, tripId);
   return withHours(ctx.db, trip, ideas).map((idea) => ({
     ...idea,
     city: cityAt(idea),
+    /** The last Trip that is over on which it was visited. */
+    visited: before.get(idea.spotId) ?? null,
     visits: (visits.get(idea.id) ?? []).map((v) => ({
       entryId: v.entryId,
       date: v.date,
@@ -59,15 +62,52 @@ export function listIdeas(ctx: Ctx, tripId: string) {
   }));
 }
 
+/**
+ * Where the user has been before: by spot, the last finished Trip with a Visit there that wasn't
+ * skipped. A Trip that isn't over says nothing, however much of it is planned or done.
+ */
+export function visitedOn(ctx: Ctx, exceptTripId?: string) {
+  const { trip, tripMember, planEntry, tripIdea } = schema;
+  const rows = ctx.db
+    .select({ spotId: tripIdea.spotId, tripId: trip.id, tripName: trip.name, date: planEntry.date })
+    .from(planEntry)
+    .innerJoin(tripIdea, eq(tripIdea.id, planEntry.ideaId))
+    .innerJoin(trip, eq(trip.id, planEntry.tripId))
+    .innerJoin(tripMember, eq(tripMember.tripId, trip.id))
+    .where(
+      and(
+        eq(tripMember.userId, ctx.principal.userId),
+        lt(trip.endDate, new Date().toISOString().slice(0, 10)),
+        ne(planEntry.status, "skipped"),
+        exceptTripId ? ne(trip.id, exceptTripId) : undefined,
+      ),
+    )
+    .orderBy(asc(planEntry.date))
+    .all();
+  return new Map(rows.map(({ spotId, ...visit }) => [spotId!, visit]));
+}
+
 /** An Idea just written, with what those of the list have, so the app can show it without asking again. */
-export function shownIdea(ctx: Ctx, idea: typeof schema.idea.$inferSelect) {
+export function shownIdea(ctx: Ctx, idea: Idea) {
   const [shown] = withHours(ctx.db, getTrip(ctx.db, idea.tripId), [idea]);
-  return { ...shown!, city: cityAt(idea) };
+  return {
+    ...shown!,
+    city: cityAt(idea),
+    visited: visitedOn(ctx, idea.tripId).get(idea.spotId) ?? null,
+  };
 }
 
 /** An Idea as an agent reads it: with its area and what that is to the route, and its opening hours in words. */
 type Told = ReturnType<typeof listIdeas>[number];
-const told = ({ tripId: _t, city: _c, coordsFetchedAt: _f, hours, ...idea }: Told) => ({
+const told = ({
+  tripId: _t,
+  spotId: _s,
+  hiddenAt: _h,
+  city: _c,
+  coordsFetchedAt: _f,
+  hours,
+  ...idea
+}: Told) => ({
   ...idea,
   openingHours: hours?.text ?? null,
 });
@@ -142,14 +182,9 @@ export function placeRefsNear(q: Q, tripId: string, destinationId: string): stri
     .where(eq(schema.stop.destinationId, destinationId))
     .all();
   const ids = new Set(visited.map((v) => v.id));
-  const refs = q
-    .select()
-    .from(schema.idea)
-    .where(eq(schema.idea.tripId, tripId))
-    .all()
-    .flatMap((idea) =>
-      idea.placeRef && (ids.has(idea.id) || isWithinReach(idea, destination)) ? [idea.placeRef] : [],
-    );
+  const refs = tripIdeas(q, loadRoute(q, tripId)).flatMap((idea) =>
+    idea.placeRef && (ids.has(idea.id) || isWithinReach(idea, destination)) ? [idea.placeRef] : [],
+  );
   return [...new Set(refs)];
 }
 
@@ -157,20 +192,52 @@ export function createIdea(ctx: Ctx, tripId: string, input: In<typeof IdeaCreate
   return ctx.db.transaction((tx) => {
     getTrip(tx, tripId);
     if (input.destinationId) getDestination(tx, tripId, input.destinationId);
-    return insertRow(tx, ctx, tripId, "idea", schema.idea, { ...input, tripId });
+    return insertIdea(tx, ctx, tripId, input);
   });
 }
 
-/** Keeping an Idea with a Destination, or no longer, is a patch of `destinationId`. */
-export function updateIdea(ctx: Ctx, tripId: string, id: string, patch: In<typeof IdeaPatch>) {
+/**
+ * Keeping an Idea with a Destination, or no longer, is a patch of `destinationId`; hiding it on the
+ * Trip is one of `hidden`, which takes its Visits off their days.
+ */
+export function updateIdea(ctx: Ctx, tripId: string, id: string, { hidden, ...patch }: In<typeof IdeaPatch>) {
   return ctx.db.transaction((tx) => {
-    const before = getIdea(tx, tripId, id);
+    const before = ownIdea(tx, ctx, tripId, id);
     if (patch.destinationId) getDestination(tx, tripId, patch.destinationId);
-    return patchRow(tx, ctx, tripId, "idea", schema.idea, before, patch);
+    if (hidden) deleteVisits(tx, ctx, tripId, before.id);
+    const hiddenAt = hidden ? (before.hiddenAt ?? new Date().toISOString()) : null;
+    return patchIdea(tx, ctx, tripId, before, { ...patch, ...(hidden === undefined ? {} : { hiddenAt }) });
   });
 }
 
-/** Deleting an Idea also removes its Visits. */
-export function deleteIdea(ctx: Ctx, tripId: string, id: string) {
-  ctx.db.transaction((tx) => deleteIdeaRows(tx, ctx, tripId, getIdea(tx, tripId, id)));
+/** Hides an Idea on the Trip, so that undoing it brings its Visits back too. */
+export const hideIdea = (ctx: Ctx, tripId: string, id: string) =>
+  undoable(ctx, (tx, ctx) => {
+    const idea = ownIdea(tx, ctx, tripId, id);
+    deleteVisits(tx, ctx, tripId, idea.id);
+    patchIdea(tx, ctx, tripId, idea, { hiddenAt: new Date().toISOString() });
+    return {};
+  });
+
+/** The Ideas hidden on the Trip, by name. */
+export const hiddenIdeas = (ctx: Ctx, tripId: string) =>
+  ctx.db
+    .select()
+    .from(schema.idea)
+    .where(and(eq(schema.idea.tripId, tripId), isNotNull(schema.idea.hiddenAt)))
+    .orderBy(asc(schema.idea.name))
+    .all();
+
+/**
+ * Deletes an Idea and its Visits from the Trip. One that nothing else needs is gone for good; one
+ * that is there without this Trip, or on another, is hidden here instead. `takeBack` undoes adding
+ * it: the Trip has nothing to say about it any more, and it shows again where it is near.
+ */
+export function deleteIdea(ctx: Ctx, tripId: string, id: string, { takeBack = false } = {}) {
+  ctx.db.transaction((tx) => {
+    const idea = ownIdea(tx, ctx, tripId, id);
+    if (takeBack || isOnlyHere(tx, idea)) return deleteIdeaRows(tx, ctx, tripId, idea);
+    deleteVisits(tx, ctx, tripId, idea.id);
+    patchIdea(tx, ctx, tripId, idea, { hiddenAt: new Date().toISOString() });
+  });
 }

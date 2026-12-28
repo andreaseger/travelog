@@ -229,7 +229,7 @@ function HtmlMarkers({
   const follow = useEffectEvent((target: google.maps.Map) => {
     setZoom(target.getZoom() ?? null);
     const [center, bounds] = [target.getCenter()?.toJSON(), target.getBounds()?.toSpan().toJSON()];
-    if (center && bounds) onView?.({ center, span: bounds.lng });
+    if (center && bounds) onView?.({ center, span: bounds.lng, height: bounds.lat });
   });
   useEffect(() => {
     if (!map) return;

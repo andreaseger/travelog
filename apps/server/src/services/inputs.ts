@@ -19,7 +19,8 @@ export const TimeString = z
   .string()
   .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Expected HH:MM")
   .describe("Local 24-hour time HH:MM");
-const Id = z.string().min(1).max(100);
+/** Long enough for an Idea that only shows on a Trip: its spot's id and the Trip's (idea-rows.ts). */
+const Id = z.string().min(1).max(210);
 const Text = z.string().max(20_000);
 const Name = z.string().trim().min(1).max(200);
 const Currency = z
@@ -324,7 +325,30 @@ const KeptWith = Id.nullable()
   )
   .optional();
 export const IdeaCreate = IdeaFields.extend({ id: Id.optional(), destinationId: KeptWith });
-export const IdeaPatch = IdeaFields.extend({ destinationId: KeptWith }).partial();
+/** What a Trip has instead of what all share. */
+const OwnFields = {
+  ownNotes: Text.nullable()
+    .describe("Notes for this Trip only, shown instead of the shared ones; null goes back to those")
+    .optional(),
+  ownDurationMin: IdeaFields.shape.durationMin
+    .unwrap()
+    .nullable()
+    .describe("Time spent on this Trip only, in minutes; null goes back to the shared one")
+    .optional(),
+};
+export const IdeaPatch = IdeaFields.extend({
+  destinationId: KeptWith,
+  ...OwnFields,
+  hidden: z
+    .boolean()
+    .describe("true hides it on this Trip only and takes its Visits off their days; false shows it again")
+    .optional(),
+}).partial();
+/** An Idea that isn't added to a Trip. */
+const SpotFields = IdeaFields.omit({ priority: true });
+export const SpotCreate = SpotFields.extend({ id: Id.optional() });
+export const SpotPatch = SpotFields.partial();
+export const SpotOther = z.object({ other: Id });
 /**
  * An Idea from a place search result (`ref`, e.g. "google:ChIJ…") or a pasted map link (`url`).
  * Name, category and the rest default to what the place says; anything sent wins.
@@ -339,6 +363,9 @@ export const IdeaFromPlace = IdeaFields.omit({ placeRef: true, lat: true, lng: t
     /** The Autocomplete session token, so the lookup closes that session. */
     session: z.string().max(200).optional(),
   })
+  .refine((v) => (v.ref === undefined) !== (v.url === undefined), "Send either ref or url");
+export const SpotFromPlace = z
+  .object((({ destinationId: _d, priority: _p, ...shape }) => shape)(IdeaFromPlace.shape))
   .refine((v) => (v.ref === undefined) !== (v.url === undefined), "Send either ref or url");
 
 const EntryFields = z.object({
