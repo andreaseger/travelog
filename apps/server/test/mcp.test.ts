@@ -309,6 +309,17 @@ test("a write tool with the same idempotencyKey runs once and returns the first 
   expect((await list())[0].ideas).toHaveLength(2);
 });
 
+test("a saved Idea far from every Stop is found and scheduled by its id on the Trip", async () => {
+  const { t, ana, trip } = await setup();
+  await t.call(ana.userId, "POST", "/ideas", { name: "Yellow tram", lat: 38.71, lng: -9.13 });
+  const client = await mcpClient(t, (await connectAgent(t, ana.cookie, WRITE)).access_token);
+  expect((await call(client, "list_ideas", { tripId: trip.id })).areas).toEqual([]);
+  const { areas } = await call(client, "list_ideas", { tripId: trip.id, everywhere: true });
+  expect(areas).toMatchObject([{ ideas: [{ name: "Yellow tram" }] }]);
+  const patch = { tripId: trip.id, ideaId: areas[0].ideas[0].id, priority: "must", idempotencyKey: "tram" };
+  expect(await call(client, "update_idea", patch)).toMatchObject({ name: "Yellow tram", priority: "must" });
+});
+
 test("a read-only grant has no write tools, and writing is refused", async () => {
   const { t, ana, trip } = await setup();
   const token = await connectAgent(t, ana.cookie, READ);

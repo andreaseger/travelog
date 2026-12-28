@@ -1,6 +1,6 @@
-import { schema } from "@travelog/domain/db";
+import { type Db, schema } from "@travelog/domain/db";
 import { areaOnRoute, dayNumberOf, ideasAround, isWithinReach } from "@travelog/domain/rules";
-import { and, asc, eq, gte, isNotNull, lt, lte, ne } from "drizzle-orm";
+import { and, asc, desc, eq, gte, isNotNull, lt, lte, ne, sql } from "drizzle-orm";
 import { type Ctx, must, type Q } from "./core.ts";
 import {
   deleteIdeaRows,
@@ -17,7 +17,7 @@ import { areasOf, cityAt, stopsNear, tripIdeas } from "./nearness.ts";
 import { withHours } from "./place-hours.ts";
 import { getDestination, getStop, readDestination } from "./route.ts";
 import { getTrip, loadRoute } from "./trips.ts";
-import { undoable } from "./undo.ts";
+import { undoable, undoChanges } from "./undo.ts";
 
 export const getIdea = (q: Q, tripId: string, id: string) => must(findIdea(q, tripId, id), "Idea");
 
@@ -113,16 +113,16 @@ const told = ({
 });
 
 /** The Ideas of the Trip by area, each area with what it is to the route; those without a place last. */
-export function ideasByArea(ctx: Ctx, tripId: string) {
+export function ideasByArea(ctx: Ctx, tripId: string, scope?: { everywhere?: boolean }) {
   const route = loadRoute(ctx.db, tripId);
-  const areas = areasOf(ctx.db, route);
+  const areas = areasOf(ctx.db, route, scope);
   const stops = stopsNear(route);
   const groups = new Map<
     string,
     { area: string; destinationId: string | null; place: unknown; ideas: unknown[] }
   >();
   const withoutPlace: unknown[] = [];
-  for (const idea of listIdeas(ctx, tripId)) {
+  for (const idea of listIdeas(ctx, tripId, scope)) {
     const area = areas.get(idea.id);
     if (!area) {
       withoutPlace.push(told(idea));
@@ -228,14 +228,33 @@ export const hiddenIdeas = (ctx: Ctx, tripId: string) =>
     .orderBy(asc(schema.idea.name))
     .all();
 
+/** The change that brought an Idea back from hidden, unless it was added since, or never hidden. */
+function shownAgainBy(q: Q, tripId: string, ideaId: string) {
+  const { change } = schema;
+  const last = q
+    .select()
+    .from(change)
+    .where(and(eq(change.tripId, tripId), eq(change.entity, "idea"), eq(change.entityId, ideaId)))
+    .orderBy(desc(sql`rowid`))
+    .all()
+    .find((c) => c.action === "create" || c.fields?.hiddenAt);
+  return last?.action === "update" && last.fields?.hiddenAt?.[1] === null ? last.id : null;
+}
+
 /**
  * Deletes an Idea and its Visits from the Trip. One that nothing else needs is gone for good; one
  * that is there without this Trip, or on another, is hidden here instead. `takeBack` undoes adding
- * it: the Trip has nothing to say about it any more, and it shows again where it is near.
+ * it: the Trip has nothing to say about it any more, and it shows again where it is near; one that
+ * adding only brought back from hidden is hidden again, with everything that is known about it.
  */
 export function deleteIdea(ctx: Ctx, tripId: string, id: string, { takeBack = false } = {}) {
   ctx.db.transaction((tx) => {
     const idea = ownIdea(tx, ctx, tripId, id);
+    const shown = takeBack && shownAgainBy(tx, tripId, idea.id);
+    if (shown) {
+      deleteVisits(tx, ctx, tripId, idea.id);
+      return undoChanges({ ...ctx, db: tx as Q as Db }, tripId, [shown]);
+    }
     if (takeBack || isOnlyHere(tx, idea)) return deleteIdeaRows(tx, ctx, tripId, idea);
     deleteVisits(tx, ctx, tripId, idea.id);
     patchIdea(tx, ctx, tripId, idea, { hiddenAt: new Date().toISOString() });

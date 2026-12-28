@@ -92,6 +92,8 @@ const spotNow = (ctx: Ctx, id: string) => {
 /** Saves an Idea without a Trip. A place that is there already is kept, with what is new about it. */
 export function createSpot(ctx: Ctx, { id, ...input }: In<typeof SpotCreate>) {
   const made = ctx.db.transaction((tx) => {
+    // Sent again after its answer was lost.
+    if (id && tx.select().from(schema.spot).where(eq(schema.spot.id, id)).get()) return id;
     const known = knownSpot(tx, input.placeRef);
     if (!known) return insertSpot(tx, id ?? crypto.randomUUID(), input).id;
     // Its duration stays; notes that differ are put below the ones there.
@@ -142,7 +144,8 @@ export function deleteSpot(ctx: Ctx, id: string) {
 
 /**
  * Makes two Ideas one: `other` goes, and its Trips get this one. What only `other` knew is added; a
- * Trip whose notes or duration were different keeps them as its own.
+ * Trip whose notes or duration were different keeps them as its own. Different notes that no Trip
+ * keeps are put below the ones there.
  */
 export function mergeSpots(ctx: Ctx, id: string, otherId: string) {
   if (id === otherId) throw new DomainError("invalid", "These are the same Idea already");
@@ -159,6 +162,11 @@ export function mergeSpots(ctx: Ctx, id: string, otherId: string) {
       tx.update(spot).set({ placeRef, lat, lng, coordsFetchedAt }).where(eq(spot.id, id)).run();
     }
     const { ownNotes = null, ownDurationMin = null } = joinSpot(tx, into, other);
+    if (ownNotes !== null && ideas.every((i) => i.ownNotes !== null))
+      tx.update(spot)
+        .set({ notes: `${into.notes}\n\n${ownNotes}` })
+        .where(eq(spot.id, id))
+        .run();
     for (const idea of ideas)
       tx.update(tripIdea)
         .set({

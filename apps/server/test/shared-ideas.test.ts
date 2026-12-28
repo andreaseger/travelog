@@ -285,3 +285,37 @@ test("undoing a hide brings the Idea and its Visits back", async () => {
   await api("POST", `/trips/${osaka}/undo`, { changes: second.undo });
   expect(await ideaOn(osaka, "Castle")).toMatchObject({ id, visits: [{ dayNumber: 2 }] });
 });
+
+test("taking back an add that only brought a hidden Idea back hides it again and loses nothing", async () => {
+  const { api, trip, names, all } = setup();
+  const osaka = await trip("Osaka", SPRING, [OSAKA]);
+  const add = (notes: string) => api("POST", `/trips/${osaka}/ideas/from-place`, { ref: "google:N1", notes });
+  const { id } = await add("Go early");
+  await api("PATCH", `/trips/${osaka}/ideas/${id}`, { hidden: true, priority: "must" });
+  expect((await add("Again")).id).toBe(id);
+  await api("POST", `/trips/${osaka}/days/2090-04-02/entries`, { kind: "visit", ideaId: id });
+  await api("DELETE", `/trips/${osaka}/ideas/${id}?takeBack=1`);
+  expect(await names(osaka)).toEqual([]);
+  expect((await api("GET", `/trips/${osaka}/days/2090-04-02`)).items).toEqual([]);
+  expect(await all("Old Castle")).toMatchObject({ notes: "Go early", trips: [{ hidden: true }] });
+  await api("PATCH", `/trips/${osaka}/ideas/${id}`, { hidden: false });
+  expect((await api("GET", `/trips/${osaka}/ideas`))[0]).toMatchObject({
+    notes: "Go early",
+    priority: "must",
+  });
+});
+
+test("merging keeps the notes of an Idea that no Trip has", async () => {
+  const { api, all } = setup();
+  await api("POST", "/ideas", { ...castle, id: "one" });
+  await api("POST", "/ideas", { ...castle, id: "two", name: "Osaka-jo", notes: "Book the tower" });
+  await api("POST", "/ideas/one/merge", { other: "two" });
+  expect((await all("Castle")).notes).toBe("Go early\n\nBook the tower");
+});
+
+test("saving to All Ideas again with the same id makes no second one", async () => {
+  const { api } = setup();
+  for (const _ of [1, 2])
+    expect(await api("POST", "/ideas", { id: "t", name: "Train" })).toMatchObject({ id: "t" });
+  expect(await api("GET", "/ideas")).toHaveLength(1);
+});

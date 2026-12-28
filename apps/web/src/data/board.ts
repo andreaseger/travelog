@@ -116,6 +116,13 @@ export function keepNewIdea(client: QueryClient, tripId: string, idea: Omit<Idea
   );
 }
 
+/** The Trip's lists after a write: adding a place that was hidden takes it off the hidden ones. */
+export function refreshIdeas(client: QueryClient, tripId: string) {
+  void client.invalidateQueries({ queryKey: keys.ideas(tripId) });
+  void client.invalidateQueries({ queryKey: keys.hidden(tripId) });
+  void refreshAllIdeas(client);
+}
+
 /** Creates an Idea (with a client-made id) or changes one. */
 export function useSaveIdea(tripId: string) {
   const client = useQueryClient();
@@ -130,8 +137,7 @@ export function useSaveIdea(tripId: string) {
         : okBody(await tripApi.ideas[":id"].$patch({ param: { tripId, id }, json: input })),
     onSuccess: (idea) => keepNewIdea(client, tripId, idea),
     onSettled: (_idea, _error, { isNew }) => {
-      void client.invalidateQueries({ queryKey: keys.ideas(tripId) });
-      void refreshAllIdeas(client);
+      refreshIdeas(client, tripId);
       // The Day Plans show the Idea's name, place and duration, and its place decides the Conflicts.
       if (isNew) return;
       void client.invalidateQueries({ queryKey: ["trip", tripId, "day"] });
@@ -202,11 +208,7 @@ export function useShowIdea(tripId: string) {
   return useMutation({
     mutationFn: async (id: string) =>
       okBody(await tripApi.ideas[":id"].$patch({ param: { tripId, id }, json: { hidden: false } })),
-    onSettled: () => {
-      void client.invalidateQueries({ queryKey: keys.ideas(tripId) });
-      void client.invalidateQueries({ queryKey: keys.hidden(tripId) });
-      void refreshAllIdeas(client);
-    },
+    onSettled: () => refreshIdeas(client, tripId),
   });
 }
 

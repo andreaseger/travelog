@@ -6,13 +6,13 @@
 /** WGS-84 coordinates, as stored. A provider with an offset system converts at its own edge. */
 export type LatLng = { lat: number; lng: number };
 
-/** A part of the map: its middle, and how many degrees wide and high it is. */
-export type MapArea = { center: LatLng; span: number; height: number };
+/** A part of the map: its middle, how many degrees wide it is, and its edges (the middle isn't halfway between them). */
+export type MapArea = { center: LatLng; span: number; south: number; north: number };
 
 /** Whether a place is on that part of the map. */
-export const isOn = ({ center, span, height }: MapArea, { lat, lng }: LatLng) => {
+export const isOn = ({ center, span, south, north }: MapArea, { lat, lng }: LatLng) => {
   const east = Math.abs(((lng - center.lng + 540) % 360) - 180);
-  return Math.abs(lat - center.lat) <= height / 2 && east <= span / 2;
+  return lat >= south && lat <= north && east <= span / 2;
 };
 
 export type MarkerKind =

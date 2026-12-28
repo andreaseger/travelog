@@ -451,22 +451,25 @@ export const TOOLS: Tool[] = [
   read(
     "list_ideas",
     "List Ideas",
-    "The Ideas the Trip shows: its own, and those of all Trips near its Stops. Each has category, priority, duration, location, notes, links, openingHours (null when unknown) and the Visits that schedule them (date, dayNumber, status). With a stopId: that Stop's Ideas in its city (inCity), near it by distance (near) and on the way to the next Stop (onTheWay). Without: all Ideas by area, each area with what it is to the route (place: in or near a Stop, onTheWay between two, or alone, which means no Stop covers it), and those without a location or pin (withoutPlace).",
+    "The Ideas the Trip shows: its own, and those of all Trips near its Stops. Each has category, priority, duration, location, notes, links, openingHours (null when unknown) and the Visits that schedule them (date, dayNumber, status). With a stopId: that Stop's Ideas in its city (inCity), near it by distance (near) and on the way to the next Stop (onTheWay). Without: all Ideas by area, each area with what it is to the route (place: in or near a Stop, onTheWay between two, or alone, which means no Stop covers it), and those without a location or pin (withoutPlace). everywhere: true adds every other saved Idea, however far from the Stops: with its id here it can go on a day of this Trip.",
     {
       tripId,
       stopId: id("Stop").optional(),
+      everywhere: z.literal(true).describe("Also those far from every Stop (not with stopId)").optional(),
       hidden: z.literal(true).describe("Only those hidden on this Trip (not with stopId)").optional(),
     },
     (ctx, a) => {
       member(ctx, a.tripId);
       if (a.hidden) return { hidden: ideas.hiddenIdeas(ctx, a.tripId) };
-      return a.stopId ? ideas.ideasAroundStop(ctx, a.tripId, a.stopId) : ideas.ideasByArea(ctx, a.tripId);
+      return a.stopId
+        ? ideas.ideasAroundStop(ctx, a.tripId, a.stopId)
+        : ideas.ideasByArea(ctx, a.tripId, { everywhere: a.everywhere });
     },
   ),
   read(
     "list_all_ideas",
     "List all Ideas",
-    "Every Idea on this server, on a Trip or not: with its notes, city, the user's Trips it is on (trips, with hidden and the dates of its Visits), where it was visited before (visited: the last Trip that is over) and which others may be the same place (maybeSame). Use it to start a Trip from what is saved, or to look before adding a place again. Narrow it down with near or text. The ids are for the *_shared_idea tools and merge_ideas, not for a Trip's tools.",
+    "Every Idea on this server, on a Trip or not: with its notes, city, the user's Trips it is on (trips, with hidden and the dates of its Visits), where it was visited before (visited: the last Trip that is over) and which others may be the same place (maybeSame). Use it to start a Trip from what is saved, or to look before adding a place again. Narrow it down with near or text. The ids are for the *_shared_idea tools and merge_ideas, not for a Trip's tools: list_ideas with everywhere has those.",
     {
       near: z
         .object({
@@ -893,7 +896,7 @@ export const TOOLS: Tool[] = [
   write(
     "merge_ideas",
     "Make two Ideas one",
-    "For two Ideas from list_all_ideas that are the same place: other goes, its Trips and Visits get ideaId, and notes that differ stay with their Trip. It can't be undone, so ask the user when unsure. same: false says instead that they are two places; it isn't asked again (maybeSame).",
+    "For two Ideas from list_all_ideas that are the same place: other goes, its Trips and Visits get ideaId, and notes that differ stay with their Trip, or go below the others when it has none. It can't be undone, so ask the user when unsure. same: false says instead that they are two places; it isn't asked again (maybeSame).",
     { ideaId: id("Idea"), other: id("Idea"), same: z.boolean().default(true) },
     (ctx, { ideaId, other, same }) =>
       same

@@ -117,8 +117,8 @@ export function tripIdeas(q: Q, route: Route, { everywhere = false } = {}): Idea
 }
 
 /** The area of every Idea the Trip shows. */
-export function areasOf(q: Q, route: Route): Map<string, Area> {
-  const ideas: NearIdea[] = tripIdeas(q, route).map((idea) => ({ ...idea, city: cityAt(idea) }));
+export function areasOf(q: Q, route: Route, scope?: { everywhere?: boolean }): Map<string, Area> {
+  const ideas: NearIdea[] = tripIdeas(q, route, scope).map((idea) => ({ ...idea, city: cityAt(idea) }));
   return tripAreas(ideas, route.destinations);
 }
 

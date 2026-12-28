@@ -204,7 +204,9 @@ fun EditIdeaScreen(
         needsName = true,
         save = "Save",
         onSave = { _, draft, from ->
-            val changed = draft.changedFrom(from, before.durationMin)
+            // A duration that is still the shared one stays so.
+            val duration = if (before.hasOwn) before.ownDurationMin else before.durationMin
+            val changed = draft.changedFrom(from, duration)
             val problem =
                 if (changed == IdeaFields()) {
                     null

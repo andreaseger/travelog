@@ -98,7 +98,8 @@ export default function OpenMap({ onFail, ...props }: MapViewProps & { onFail: (
     props.onView?.({
       center: { lat, lng },
       span: bounds.getEast() - bounds.getWest(),
-      height: bounds.getNorth() - bounds.getSouth(),
+      south: bounds.getSouth(),
+      north: bounds.getNorth(),
     });
   });
   const create = useEffectEvent((container: HTMLDivElement) => {

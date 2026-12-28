@@ -223,6 +223,13 @@ export function IdeaForm({
     links: linkList.every(isWebLink) ? undefined : "Each line must be a web link starting with https://",
   };
 
+  const durationTyped = duration !== String(idea?.durationMin ?? 60);
+  /** What the Trip has of its own already, or was changed; the other one stays shared. */
+  const keepsOwn = {
+    ...((!hadOwn || idea?.ownNotes != null || notes !== idea?.notes) && { ownNotes: notes }),
+    ...((!hadOwn || idea?.ownDurationMin != null || durationTyped) && { ownDurationMin: minutes }),
+  };
+
   const save = (ideaOnly: boolean) => {
     setTried(true);
     if (errors.name || errors.duration || errors.links) return;
@@ -234,7 +241,8 @@ export function IdeaForm({
           localName: localName.trim() || null,
           category,
           priority,
-          durationMin: minutes,
+          // A place that is known already keeps its duration.
+          durationMin: durationTyped ? minutes : undefined,
           notes,
           links: linkList,
         },
@@ -248,7 +256,7 @@ export function IdeaForm({
         category,
         ...(!shared && { priority }),
         ...(own
-          ? { ownNotes: notes, ownDurationMin: minutes }
+          ? keepsOwn
           : hadOwn
             ? { ownNotes: null, ownDurationMin: null }
             : { notes, durationMin: minutes }),
@@ -351,7 +359,8 @@ export function IdeaForm({
                 localName: localName.trim() || undefined,
                 category: categoryTouched ? category : undefined,
                 priority,
-                durationMin: minutes,
+                // A place that is known already keeps its duration.
+                durationMin: durationTyped ? minutes : undefined,
                 notes,
                 links: linkList,
               },

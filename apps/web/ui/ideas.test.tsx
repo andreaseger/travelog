@@ -171,3 +171,37 @@ test("a Trip without a route starts from all Ideas: an area becomes its first St
     expect(ideas.map((i) => i.name)).not.toContain("Senso-ji");
   });
 });
+
+test("only a changed duration or note becomes the Trip's own; the other one stays shared", async () => {
+  const t = await demoTrip();
+  await pastTrip(t);
+  const zoo = async () => (await t.call("GET", `${t.trip}/ideas`)).find((i: any) => i.name === "Tennoji Zoo");
+  const { id } = await zoo();
+  await t.call("PATCH", `${t.trip}/ideas/${id}`, { ownDurationMin: 90 });
+  await t.open(`${t.trip}/route?tab=ideas&idea=${encodeURIComponent(id)}`);
+  await t.user.click((await details()).getByRole("button", { name: "Edit" }));
+  const form = within(await screen.findByRole("form", { name: "Edit Tennoji Zoo" }));
+  await t.user.selectOptions(form.getByLabelText("Priority"), "must");
+  await t.user.click(form.getByRole("button", { name: "Save" }));
+  await eventually(async () => (await zoo()).priority, "must");
+  expect(await zoo()).toMatchObject({ ownNotes: null, ownDurationMin: 90 });
+});
+
+test("adding a hidden place again through the form shows it, with the duration it had", async () => {
+  const t = await demoTrip();
+  const ref = "google:e2e-lantern-museum";
+  const { id } = await t.call("POST", `${t.trip}/ideas/from-place`, { ref, durationMin: 180 });
+  await t.call("PATCH", `${t.trip}/ideas/${id}`, { hidden: true });
+  await t.open(`${t.trip}/route?tab=ideas`);
+  await row("Hidden on this Trip");
+  await t.user.click(await screen.findByRole("button", { name: "New Idea" }));
+  const form = within(await screen.findByRole("form", { name: "New Idea" }));
+  await t.user.type(form.getByLabelText("Search places or paste a Google Maps link"), "Lantern Mus");
+  await t.user.click(await form.findByRole("button", { name: /^Lantern Museum/ }));
+  await waitFor(() => expect(form.getByLabelText<HTMLInputElement>("Name").value).toBe("Lantern Museum"));
+  await t.user.click(form.getByRole("button", { name: "Add Idea" }));
+  await eventually(has(t, "Lantern Museum"), true);
+  await gone(() => screen.queryByRole("button", { name: /^Hidden on this Trip/ }));
+  const added = (await t.call("GET", `${t.trip}/ideas`)).find((i: any) => i.id === id);
+  expect(added).toMatchObject({ durationMin: 180, ownDurationMin: null });
+});
