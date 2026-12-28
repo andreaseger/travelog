@@ -1,5 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
-import { signInWithDemoTrip } from "./fixtures.ts";
+import { expect, test, type Page, signInWithDemoTrip } from "./fixtures.ts";
 
 /** How the Share page names Day n of a Trip starting on `startDate`: "Fri 11 Dec". */
 function dayLabel(startDate: string, n: number) {

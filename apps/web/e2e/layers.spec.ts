@@ -1,5 +1,4 @@
-import { expect, test } from "@playwright/test";
-import { signInWithDemoTrip } from "./fixtures.ts";
+import { expect, test, signInWithDemoTrip } from "./fixtures.ts";
 
 // The open map draws with WebGL, in software here; its tiles are never asked for.
 test.use({

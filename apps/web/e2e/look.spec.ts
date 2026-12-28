@@ -1,5 +1,4 @@
-import { expect, test } from "@playwright/test";
-import { signInWithDemoTrip } from "./fixtures.ts";
+import { expect, test, signInWithDemoTrip } from "./fixtures.ts";
 
 test("theme and coloured Stops are yours on every device; a Share link stays in ink", async ({
   page,

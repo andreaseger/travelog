@@ -1,5 +1,4 @@
-import { expect, test, type Locator } from "@playwright/test";
-import { signInWithDemoTrip } from "./fixtures.ts";
+import { expect, test, type Locator, signInWithDemoTrip } from "./fixtures.ts";
 
 // The demo Trip's today is Day 21 in Osaka: Umeda Sky Building (done), Shinsekai kushikatsu,
 // then the okonomiyaki dinner with a 19:00 Anchor. Day 22 is the Day Trip to Nara.

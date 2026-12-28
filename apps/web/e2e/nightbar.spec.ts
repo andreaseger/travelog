@@ -1,5 +1,4 @@
-import { expect, test } from "@playwright/test";
-import { signInWithDemoTrip } from "./fixtures.ts";
+import { expect, test, signInWithDemoTrip } from "./fixtures.ts";
 
 test("the night bar: a name opens the Stop, a block that day, a Visit dropped on a day lands there", async ({
   page,

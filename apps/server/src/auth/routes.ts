@@ -140,6 +140,12 @@ export function testLoginRoutes(auth: Auth, paperless: PaperlessClient | null) {
       .post("/login", async (c) =>
         auth.api.e2eLogin({ body: await c.req.json(), headers: c.req.raw.headers, asResponse: true }),
       )
+      // Ideas are there for everyone, so a test starts without those of the one before.
+      .post("/reset", (c) => {
+        c.var.db.delete(schema.trip).run();
+        c.var.db.delete(schema.spot).run();
+        return c.body(null, 204);
+      })
       // Gives the signed-in user the demo Trip, so e2e tests and screenshots start from real data.
       .post("/seed", requireAuth, (c) => c.json(seedDemoTrip(c.var.db, c.var.principal.userId), 201))
       // Puts a document into the made-up Paperless, as if it had come in by email.

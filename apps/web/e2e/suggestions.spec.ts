@@ -1,5 +1,4 @@
-import { expect, test } from "@playwright/test";
-import { signInWithDemoTrip } from "./fixtures.ts";
+import { expect, test, signInWithDemoTrip } from "./fixtures.ts";
 
 test("suggested Ideas: look through them, add the ones you like, and they are in the Stop", async ({
   page,

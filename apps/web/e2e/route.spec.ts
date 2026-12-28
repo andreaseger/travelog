@@ -1,5 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
-import { calendarDay, pickDates, showDay, signInWithDemoTrip } from "./fixtures.ts";
+import { expect, test, type Page, calendarDay, pickDates, showDay, signInWithDemoTrip } from "./fixtures.ts";
 
 const stopButtons = (page: Page) =>
   page.getByRole("list", { name: "Route" }).getByRole("button", { name: /^Stop \d/ });

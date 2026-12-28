@@ -1,5 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
-import { signInWithDemoTrip } from "./fixtures.ts";
+import { expect, test, type Page, signInWithDemoTrip } from "./fixtures.ts";
 
 // The installed app offline: the service worker serves the app shell, the Trip comes from the
 // offline copy in IndexedDB, and writes made offline wait in a queue until the server is back.
