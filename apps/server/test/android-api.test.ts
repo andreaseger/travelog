@@ -128,6 +128,9 @@ test("the answers still have all the Android app reads", async () => {
     all(destinations.map((d: { id: string }) => `/trips/${trip}/destinations/${d.id}/${what}`));
   const suggestions = await near("suggestions");
   expect((await call("ana", "POST", `/trips/${trip}/ideas/from-place`, { ref })).status).toBe(201);
+  await call("ana", "POST", `/trips/${trip}/ideas/${far.id}/hide`);
+  const hidden = await get(`/trips/${trip}/ideas/hidden`);
+  expect(hidden).toHaveLength(1);
   const answers = {
     config: [await get("/config")],
     suggestions,
@@ -136,7 +139,9 @@ test("the answers still have all the Android app reads", async () => {
     lines: await near("transit-lines"),
     trips: await get("/trips"),
     trip: [overview],
-    ideas: await get(`/trips/${trip}/ideas`),
+    ideas: [...(await get(`/trips/${trip}/ideas`)), ...(await get(`/trips/${trip}/ideas?scope=everywhere`))],
+    "all-ideas": await get("/ideas"),
+    "hidden-ideas": hidden,
     inbox: await get(`/trips/${trip}/inbox`),
     todos: [todos],
     documents: [await get(`/trips/${trip}/documents`)],
@@ -176,6 +181,8 @@ test("the server still takes every change the Android app sends", async () => {
     linkIdea: crypto.randomUUID(),
     newIdea: crypto.randomUUID(),
     guideIdea: crypto.randomUUID(),
+    sharedIdea: crypto.randomUUID(),
+    sharedPlace: crypto.randomUUID(),
     inboxIdea: crypto.randomUUID(),
     newDestination: crypto.randomUUID(),
     stop: crypto.randomUUID(),
@@ -253,7 +260,13 @@ test("the server still takes every change the Android app sends", async () => {
   const { body: planned } = await call("ana", "GET", `/trips/${trip}/ideas`);
   const idea = (id: string) => planned.find((i: { id: string }) => i.id === id);
   expect(idea(values.placeIdea!)).toMatchObject({ name: "Lantern Alley Café", priority: "must" });
-  expect(idea(values.linkIdea!)).toMatchObject({ name: "Lanterns", category: "bar", lat: 34.6679 });
+  expect(idea(values.linkIdea!)).toMatchObject({
+    name: "Lanterns",
+    category: "bar",
+    lat: 34.6679,
+    notes: "At night",
+    ownDurationMin: 30,
+  });
   expect(idea(values.inboxIdea!)).toMatchObject({ name: "Ramen", links: ["https://example.com/ramen"] });
   expect(idea(values.guideIdea!)).toMatchObject({ name: "Moon Bridge", localName: "月の橋" });
   expect(idea(values.newIdea!)).toBeUndefined();

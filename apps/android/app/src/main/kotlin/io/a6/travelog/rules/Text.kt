@@ -18,6 +18,9 @@ private val WEEKDAY = DateTimeFormatter.ofPattern("EEE d", Locale.ENGLISH)
 /** `Tue 21 Apr` */
 fun dayText(date: String): String = LocalDate.parse(date).format(DAY)
 
+/** `Tue 21 Apr 2026`, for what is long ago. */
+fun longDateText(date: String): String = "${dayText(date)} ${date.take(4)}"
+
 /** `Tuesday 21 April` */
 fun longDayText(date: String): String = LocalDate.parse(date).format(LONG_DAY)
 

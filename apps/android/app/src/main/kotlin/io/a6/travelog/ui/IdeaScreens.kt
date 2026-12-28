@@ -13,10 +13,12 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
@@ -36,12 +38,16 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import io.a6.travelog.R
+import io.a6.travelog.data.Destination
 import io.a6.travelog.data.Idea
 import io.a6.travelog.data.IdeaFields
 import io.a6.travelog.data.InboxItem
 import io.a6.travelog.data.KeptWith
+import io.a6.travelog.data.Own
 import io.a6.travelog.data.Paths
 import io.a6.travelog.data.Plan
+import io.a6.travelog.data.SharedIdea
+import io.a6.travelog.data.Travelog
 import io.a6.travelog.data.Write
 import io.a6.travelog.data.json
 import io.a6.travelog.rules.dayText
@@ -82,16 +88,26 @@ private data class IdeaDraft(
     val priority: String,
     val notes: String,
     val destinationId: String?,
+    /** Whether the notes and the duration are only for this Trip. */
+    val own: Boolean = false,
 ) {
     /** Only what is different from [before]. */
-    fun changedFrom(before: IdeaDraft) =
-        IdeaFields(
-            name = name.takeIf { it != before.name },
-            category = category.takeIf { it != before.category },
-            priority = priority.takeIf { it != before.priority },
-            notes = notes.takeIf { it != before.notes },
-            keptWith = KeptWith(destinationId).takeIf { it.id != before.destinationId },
-        )
+    fun changedFrom(
+        before: IdeaDraft,
+        durationMin: Int? = null,
+    ) = IdeaFields(
+        name = name.takeIf { it != before.name },
+        category = category.takeIf { it != before.category },
+        priority = priority.takeIf { it != before.priority },
+        notes = notes.takeIf { it != before.notes && !own && !before.own },
+        keptWith = KeptWith(destinationId).takeIf { it.id != before.destinationId },
+        own =
+            when {
+                own && (!before.own || notes != before.notes) -> Own(notes, durationMin)
+                !own && before.own -> Own()
+                else -> null
+            },
+    )
 }
 
 /** A new Idea from what was found, with a day when it was looked for on one. */
@@ -130,7 +146,9 @@ fun NewIdeaScreen(
         return null
     }
     IdeaForm(
-        scope,
+        app,
+        scope.pages,
+        scope.trip.destinations,
         title = "New Idea",
         start = IdeaDraft(page.name, if (isPlace) null else "activity", "want", "", page.destinationId),
         isPlace = isPlace,
@@ -150,8 +168,16 @@ fun EditIdeaScreen(
 ) {
     val app = scope.app
     val answer by app.answer(Paths.ideas(scope.tripId), ListSerializer(Idea.serializer()), List<Idea>::with)
-    val now = answer.value?.find { it.id == id }
-    // Stays while it is being deleted.
+    val near = answer.value?.find { it.id == id }
+    val now =
+        if (near != null || answer.value == null) {
+            near
+        } else {
+            val everywhere by
+                app.answer(Paths.everywhere(scope.tripId), ListSerializer(Idea.serializer()), List<Idea>::with)
+            everywhere.value?.find { it.id == id }
+        }
+    // Stays when it goes from the list meanwhile.
     var seen by remember { mutableStateOf(now) }
     if (now != null && now != seen) seen = now
     val before = seen
@@ -167,16 +193,18 @@ fun EditIdeaScreen(
     val touches =
         listOf(Paths.ideas(scope.tripId), Paths.trip(scope.tripId)) +
             before.visits.map { Paths.day(scope.tripId, it.date) }.distinct()
-    var deleting by rememberSaveable { mutableStateOf(false) }
     IdeaForm(
-        scope,
+        app,
+        scope.pages,
+        scope.trip.destinations,
         title = "Edit Idea",
-        start = before.run { IdeaDraft(name, category, priority, notes, destinationId) },
+        start = before.run { IdeaDraft(name, category, priority, notes, destinationId, hasOwn) },
         isPlace = before.at != null,
+        canOwn = true,
         needsName = true,
         save = "Save",
         onSave = { _, draft, from ->
-            val changed = draft.changedFrom(from)
+            val changed = draft.changedFrom(from, before.durationMin)
             val problem =
                 if (changed == IdeaFields()) {
                     null
@@ -186,25 +214,49 @@ fun EditIdeaScreen(
             if (problem == null) scope.pages.close()
             problem
         },
-    ) { busy -> Action("Delete Idea", weight = Weight.TEXT, enabled = !busy) { deleting = true } }
-    if (deleting) {
-        ConfirmDelete(
-            "Delete ${before.name}?",
-            if (before.visits.isEmpty()) {
-                "Its notes and links go with it."
-            } else {
-                "Its notes and links go with it, and it is taken off ${before.visits.joinToString { dayText(it.date) }}."
-            },
-            onClose = { deleting = false },
-        ) {
-            val problem = app.change(Plan.deleteIdea(scope.tripId, id), touches = touches).problem
-            if (problem == null) {
-                app.say("${before.name} deleted")
-                scope.pages.close()
-            }
-            problem
+    ) { busy ->
+        Action("Hide on this Trip", weight = Weight.TEXT, icon = R.drawable.ic_visibility_off, enabled = !busy) {
+            app.hideIdea(scope.tripId, before)
+            scope.pages.close()
         }
     }
+}
+
+/** What every Trip shares of an Idea. */
+@Composable
+fun EditSharedScreen(
+    app: Travelog,
+    pages: Pages,
+    id: String,
+) {
+    val answer by app.answer(Paths.ALL_IDEAS, ListSerializer(SharedIdea.serializer()))
+    val idea = answer.value?.find { it.id == id }
+    if (idea == null) {
+        TopBar(app, "Edit Idea", pages::back)
+        if (answer.value == null && answer.pending) {
+            Loading()
+        } else {
+            Empty("This Idea isn't here", answer.problem ?: "It may have been deleted.")
+        }
+        return
+    }
+    IdeaForm(
+        app,
+        pages,
+        destinations = emptyList(),
+        title = "Edit Idea",
+        start = idea.run { IdeaDraft(name, category, "want", notes, null) },
+        isPlace = true,
+        shared = true,
+        needsName = true,
+        save = "Save",
+        onSave = { _, draft, from ->
+            val changed = draft.changedFrom(from)
+            val problem = if (changed == IdeaFields()) null else app.changeShared(Plan.updateShared(id, changed))
+            if (problem == null) pages.close()
+            problem
+        },
+    )
 }
 
 /** An Inbox item becomes an Idea; its link goes with it. */
@@ -233,7 +285,9 @@ fun InboxIdeaScreen(
         return
     }
     IdeaForm(
-        scope,
+        app,
+        scope.pages,
+        scope.trip.destinations,
         title = "New Idea",
         start =
             IdeaDraft(
@@ -291,7 +345,10 @@ private typealias SaveIdea = suspend (id: String, IdeaDraft, from: IdeaDraft) ->
 /** The fields of an Idea. What was typed stays when saving fails. */
 @Composable
 private fun IdeaForm(
-    scope: TripScope,
+    app: Travelog,
+    pages: Pages,
+    /** What an Idea without a place can be kept with. */
+    destinations: List<Destination>,
     title: String,
     start: IdeaDraft,
     isPlace: Boolean,
@@ -300,6 +357,10 @@ private fun IdeaForm(
     onSave: SaveIdea,
     /** The id of a new Idea that has one already. */
     ownId: String? = null,
+    /** In All Ideas: nothing that a Trip says for itself, like the priority. */
+    shared: Boolean = false,
+    /** Whether the Trip may have notes of its own. */
+    canOwn: Boolean = false,
     orElse: Pair<String, SaveIdea>? = null,
     more: (@Composable RowScope.(busy: Boolean) -> Unit)? = null,
 ) {
@@ -308,7 +369,8 @@ private fun IdeaForm(
     var priority by rememberSaveable { mutableStateOf(start.priority) }
     var notes by rememberSaveable { mutableStateOf(start.notes) }
     var destinationId by rememberSaveable { mutableStateOf(start.destinationId) }
-    val draft = IdeaDraft(name.trim(), category, priority, notes.trim(), destinationId)
+    var own by rememberSaveable { mutableStateOf(start.own) }
+    val draft = IdeaDraft(name.trim(), category, priority, notes.trim(), destinationId, own)
     // As text, so that it is kept together with what was typed.
     var startedFrom by rememberSaveable { mutableStateOf(json.encodeToString(start)) }
     val from = remember(startedFrom) { json.decodeFromString<IdeaDraft>(startedFrom) }
@@ -320,13 +382,14 @@ private fun IdeaForm(
         if (priority == from.priority) priority = start.priority
         if (notes == from.notes) notes = start.notes
         if (destinationId == from.destinationId) destinationId = start.destinationId
+        if (own == from.own) own = start.own
         startedFrom = json.encodeToString(start)
     }
-    Unsaved(scope.pages, name != from.name || notes != from.notes)
+    Unsaved(pages, name != from.name || notes != from.notes)
     // Trying again after a lost answer doesn't make a second one.
     val id = rememberSaveable { ownId ?: newKey() }
     var picking by rememberSaveable { mutableStateOf<String?>(null) }
-    val busy = scope.pages.busy
+    val busy = pages.busy
     var problem by rememberSaveable { mutableStateOf<String?>(null) }
     val coroutines = rememberCoroutineScope()
 
@@ -336,17 +399,17 @@ private fun IdeaForm(
             return
         }
         problem = null
-        scope.pages.busy = true
+        pages.busy = true
         coroutines.launch {
             try {
                 problem = how(id, draft, from)
             } finally {
-                scope.pages.busy = false
+                pages.busy = false
             }
         }
     }
     Column(Modifier.fillMaxSize()) {
-        TopBar(scope.app, title, scope.pages::back)
+        TopBar(app, title, pages::back)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding()) {
             TextField(
                 name,
@@ -359,23 +422,44 @@ private fun IdeaForm(
             )
             Field("Category", categoryNames[category] ?: "What the place is") { if (!busy) picking = "category" }
             if (!isPlace) {
-                val destination = scope.trip.destinations.find { it.id == destinationId }
+                val destination = destinations.find { it.id == destinationId }
                 Field("Keep with", destination?.name ?: "No Destination") { if (!busy) picking = "destination" }
             }
-            Quiet("Priority", Modifier.padding(Side, 12.dp, Side, 4.dp))
-            Row(Modifier.padding(horizontal = Side), Arrangement.spacedBy(8.dp)) {
-                for ((value, label) in priorityNames) Option(label, value == priority) { if (!busy) priority = value }
+            if (!shared) {
+                Quiet("Priority", Modifier.padding(Side, 12.dp, Side, 4.dp))
+                Row(Modifier.padding(horizontal = Side), Arrangement.spacedBy(8.dp)) {
+                    for ((value, label) in priorityNames) {
+                        Option(label, value == priority) { if (!busy) priority = value }
+                    }
+                }
             }
-            TextField(
-                notes,
-                { notes = it },
-                Modifier.fillMaxWidth().padding(horizontal = Side, vertical = 16.dp),
-                enabled = !busy,
-                label = { Text("Notes") },
-                minLines = 3,
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-            )
-            Column(Modifier.padding(horizontal = Side), Arrangement.spacedBy(8.dp)) {
+            // Back to what all Trips share, which isn't at hand here.
+            val dropsOwn = from.own && !own
+            if (!dropsOwn) {
+                TextField(
+                    notes,
+                    { notes = it },
+                    Modifier.fillMaxWidth().padding(horizontal = Side, vertical = 16.dp),
+                    enabled = !busy,
+                    label = { Text("Notes") },
+                    minLines = 3,
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                )
+            }
+            if (canOwn) {
+                ListRow(
+                    "Notes and duration only for this Trip",
+                    Modifier.toggleable(own, enabled = !busy, role = Role.Checkbox) { own = it },
+                    meta =
+                        when {
+                            own -> "Other Trips keep the shared ones."
+                            dropsOwn -> "Saving goes back to the shared ones."
+                            else -> "What you change here shows on every Trip."
+                        },
+                    trailing = { Checkbox(own, null, Modifier.padding(12.dp)) },
+                )
+            }
+            Column(Modifier.padding(horizontal = Side, vertical = 8.dp), Arrangement.spacedBy(8.dp)) {
                 problem?.let { Problem(it) }
                 Action(if (busy) "Saving…" else save, Modifier.fillMaxWidth(), Weight.PRIMARY, enabled = !busy) {
                     submit(onSave)
@@ -397,7 +481,7 @@ private fun IdeaForm(
         "destination" -> {
             val names =
                 mapOf<String?, String>(null to "No Destination") +
-                    scope.trip.destinations.associate { it.id to it.name }
+                    destinations.associate { it.id to it.name }
             PickSheet("Keep with", names, destinationId, { picking = null }) { destinationId = it }
         }
     }
@@ -484,6 +568,7 @@ fun ConfirmDelete(
     title: String,
     text: String,
     onClose: () -> Unit,
+    label: String = "Delete",
     delete: suspend () -> String?,
 ) {
     var busy by remember { mutableStateOf(false) }
@@ -492,7 +577,7 @@ fun ConfirmDelete(
     AlertDialog(
         onDismissRequest = { if (!busy) onClose() },
         confirmButton = {
-            Action(if (busy) "Deleting…" else "Delete", weight = Weight.DANGER, enabled = !busy) {
+            Action(if (busy) "Deleting…" else label, weight = Weight.DANGER, enabled = !busy) {
                 busy = true
                 coroutines.launch {
                     problem = delete()

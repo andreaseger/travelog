@@ -55,6 +55,7 @@ import io.a6.travelog.data.Plan
 import io.a6.travelog.data.ServerConfig
 import io.a6.travelog.data.Suggestion
 import io.a6.travelog.data.Suggestions
+import io.a6.travelog.data.Travelog
 import io.a6.travelog.rules.IdeaFinder
 import io.a6.travelog.rules.SuggestionGroup
 import io.a6.travelog.rules.distanceText
@@ -212,13 +213,14 @@ private fun Found(
         val fields = IdeaFields(keptWith = KeptWith(destination.id).takeIf { suggestion.lat == null })
         app.finish {
             val request = Plan.createIdea(scope.tripId, id, IdeaSource(ref = suggestion.ref), fields = fields)
-            val problem = app.keepIdea(scope.tripId, id, request, IdeaFields()).problem
+            val made = app.keepIdea(scope.tripId, id, request, IdeaFields())
+            val problem = made.problem
             adding.remove(suggestion.ref)
             if (problem == null) {
                 app.say("${suggestion.name} added to the Ideas") {
                     ids.remove(suggestion.ref)
                     app.finish {
-                        val undo = Plan.deleteIdea(scope.tripId, id)
+                        val undo = Plan.takeBackIdea(scope.tripId, made.idea?.id ?: id)
                         val failed = app.change(undo, touches = listOf(Paths.ideas(scope.tripId))).problem
                         if (failed != null) app.say("${suggestion.name} wasn't removed. $failed")
                     }
@@ -301,7 +303,7 @@ private fun Found(
                 ground = layers.ground,
                 markers =
                     onMap.map {
-                        val pin = if (finder.find(it) == null) Pin.SUGGESTION else Pin.IDEA
+                        val pin = finder.find(it)?.pin ?: Pin.SUGGESTION
                         Marker(it.ref, it.at!!, pin, it.name)
                     },
                 path = emptyList(),
@@ -516,12 +518,12 @@ private fun linked(link: Pair<String, String>) =
 /** What the guide says about an Idea that was made from it; nothing for any other. */
 @Composable
 fun GuideOf(
-    scope: TripScope,
+    app: Travelog,
     placeRef: String,
     /** Whether to say its opening hours too, when they aren't shown already. */
     hours: Boolean,
 ) {
-    val answer by scope.app.answer(Paths.place(placeRef), PlaceDetails.serializer())
+    val answer by app.answer(Paths.place(placeRef), PlaceDetails.serializer())
     val place = answer.value
     val guide = place?.guide
     if (guide != null) {

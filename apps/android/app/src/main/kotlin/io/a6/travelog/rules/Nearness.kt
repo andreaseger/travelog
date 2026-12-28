@@ -5,6 +5,7 @@ import io.a6.travelog.data.Destination
 import io.a6.travelog.data.Idea
 import io.a6.travelog.data.Overview
 import io.a6.travelog.data.Stopover
+import kotlinx.serialization.Serializable
 import kotlin.math.asin
 import kotlin.math.cos
 import kotlin.math.pow
@@ -25,6 +26,26 @@ data class LatLng(
     val lat: Double,
     val lng: Double,
 )
+
+/** The part of the world a map shows. */
+@Serializable
+data class MapArea(
+    val south: Double,
+    val west: Double,
+    val north: Double,
+    val east: Double,
+) {
+    val middle get() = LatLng((south + north) / 2, (west + east) / 2)
+    val width get() = east - west
+
+    /** Also across the 180th meridian, where a map counts on. */
+    operator fun contains(at: LatLng) =
+        at.lat in south..north && listOf(-360.0, 0.0, 360.0).any { at.lng + it in west..east }
+}
+
+/** Those a map of [area] shows, and those without a place, which no map has. All of them without an area. */
+fun <T : Spot> List<T>.on(area: MapArea?) =
+    if (area == null) this else filter { spot -> spot.at?.let { it in area } ?: true }
 
 /** As far from a Destination's centre as an Idea still counts as in the city. */
 const val CITY_KM = 20.0

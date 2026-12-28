@@ -51,6 +51,7 @@ fun PlaceCard(
                         ?.let { if (item.anchor != null) "fixed at $it" else "about $it" },
                     spot?.planned?.let { "on ${dayText(it.date)}" },
                     spot?.done?.let { "done ${dayText(it)}" },
+                    idea.visitedText,
                 ).joinToString(" · "),
             )
             if (from != null && at != null) Quiet("${distanceText(metersBetween(from.at, at))} from ${from.name}")

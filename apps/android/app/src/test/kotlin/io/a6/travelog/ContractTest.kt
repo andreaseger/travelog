@@ -10,6 +10,7 @@ import io.a6.travelog.data.FoundCity
 import io.a6.travelog.data.FoundLines
 import io.a6.travelog.data.FoundPlaces
 import io.a6.travelog.data.FoundSuggestions
+import io.a6.travelog.data.HiddenIdea
 import io.a6.travelog.data.Idea
 import io.a6.travelog.data.IdeaFields
 import io.a6.travelog.data.IdeaSource
@@ -19,11 +20,13 @@ import io.a6.travelog.data.KnownPlaces
 import io.a6.travelog.data.NewTrip
 import io.a6.travelog.data.Outbox
 import io.a6.travelog.data.Overview
+import io.a6.travelog.data.Own
 import io.a6.travelog.data.Place
 import io.a6.travelog.data.PlaceDetails
 import io.a6.travelog.data.Plan
 import io.a6.travelog.data.RouteChanged
 import io.a6.travelog.data.ServerConfig
+import io.a6.travelog.data.SharedIdea
 import io.a6.travelog.data.StopDates
 import io.a6.travelog.data.StopDetail
 import io.a6.travelog.data.StopEnds
@@ -82,6 +85,8 @@ class ContractTest {
         check("trip", Overview.serializer())
         check("ideas", Idea.serializer())
         check("idea", Idea.serializer(), without = "[].visits")
+        check("all-ideas", SharedIdea.serializer())
+        check("hidden-ideas", HiddenIdea.serializer())
         check("inbox", InboxItem.serializer())
         check("documents", Documents.serializer())
         check("todos", Todos.serializer())
@@ -124,7 +129,7 @@ class ContractTest {
             ) + dayWrites(idea) + todoWrites()
         val newTrip = NewTrip("{newTrip}", "Taiwan", "2027-03-01", "2027-03-14")
         val sent =
-            (writes.map { it.request } + newTrip.request + planning() + fixes()).map { request ->
+            (writes.map { it.request } + newTrip.request + planning() + fixes() + sharing()).map { request ->
                 buildJsonObject {
                     put("method", request.method)
                     put("path", request.path)
@@ -189,6 +194,24 @@ class ContractTest {
             Plan.setTripNotes("{newTrip}", "## Money\nCash for markets"),
         )
 
+    private fun sharing(): List<WriteRequest> =
+        listOf(
+            Plan.updateIdea("{trip}", "{linkIdea}", IdeaFields(own = Own("At night", 30))),
+            Plan.updateIdea("{trip}", "{placeIdea}", IdeaFields(own = Own())),
+            Plan.hideIdea("{trip}", "{linkIdea}"),
+            Plan.showIdea("{trip}", "{linkIdea}"),
+            Plan.createShared("{sharedIdea}", IdeaSource(name = "Moon festival"), "s"),
+            Plan.createShared(
+                "{sharedPlace}",
+                IdeaSource(url = "https://www.google.com/maps/@35.0116,135.7681,17z"),
+                "s",
+            ),
+            Plan.updateShared("{sharedIdea}", IdeaFields("Moon Festival", "activity", notes = "In autumn")),
+            Plan.keepApart("{sharedIdea}", "{sharedPlace}"),
+            Plan.mergeShared("{sharedPlace}", "{sharedIdea}"),
+            Plan.deleteShared("{sharedPlace}"),
+        )
+
     private fun planning(): List<WriteRequest> {
         val taipei =
             FoundCity("Taipei", "臺北", "zh-Hant", "TW", "Taiwan", null, 25.04776, 121.53185, "Asia/Taipei")
@@ -229,7 +252,7 @@ class ContractTest {
                 "{newIdea}",
                 IdeaFields(category = "food", notes = "Live octopus", keptWith = KeptWith(null)),
             ),
-            Plan.deleteIdea("{trip}", "{newIdea}"),
+            Plan.takeBackIdea("{trip}", "{newIdea}"),
             Plan.convertInbox("{trip}", "{item}", "{inboxIdea}", IdeaFields("Ramen", "food", "want", "", osaka)),
             Plan.deleteInbox("{trip}", "{item}"),
             Plan.createDestination("{newTrip}", "{newDestination}", taipei),

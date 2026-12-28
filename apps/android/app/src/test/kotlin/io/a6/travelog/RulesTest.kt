@@ -631,9 +631,10 @@ class RulesTest {
     @Test
     fun `app and server know when one is too old for the other`() {
         fun fit(api: String) = Travelog.fitOf("""{"ok":true,"version":"dev","revision":""$api}""")
-        assertEquals(Fit.OK, fit(""","api":{"current":1,"oldest":1}"""))
+        assertEquals(Fit.OK, fit(""","api":{"current":2,"oldest":1}"""))
         assertEquals(Fit.OK, fit(""","api":{"current":7,"oldest":1}"""))
-        assertEquals(Fit.UPDATE_APP, fit(""","api":{"current":7,"oldest":2}"""))
+        assertEquals(Fit.UPDATE_APP, fit(""","api":{"current":7,"oldest":3}"""))
+        assertEquals(Fit.UPDATE_SERVER, fit(""","api":{"current":1,"oldest":1}"""))
         assertEquals(Fit.UPDATE_SERVER, fit(""))
         assertNull(Travelog.fitOf("<html>"))
     }

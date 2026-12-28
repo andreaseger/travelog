@@ -1,5 +1,6 @@
 package io.a6.travelog.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -8,10 +9,13 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.SaveableStateHolder
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import io.a6.travelog.data.IdeaSource
+import io.a6.travelog.data.Travelog
 import io.a6.travelog.data.json
+import io.a6.travelog.rules.Spot
 import kotlinx.serialization.Serializable
 
 /** A screen in front of a Trip's tabs, to find, write or change something. */
@@ -69,6 +73,8 @@ sealed interface Page {
     @Serializable
     data class NewStop(
         val position: Int,
+        /** To look for first. */
+        val city: String = "",
     ) : Page
 
     @Serializable
@@ -86,6 +92,26 @@ sealed interface Page {
         val id: String? = null,
     ) : Page
 }
+
+/** Pages about All Ideas, which are there without a Trip too. */
+@Serializable
+sealed interface SharedPage : Page
+
+@Serializable
+data object AllIdeasPage : SharedPage
+
+/** Finds a place to save, first around what the map showed. */
+@Serializable
+data class FindSharedPage(
+    override val lat: Double? = null,
+    override val lng: Double? = null,
+) : SharedPage,
+    Spot
+
+@Serializable
+data class EditSharedPage(
+    val id: String,
+) : SharedPage
 
 /** A [page] and the [id] its state is kept under while another one is in front of it. */
 @Serializable
@@ -174,6 +200,31 @@ fun AskToLeave(pages: Pages) {
     )
 }
 
+/** The page on top, if there is one, with the way back from it. Where the others were is kept in [behind]. */
+@Composable
+fun PageInFront(
+    pages: Pages,
+    behind: SaveableStateHolder,
+    show: @Composable (Page) -> Unit,
+) {
+    val (id, page) = pages.top ?: return
+    BackHandler { pages.back() }
+    behind.SaveableStateProvider(id) { show(page) }
+    AskToLeave(pages)
+    DisposableEffect(id) { onDispose { if (!pages.has(id)) behind.removeState(id) } }
+}
+
+@Composable
+fun SharedPageScreen(
+    app: Travelog,
+    pages: Pages,
+    page: SharedPage,
+) = when (page) {
+    is AllIdeasPage -> AllIdeasScreen(app, pages)
+    is FindSharedPage -> FindSharedScreen(app, pages, page)
+    is EditSharedPage -> EditSharedScreen(app, pages, page.id)
+}
+
 @Composable
 fun PageScreen(
     scope: TripScope,
@@ -189,5 +240,6 @@ fun PageScreen(
     is Page.Documents -> DocumentsScreen(scope)
     is Page.TripNotes -> TripNotesScreen(scope)
     is Page.Todos -> TodosScreen(scope)
+    is SharedPage -> SharedPageScreen(scope.app, scope.pages, page)
     is Page.EditTodo -> EditTodoScreen(scope, page.id)
 }
