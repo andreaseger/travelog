@@ -12,6 +12,7 @@ import android.util.Log
 import android.view.View
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -230,7 +231,7 @@ fun TripMap(
         AndroidView({ view }, Modifier.fillMaxSize().semantics { contentDescription = "Map" })
         Text(
             stringResource(R.string.map_credit),
-            Modifier.align(Alignment.BottomStart).padding(4.dp),
+            Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(4.dp),
             palette.muted,
             fontSize = 11.sp,
             lineHeight = 14.sp,
