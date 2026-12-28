@@ -5,7 +5,7 @@ import { z } from "zod";
 import type { Db } from "@travelog/domain/db";
 import type { MemberRole } from "@travelog/domain/schema";
 import { API } from "./api-version.ts";
-import { type Auth, mcpAvailable } from "./auth/auth.ts";
+import { type Auth, MCP_SCOPES, mcpAvailable } from "./auth/auth.ts";
 import { type Principal, requireAuth, type ResolvePrincipal } from "./auth/principal.ts";
 import { meRoutes, testLoginRoutes } from "./auth/routes.ts";
 import type { Config } from "./config.ts";
@@ -116,7 +116,15 @@ export function createApp(deps: AppDeps) {
   if (mcpAvailable(deps.config)) {
     const mcp = createMcpHandler({ ...deps, documents, integrations });
     app.on(["GET", "POST", "DELETE"], "/mcp", (c) => mcp(c.req.raw));
-    app.get("/.well-known/oauth-protected-resource/*", (c) => deps.auth.handler(c.req.raw));
+    app.get("/.well-known/oauth-protected-resource/*", async (c) => {
+      const res = await deps.auth.handler(c.req.raw);
+      if (!res.ok) return res;
+      // better-auth leaves `offline_access` out. T3 Code asks for exactly the scopes listed here, so
+      // without it, it gets no refresh token and is signed out when the access token expires.
+      const headers = new Headers(res.headers);
+      headers.delete("content-length");
+      return Response.json({ ...(await res.json()), scopes_supported: MCP_SCOPES }, { headers });
+    });
     const authServerMetadata = oauthProviderAuthServerMetadata(deps.auth);
     app.get("/.well-known/oauth-authorization-server/*", (c) => authServerMetadata(c.req.raw));
   } else {

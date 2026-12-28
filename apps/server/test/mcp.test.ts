@@ -182,6 +182,32 @@ test("clients that register a loopback or app redirect without application_type 
   expect(await call(client, "list_trips", {})).toEqual([]);
 });
 
+test("a client that asks for the scopes in the resource metadata stays connected by refreshing", async () => {
+  const t = makeApp({ E2E: "1" });
+  const ana = await signIn(t, "ana@example.com", "Ana");
+  const resource = await (await t.app.request("/.well-known/oauth-protected-resource/mcp")).json();
+  const scopes = resource.scopes_supported.join(" ");
+  const redirect = T3_REGISTRATION.redirect_uris[0];
+  const token = await connectAgent(t, ana.cookie, scopes, "T3 Code", redirect, scopes);
+  expect(token.refresh_token).toBeTruthy();
+
+  const res = await t.app.request("/api/auth/oauth2/token", {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      grant_type: "refresh_token",
+      refresh_token: token.refresh_token!,
+      client_id: token.clientId,
+      resource: "http://localhost:3000/mcp",
+    }),
+  });
+  expect(res.status).toBe(200);
+  const refreshed = (await res.json()) as { access_token: string; refresh_token?: string };
+  expect(refreshed.refresh_token).toBeTruthy();
+  const client = await mcpClient(t, refreshed.access_token);
+  expect(await call(client, "list_trips", {})).toEqual([]);
+});
+
 test("a client retrying its registration isn't locked out, though endless registering still is", async () => {
   const t = makeApp({ NODE_ENV: "production" });
   const register = (body: unknown) =>
