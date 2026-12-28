@@ -26,6 +26,10 @@ mise pins Bun and Node (`mise.toml`); run `mise install` once. Use `mise exec --
 | Android app: check (format, lint, unit tests), build, install on a phone     | `mise run check`, `mise run build`, `mise run install` in `apps/android`                                                                                                                 |
 | New migration after a schema change                                          | `cd packages/domain && bunx drizzle-kit generate --name <what>`                                                                                                                          |
 
+## Every feature, three ways in
+
+A feature is done when it works in **the web app, the Android app and the MCP tools** (`apps/server/src/mcp/tools.ts`), without being asked for each: same words, same rules, in the same pull request. The rule itself lives on the server or in `packages/domain`, so all three only show it. Leave one out only when it makes no sense there (signing in, passkeys, a map gesture for an agent), and say so in the pull request.
+
 ## Layout
 
 ```
