@@ -109,8 +109,8 @@ function runs(path: readonly Position[], passes: (p: Position) => boolean): Posi
   return out;
 }
 
-/** Leaves out points that lie within TOLERANCE_M of the line without them (Douglas and Peucker). */
-function simplify(path: readonly Position[]): Position[] {
+/** Leaves out points that lie within `tolerance` metres of the line without them (Douglas and Peucker). */
+function simplify(path: readonly Position[], tolerance: number): Position[] {
   const lngScale = METRES_PER_DEGREE * Math.cos((path[0]![1] * Math.PI) / 180);
   const flat = path.map(([lng, lat]) => [lng * lngScale, lat * METRES_PER_DEGREE] as const);
   const keep = new Set([0, path.length - 1]);
@@ -120,7 +120,7 @@ function simplify(path: readonly Position[]): Position[] {
     const [a, b] = [flat[from]!, flat[to]!];
     const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
     const length2 = dx * dx + dy * dy;
-    let [farthest, at] = [TOLERANCE_M, 0];
+    let [farthest, at] = [tolerance, 0];
     for (let i = from + 1; i < to; i++) {
       const p = flat[i]!;
       const t = length2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / length2)) : 0;
@@ -134,7 +134,7 @@ function simplify(path: readonly Position[]): Position[] {
   return path.filter((_, i) => keep.has(i));
 }
 
-/** Remembers which spots have a path already, in cells of SAME_M. */
+/** Remembers which spots have a path already, in cells of SAME_M or, towards the equator from `lat`, more. */
 function coverage(lat: number) {
   const cell: Position = [
     SAME_M / (METRES_PER_DEGREE * Math.cos((lat * Math.PI) / 180)),
@@ -160,7 +160,11 @@ function coverage(lat: number) {
 }
 
 /** One set of paths for all directions and variants of a line: the longest, then what the others add. */
-function mergePaths(relations: readonly RouteRelation[], box: Box): Position[][] {
+export function mergePaths(
+  relations: readonly RouteRelation[],
+  box: Box,
+  tolerance = TOLERANCE_M,
+): Position[][] {
   const inBox = ([lng, lat]: Position) =>
     lat >= box.south && lat <= box.north && lng >= box.west && lng <= box.east;
   const paths = relations
@@ -177,7 +181,7 @@ function mergePaths(relations: readonly RouteRelation[], box: Box): Position[][]
     .flatMap((path) => runs(densify(path), inBox))
     .map((path) => ({ path, length: lengthOf(path) }))
     .sort((a, b) => b.length - a.length);
-  const covered = coverage((box.south + box.north) / 2);
+  const covered = coverage(Math.max(Math.abs(box.south), Math.abs(box.north)));
   const kept: Position[][] = [];
   for (const { path } of paths) {
     const open = new Set(path.filter((p) => !covered.has(p)));
@@ -190,7 +194,9 @@ function mergePaths(relations: readonly RouteRelation[], box: Box): Position[][]
     for (const p of path) covered.add(p);
   }
   const round = (n: number) => Math.round(n * 1e5) / 1e5;
-  return kept.map((path) => simplify(path).map(([lng, lat]): Position => [round(lng), round(lat)]));
+  return kept.map((path) =>
+    simplify(path, tolerance).map(([lng, lat]): Position => [round(lng), round(lat)]),
+  );
 }
 
 function splitAtGaps(geometry: readonly ({ lat: number; lon: number } | null)[]): Position[][] {

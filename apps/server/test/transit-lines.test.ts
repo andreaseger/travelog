@@ -96,9 +96,10 @@ describe("Overpass adapter", () => {
       (err: Error) => err.message,
     );
   const answering = (...answers: { status?: number; json: unknown }[]) => {
-    const sent: { headers: Record<string, string>; query: string }[] = [];
-    const fetchFn = (async (_url: string, init: RequestInit) => {
+    const sent: { url: string; headers: Record<string, string>; query: string }[] = [];
+    const fetchFn = (async (url: string, init: RequestInit) => {
       sent.push({
+        url,
         headers: init.headers as Record<string, string>,
         query: new URLSearchParams(init.body as string).get("data")!,
       });
@@ -108,24 +109,30 @@ describe("Overpass adapter", () => {
     return { sent, provider: createOverpass("test/1.0", fetchFn, 0) };
   };
 
-  test("asks for the lines in a box, and leaves the source alone after a refusal", async () => {
+  test("asks for the lines in a box, and after a refusal asks the other server, then leaves both alone", async () => {
     const { sent, provider } = answering(
       { json: { elements: [relation({ colour: "#ff0000" }, way([0, 0], [4000, 0]))] } },
+      { status: 504, json: {} },
+      { json: { elements: [] } },
       { status: 429, json: {} },
     );
     expect(await provider.linesAround(CENTRE)).toHaveLength(1);
     expect(sent[0]!.headers["user-agent"]).toBe("test/1.0");
     expect(sent[0]!.query).toContain("subway|light_rail|monorail|tram");
     expect(sent[0]!.query).toMatch(/out geom\(34\.8\d+,134\.8\d+,35\.1\d+,135\.\d+\)/);
+    expect(await provider.linesAround(CENTRE)).toEqual([]);
     expect(await failure(provider)).toContain("429");
     expect(await failure(provider)).toContain("left alone");
-    expect(sent).toHaveLength(2);
+    const [first, other] = [sent[0]!.url, sent[2]!.url];
+    expect(other).not.toBe(first);
+    expect(sent.map((s) => s.url)).toEqual([first, first, other, other]);
   });
 
   test("an answer cut short is a failure, not a city without lines", async () => {
-    const { provider } = answering({
+    const cutShort = {
       json: { elements: [], remark: 'runtime error: Query timed out in "query" at line 1' },
-    });
+    };
+    const { provider } = answering(cutShort, cutShort);
     expect(await failure(provider)).toContain("timed out");
   });
 });

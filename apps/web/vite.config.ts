@@ -123,6 +123,13 @@ export default defineConfig({
             },
           },
           {
+            // The high-speed railways on the map with public transport: half a megabyte, only for who has it on.
+            urlPattern: ({ url, sameOrigin }) =>
+              sameOrigin && /\/assets\/high-speed-rail-/.test(url.pathname),
+            handler: "CacheFirst",
+            options: { cacheName: "map-railways", expiration: { maxEntries: 2 } },
+          },
+          {
             // The shade of the hills in the map style "Outdoors".
             urlPattern: /^https:\/\/tiles\.mapterhorn\.com\/.+\.webp$/,
             handler: "CacheFirst",

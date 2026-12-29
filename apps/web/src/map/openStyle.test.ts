@@ -8,10 +8,12 @@ const looks = (["light", "dark"] as const).flatMap((mode) => [
   { mode, style: "quiet" as const, name: mode },
   ...(["natural", "outdoors", "city"] as const).map((style) => ({ mode, style, name: `${mode}-${style}` })),
 ]);
+/** Its copy in the app, packed from the folder it is in here (build.gradle.kts). */
+const highSpeedUrl = "asset://high-speed-rail.json";
 const transports = [
   { layers: { transport: false }, suffix: "" },
-  { layers: { transport: true }, suffix: "-railways" },
-  { layers: { transport: true, transitUrl: "%LINES%" }, suffix: "-lines" },
+  { layers: { transport: true, highSpeedUrl }, suffix: "-railways" },
+  { layers: { transport: true, highSpeedUrl, transitUrl: "%LINES%" }, suffix: "-lines" },
 ];
 const files = looks.flatMap(({ name, ...look }) =>
   transports.map(({ layers, suffix }) => ({ file: `map-${name}${suffix}.json`, look, layers })),

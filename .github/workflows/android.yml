@@ -9,6 +9,8 @@ on:
       - "!apps/android/README.md"
       # What the app and the server agree on.
       - apps/server/test/android-api/**
+      # Packed into the app.
+      - apps/web/src/map/high-speed-rail/**
       - .github/workflows/android.yml
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]

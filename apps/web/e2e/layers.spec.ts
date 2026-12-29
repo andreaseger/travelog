@@ -16,8 +16,10 @@ test(
       await route.fulfill({ response, json: { ...(await response.json()), openMap: true } });
     });
     const lines: number[] = [];
+    const railways: number[] = [];
     page.on("response", (r) => {
       if (r.url().endsWith("/transit-lines")) lines.push(r.status());
+      if (r.url().includes("/high-speed-rail-")) railways.push(r.status());
     });
     await page.route("**/transit-lines", (route) =>
       route.fulfill({ status: 502, json: { error: "Overpass answered 504" } }),
@@ -35,6 +37,7 @@ test(
     await expect(popover.getByRole("radio", { name: "Quiet" })).toBeFocused();
     await expect(transport).not.toBeChecked();
     expect(lines).toEqual([]);
+    expect(railways).toEqual([]);
     // All of it is on the map, also on a phone.
     const map = (await page.locator('[data-renderer="open"]').boundingBox())!;
     const box = (await popover.boundingBox())!;
@@ -45,6 +48,7 @@ test(
     await expect(natural).toBeChecked();
     await transport.click();
     await expect(popover).toContainText("Lines aren't available right now");
+    await expect.poll(() => railways[0]).toBe(200);
     await page.keyboard.press("Escape");
     await expect(popover).toBeHidden();
     await expect(button).toBeFocused();
