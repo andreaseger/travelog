@@ -12,6 +12,7 @@ import android.util.Log
 import android.view.View
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,12 +41,14 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.a6.travelog.R
 import io.a6.travelog.rules.LatLng
+import io.a6.travelog.rules.MapArea
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
+import org.maplibre.android.camera.CameraUpdate
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLngBounds
 import org.maplibre.android.maps.MapLibreMap
@@ -53,8 +56,11 @@ import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 import org.maplibre.android.snapshotter.MapSnapshot
 import org.maplibre.android.snapshotter.MapSnapshotter
+import org.maplibre.android.style.expressions.Expression
 import org.maplibre.android.style.expressions.Expression.get
+import org.maplibre.android.style.expressions.Expression.has
 import org.maplibre.android.style.expressions.Expression.literal
+import org.maplibre.android.style.expressions.Expression.not
 import org.maplibre.android.style.expressions.Expression.product
 import org.maplibre.android.style.layers.LineLayer
 import org.maplibre.android.style.layers.PropertyFactory.iconAllowOverlap
@@ -63,16 +69,19 @@ import org.maplibre.android.style.layers.PropertyFactory.iconImage
 import org.maplibre.android.style.layers.PropertyFactory.lineColor
 import org.maplibre.android.style.layers.PropertyFactory.lineWidth
 import org.maplibre.android.style.layers.PropertyFactory.symbolSortKey
+import org.maplibre.android.style.layers.PropertyFactory.textAllowOverlap
 import org.maplibre.android.style.layers.PropertyFactory.textAnchor
 import org.maplibre.android.style.layers.PropertyFactory.textColor
 import org.maplibre.android.style.layers.PropertyFactory.textField
 import org.maplibre.android.style.layers.PropertyFactory.textFont
 import org.maplibre.android.style.layers.PropertyFactory.textHaloColor
 import org.maplibre.android.style.layers.PropertyFactory.textHaloWidth
+import org.maplibre.android.style.layers.PropertyFactory.textIgnorePlacement
 import org.maplibre.android.style.layers.PropertyFactory.textMaxWidth
 import org.maplibre.android.style.layers.PropertyFactory.textOffset
 import org.maplibre.android.style.layers.PropertyFactory.textSize
 import org.maplibre.android.style.layers.SymbolLayer
+import org.maplibre.android.style.sources.GeoJsonOptions
 import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.geojson.Feature
 import org.maplibre.geojson.FeatureCollection
@@ -83,7 +92,7 @@ import kotlin.math.roundToInt
 import org.maplibre.android.geometry.LatLng as MapLatLng
 
 /** How a marker is drawn; later ones lie on top. */
-enum class Pin { SUGGESTION, DONE, IDEA, PLANNED, STAY, OPEN_STAY, NEXT, YOU }
+enum class Pin { SUGGESTION, VISITED, DONE, IDEA, PLANNED, STAY, OPEN_STAY, NEXT, YOU }
 
 data class Marker(
     val id: String,
@@ -98,7 +107,8 @@ data class Marker(
  * The map: OpenStreetMap drawn by MapLibre, in the web's style (ADR 0005, 0009). This file is all that
  * knows MapLibre; another map would be another version of this function and of [mapPicture].
  *
- * It shows all of [fit] whenever [fitKey] changes, and otherwise stays where you moved it.
+ * It shows all of [fit] whenever [fitKey] changes, and otherwise stays where you moved it: [onMoved] says to
+ * where, and with [start] it is there again when you come back.
  */
 @Composable
 fun TripMap(
@@ -111,6 +121,10 @@ fun TripMap(
     fitKey: Any?,
     onSelect: (String?) -> Unit,
     modifier: Modifier = Modifier,
+    /** Whether markers close together are one with their number, which a tap opens. */
+    group: Boolean = false,
+    start: MapArea? = null,
+    onMoved: ((MapArea) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val p = ground?.palette ?: palette
@@ -123,6 +137,9 @@ fun TripMap(
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     var style by remember { mutableStateOf<Style?>(null) }
     val select by rememberUpdatedState(onSelect)
+    val moved by rememberUpdatedState(onMoved)
+    var byHand by remember { mutableStateOf(false) }
+    val (startArea, startKey) = remember { start to fitKey }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle, view) {
         view.onCreate(null)
@@ -149,8 +166,21 @@ fun TripMap(
             }
             ready.addOnMapClickListener { at ->
                 val point = ready.projection.toScreenLocation(at)
-                select(ready.markerAt(point, 16 * density))
+                val marker = ready.markerAt(point, 16 * density)
+                val into = if (marker == null) ready.groupAt(point, 16 * density) else null
+                if (into == null) {
+                    select(marker)
+                } else {
+                    byHand = true
+                    ready.animateCamera(into)
+                }
                 true
+            }
+            ready.addOnCameraMoveStartedListener { why ->
+                if (why == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) byHand = true
+            }
+            ready.addOnCameraIdleListener {
+                if (byHand) moved?.invoke(ready.projection.visibleRegion.latLngBounds.area)
             }
             map = ready
         }
@@ -167,7 +197,7 @@ fun TripMap(
         // A city's lines are worth a few frames.
         val drawn = withContext(Dispatchers.Default) { ground.style(context) }
         style = null
-        ready.setStyle(Style.Builder().fromJson(drawn)) { style = it.apply { addTrip(ground.palette) } }
+        ready.setStyle(Style.Builder().fromJson(drawn)) { style = it.apply { addTrip(ground.palette, group, density) } }
     }
     LaunchedEffect(style, markers, path, selected) {
         val current = style?.takeIf { it.isFullyLoaded || it.getSource(MARKERS) != null } ?: return@LaunchedEffect
@@ -190,13 +220,18 @@ fun TripMap(
     LaunchedEffect(map, fitKey, fit.isEmpty()) {
         // The sheet may have made room in the same step: once the map has its size.
         withFrameNanos {}
-        map?.show(fit, (48 * density).roundToInt())
+        if (startArea != null && fitKey == startKey) {
+            map?.moveCamera(CameraUpdateFactory.newLatLngBounds(startArea.bounds, 0))
+        } else {
+            byHand = false
+            map?.show(fit, (48 * density).roundToInt())
+        }
     }
     Box(modifier) {
         AndroidView({ view }, Modifier.fillMaxSize().semantics { contentDescription = "Map" })
         Text(
             stringResource(R.string.map_credit),
-            Modifier.align(Alignment.BottomStart).padding(4.dp),
+            Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(4.dp),
             palette.muted,
             fontSize = 11.sp,
             lineHeight = 14.sp,
@@ -278,22 +313,39 @@ private val QUIET_PINS = setOf(Pin.DONE, Pin.SUGGESTION)
 private const val MARKERS = "trip-markers"
 private const val NAMES = "trip-names"
 private const val PATH = "trip-path"
+private const val GROUPS = "trip-groups"
+private const val COUNT = "point_count"
 private const val ID = "id"
 private const val IMAGE = "image"
 private const val NAME = "name"
 private const val ORDER = "order"
+
+private val LatLngBounds.area get() = MapArea(latitudeSouth, longitudeWest, latitudeNorth, longitudeEast)
+
+private val MapArea.bounds get() = LatLngBounds.from(north, east, south, west)
 
 private val LatLng.point get() = Point.fromLngLat(lng, lat)
 
 private fun MapLibreMap.markerAt(
     point: PointF,
     slop: Float,
-): String? {
-    val near = RectF(point.x - slop, point.y - slop, point.x + slop, point.y + slop)
-    return queryRenderedFeatures(near, MARKERS)
+): String? =
+    queryRenderedFeatures(point.around(slop), MARKERS)
         .filter { it.getStringProperty(ID) != "you" }
         .maxByOrNull { it.getNumberProperty(ORDER).toInt() }
         ?.getStringProperty(ID)
+
+private fun PointF.around(slop: Float) = RectF(x - slop, y - slop, x + slop, y + slop)
+
+/** Closer to the group at a point, where it comes apart. */
+private fun MapLibreMap.groupAt(
+    point: PointF,
+    slop: Float,
+): CameraUpdate? {
+    val group = queryRenderedFeatures(point.around(slop), GROUPS).firstOrNull() ?: return null
+    val at = group.geometry() as? Point ?: return null
+    val zoom = style?.getSourceAs<GeoJsonSource>(MARKERS)?.getClusterExpansionZoom(group) ?: return null
+    return CameraUpdateFactory.newLatLngZoom(MapLatLng(at.latitude(), at.longitude()), zoom.toDouble())
 }
 
 private fun MapLibreMap.show(
@@ -313,18 +365,41 @@ private fun MapLibreMap.show(
     }
 }
 
-private fun Style.addTrip(p: Palette) {
+private fun Style.addTrip(
+    p: Palette,
+    group: Boolean,
+    density: Float,
+) {
     addSource(GeoJsonSource(PATH))
-    addSource(GeoJsonSource(MARKERS))
+    val options = GeoJsonOptions().withCluster(group).withClusterRadius(32).withClusterMaxZoom(14)
+    addSource(GeoJsonSource(MARKERS, options))
     addLayer(LineLayer(PATH, PATH).withProperties(lineColor(p.ink.toArgb()), lineWidth(1.5f)))
     addLayer(
-        SymbolLayer(MARKERS, MARKERS).withProperties(
-            iconImage(get(IMAGE)),
-            iconAllowOverlap(true),
-            iconIgnorePlacement(true),
-            symbolSortKey(get(ORDER)),
-        ),
+        SymbolLayer(MARKERS, MARKERS)
+            .withProperties(
+                iconImage(get(IMAGE)),
+                iconAllowOverlap(true),
+                iconIgnorePlacement(true),
+                symbolSortKey(get(ORDER)),
+            ).withFilter(not(has(COUNT))),
     )
+    if (group) {
+        addImage(GROUPS, drawGroup(p, density))
+        addLayer(
+            SymbolLayer(GROUPS, MARKERS)
+                .withProperties(
+                    iconImage(GROUPS),
+                    iconAllowOverlap(true),
+                    iconIgnorePlacement(true),
+                    textField(Expression.toString(get(COUNT))),
+                    textFont(arrayOf("Noto Sans Regular")),
+                    textSize(13f),
+                    textColor(p.ink.toArgb()),
+                    textAllowOverlap(true),
+                    textIgnorePlacement(true),
+                ).withFilter(has(COUNT)),
+        )
+    }
     // Of their own: the last marker drawn lies on top, but the first name placed gets the room.
     addLayer(
         SymbolLayer(NAMES, MARKERS).withProperties(
@@ -340,6 +415,26 @@ private fun Style.addTrip(p: Palette) {
             textHaloWidth(1.5f),
         ),
     )
+}
+
+/** Several Ideas close together: dashed as one is, and round. Their number goes on top. */
+private fun drawGroup(
+    p: Palette,
+    density: Float,
+): Bitmap {
+    val side = (34 * density).roundToInt()
+    val bitmap = createBitmap(side, side)
+    val canvas = Canvas(bitmap)
+    canvas.scale(density, density)
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    paint.color = p.ground.toArgb()
+    canvas.drawCircle(17f, 17f, 16f, paint)
+    paint.color = p.ink.toArgb()
+    paint.style = Paint.Style.STROKE
+    paint.strokeWidth = 1.5f
+    paint.pathEffect = DashPathEffect(floatArrayOf(3f, 2.5f), 0f)
+    canvas.drawCircle(17f, 17f, 15f, paint)
+    return bitmap
 }
 
 /** The markers of the design language: ink on a day, dashed without one, blue next, round for the Stay (an outline until it is booked). */
@@ -401,6 +496,13 @@ private fun drawPin(
                 shape(0f, ground)
                 shape(0.75f, ink, 1.5f, dashed = true)
                 ink
+            }
+
+            // On an earlier Trip.
+            Pin.VISITED -> {
+                shape(0f, ground)
+                shape(0.75f, p.past.toArgb(), 1.5f, dashed = true)
+                p.muted.toArgb()
             }
 
             Pin.OPEN_STAY -> {

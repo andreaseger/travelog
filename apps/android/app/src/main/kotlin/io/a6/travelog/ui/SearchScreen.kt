@@ -35,12 +35,14 @@ import io.a6.travelog.data.KeptWith
 import io.a6.travelog.data.Loaded
 import io.a6.travelog.data.Paths
 import io.a6.travelog.data.Plan
+import io.a6.travelog.data.SharedIdea
 import io.a6.travelog.data.Travelog
 import io.a6.travelog.data.json
 import io.a6.travelog.rules.dayText
 import io.a6.travelog.rules.destinationOf
 import io.a6.travelog.rules.distanceText
 import io.a6.travelog.rules.isInCity
+import io.a6.travelog.rules.longDateText
 import io.a6.travelog.rules.metersBetween
 import io.a6.travelog.rules.searchIdeas
 import io.a6.travelog.rules.sharedItem
@@ -65,7 +67,9 @@ fun SearchScreen(
     val trip = scope.trip
     val stop = trip.stops.find { it.id == page.stopId } ?: page.date?.let { trip.stopsOn(it).lastOrNull() }
     val destination = trip.destinationOf(stop)
-    val answer by app.answer(Paths.ideas(scope.tripId), ListSerializer(Idea.serializer()), List<Idea>::with)
+    // Without Stops nothing is near one: then all there are.
+    val path = if (trip.stops.isEmpty()) Paths.everywhere(scope.tripId) else Paths.ideas(scope.tripId)
+    val answer by app.answer(path, ListSerializer(Idea.serializer()), List<Idea>::with)
     val ideas = answer.value.orEmpty()
     // The day a choice of days starts around.
     val around =
@@ -310,6 +314,11 @@ fun IdeaSheet(
         action()
     })
     val planned = idea.visits.filter { it.status == "planned" }.minByOrNull { it.date }
+    val all by scope.app.answer(Paths.ALL_IDEAS, ListSerializer(SharedIdea.serializer()))
+    val others =
+        all.value?.find { it.id == idea.spotId }?.trips.orEmpty().filter {
+            it.tripId != scope.tripId && it.tripId != idea.visited?.tripId && !it.hidden
+        }
     Column(Modifier.padding(horizontal = Side).padding(bottom = 8.dp)) {
         IdeaText(scope, idea.place, idea.city?.lang)
         Quiet(
@@ -319,6 +328,11 @@ fun IdeaSheet(
                 planned?.let { "on ${dayText(it.date)}" },
             ).joinToString(" · "),
         )
+        idea.visited?.let { Quiet("Visited on ${it.tripName}, ${longDateText(it.date)}") }
+        for (other in others) {
+            Quiet((listOf("Also on ${other.name}") + other.dates.map(::dayText)).joinToString(" · "))
+        }
+        if (idea.hasOwn) Quiet("Notes and duration only for this Trip")
     }
     DocumentRows(scope, "idea", idea.id)
     Do(
@@ -330,4 +344,5 @@ fun IdeaSheet(
     Do(R.drawable.ic_navigation, "Navigate") {
         context.open(directionsLink(idea.name, idea.at, idea.placeRef))
     }
+    Do(R.drawable.ic_visibility_off, "Hide on this Trip") { scope.app.hideIdea(scope.tripId, idea) }
 }

@@ -51,6 +51,13 @@ function Page() {
         <h2 className={styles.heading}>Travelog</h2>
         <ActionRow icon="luggage" label="All Trips" chevron link={{ to: "/" }} />
         <ActionRow
+          icon="lightbulb"
+          label="All Ideas"
+          text="Of every Trip, on one map"
+          chevron
+          link={{ to: "/ideas" }}
+        />
+        <ActionRow
           icon="settings"
           label="Settings"
           text="Theme, Stops, map app, account"

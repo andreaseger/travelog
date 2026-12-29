@@ -24,7 +24,7 @@ import {
   useReturnFocus,
   useToast,
 } from "../../components/index.ts";
-import { useDeleteIdea, useIdeas, type Idea } from "../../data/board.ts";
+import { useIdeas, useTakeBackIdea, type Idea } from "../../data/board.ts";
 import { useIsOnline } from "../../data/connectivity.ts";
 import { useIdeaFromPlace } from "../../data/places.ts";
 import { useSuggestions, type Suggestion, type Suggestions } from "../../data/suggestions.ts";
@@ -79,7 +79,7 @@ export function SuggestionsPage({
   // Worked out here from the Ideas as they are now: one may have been added another way since.
   const ideaOf = useMemo(() => ideaFinder(ideas.data ?? [], destination), [ideas.data, destination]);
   const fromPlace = useIdeaFromPlace(tripId);
-  const deleteIdea = useDeleteIdea(tripId);
+  const takeBack = useTakeBackIdea(tripId);
 
   const [picked, setPicked] = useState<SuggestionKind | null>(null);
   const [typed, setTyped] = useState("");
@@ -120,7 +120,7 @@ export function SuggestionsPage({
       // One at a time: going down the list, they would pile up over it.
       if (lastToast.current !== null) toast.dismiss(lastToast.current);
       lastToast.current = toast.undoable(`${s.name} added to the Ideas`, () =>
-        deleteIdea.mutate(idea.id, {
+        takeBack.mutate(idea.id, {
           onError: () => toast.show({ message: `${s.name} wasn't removed. Try again.` }),
         }),
       );

@@ -205,6 +205,7 @@ Both have the section names at the left on desktop, sections separated by hairli
 | Next up | blue, 36 px, with its number |
 | Done | grey fill with a tick |
 | No day yet | ground, dashed ink outline |
+| Visited on an earlier Trip, no day yet | ground, dashed `--past` outline, muted icon |
 | On another day | ground, `--rule` outline, muted icon |
 | Stay | round, 36 px, ink fill, `bed`, a 3 px halo in ground, its name in 600; grey when it is behind you |
 | Stay, not booked yet | the same with ground fill and a 2 px ink outline |

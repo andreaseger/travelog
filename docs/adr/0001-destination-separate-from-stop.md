@@ -1,6 +1,6 @@
 # Ideas belong to a Destination, not to a Stop
 
-> Partly superseded by [ADR 0006](0006-ideas-belong-to-the-trip-and-the-map.md): Ideas belong to the Trip and their spot on the map, and Day Trips have no Destination. Destination and Stop are still separate.
+> Partly superseded by [ADR 0006](0006-ideas-belong-to-the-trip-and-the-map.md): Ideas belong to the Trip and their spot on the map, and Day Trips have no Destination. Destination and Stop are still separate. Since [ADR 0010](0010-ideas-are-shared-by-all-trips.md) all Trips share their Ideas.
 
 A Trip can visit the same city more than once. On a round trip through Korea and Japan, for example, Seoul can be the first Stop and the last. Some places are only visited as Day Trips, such as Nara while staying in Osaka. So we keep the **Destination** (the city, which holds the idea board and its notes) separate from the **Stop** (one continuous, dated stay at a Destination). Ideas belong to a Destination. Every Stop at that Destination, and every Day Trip to it, plans from the same board. A Destination can exist with no Stop at all, which is how a Day Trip is represented.
 

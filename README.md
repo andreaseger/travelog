@@ -114,8 +114,8 @@ The chart is also published as `oci://ghcr.io/andreaseger/charts/travelog`. It h
 
 Everything is in one SQLite database (Documents stay in Paperless). Stop the container and copy the files `travelog.sqlite*` from the data volume, for example with `podman volume export travelog-data -o travelog-backup.tar`.
 
-- **Upgrade:** make that copy first, then start the new image. It changes the database at startup if needed; if that fails, nothing is changed and the server doesn't start.
-- **Go back:** restore the copy together with the older image. An older version doesn't notice that a newer one has changed the database, and may then fail in confusing ways.
+- **Upgrade:** make that copy first, then start the new image. It changes the database at startup if needed, and first saves a copy beside it as `travelog.sqlite.before-<migration>` (delete it once all is well); if that fails, nothing is changed and the server doesn't start.
+- **Go back:** restore the copy (or rename the one the server saved) together with the older image. An older version doesn't notice that a newer one has changed the database, and may then fail in confusing ways.
 
 CI is in `.github/workflows/ci.yml` and is thrifty with minutes. The checks with the unit and integration tests come first, then the end-to-end tests, and a trial build of the image if its Containerfile or the dependencies changed. A draft pull request only gets the checks. What passed once isn't tested again, on any branch, while the files the tests depend on stay the same; so a push to `main` usually only releases.
 

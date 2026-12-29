@@ -21,7 +21,11 @@
       "lng": 135.5
     },
     "visits": [],
-    "hours": null
+    "hours": null,
+    "spotId": "id-10",
+    "visited": null,
+    "ownNotes": null,
+    "ownDurationMin": null
   },
   {
     "id": "id-2",
@@ -31,12 +35,12 @@
     "localNameHidden": false,
     "category": "photoSpot",
     "priority": "want",
-    "durationMin": 90,
+    "durationMin": 45,
     "placeRef": "osm:demo-1",
     "lat": 37.5826,
     "lng": 126.983,
     "address": null,
-    "notes": "",
+    "notes": "Only the garden",
     "links": [],
     "city": {
       "lang": "ko",
@@ -78,7 +82,15 @@
       ],
       "text": ["Mon closed", "Tue 09:00–17:00"],
       "checked": "2026-12-24"
-    }
+    },
+    "spotId": "id-11",
+    "visited": {
+      "tripId": "id-9",
+      "tripName": "Kansai",
+      "date": "2025-04-12"
+    },
+    "ownNotes": "Only the garden",
+    "ownDurationMin": 45
   },
   {
     "id": "id-4",
@@ -102,6 +114,10 @@
       "days": [],
       "text": ["by appointment"],
       "checked": "2026-12-24"
-    }
+    },
+    "spotId": "id-12",
+    "visited": null,
+    "ownNotes": null,
+    "ownDurationMin": null
   }
 ]

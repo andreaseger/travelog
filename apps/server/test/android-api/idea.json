@@ -47,7 +47,15 @@
       ],
       "text": ["Mon closed", "Tue 09:00–17:00"],
       "checked": "2026-12-24"
-    }
+    },
+    "spotId": "id-10",
+    "visited": {
+      "tripId": "id-9",
+      "tripName": "Kansai",
+      "date": "2025-04-12"
+    },
+    "ownNotes": "At night",
+    "ownDurationMin": 30
   },
   {
     "id": "id-1",
@@ -65,6 +73,10 @@
     "notes": "",
     "links": [],
     "city": null,
-    "hours": null
+    "hours": null,
+    "spotId": "id-11",
+    "visited": null,
+    "ownNotes": null,
+    "ownDurationMin": null
   }
 ]

@@ -436,7 +436,7 @@ private fun DayMap(
         spots.mapNotNull { spot ->
             spot.idea.at?.let {
                 val name = if (names) spot.idea.name else ""
-                Marker(spot.idea.id, it, if (spot.done != null) Pin.DONE else Pin.IDEA, name)
+                Marker(spot.idea.id, it, if (spot.done != null) Pin.DONE else spot.idea.pin, name)
             }
         } +
             day.visits.mapNotNull { item ->

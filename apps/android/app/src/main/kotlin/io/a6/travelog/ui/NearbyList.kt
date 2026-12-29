@@ -171,7 +171,7 @@ private fun SpotRow(
                 when {
                     done != null -> "done ${weekdayText(done)}"
                     planned != null -> "on ${weekdayText(planned.date)}"
-                    else -> idea.priority.replaceFirstChar(Char::uppercase)
+                    else -> idea.visitedText ?: idea.priority.replaceFirstChar(Char::uppercase)
                 },
                 idea.hours.textAt(of.date, scope.now).takeIf { done == null },
             ).joinToString(" · "),

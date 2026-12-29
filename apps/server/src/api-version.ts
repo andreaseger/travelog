@@ -8,4 +8,4 @@
  *   knows an older one says that it has to be updated itself. test/android-api.test.ts fails before
  *   that happens by accident.
  */
-export const API = { current: 1, oldest: 1 } as const;
+export const API = { current: 2, oldest: 1 } as const;

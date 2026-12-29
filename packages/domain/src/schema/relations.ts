@@ -10,7 +10,7 @@ export const relations = defineRelations(t, (r) => ({
     todos: r.many.todo(),
     inbox: r.many.inboxItem(),
     dayPlans: r.many.dayPlan(),
-    ideas: r.many.idea(),
+    ideas: r.many.tripIdea(),
   },
   tripMember: {
     trip: r.one.trip({ from: r.tripMember.tripId, to: r.trip.id, optional: false }),
@@ -18,7 +18,7 @@ export const relations = defineRelations(t, (r) => ({
   destination: {
     trip: r.one.trip({ from: r.destination.tripId, to: r.trip.id, optional: false }),
     stops: r.many.stop(),
-    ideas: r.many.idea(),
+    ideas: r.many.tripIdea(),
   },
   stop: {
     trip: r.one.trip({ from: r.stop.tripId, to: r.trip.id, optional: false }),
@@ -43,13 +43,14 @@ export const relations = defineRelations(t, (r) => ({
   segment: {
     option: r.one.legOption({ from: r.segment.legOptionId, to: r.legOption.id, optional: false }),
   },
-  idea: {
-    trip: r.one.trip({ from: r.idea.tripId, to: r.trip.id, optional: false }),
-    destination: r.one.destination({ from: r.idea.destinationId, to: r.destination.id }),
+  tripIdea: {
+    trip: r.one.trip({ from: r.tripIdea.tripId, to: r.trip.id, optional: false }),
+    destination: r.one.destination({ from: r.tripIdea.destinationId, to: r.destination.id }),
+    spot: r.one.spot({ from: r.tripIdea.spotId, to: r.spot.id }),
     visits: r.many.planEntry(),
   },
   planEntry: {
-    idea: r.one.idea({ from: r.planEntry.ideaId, to: r.idea.id }),
+    idea: r.one.tripIdea({ from: r.planEntry.ideaId, to: r.tripIdea.id }),
   },
   dayPlan: {
     trip: r.one.trip({ from: r.dayPlan.tripId, to: r.trip.id, optional: false }),

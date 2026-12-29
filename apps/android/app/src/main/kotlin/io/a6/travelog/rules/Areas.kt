@@ -1,6 +1,7 @@
 package io.a6.travelog.rules
 
 import io.a6.travelog.data.City
+import io.a6.travelog.data.Destination
 import io.a6.travelog.data.Idea
 import io.a6.travelog.data.Leg
 import io.a6.travelog.data.Overview
@@ -84,7 +85,8 @@ private fun <T : Spot> closest(
  */
 fun areasOf(
     ideas: List<Idea>,
-    trip: Overview,
+    /** The Trip's; none for All Ideas. */
+    destinations: List<Destination>,
 ): List<Area> {
     fun keyOf(city: City) = "city:%s:%.1f,%.1f".format(Locale.ROOT, city.name, city.lat, city.lng)
 
@@ -92,7 +94,7 @@ fun areasOf(
     val inTown = ideas.filter { cityKm(it) <= IN_TOWN_KM }.mapTo(mutableSetOf()) { keyOf(it.city!!) }
     val own =
         ideas.associateWith { idea ->
-            trip.destinations.find { it.id == idea.destinationId } ?: closest(idea.at, trip.destinations, CITY_KM)
+            destinations.find { it.id == idea.destinationId } ?: closest(idea.at, destinations, CITY_KM)
         }
     val (inCity, unlisted) =
         ideas
@@ -121,7 +123,7 @@ fun areasOf(
             ideas,
         )
     }
-    return trip.destinations.mapNotNull { city ->
+    return destinations.mapNotNull { city ->
         val here = ideas.filter { own[it] == city }.ifEmpty { return@mapNotNull null }
         Area(city.id, city.name, city.lat, city.lng, city.id, here)
     } +
@@ -160,7 +162,7 @@ private fun Overview.placeOf(area: Area): AreaPlace {
 }
 
 fun Overview.sectionsOf(ideas: List<Idea>): IdeaSections {
-    val areas = areasOf(ideas, this)
+    val areas = areasOf(ideas, destinations)
     val placed = areas.map { PlacedArea(it, placeOf(it)) }
 
     /** Along the route; what is on its own comes after all of it. */
@@ -188,6 +190,15 @@ fun Overview.sectionsOf(ideas: List<Idea>): IdeaSections {
         placeless = ideas.filter { it.id !in known },
     )
 }
+
+/** Where a new Stop goes there: on its way, after the nearest Stop, else last. */
+fun Overview.positionAt(place: AreaPlace) =
+    when (place) {
+        is AreaPlace.In -> place.stop + 1
+        is AreaPlace.Near -> place.stop + 1
+        is AreaPlace.OnTheWay -> place.from + 1
+        is AreaPlace.Alone -> place.stop?.plus(1) ?: stops.size
+    }
 
 /** "In Osaka", "59 km from Beijing", "On the way Datong → Pingyao"; null when there is no route yet. */
 fun Overview.textOf(place: AreaPlace): String? {

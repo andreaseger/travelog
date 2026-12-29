@@ -26,8 +26,13 @@ export type NewIdea =
   | { kind: "link"; url: string }
   | { kind: "name"; name: string };
 
-type Row =
-  | { key: string; kind: "idea"; idea: Idea }
+/** What the field needs to know about an Idea, on a Trip or in All Ideas. */
+export type FoundIdea = Pick<Idea, "id" | "name" | "localName" | "notes" | "category" | "placeRef"> & {
+  visits: readonly { date: string }[];
+};
+
+type Row<I> =
+  | { key: string; kind: "idea"; idea: I }
   | { key: string; kind: "place"; place: PlaceSuggestion }
   | { key: string; kind: "link"; url: string }
   | { key: string; kind: "name"; name: string };
@@ -40,7 +45,7 @@ const OWN_MAX = 6;
  * then new places, then what you typed as it is. Each result goes onto the day shown in one go (or
  * offers the Stop's days), or stays an Idea. Enter does a row's first action, arrows pick the row.
  */
-export function AddPlaceField({
+export function AddPlaceField<I extends FoundIdea = Idea>({
   label,
   ideas,
   where,
@@ -55,20 +60,20 @@ export function AddPlaceField({
 }: {
   label: string;
   /** Every Idea of the Trip, the closest first; the first matches are shown. */
-  ideas: readonly Idea[];
+  ideas: readonly I[];
   /** Where an Idea is: "In Osaka", "Nara, 30 km away". */
-  where: (idea: Idea) => string | null;
+  where: (idea: I) => string | null;
   /** Its local name, if the Trip shows it. */
-  localOf: (idea: Idea) => LocalName | undefined;
+  localOf: (idea: I) => LocalName | undefined;
   /** The days a result can go on. */
   days: readonly BoardDay[];
   /** The day shown; undefined on all of the Stop. */
   day: string | undefined;
   near: LatLng | null;
-  onAddIdea: (idea: Idea, date: string) => void;
+  onAddIdea?: (idea: I, date: string) => void;
   /** Creates an Idea and, with a date, schedules it. Resolves to whether that worked. */
   onAddNew: (idea: NewIdea, date?: string) => Promise<boolean>;
-  onShow: (idea: Idea) => void;
+  onShow: (idea: I) => void;
   /** Opens the full form with what was typed so far. */
   onForm: (start: string) => void;
 }) {
@@ -90,7 +95,7 @@ export function AddPlaceField({
   const ownRefs = new Set(ideas.map((i) => i.placeRef));
   const found =
     query.length >= 2 && !link && online ? (suggestions.data ?? []).filter((p) => !ownRefs.has(p.ref)) : [];
-  const rows: Row[] = link
+  const rows: Row<I>[] = link
     ? [{ key: "link", kind: "link", url: link }]
     : [
         ...own.map((idea) => ({ key: idea.id, kind: "idea" as const, idea })),
@@ -124,14 +129,14 @@ export function AddPlaceField({
   };
 
   /** The day an own Idea is on already: the one shown if it is there, else its first here. */
-  const plannedOn = (idea: Idea) =>
+  const plannedOn = (idea: I) =>
     (idea.visits.find((v) => v.date === day) ?? idea.visits.find((v) => !days.length || dates.has(v.date)))
       ?.date;
 
-  const add = async (row: Row, date?: string) => {
+  const add = async (row: Row<I>, date?: string) => {
     if (busy) return;
     if (row.kind === "idea") {
-      if (date) onAddIdea(row.idea, date);
+      if (date) onAddIdea?.(row.idea, date);
       return reset();
     }
     setBusy(row.key);
@@ -147,7 +152,7 @@ export function AddPlaceField({
     if (made) reset();
   };
   /** A row's first action, also on Enter. */
-  const act = (row: Row) => {
+  const act = (row: Row<I>) => {
     if (row.kind === "idea" && plannedOn(row.idea)) {
       close();
       onShow(row.idea);
@@ -171,7 +176,7 @@ export function AddPlaceField({
     }
   };
 
-  const describe = (row: Row) => {
+  const describe = (row: Row<I>) => {
     if (row.kind === "idea") {
       const { idea } = row;
       return {
@@ -312,7 +317,7 @@ export function AddPlaceField({
                         aria-label={`Add ${name} as an Idea only`}
                         onClick={() => void add(row)}
                       >
-                        Idea only
+                        {day || days.length ? "Idea only" : "Add"}
                       </Button>
                     )}
                   </div>

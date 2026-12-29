@@ -1,7 +1,12 @@
 import { Database } from "bun:sqlite";
 import { drizzle } from "drizzle-orm/bun-sqlite";
 import { migrate } from "drizzle-orm/bun-sqlite/migrator";
-import * as schema from "./schema/index.ts";
+import * as tables from "./schema/index.ts";
+import { copyBefore } from "./copy-before.ts";
+import { idea } from "./idea.ts";
+
+/** The tables, and `idea`: an Idea on a Trip with what all Trips share about it. */
+const schema = { ...tables, idea };
 
 export const MIGRATIONS_FOLDER = new URL("../drizzle", import.meta.url).pathname;
 
@@ -11,7 +16,8 @@ export function openDb(path: string, migrationsFolder = MIGRATIONS_FOLDER) {
   client.exec("PRAGMA journal_mode = WAL;");
   client.exec("PRAGMA foreign_keys = ON;");
   client.exec("PRAGMA busy_timeout = 5000;");
-  const db = drizzle({ client, relations: schema.relations });
+  copyBefore(client, path, migrationsFolder);
+  const db = drizzle({ client, relations: tables.relations });
   migrate(db, { migrationsFolder });
   return db;
 }

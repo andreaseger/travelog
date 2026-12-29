@@ -214,7 +214,7 @@
   },
   {
     "method": "DELETE",
-    "path": "trips/{trip}/ideas/{newIdea}",
+    "path": "trips/{trip}/ideas/{newIdea}?takeBack=1",
     "body": null
   },
   {
@@ -407,5 +407,77 @@
     "body": {
       "notes": "## Money\nCash for markets"
     }
+  },
+  {
+    "method": "PATCH",
+    "path": "trips/{trip}/ideas/{linkIdea}",
+    "body": {
+      "ownNotes": "At night",
+      "ownDurationMin": 30
+    }
+  },
+  {
+    "method": "PATCH",
+    "path": "trips/{trip}/ideas/{placeIdea}",
+    "body": {
+      "ownNotes": null,
+      "ownDurationMin": null
+    }
+  },
+  {
+    "method": "POST",
+    "path": "trips/{trip}/ideas/{linkIdea}/hide",
+    "body": null
+  },
+  {
+    "method": "PATCH",
+    "path": "trips/{trip}/ideas/{linkIdea}",
+    "body": {
+      "hidden": false
+    }
+  },
+  {
+    "method": "POST",
+    "path": "ideas",
+    "body": {
+      "id": "{sharedIdea}",
+      "name": "Moon festival"
+    }
+  },
+  {
+    "method": "POST",
+    "path": "ideas/from-place",
+    "body": {
+      "id": "{sharedPlace}",
+      "url": "https://www.google.com/maps/@35.0116,135.7681,17z"
+    }
+  },
+  {
+    "method": "PATCH",
+    "path": "ideas/{sharedIdea}",
+    "body": {
+      "name": "Moon Festival",
+      "category": "activity",
+      "notes": "In autumn"
+    }
+  },
+  {
+    "method": "POST",
+    "path": "ideas/{sharedIdea}/keep-apart",
+    "body": {
+      "other": "{sharedPlace}"
+    }
+  },
+  {
+    "method": "POST",
+    "path": "ideas/{sharedPlace}/merge",
+    "body": {
+      "other": "{sharedIdea}"
+    }
+  },
+  {
+    "method": "DELETE",
+    "path": "ideas/{sharedPlace}",
+    "body": null
   }
 ]

@@ -7,9 +7,11 @@ import styles from "./DesktopShell.module.css";
 
 export type DesktopShellProps = {
   /** The Trip's name; it leads to All Trips. */
-  title: string;
+  title?: string;
+  /** Outside a Trip, what stands in place of its name and the way to its Route. */
+  head?: ReactNode;
   /** The way to the Route, underlined on the Route itself. The night bar leads everywhere else. */
-  route: { link: LinkProps; current: boolean };
+  route?: { link: LinkProps; current: boolean };
   /** The night bar, or inside a Stop its days; takes the free width of the top bar. */
   bar?: ReactNode;
   /** The sync mark. */
@@ -40,6 +42,7 @@ export type DesktopShellProps = {
  */
 export function DesktopShell({
   title,
+  head,
   route,
   bar,
   status,
@@ -59,12 +62,17 @@ export function DesktopShell({
   return (
     <div className={`${styles.shell} ${embedded ? styles.embedded : ""}`}>
       <header className={styles.topBar}>
-        <Link to="/" className={styles.title} data-tip="All Trips" aria-label={`${title}, All Trips`}>
-          {title}
-        </Link>
-        <Link {...route.link} className={styles.route} aria-current={route.current ? "page" : undefined}>
-          Route
-        </Link>
+        {head}
+        {title && (
+          <Link to="/" className={styles.title} data-tip="All Trips" aria-label={`${title}, All Trips`}>
+            {title}
+          </Link>
+        )}
+        {route && (
+          <Link {...route.link} className={styles.route} aria-current={route.current ? "page" : undefined}>
+            Route
+          </Link>
+        )}
         <div className={styles.bar}>{bar}</div>
         <div className={styles.end}>
           {status}

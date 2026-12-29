@@ -89,7 +89,7 @@ export type RouteIdeas = {
   /** Left out while its new place is being chosen. */
   movingId: string | null;
   /** Change it to show all of them again. */
-  fitKey: number;
+  fitKey: string;
 } & Pick<MapViewProps, "onMapClick" | "onView">;
 
 /**
@@ -120,7 +120,7 @@ export function RouteMap({
   const strong = !!ideas?.open;
   const places = useMemo(
     () =>
-      list?.flatMap(({ id, name, lat, lng, category }): MapMarker[] =>
+      list?.flatMap(({ id, name, lat, lng, category, visited, visits }): MapMarker[] =>
         lat === null || lng === null
           ? []
           : [
@@ -130,6 +130,7 @@ export function RouteMap({
                 position: { lat, lng },
                 label: name,
                 icon: ideaCategoryIcons[category],
+                when: visited && !visits.length ? "past" : undefined,
               },
             ],
       ) ?? none,

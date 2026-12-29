@@ -21,7 +21,7 @@ const PER_RUN = 20;
 /** Looks up the coordinates of Ideas, Stays and Destinations that have a place ref but none. */
 export async function fillCoordinates(db: Db, places: PlaceProvider) {
   const result = { filled: 0, failed: 0 };
-  for (const table of [schema.idea, schema.stay, schema.destination]) {
+  for (const table of [schema.spot, schema.stay, schema.destination]) {
     // A guide that gives no position won't have one tomorrow: those would take the places of others.
     const missing = and(
       isNotNull(table.placeRef),

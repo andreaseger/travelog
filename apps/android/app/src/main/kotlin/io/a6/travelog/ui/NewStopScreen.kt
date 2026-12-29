@@ -110,7 +110,7 @@ fun NewStopScreen(
         TopBar(app, "New Stop", scope.pages::back)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding()) {
             if (where == null) {
-                CitySearch(scope, position) {
+                CitySearch(scope, position, page.city) {
                     chosen = json.encodeToString(it)
                     problem = null
                 }
@@ -179,11 +179,12 @@ fun NewStopScreen(
 private fun CitySearch(
     scope: TripScope,
     position: Int,
+    start: String,
     onPick: (Where) -> Unit,
 ) {
     val app = scope.app
     val trip = scope.trip
-    var text by rememberSaveable { mutableStateOf("") }
+    var text by rememberSaveable { mutableStateOf(start) }
     val session = rememberSaveable { newKey() }
     var fetching by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<String?>(null) }

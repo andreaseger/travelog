@@ -11,7 +11,7 @@ One whole journey, from leaving home to coming back.
 _Avoid_: Journey, plan, collection
 
 **Destination**:
-A city or area you stay in, such as Seoul or Osaka. It has notes, a Reach, a currency for new prices and a Travel mode, which every Stop there shares. Ideas belong to the Trip, not to it.
+A city or area you stay in, such as Seoul or Osaka. It has notes, a Reach, a currency for new prices and a Travel mode, which every Stop there shares. Ideas belong to their spot on the map, not to it.
 _Avoid_: Location, city, region, place
 
 **Stop**:
@@ -65,8 +65,20 @@ _Avoid_: Attachment, file, upload
 ### Ideas and days
 
 **Idea**:
-Something you might do on the Trip. It belongs to the Trip and its spot on the map, and every Stop near it shows it. It usually has a location, but it doesn't have to ("try sannakji"). It can be kept with a Destination, which then counts it as in the city. Its priority is must, want or maybe.
+Something you might do on a Trip. It is saved once for all Trips and belongs to its spot on the map: every Trip shows the ones near its Stops. It usually has a location, but it doesn't have to ("try sannakji"). It can be kept with a Destination, which then counts it as in the city. Its priority is must, want or maybe. Priority, days, "Keep with" and, if wanted, notes and duration are each Trip's own.
 _Avoid_: Location, place, POI, wishlist item
+
+**All Ideas**:
+The page beside the Trips with every Idea on one map and in one list. Only here is an Idea deleted everywhere, or made one with another that is the same place.
+_Avoid_: Library, inventory, global ideas
+
+**Hide on this Trip**:
+Stops showing an Idea on one Trip and takes its Visits there off their days. Other Trips keep it, and it can be shown again.
+_Avoid_: Remove, archive, dismiss
+
+**Visited**:
+Said of an Idea that was on a day of a Trip that is over, and wasn't skipped. It can be planned again. Within a Trip a Visit is done, not visited.
+_Avoid_: Been there, completed
 
 **Suggested Idea**:
 A place that the travel guide Wikivoyage lists for a Destination, offered under "Suggest Ideas". It becomes an Idea when you add it, and until then belongs to nothing.
@@ -81,7 +93,7 @@ Ideas close together under one name in a list: a Destination, a known city, or t
 _Avoid_: Region, cluster, group
 
 **Ideas view**:
-All Ideas of the Trip by Area, next to the Route. Areas no Stop reaches come first.
+The Ideas near the Trip's Stops, or those everywhere, by Area, next to the Route. Areas no Stop reaches come first.
 _Avoid_: Pool, board, wishlist
 
 **Inbox**:

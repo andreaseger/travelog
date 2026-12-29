@@ -1,5 +1,4 @@
-import { expect, test, type CDPSession, type Page } from "@playwright/test";
-import { signInWithDemoTrip } from "./fixtures.ts";
+import { expect, test, type CDPSession, type Page, signInWithDemoTrip } from "./fixtures.ts";
 
 // The defaults for all Trips are one for the whole e2e server: a test that changes one picks a
 // setting no other test looks at, and puts it back.

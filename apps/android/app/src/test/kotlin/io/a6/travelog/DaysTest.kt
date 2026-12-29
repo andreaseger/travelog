@@ -15,10 +15,13 @@ import io.a6.travelog.data.Stopover
 import io.a6.travelog.data.Write
 import io.a6.travelog.rules.From
 import io.a6.travelog.rules.LatLng
+import io.a6.travelog.rules.MapArea
 import io.a6.travelog.rules.around
 import io.a6.travelog.rules.gaps
 import io.a6.travelog.rules.minutesOf
+import io.a6.travelog.rules.on
 import io.a6.travelog.rules.placedAfter
+import io.a6.travelog.rules.positionAt
 import io.a6.travelog.rules.sectionsOf
 import io.a6.travelog.rules.stopoversOn
 import io.a6.travelog.rules.stopsAround
@@ -27,6 +30,7 @@ import io.a6.travelog.rules.with
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** What a day has room for and what is near it, with the cases of the web's gaps, nearby and ideaAreas tests. */
@@ -212,6 +216,35 @@ class DaysTest {
         assertEquals(listOf("60 km from Beijing", "126 km from Datong"), sections.near.map { trip.textOf(it.place) })
         assertEquals(listOf("Beijing"), sections.inStops.map { it.area.name })
         assertEquals(listOf("Eat hotpot"), sections.placeless.map { it.name })
+    }
+
+    @Test
+    fun `an area becomes a Stop after the one it is near, or between the two it lies between`() {
+        val near = trip(130).run { sectionsOf(ideas).near.map { positionAt(it.place) } }
+        assertEquals(listOf(1, 2), near)
+        val open = trip(50).run { sectionsOf(ideas).open.map { positionAt(it.place) } }
+        assertEquals(listOf(2, 3, 1), open)
+        val first = trip(50).copy(stops = emptyList())
+        assertEquals(
+            0,
+            first.positionAt(
+                first
+                    .sectionsOf(ideas)
+                    .open
+                    .first()
+                    .place,
+            ),
+        )
+    }
+
+    @Test
+    fun `a list follows the part of the map shown, across the 180th meridian too, with what has no place`() {
+        val china = MapArea(30.0, 105.0, 45.0, 120.0)
+        assertEquals(ideas, ideas.on(china))
+        assertEquals(ideas, ideas.on(null))
+        val beijing = MapArea(39.0, 116.0, 41.0, 117.0)
+        assertEquals(listOf("Forbidden City", "Mutianyu", "Eat hotpot"), ideas.on(beijing).map { it.name })
+        assertTrue(LatLng(-18.0, -178.0) in MapArea(-25.0, 170.0, -10.0, 190.0))
     }
 
     @Test

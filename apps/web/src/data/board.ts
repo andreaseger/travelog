@@ -2,6 +2,7 @@ import { queryOptions, useMutation, useQuery, useQueryClient, type QueryClient }
 import type { ClientResponse, InferRequestType, InferResponseType } from "hono/client";
 import { api } from "../lib/api.ts";
 import { defineOfflineMutation, useOfflineMutation } from "./offline.ts";
+import { allIdeasKey } from "./allIdeas.ts";
 import { ok } from "./trip.ts";
 
 const tripApi = api.api.trips[":tripId"];
@@ -10,6 +11,8 @@ export type DestinationDetail = InferResponseType<(typeof tripApi.destinations)[
 export type Idea = InferResponseType<typeof tripApi.ideas.$get, 200>[number];
 export type Visit = Idea["visits"][number];
 export type IdeaInput = InferRequestType<typeof tripApi.ideas.$post>["json"];
+/** A change also says what is for this Trip only. */
+export type IdeaChange = InferRequestType<(typeof tripApi.ideas)[":id"]["$patch"]>["json"];
 export type Todos = InferResponseType<typeof tripApi.todos.$get, 200>;
 export type Todo = Todos["manual"][number];
 export type InboxItem = InferResponseType<typeof tripApi.inbox.$get, 200>[number];
@@ -28,7 +31,8 @@ async function okBody<R extends ClientResponse<any, any, "json">>(res: R): Promi
 
 const keys = {
   destination: (tripId: string, id: string) => ["trip", tripId, "destination", id] as const,
-  ideas: (tripId: string) => ["trip", tripId, "ideas"] as const,
+  ideas: (tripId: string): readonly string[] => ["trip", tripId, "ideas"],
+  hidden: (tripId: string) => ["trip", tripId, "hiddenIdeas"] as const,
   todos: (tripId: string) => ["trip", tripId, "todos"] as const,
   inbox: (tripId: string) => ["trip", tripId, "inbox"] as const,
 };
@@ -41,14 +45,27 @@ export const destinationQuery = (tripId: string, id: string) =>
       (await ok(await tripApi.destinations[":id"].$get({ param: { tripId, id } }))) as DestinationDetail,
   });
 
+/** Which Ideas a Trip shows: those near its Stops and its own, or all there are. */
+export type IdeaScope = "near" | "everywhere";
+
 /**
- * Every Idea of the Trip, each with its Visit badges. One list for all screens: what is in a city,
- * near it or on the way follows from it (features/nearness.ts).
+ * The Ideas of the Trip, each with its Visit badges: those near its Stops and those added on it.
+ * One list for all screens: what is in a city, near it or on the way follows from it
+ * (features/nearness.ts).
  */
-export const ideasQuery = (tripId: string) =>
+export const ideasQuery = (tripId: string, scope: IdeaScope = "near") =>
   queryOptions({
-    queryKey: keys.ideas(tripId),
-    queryFn: async () => (await ok(await tripApi.ideas.$get({ param: { tripId } }))) as Idea[],
+    queryKey: scope === "near" ? keys.ideas(tripId) : [...keys.ideas(tripId), scope],
+    queryFn: async () =>
+      (await okBody(
+        await tripApi.ideas.$get({ param: { tripId }, query: scope === "near" ? {} : { scope } }),
+      )) as Idea[],
+  });
+
+export const hiddenIdeasQuery = (tripId: string) =>
+  queryOptions({
+    queryKey: keys.hidden(tripId),
+    queryFn: async () => ok(await tripApi.ideas.hidden.$get({ param: { tripId } })),
   });
 
 export const todosQuery = (tripId: string) =>
@@ -64,40 +81,63 @@ export const inboxQuery = (tripId: string) =>
   });
 
 export const useDestination = (tripId: string, id: string) => useQuery(destinationQuery(tripId, id));
-export const useIdeas = (tripId: string) => useQuery(ideasQuery(tripId));
+export const useIdeas = (tripId: string, scope: IdeaScope = "near") => useQuery(ideasQuery(tripId, scope));
 export const useTodos = (tripId: string) => useQuery(todosQuery(tripId));
 export const useInbox = (tripId: string) => useQuery(inboxQuery(tripId));
 
-/** Changes the Trip's cached Ideas; returns the previous list to roll back to. */
-async function patchIdeas(client: QueryClient, tripId: string, change: (ideas: Idea[]) => Idea[]) {
-  const key = keys.ideas(tripId);
-  await client.cancelQueries({ queryKey: key });
-  const before = client.getQueryData<Idea[]>(key);
-  if (before) client.setQueryData<Idea[]>(key, change(before));
-  return before;
+/** Changes the Trip's cached Ideas, near and everywhere; returns how to roll it back. */
+export async function patchIdeas(client: QueryClient, tripId: string, change: (ideas: Idea[]) => Idea[]) {
+  const queryKey = keys.ideas(tripId);
+  await client.cancelQueries({ queryKey });
+  const before = client.getQueriesData<Idea[]>({ queryKey });
+  client.setQueriesData<Idea[]>({ queryKey }, (ideas) => ideas && change(ideas));
+  return () => {
+    for (const [key, ideas] of before) client.setQueryData(key, ideas);
+  };
 }
+
+/** An Idea the Trip's screens have loaded, whichever list it is in. */
+export const cachedIdea = (client: QueryClient, tripId: string, id: string) =>
+  client
+    .getQueriesData<Idea[]>({ queryKey: keys.ideas(tripId) })
+    .flatMap(([, ideas]) => ideas ?? [])
+    .find((idea) => idea.id === id);
+
+/** What is shared about an Idea shows on every Trip and in All Ideas. */
+export const refreshAllIdeas = (client: QueryClient) => client.invalidateQueries({ queryKey: allIdeasKey });
 
 /**
  * Puts a just created Idea into the cached list, so a Visit added right after finds it there
  * (the add shows at once) without waiting for the list to load again.
  */
 export function keepNewIdea(client: QueryClient, tripId: string, idea: Omit<Idea, "visits">) {
-  client.setQueryData<Idea[]>(keys.ideas(tripId), (ideas) =>
+  client.setQueriesData<Idea[]>({ queryKey: keys.ideas(tripId) }, (ideas) =>
     ideas && !ideas.some((i) => i.id === idea.id) ? [...ideas, { ...idea, visits: [] }] : ideas,
   );
+}
+
+/** The Trip's lists after a write: adding a place that was hidden takes it off the hidden ones. */
+export function refreshIdeas(client: QueryClient, tripId: string) {
+  void client.invalidateQueries({ queryKey: keys.ideas(tripId) });
+  void client.invalidateQueries({ queryKey: keys.hidden(tripId) });
+  void refreshAllIdeas(client);
 }
 
 /** Creates an Idea (with a client-made id) or changes one. */
 export function useSaveIdea(tripId: string) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, input, isNew }: { id: string; input: IdeaInput; isNew: boolean }) =>
+    mutationFn: async ({
+      id,
+      input,
+      isNew,
+    }: { id: string } & ({ input: IdeaInput; isNew: true } | { input: IdeaChange; isNew: false })) =>
       isNew
         ? okBody(await tripApi.ideas.$post({ param: { tripId }, json: { ...input, id } }))
         : okBody(await tripApi.ideas[":id"].$patch({ param: { tripId, id }, json: input })),
     onSuccess: (idea) => keepNewIdea(client, tripId, idea),
     onSettled: (_idea, _error, { isNew }) => {
-      void client.invalidateQueries({ queryKey: keys.ideas(tripId) });
+      refreshIdeas(client, tripId);
       // The Day Plans show the Idea's name, place and duration, and its place decides the Conflicts.
       if (isNew) return;
       void client.invalidateQueries({ queryKey: ["trip", tripId, "day"] });
@@ -113,13 +153,11 @@ export function useKeepWith(tripId: string) {
     mutationFn: async ({ id, destinationId }: { id: string; destinationId: string | null }) =>
       okBody(await tripApi.ideas[":id"].$patch({ param: { tripId, id }, json: { destinationId } })),
     onMutate: async ({ id, destinationId }) => ({
-      before: await patchIdeas(client, tripId, (ideas) =>
+      rollback: await patchIdeas(client, tripId, (ideas) =>
         ideas.map((i) => (i.id === id ? { ...i, destinationId } : i)),
       ),
     }),
-    onError: (_error, _vars, context) => {
-      if (context?.before) client.setQueryData(keys.ideas(tripId), context.before);
-    },
+    onError: (_error, _vars, context) => context?.rollback(),
     onSettled: () => {
       void client.invalidateQueries({ queryKey: keys.ideas(tripId) });
       void client.invalidateQueries({ queryKey: ["trip", tripId, "overview"] });
@@ -127,22 +165,50 @@ export function useKeepWith(tripId: string) {
   });
 }
 
-/** Deletes an Idea and its Visits. */
-export function useDeleteIdea(tripId: string) {
+/** Undoes adding an Idea: the Trip has nothing to say about it any more. */
+export function useTakeBackIdea(tripId: string) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: async (id: string) => {
-      const res = await tripApi.ideas[":id"].$delete({ param: { tripId, id } });
+      const res = await tripApi.ideas[":id"].$delete({ param: { tripId, id }, query: { takeBack: "1" } });
       if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
     },
     onMutate: async (id) => ({
-      before: await patchIdeas(client, tripId, (ideas) => ideas.filter((i) => i.id !== id)),
+      rollback: await patchIdeas(client, tripId, (ideas) => ideas.filter((i) => i.id !== id)),
     }),
-    onError: (_error, _id, context) => {
-      if (context?.before) client.setQueryData(keys.ideas(tripId), context.before);
-    },
+    onError: (_error, _id, context) => context?.rollback(),
     // Its Visits go too, so the Day Plans and the overview change with it.
-    onSettled: () => client.invalidateQueries({ queryKey: ["trip", tripId] }),
+    onSettled: () => {
+      void client.invalidateQueries({ queryKey: ["trip", tripId] });
+      void refreshAllIdeas(client);
+    },
+  });
+}
+
+/** Hides an Idea on this Trip only and takes its Visits off their days; answers with what undoes that. */
+export function useHideIdea(tripId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) =>
+      (await okBody(await tripApi.ideas[":id"].hide.$post({ param: { tripId, id } }))).undo,
+    onMutate: async (id) => ({
+      rollback: await patchIdeas(client, tripId, (ideas) => ideas.filter((i) => i.id !== id)),
+    }),
+    onError: (_error, _id, context) => context?.rollback(),
+    onSettled: () => {
+      void client.invalidateQueries({ queryKey: ["trip", tripId] });
+      void refreshAllIdeas(client);
+    },
+  });
+}
+
+/** Shows a hidden Idea on the Trip again. */
+export function useShowIdea(tripId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) =>
+      okBody(await tripApi.ideas[":id"].$patch({ param: { tripId, id }, json: { hidden: false } })),
+    onSettled: () => refreshIdeas(client, tripId),
   });
 }
 

@@ -30,8 +30,10 @@ On the trip, the phone opens on **Days**, on the current date, works offline for
 ## 2. Domain model (summary)
 
 ```
+Idea (location? · category · duration · opening hours · notes · links)  ← one list for all Trips, ADR 0010
+
 Trip ── starts/ends at Home
- ├─ Idea (location? · kept with a Destination? · category · priority · duration · opening hours · notes · links)  ← ADR 0006
+ ├─ what it says about an Idea (priority · kept with a Destination? · hidden? · own notes and duration?)  ← ADR 0010
  ├─ Destination (city/area; notes, reach, currency, travel mode)  ← ADR 0001
  ├─ Stop (Destination, arrive date, depart date)     ← ordered; Seoul can appear twice
  │   └─ Stay (0..n; check-in/out time, address, booking status, price)
@@ -53,7 +55,7 @@ Rules worth spelling out:
 
 - **Days are derived** from the Trip's dates, so they never drift. A Day knows its Stop or Stops from the arrival and departure dates. A **Travel Day** is a Day on which a selected Leg Option has a Segment.
 - **An Idea can be scheduled more than once.** It stays an Idea and says on which days it is. Removing a Visit never deletes it, nor does deleting a Stop or Destination.
-- **An Idea belongs to the Trip and its spot on the map** ([ADR 0006](../adr/0006-ideas-belong-to-the-trip-and-the-map.md)). In the city means within 20 km of the Destination; near means within its reach, 130 km unless changed (for all Trips, the Trip or the Destination). "Keep with Kyoto" counts an Idea as in Kyoto wherever it is.
+- **An Idea belongs to its spot on the map, and all Trips share it** ([ADR 0010](../adr/0010-ideas-are-shared-by-all-trips.md), with the rules of [ADR 0006](../adr/0006-ideas-belong-to-the-trip-and-the-map.md)). A Trip shows the ones near its Stops and those it added itself; it can hide one, with its Visits. Its notes and duration are the shared ones unless the Trip has its own. It says "visited on Kansai 2025" once a Trip that had it on a day is over. In the city means within 20 km of the Destination; near means within its reach, 130 km unless changed (for all Trips, the Trip or the Destination). "Keep with Kyoto" counts an Idea as in Kyoto wherever it is.
 - **Day Trips and Stopovers** follow from the Visits. A day with Visits outside the city says "Day trip · Mutianyu"; on a Travel Day, Visits away from both cities say "Stopover · Himeji", also in the opposite direction. A Stopover can also be set on the Leg before anything is planned there; it and Visits within 20 km of it are one Stopover. An area is named after a known city only if an Idea lies within 10 km of it, otherwise after its most important Idea (Shirakawa-go, not Nanto). The airport or station of the day's Leg is neither. A Visit beyond the reach is a Conflict until you say it is a day trip.
 - **Times:** every time is stored as local time plus an IANA time zone, taken from the place's coordinates. Segments show both ends ("dep 19:25 VIE · arr 14:15+1 ICN"). A Leg that crosses into another time says so: "clocks +8 h" in its row, "Clocks go forward 8 h" in its details.
 - **Booking Status:** idea → planned → booked (→ cancelled), on Leg Options and Stays. A Leg Option can also be **No booking needed** (the ticket is bought on the spot): it counts as settled, asks for no booking and causes no Conflict.
@@ -108,13 +110,23 @@ Rules worth spelling out:
 
 ### Ideas view
 
-The second tab of the Route level (Route, Ideas, To-dos, Notes; on the phone each has a tab of its own or is under More), and where a Trip without Stops opens. It holds every Idea of the Trip, so planning can start with places.
+The second tab of the Route level (Route, Ideas, To-dos, Notes; on the phone each has a tab of its own or is under More), and where a Trip without Stops opens. It holds the Ideas **near your Stops** or those **everywhere**, by a switch at the top; without Stops always everywhere, so planning can start with places. The list follows the map ("7 of 16 on this part of the map · Show all").
 
 - **By area, open decisions first:** "Not near a Stop" (on the way "Datong → Pingyao", or on its own with the distance to the nearest Stop), "Near a Stop" ("59 km from Beijing"), "In your Stops" (folded with counts), and Ideas without a place.
 - **Make it a Stop** opens the New Stop form filled in with the area's city and time zone, at its place in the route. It is a button while the Trip has no Stops, and in the area's ··· menu after that. **Plan from Beijing** opens that Stop.
 - **Search and add** as in the Stop view, tied to no city: it prefers what the map shows and looks everywhere while the map shows more than a country or so. Filters as in the Stop view.
 - **Map:** all Ideas with their pictograms, grouped when dense. On the other tabs they are small dots below the Stops. A click opens the Idea's details.
 - A Destination without a Stop keeps its notes, To-dos and Delete here.
+- **Hidden on this Trip** is a fold at the end, each with "Show".
+
+### All Ideas
+
+A page beside the Trips, `/ideas` (in the Android app from the list of Trips and under More): every Idea on one map and in a list that follows it, by area, whichever Trip it came from.
+
+- **Add** a place, a map link or only a name, without a Trip.
+- **All, Not visited, Visited** filters both. A visited Idea has a grey marker and says on which Trip.
+- **Details:** what all Trips share, the Trips it is on with its days there, Edit, and Delete everywhere, which names the Trips it goes from.
+- **Same place?** lists pairs that may be one place saved twice. "Same place" makes them one, for good; "Not the same" isn't asked again.
 
 ## 4. Level 2: the Stop view
 
@@ -170,7 +182,7 @@ The phone side exists twice for now: as the installable web app and as a **nativ
 - **Nearby:** the other Ideas in the day's Stops, within their reach and at its Stopovers, nearest first and done places last, with filters by category. Today distances count from you, else from the next Visit, the Stay, the middle of the city; on another day from the nearest of its Visits, else the Stay, else the middle of the city. Each place says how it opens that day ("Open until 17:00", "Closed today") or that its hours are unknown, by the clock of the Trip and also offline. One tap puts it on the day.
 - **A place** opens as a card in the sheet: Navigate, Show driver, done or skipped, its days, "What's near here", Edit.
 - **Show driver:** a full screen with the name in local script as large as it fits, and the address.
-- **Tabs:** Days, Route, Ideas, Inbox and More. **Ideas** has all of the Trip by area: what no Stop reaches first, then near a Stop, then in the Stops. More leads to the rest: To-dos, Trip notes, sharing, Trip settings, Settings, all Trips, Sign out.
+- **Tabs:** Days, Route, Ideas, Inbox and More. **Ideas** has those near your Stops, or everywhere, by area, as a list or on a map: what no Stop reaches first, then near a Stop, then in the Stops. More leads to the rest: To-dos, Trip notes, sharing, Trip settings, Settings, all Trips, Sign out.
 - **On the cover screen of a Galaxy Z Flip** (native app only) a widget shows what is next today, and the next train or flight once it is close (decision 99).
 
 **Inbox:** the installed app appears in the phone's share menu. Sharing a link or text saves it to the Inbox with the current Destination as a hint. On the desktop or by the agent, it is later turned into an Idea; a Destination is optional.
@@ -204,7 +216,7 @@ The phone side exists twice for now: as the installable web app and as a **nativ
 - Uses OAuth on top of the app's own login. Each token is limited to **read-only** or **read + write**. **Delete is off by default** and can be switched on per token.
 - **Agent tokens** for agents without a browser (Claude Code or Codex on a server): made, listed with when each was last used, and revoked in Settings → Agents, with the same three levels and an optional expiry. They work on `/mcp` only.
 - **Read tools:** list Trips; get a Trip's overview; its settings, with where each value comes from; get a Stop, Destination, Day Plan (one, or up to 31 days at once, in short), To-dos or Inbox; the Trip's history, a page at a time; search cities and places near a Destination (each place with its distance, so a namesake far away shows); list the Documents linked in a Trip and read the text of one (no search in Paperless).
-- **Write tools:** create, update and delete a Trip (moving everything with it, as the app does); create Destinations (from a city or a place found) and Stops, change a Stop's dates or nights, reorder and delete Stops, the Legs following the route; create or update Legs, Leg Options (for the whole Leg or one Ride) and Segments; set a Stopover on a Leg or go direct; Stays; Ideas, one at a time, from a place or a map link, or many at once with their Visits; Visits, notes and Day Plan order, several at once; a day's title, start, end and notes; moving or removing several Visits at once; accepting a far Visit as a day trip; the settings of a Trip and of a Stop (not the defaults for all Trips); To-dos; Inbox items (including turning one into an Idea); linking a document from Paperless by its number, only for the user whose Paperless it is; undoing a write.
+- **Write tools:** create, update and delete a Trip (moving everything with it, as the app does); create Destinations (from a city or a place found) and Stops, change a Stop's dates or nights, reorder and delete Stops, the Legs following the route; create or update Legs, Leg Options (for the whole Leg or one Ride) and Segments; set a Stopover on a Leg or go direct; Stays; Ideas, one at a time, from a place or a map link, or many at once with their Visits; hiding one on a Trip; All Ideas, without a Trip: add, change, make two the same, delete everywhere; Visits, notes and Day Plan order, several at once; a day's title, start, end and notes; moving or removing several Visits at once; accepting a far Visit as a day trip; the settings of a Trip and of a Stop (not the defaults for all Trips); To-dos; Inbox items (including turning one into an Idea); linking a document from Paperless by its number, only for the user whose Paperless it is; undoing a write.
 - Writes are idempotent (the client supplies a key; a retry while the first call still runs waits for it, the same key with other arguments is refused), and every change is recorded as made by the agent. Writes that change much return one undo id; undoing an added Idea or Visit deletes it, so it needs the permission to delete, and is refused once someone else changed it.
 - The tools tell clients what they do: read only, only adding, or changing and removing; and which ask a service outside Travelog (place search, Paperless). Arguments are checked strictly: a misspelt one is refused, not ignored.
 - Main uses:

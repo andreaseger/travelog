@@ -12,8 +12,9 @@ import {
   travelSegments,
 } from "@travelog/domain/rules";
 import type { HopMode } from "@travelog/domain/schema";
-import { and, asc, eq, gte } from "drizzle-orm";
+import { and, asc, eq, getColumns, gte } from "drizzle-orm";
 import { type Ctx, DomainError, deleteRow, insertRow, must, notFound, patchRow, type Q } from "./core.ts";
+import { type Idea, ownIdea, patchIdea } from "./idea-rows.ts";
 import { getIdea } from "./ideas.ts";
 import type { DaySettings, EntryCreate, EntryPatch, In } from "./inputs.ts";
 import { withHours } from "./place-hours.ts";
@@ -130,7 +131,7 @@ export function getDayPlan(
     .where(and(eq(schema.dayPlan.tripId, tripId), eq(schema.dayPlan.date, date)))
     .get();
   const rows = ctx.db
-    .select({ entry: schema.planEntry, idea: schema.idea })
+    .select({ entry: schema.planEntry, idea: getColumns(schema.idea) })
     .from(schema.planEntry)
     .leftJoin(schema.idea, eq(schema.idea.id, schema.planEntry.ideaId))
     .where(and(eq(schema.planEntry.tripId, tripId), eq(schema.planEntry.date, date)))
@@ -199,13 +200,18 @@ function entryCurrency(q: Q, tripId: string, entry: { date: string; ideaId: stri
 export function addEntry(ctx: Ctx, tripId: string, date: string, input: In<typeof EntryCreate>) {
   return ctx.db.transaction((tx) => {
     checkDate(tx, tripId, date);
+    let idea: Idea | null = null;
     if (input.kind === "visit") {
-      getIdea(tx, tripId, input.ideaId);
+      idea = ownIdea(tx, ctx, tripId, input.ideaId);
+      // Planned, it isn't hidden any more.
+      if (idea.hiddenAt) patchIdea(tx, ctx, tripId, idea, { hiddenAt: null });
       if (input.dayTripFromId) getDestination(tx, tripId, input.dayTripFromId);
     }
     const position = entriesOf(tx, tripId, date).length;
-    const ideaId = input.kind === "visit" ? input.ideaId : null;
-    const values = withCurrency(input, null, () => entryCurrency(tx, tripId, { date, ideaId }));
+    const ideaId = idea?.id ?? null;
+    const values = withCurrency({ ...input, ...(ideaId ? { ideaId } : {}) }, null, () =>
+      entryCurrency(tx, tripId, { date, ideaId }),
+    );
     return insertRow(tx, ctx, tripId, "planEntry", schema.planEntry, { ...values, tripId, date, position });
   });
 }

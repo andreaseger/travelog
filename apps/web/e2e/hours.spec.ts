@@ -1,5 +1,4 @@
-import { expect, test, type Locator } from "@playwright/test";
-import { signInWithDemoTrip } from "./fixtures.ts";
+import { expect, test, type Locator, signInWithDemoTrip } from "./fixtures.ts";
 
 // On the demo's Day 21 the okonomiyaki place is open 11:30–15:00 and 17:00–23:00, and nobody knows Shinsekai's.
 

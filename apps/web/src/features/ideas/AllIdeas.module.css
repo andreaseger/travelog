@@ -1,0 +1,61 @@
+/* All Ideas, outside every Trip. Tokens only: see docs/design/design-language.md. */
+.back {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--target-min);
+  color: var(--muted);
+  text-decoration: none;
+}
+.back:hover {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.title {
+  margin: 0;
+  font-size: inherit;
+  line-height: inherit;
+  font-weight: 600;
+}
+
+/* Two Ideas that may be one place. */
+.pair {
+  padding: var(--space-3) 0;
+  border-top: var(--hairline) solid var(--line);
+}
+.pair p {
+  margin: 0;
+}
+.name {
+  min-height: var(--target-min);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.names {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.answers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.which {
+  padding: var(--space-3) 0;
+}
+/* Rows after the folds of the areas, with their line. */
+.alone {
+  margin: 0 calc(-1 * var(--pane-pad));
+  padding: 0 var(--pane-pad);
+  border-top: var(--hairline) solid var(--line);
+}
