@@ -177,8 +177,8 @@ export const cityMap = {
   dark: { shops: "#30261F", works: "#25252C", campus: "#2B2A1F", sight: "#D9B48C", edge: "#3E3E42" },
 } as const;
 
-/** Railways with the layer "Public transport": far from the blue of now and the red of a problem. */
-export const railway = { light: "#7A3E9D", dark: "#C79BE8" } as const;
+/** Railways between towns with the layer "Public transport": far from the blue of now and the red of a problem. */
+export const railway = { light: "#7A3E9D", dark: "#B088D0" } as const;
 
 /** The four colours of coloured Stops, in turn: green, magenta, ochre, teal. */
 export const stopColours = {

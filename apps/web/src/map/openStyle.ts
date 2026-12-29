@@ -66,6 +66,19 @@ const width = (z8: number, z14: number, z18: number): ExpressionSpecification =>
   z18,
 ];
 
+/** Widths in px for railways: between towns, in a town, and at zoom 18. */
+const townwards = (between: number, town: number, z18: number): ExpressionSpecification => [
+  "interpolate",
+  ["linear"],
+  ["zoom"],
+  10.5,
+  between,
+  12,
+  town,
+  18,
+  z18,
+];
+
 /** What the map shows besides the trip. */
 export type StyleLayers = {
   transport: boolean;
@@ -282,7 +295,8 @@ function baseLayers(
       filter: ["all", ["<=", ["get", "admin_level"], 2], ["!=", ["get", "maritime"], 1]],
       paint: { "line-color": c.past, "line-opacity": 0.6, "line-dasharray": [3, 2], "line-width": 1 },
     },
-    // Railways between towns; the tiles have them from zoom 8.
+    // Railways: violet between towns, and the thin grey of before in a town, where the subways have the
+    // colours. The tiles have them from zoom 8.
     ...(transport
       ? [
           {
@@ -293,7 +307,7 @@ function baseLayers(
             minzoom: 8,
             filter: isRailway,
             layout: { "line-join": "round" },
-            paint: { "line-color": natural ? c.ground : c.land, "line-width": width(3, 5, 9) },
+            paint: { "line-color": natural ? c.ground : c.land, "line-width": townwards(3.4, 2.8, 5) },
           } satisfies LayerSpecification,
           {
             id: "railway",
@@ -303,20 +317,10 @@ function baseLayers(
             minzoom: 8,
             filter: isRailway,
             layout: { "line-join": "round" },
-            paint: { "line-color": railway[look.mode], "line-width": width(1.8, 3, 6) },
-          } satisfies LayerSpecification,
-          {
-            // Striped close up, which no subway line is. From afar stripes would make them faint.
-            id: "railway-stripes",
-            type: "line",
-            source,
-            "source-layer": "transportation",
-            minzoom: 12,
-            filter: isRailway,
             paint: {
-              "line-color": c.ground,
-              "line-width": width(0.6, 1.4, 3.4),
-              "line-dasharray": [6, 6],
+              "line-color": ["interpolate", ["linear"], ["zoom"], 10.5, railway[look.mode], 12, c.muted],
+              "line-opacity": ["interpolate", ["linear"], ["zoom"], 10.5, 1, 12, 0.6],
+              "line-width": townwards(2, 1.4, 3),
             },
           } satisfies LayerSpecification,
         ]
