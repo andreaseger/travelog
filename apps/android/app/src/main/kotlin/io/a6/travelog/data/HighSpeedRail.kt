@@ -102,7 +102,7 @@ class HighSpeedRail(
             delay(POLL_MS)
             status = json.decodeFromString(api.get(session.server, Paths.HIGH_SPEED_RAIL, session.cookie).body)
         }
-        val newer = status.fetchedAt?.takeIf { it > dateOf(context) } ?: return status.problem
+        val newer = status.fetchedAt.takeIf { it > dateOf(context) } ?: return status.problem
         withContext(Dispatchers.IO) {
             val folder = folder(context).apply { mkdirs() }
             // Whole or not at all: a map may be drawn meanwhile.

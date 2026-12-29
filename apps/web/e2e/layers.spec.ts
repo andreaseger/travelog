@@ -16,12 +16,10 @@ test(
       await route.fulfill({ response, json: { ...(await response.json()), openMap: true } });
     });
     const lines: number[] = [];
-    const railways: number[] = [];
-    const newRailways: number[] = [];
+    const railways: string[] = [];
     page.on("response", (r) => {
       if (r.url().endsWith("/transit-lines")) lines.push(r.status());
-      if (r.url().includes("/high-speed-rail-")) railways.push(r.status());
-      if (r.url().includes("/api/high-speed-rail/lines")) newRailways.push(r.status());
+      if (r.url().includes("/high-speed-rail/lines")) railways.push(r.url());
     });
     await page.route("**/transit-lines", (route) =>
       route.fulfill({ status: 502, json: { error: "Overpass answered 504" } }),
@@ -50,7 +48,7 @@ test(
     await expect(natural).toBeChecked();
     await transport.click();
     await expect(popover).toContainText("Lines aren't available right now");
-    await expect.poll(() => railways[0]).toBe(200);
+    await expect.poll(() => railways.length).toBe(1);
     await page.keyboard.press("Escape");
     await expect(popover).toBeHidden();
     await expect(button).toBeFocused();
@@ -59,7 +57,7 @@ test(
     await page.goto("/settings");
     await expect(page.getByRole("radio", { name: "Natural" })).toBeChecked();
     await expect(page.getByRole("checkbox", { name: "Public transport" })).toBeChecked();
-    // Newer railways, fetched by the server, replace those the app came with.
+    // Newer railways, fetched by the server, replace those the server came with.
     await page.getByRole("button", { name: "Update", exact: true }).click();
     await expect(page.getByRole("button", { name: "Update", exact: true })).toBeEnabled();
     await page.unroute("**/transit-lines");
@@ -69,7 +67,7 @@ test(
     await expect(transport).toBeChecked();
     await expect.poll(() => lines.at(-1)).toBe(200);
     await expect(popover).not.toContainText("available");
-    await expect.poll(() => newRailways[0]).toBe(200);
+    await expect.poll(() => new Set(railways).size).toBe(2);
     await page.locator('[data-renderer="open"] canvas').click({ position: { x: 20, y: 200 } });
     await expect(popover).toBeHidden();
   },

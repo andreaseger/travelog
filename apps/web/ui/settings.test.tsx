@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { expect, test } from "bun:test";
 import { dayOf } from "../src/features/settings/settingText.ts";
-import shippedDate from "../src/map/high-speed-rail/high-speed-rail-date.json";
+import shippedDate from "../../server/data/high-speed-rail/high-speed-rail-date.json";
 import { demoTrip, eventually, gone } from "./app.tsx";
 
 const setting = (name: string) => screen.findByRole("group", { name });

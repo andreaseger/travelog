@@ -116,7 +116,7 @@ class MapLayersTest {
                     assertEquals(transport, drawn.any { it["id"]?.jsonPrimitive?.content == "station" })
                     val fast = style.getValue("sources").jsonObject["high-speed-rail"]?.jsonObject
                     assertEquals(transport, fast != null)
-                    // Packed from the web's folder.
+                    // Packed from the server's folder.
                     fast?.getValue("data")?.jsonPrimitive?.content?.let {
                         val file = it.removePrefix("asset://")
                         RuntimeEnvironment

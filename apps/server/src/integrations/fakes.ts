@@ -259,13 +259,9 @@ export type FakeTransitLines = TransitLinesProvider & {
   slow: Promise<void> | null;
 };
 
-/** The made-up high-speed railway between Osaka and Tokyo. */
+/** A made-up high-speed railway from Osaka to Tokyo, with about as many points as all real ones. */
 export const E2E_HIGH_SPEED_RAIL: TransitLine["paths"] = [
-  [
-    [135.5023, 34.7331],
-    [136.8816, 35.1709],
-    [139.7671, 35.6812],
-  ],
+  Array.from({ length: 20_000 }, (_, i) => [135.5 + (i * 4.2) / 20_000, 34.7 + i / 20_000]),
 ];
 
 export function fakeTransitLines(lines: TransitLine[]): FakeTransitLines {

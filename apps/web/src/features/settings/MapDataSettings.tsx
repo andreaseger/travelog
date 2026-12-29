@@ -11,9 +11,7 @@ export function MapDataSettings() {
   const mayUpdate = useQuery(defaultsQuery).data?.canEdit;
   return (
     <>
-      <p>
-        High-speed railways <span className={styles.muted}>from {dayOf(fetchedAt)}</span>
-      </p>
+      <p>High-speed railways {fetchedAt && <span className={styles.muted}>from {dayOf(fetchedAt)}</span>}</p>
       {mayUpdate && (
         <div className={styles.actions}>
           <Button busy={updating} onClick={update}>

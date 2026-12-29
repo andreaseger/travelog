@@ -25,8 +25,11 @@ function setup(env: Record<string, string> = {}) {
 
 test("a click has the server fetch the railways, which a map without a session then gets", async () => {
   const { app, call, status, transit, done } = setup();
-  expect(await status()).toEqual({ fetchedAt: null, updating: false, problem: null });
-  expect((await app.request(`/api${PATH}/lines`)).status).toBe(404);
+  // The server comes with some.
+  const before = await status();
+  expect(before).toMatchObject({ updating: false, problem: null });
+  const shipped = await app.request(`/api${PATH}/lines?of=${before.fetchedAt}`);
+  expect((await shipped.json()).coordinates.length).toBeGreaterThan(1000);
 
   let answer = () => {};
   transit.slow = new Promise((resolve) => (answer = resolve));
@@ -34,6 +37,7 @@ test("a click has the server fetch the railways, which a map without a session t
   answer();
   await done();
   const { fetchedAt, problem } = await status();
+  expect(fetchedAt > before.fetchedAt).toBe(true);
   expect(problem).toBeNull();
 
   const lines = await app.request(`/api${PATH}/lines?of=${fetchedAt}`);
@@ -54,6 +58,15 @@ test("a failed update says so and keeps the railways there were", async () => {
   await call("ana", "POST", PATH);
   await done();
   expect(await status()).toEqual({ ...before, problem: expect.stringContaining("keeps the lines it had") });
+});
+
+test("railways that lack most of the lines are refused", async () => {
+  const { call, status, transit, done } = setup();
+  const before = await status();
+  transit.highSpeedRail = async () => E2E_HIGH_SPEED_RAIL.map((path) => path.slice(0, 100));
+  await call("ana", "POST", PATH);
+  await done();
+  expect(await status()).toEqual({ ...before, problem: expect.any(String) });
 });
 
 test("only people of the server start an update", async () => {

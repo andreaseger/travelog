@@ -124,8 +124,7 @@ export default defineConfig({
           },
           {
             // The high-speed railways on the map with public transport: half a megabyte, only for who has it on.
-            urlPattern: ({ url, sameOrigin }) =>
-              sameOrigin && /^\/(assets\/high-speed-rail-|api\/high-speed-rail\/lines$)/.test(url.pathname),
+            urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname === "/api/high-speed-rail/lines",
             handler: "CacheFirst",
             options: { cacheName: "map-railways", expiration: { maxEntries: 2 } },
           },

@@ -1,12 +1,10 @@
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useToast } from "../components/Toast.tsx";
 import { api } from "../lib/api.ts";
-import shippedDate from "../map/high-speed-rail/high-speed-rail-date.json";
-import shippedUrl from "../map/high-speed-rail/high-speed-rail.json?url";
 import { send } from "./route.ts";
 
-// The world's high-speed railways on the map: the app comes with them, and uses the server's own once
-// somebody has had it fetch newer ones (decision 113). Both apps do the same.
+// The world's high-speed railways on the map, from the server (decision 113). Their date is in the address,
+// so the browser keeps the file until there is a newer one.
 
 const POLL_MS = 3000;
 
@@ -17,13 +15,10 @@ const highSpeedRailQuery = queryOptions({
   staleTime: 60 * 60_000,
 });
 
-const newerOnServer = (fetchedAt: string | null | undefined) =>
-  fetchedAt && fetchedAt > shippedDate.fetchedAt ? fetchedAt : null;
-
-/** The GeoJSON to draw. */
-export function useHighSpeedRailUrl(enabled: boolean): string {
-  const newer = newerOnServer(useQuery({ ...highSpeedRailQuery, enabled }).data?.fetchedAt);
-  return newer ? `/api/high-speed-rail/lines?of=${encodeURIComponent(newer)}` : shippedUrl;
+/** Where the GeoJSON to draw is; undefined until the server has said how old it is. */
+export function useHighSpeedRailUrl(enabled: boolean): string | undefined {
+  const fetchedAt = useQuery({ ...highSpeedRailQuery, enabled }).data?.fetchedAt;
+  return fetchedAt && `/api/high-speed-rail/lines?of=${encodeURIComponent(fetchedAt)}`;
 }
 
 /** For Settings: how old the lines are, and fetching newer ones. */
@@ -42,7 +37,7 @@ export function useHighSpeedRail() {
     onError: (error: Error) => toast.show({ message: error.message }),
   });
   return {
-    fetchedAt: newerOnServer(status?.fetchedAt) ?? shippedDate.fetchedAt,
+    fetchedAt: status?.fetchedAt,
     updating: update.isPending || !!status?.updating,
     problem: status?.problem ?? null,
     update: () => update.mutate(),
