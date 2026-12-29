@@ -6,11 +6,12 @@
  *
  *   bun apps/server/scripts/build-high-speed-rail.ts
  *
- * The servers are often busy, so this can take from minutes to an hour. Parts that arrived are kept in
- * .data/high-speed-rail for a day: run it again and it goes on from there. It writes nothing unless every
- * part is whole and no region has lost lines; --accept-losses if those are really gone.
+ * It asks for the list of all such tracks first and then for those, some thousand at a time. The servers
+ * are often busy, so this can take from minutes to an hour. What arrived is kept in .data/high-speed-rail
+ * for a day: run it again and it goes on from there. It writes nothing unless all tracks came and no region
+ * has lost lines; --accept-losses if those are really gone.
  */
-import { existsSync, mkdirSync, rmSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, renameSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { PUBLIC_OVERPASS } from "../src/integrations/overpass.ts";
 import { mergePaths } from "../src/integrations/transit-lines.ts";
@@ -19,31 +20,11 @@ const CACHE = new URL("../../../.data/high-speed-rail", import.meta.url).pathnam
 const OUT = new URL("../../web/src/map/high-speed-rail/high-speed-rail.json", import.meta.url).pathname;
 const DATE = OUT.replace(/\.json$/, "-date.json");
 const DAY_MS = 24 * 60 * 60_000;
-/** South, west, north, east: the parts of the world that have any, small because busy servers refuse large ones. */
-const PARTS = [
-  "27,-12,72,3",
-  "27,3,72,10",
-  "27,10,72,20",
-  "27,20,72,50",
-  "0,-30,27,72",
-  "0,72,55,105",
-  "0,105,28,110",
-  "28,105,55,110",
-  "0,110,20,150",
-  "20,110,28,116",
-  "28,110,34,116",
-  "34,110,55,116",
-  "20,116,30,119",
-  "20,119,30,122",
-  "30,116,33,122",
-  "33,116,37,122",
-  "37,116,55,122",
-  "20,122,50,132",
-  "20,132,50,150",
-  "-50,90,0,155",
-  "-60,-170,72,-30",
-];
-/** Pauses after a refusal, twice as long each time; and how long to wait for one part altogether. */
+/** Few enough for a busy server to take the request. */
+const TRACKS_AT_ONCE = 6000;
+/** So many of the list may be gone when they are asked for: somebody is always editing the map. */
+const MAY_BE_GONE = 5;
+/** Pauses after a refusal, twice as long each time; and how long to wait for one answer altogether. */
 const FIRST_PAUSE_MS = 15_000;
 const LONGEST_PAUSE_MS = 5 * 60_000;
 const PATIENCE_MS = 45 * 60_000;
@@ -57,29 +38,21 @@ const MAY_LOSE = 0.05;
 const MAY_LOSE_KM = 20;
 
 type Way = { type: "way"; id: number; geometry: { lat: number; lon: number }[] };
-type Count = { type: "count"; tags: { ways: string } };
 type Path = [number, number][];
 
 /** VK's is free for any project too, but only for this: the app's requests tell which cities somebody looks at. */
 const SERVERS = ["https://maps.vk.com/osm/tools/overpass/api/interpreter", ...PUBLIC_OVERPASS];
 const servers = SERVERS.map((url) => ({ url, failures: 0, pausedUntil: 0 }));
 
-/** The ways of an answer, or why it isn't whole: out of time or memory Overpass still answers 200. */
-function waysOf(text: string): Way[] {
-  const { elements, remark } = JSON.parse(text) as { elements: (Way | Count)[]; remark?: string };
+/** What an answer holds, or why it isn't whole: out of time or memory Overpass still answers 200. */
+function waysOf(text: string, wanted: number): Way[] {
+  const { elements, remark } = JSON.parse(text) as { elements: Way[]; remark?: string };
   if (/error/i.test(remark ?? "")) throw new Error(remark);
-  const ways = elements.filter((e) => e.type === "way");
-  const count = elements.find((e) => e.type === "count")?.tags.ways;
-  if (Number(count) !== ways.length) throw new Error(`${ways.length} tracks came, but it has ${count}`);
-  return ways;
+  if (elements.length < wanted) throw new Error(`only ${elements.length} of ${wanted} tracks came`);
+  return elements;
 }
 
-async function fetchPart(part: string): Promise<string> {
-  // The rare tag first: looking through all railways of a region takes a server minutes.
-  const query =
-    `[out:json][timeout:120][maxsize:${256 * 1024 * 1024}];` +
-    `way[highspeed=yes][railway=rail][!service][usage!=test]->.all;` +
-    `way.all(${part})->.tracks;.tracks out ids geom;.tracks out count;`;
+async function ask(query: string, wanted: number): Promise<string> {
   const giveUpAt = Date.now() + PATIENCE_MS;
   for (;;) {
     const server = servers.reduce((a, b) => (b.pausedUntil < a.pausedUntil ? b : a));
@@ -90,13 +63,15 @@ async function fetchPart(part: string): Promise<string> {
       const res = await fetch(server.url, {
         method: "POST",
         headers: { "user-agent": "trip-planner/1.0" },
-        body: new URLSearchParams({ data: query }),
-        signal: AbortSignal.timeout(180_000),
+        body: new URLSearchParams({
+          data: `[out:json][timeout:60][maxsize:${256 * 1024 * 1024}];${query}`,
+        }),
+        signal: AbortSignal.timeout(120_000),
       });
       const text = await res.text();
       if (!res.ok)
         throw new Error(`${res.status}${/too busy|quota/.exec(text)?.[0].replace(/^/, " ") ?? ""}`);
-      waysOf(text);
+      waysOf(text, wanted);
       server.failures = 0;
       return text;
     } catch (err) {
@@ -109,6 +84,18 @@ async function fetchPart(part: string): Promise<string> {
     if (Date.now() > giveUpAt)
       throw new Error("The Overpass servers are too busy. What arrived is kept: try again later today.");
   }
+}
+
+/** The ways that answer a query: from the last run when that was today, else from a server. */
+async function waysFor(name: string, query: string, wanted: number): Promise<Way[]> {
+  const file = join(CACHE, name);
+  if (!existsSync(file) || Date.now() - statSync(file).mtimeMs > DAY_MS) {
+    await Bun.write(`${file}.new`, await ask(query, wanted));
+    renameSync(`${file}.new`, file);
+    // One request at a time, with a pause: the servers are everybody's.
+    await Bun.sleep(5000);
+  }
+  return waysOf(await Bun.file(file).text(), wanted);
 }
 
 /** Kilometres of line in each region. */
@@ -132,27 +119,22 @@ const days = Math.floor((Date.now() - Date.parse(fetched)) / DAY_MS);
 console.log(`The lines we ship are from ${fetched}, ${days} days ago.`);
 
 mkdirSync(CACHE, { recursive: true });
-const ways = new Map<number, Way>();
-let oldest = Date.now();
-for (const [i, part] of PARTS.entries()) {
-  const file = join(CACHE, `part ${part}.json`);
-  const kept = existsSync(file) && Date.now() - statSync(file).mtimeMs < DAY_MS;
-  if (!kept) {
-    await Bun.write(file, await fetchPart(part));
-    // One request at a time, with a pause: the servers are everybody's.
-    await Bun.sleep(5000);
-  }
-  oldest = Math.min(oldest, statSync(file).mtimeMs);
-  const found = waysOf(await Bun.file(file).text());
-  // A way across a border of two parts is in both.
-  for (const way of found) ways.set(way.id, way);
-  console.log(`${i + 1} of ${PARTS.length}: ${found.length} tracks${kept ? " (from the last run)" : ""}`);
+const list = "way[highspeed=yes][railway=rail][!service][usage!=test];out ids;";
+const ids = (await waysFor("list.json", list, 1)).map((way) => way.id).sort((a, b) => a - b);
+const fetchedAt = statSync(join(CACHE, "list.json")).mtime;
+const ways: Way[] = [];
+for (let i = 0; i < ids.length; i += TRACKS_AT_ONCE) {
+  const some = ids.slice(i, i + TRACKS_AT_ONCE);
+  // Named after what is in it: another list, other files.
+  const name = `${Bun.hash(some.join()).toString(36)}.json`;
+  ways.push(...(await waysFor(name, `way(id:${some.join()});out ids geom;`, some.length - MAY_BE_GONE)));
+  console.log(`${ways.length} of ${ids.length} tracks`);
 }
 
 const paths: Path[] = [];
 for (let south = -60; south < 75; south += BAND) {
   const north = south + BAND;
-  const members = [...ways.values()]
+  const members = ways
     .filter(({ geometry }) => geometry.some(({ lat }) => lat >= south && lat <= north))
     .map(({ geometry }) => ({ type: "way", geometry }));
   if (members.length)
@@ -175,9 +157,9 @@ if (losses.length && !process.argv.includes("--accept-losses"))
 
 const json = JSON.stringify({ type: "MultiLineString", coordinates });
 await Bun.write(OUT, `${json}\n`);
-await Bun.write(DATE, `{ "fetched": "${new Date(oldest).toISOString().slice(0, 10)}" }\n`);
+await Bun.write(DATE, `{ "fetched": "${fetchedAt.toISOString().slice(0, 10)}" }\n`);
 rmSync(CACHE, { recursive: true });
 console.log(
-  `${ways.size} tracks → ${paths.length} paths, ${total(before)} km → ${total(after)} km, ` +
+  `${ways.length} tracks → ${paths.length} paths, ${total(before)} km → ${total(after)} km, ` +
     `${Math.round(json.length / 1024)} KB (${Math.round(Bun.gzipSync(json).length / 1024)} KB zipped)`,
 );
