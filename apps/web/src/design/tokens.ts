@@ -46,40 +46,139 @@ export const colour = {
 export type ColourMode = keyof typeof colour;
 export type ColourRole = keyof (typeof colour)["light"];
 
+/** The map's own ground, a choice of this device: our greys, or one with colours. */
+export type MapStyle = "quiet" | "natural" | "outdoors" | "city";
+
 /**
- * The map in natural colours, the layer you can pick instead of the greys above. Only the map's ground
- * has them. What is behind you gets a stronger grey there, to show on green and blue.
+ * The colours of each ground but the greys, which are above. Only the map's ground has them. What is
+ * behind you gets a stronger grey there, to show on green and blue.
  */
-export const naturalMap = {
-  light: {
-    past: "#6F6F6F",
-    land: "#F3F1EA",
-    sea: "#A9D3EA",
-    road: "#FFFFFF",
-    casing: "#DCD6C6",
-    building: "#E4DFD3",
-    wood: "#B4D6A0",
-    grass: "#CFE6B8",
-    sand: "#F0E4BD",
-    farmland: "#EBECCF",
-    waterName: "#2F6F93",
-    parkName: "#3F7030",
+export const mapGrounds = {
+  /** Colours for everything, nothing in front. */
+  natural: {
+    light: {
+      past: "#6F6F6F",
+      land: "#F3F1EA",
+      sea: "#A9D3EA",
+      road: "#FFFFFF",
+      casing: "#DCD6C6",
+      building: "#E4DFD3",
+      wood: "#B4D6A0",
+      grass: "#CFE6B8",
+      sand: "#F0E4BD",
+      farmland: "#EBECCF",
+      waterName: "#2F6F93",
+      parkName: "#3F7030",
+    },
+    dark: {
+      past: "#858585",
+      land: "#1D1E1B",
+      sea: "#132C3B",
+      road: "#363630",
+      casing: "#121310",
+      building: "#2A2A26",
+      wood: "#22351E",
+      grass: "#27361F",
+      sand: "#383322",
+      farmland: "#25271C",
+      waterName: "#7DB3D3",
+      parkName: "#92BF80",
+    },
   },
-  dark: {
-    past: "#858585",
-    land: "#1D1E1B",
-    sea: "#132C3B",
-    road: "#363630",
-    casing: "#121310",
-    building: "#2A2A26",
-    wood: "#22351E",
-    grass: "#27361F",
-    sand: "#383322",
-    farmland: "#25271C",
-    waterName: "#7DB3D3",
-    parkName: "#92BF80",
+  /** For nature: what grows there, under the shade of the hills. */
+  outdoors: {
+    light: {
+      past: "#666666",
+      land: "#F4F1E4",
+      sea: "#9CCBE6",
+      road: "#FFFFFF",
+      casing: "#CFC6AE",
+      building: "#D8CFBD",
+      wood: "#B5D3A0",
+      grass: "#D6E6B9",
+      sand: "#F2E3B3",
+      farmland: "#EEEDD0",
+      waterName: "#22658A",
+      parkName: "#2F6424",
+    },
+    dark: {
+      past: "#8C8C8C",
+      land: "#1F211B",
+      sea: "#112F42",
+      road: "#3C3B32",
+      casing: "#11120E",
+      building: "#33322A",
+      wood: "#294423",
+      grass: "#32462A",
+      sand: "#3D3722",
+      farmland: "#282B1D",
+      waterName: "#7DB3D3",
+      parkName: "#92BF80",
+    },
+  },
+  /** For towns: streets and blocks stand out, green and water stay pale. */
+  city: {
+    light: {
+      past: "#707070",
+      land: "#F1F0EE",
+      sea: "#BFDCEC",
+      road: "#FFFFFF",
+      casing: "#C9C6C0",
+      building: "#DBD7D0",
+      wood: "#CDE3C0",
+      grass: "#D8EACB",
+      sand: "#F0E9D0",
+      farmland: "#EDEEE2",
+      waterName: "#2F6F93",
+      parkName: "#3F7030",
+    },
+    dark: {
+      past: "#868686",
+      land: "#1B1B1C",
+      sea: "#142835",
+      road: "#414144",
+      casing: "#101011",
+      building: "#2D2D30",
+      wood: "#1F2E1D",
+      grass: "#22321F",
+      sand: "#302D22",
+      farmland: "#20221C",
+      waterName: "#7DB3D3",
+      parkName: "#92BF80",
+    },
   },
 } as const;
+
+/** What only "outdoors" draws: bare ground, paths and the shade of the hills. */
+export const outdoorsMap = {
+  light: {
+    rock: "#DEDAD0",
+    ice: "#EAF4F8",
+    wetland: "#C6DFD0",
+    path: "#96581F",
+    peak: "#6B4423",
+    shade: "#6F6A55",
+    lit: "#FFFFFF",
+  },
+  dark: {
+    rock: "#33322E",
+    ice: "#3D4A50",
+    wetland: "#1F3530",
+    path: "#CF9A63",
+    peak: "#D9B48C",
+    shade: "#000000",
+    lit: "#7D7C6C",
+  },
+} as const;
+
+/** What only "city" draws: what a block is for. */
+export const cityMap = {
+  light: { shops: "#F6E6DA", works: "#E6E4EA", campus: "#F0EBD2", sight: "#7A4A1E", edge: "#C2BCB2" },
+  dark: { shops: "#30261F", works: "#25252C", campus: "#2B2A1F", sight: "#D9B48C", edge: "#3E3E42" },
+} as const;
+
+/** Railways with the layer "Public transport": far from the blue of now and the red of a problem. */
+export const railway = { light: "#7A3E9D", dark: "#C79BE8" } as const;
 
 /** The four colours of coloured Stops, in turn: green, magenta, ochre, teal. */
 export const stopColours = {
@@ -92,12 +191,12 @@ export const stopTone = (stopNumber: number) => ((stopNumber - 1) % 4) + 1;
 
 /** How the page is drawn: light or dark, and whether Stops are coloured (a personal setting). */
 export type Look = { mode: ColourMode; colouredStops: boolean };
-/** The same for a map, which can have natural colours (a choice of this device). */
-export type MapLook = Look & { natural?: boolean };
+/** The same for a map, which has a ground of its own (a choice of this device). */
+export type MapLook = Look & { style?: MapStyle };
 
 /** The colours a map draws with. */
-export const mapColour = ({ mode, natural }: MapLook) =>
-  natural ? { ...colour[mode], ...naturalMap[mode] } : colour[mode];
+export const mapColour = ({ mode, style = "quiet" }: MapLook) =>
+  style === "quiet" ? colour[mode] : { ...colour[mode], ...mapGrounds[style][mode] };
 
 /** The raw colour of what belongs to a Stop, for maps that draw on canvas: ink unless Stops are coloured. */
 export function stopColour(stopNumber: number, { mode, colouredStops }: Look): string {

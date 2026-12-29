@@ -39,6 +39,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.a6.travelog.R
+import io.a6.travelog.data.MapLayers
 import io.a6.travelog.rules.LatLng
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -195,7 +196,7 @@ fun TripMap(
     Box(modifier) {
         AndroidView({ view }, Modifier.fillMaxSize().semantics { contentDescription = "Map" })
         Text(
-            stringResource(R.string.map_credit),
+            stringResource((ground?.layers ?: MapLayers()).credit),
             Modifier.align(Alignment.BottomStart).padding(4.dp),
             palette.muted,
             fontSize = 11.sp,

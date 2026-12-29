@@ -126,6 +126,7 @@ The Google project is closed since 23 Dec; the app runs on open data. Only if th
 
 ## Done
 
+- **More map styles** (decision 110): Outdoors and City, on the web and in the Android app; railways are violet with public transport on (`feat/map-styles-rail-overlay`).
 - **Lighter end-to-end tests**: 48 browser runs instead of 142; each test runs on one screen size unless its steps differ, without the service worker (except offline) and traces; what needs no browser moved to server, unit and screen tests, the last a new kind in `apps/web/ui` (`bun run test:ui`) (`chore/review-e2e-tests`).
 - Google Maps links (web, Android, KML) land on the place in mainland China: shifted to GCJ-02 there, not in Hong Kong, Macau or Taiwan (`rules/china.ts`); coordinates from Google (pasted links, its places) are shifted back when they come in.
 - **Day titles** (decision 108): a day can have a title, on the web, in the Android app and through the MCP; it moves with its Stop and is on Share links, in the calendar and in KML (`feat/add-day-titles`).

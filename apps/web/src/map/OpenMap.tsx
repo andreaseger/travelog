@@ -42,7 +42,7 @@ export default function OpenMap({ onFail, ...props }: MapViewProps & { onFail: (
   const { lines = [], selectedId, hoveredId, onMarkerClick, onMarkerHover, onMapClick } = props;
   const interactive = props.interactive ?? true;
   const layers = useMapLayers();
-  const look = { ...useLook(), natural: layers.style === "natural" };
+  const look = { ...useLook(), style: layers.style };
   const ground = mapColour(look);
   const transit = useTransitLayer(props.city, layers.transport, look);
   const clickMarker = useMarkerClicks(onMarkerClick);
@@ -240,6 +240,14 @@ export default function OpenMap({ onFail, ...props }: MapViewProps & { onFail: (
         <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
           © OpenStreetMap
         </a>
+        {layers.style === "outdoors" && (
+          <>
+            {" "}
+            <a href="https://mapterhorn.com/attribution" target="_blank" rel="noreferrer">
+              © Mapterhorn
+            </a>
+          </>
+        )}
       </p>
       {interactive && (
         <div ref={controls} className={styles.controls}>

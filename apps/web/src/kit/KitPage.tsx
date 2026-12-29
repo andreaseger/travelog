@@ -725,8 +725,8 @@ function MapSections() {
       <div className={styles.layers}>
         <MapLayers state="failed" />
         <p>
-          The first of the map's buttons: natural colours and public transport, for who wants them. Here
-          without the lines. The choice holds for every map on this device.
+          The first of the map's buttons: other grounds and public transport, for who wants them. Here without
+          the lines. The choice holds for every map on this device.
         </p>
       </div>
       <div className={styles.mapPair}>

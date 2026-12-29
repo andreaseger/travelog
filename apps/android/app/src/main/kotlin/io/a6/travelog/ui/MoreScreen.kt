@@ -134,7 +134,7 @@ fun MoreScreen(scope: TripScope) {
                     "Map layers",
                     meta =
                         listOfNotNull(
-                            if (layers.natural) "Natural colours" else "Quiet",
+                            layers.style.label,
                             "public transport".takeIf { layers.transport },
                         ).joinToString(", "),
                     onClick = { layering = true },

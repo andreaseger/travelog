@@ -123,6 +123,15 @@ export default defineConfig({
             },
           },
           {
+            // The shade of the hills in the map style "Outdoors".
+            urlPattern: /^https:\/\/tiles\.mapterhorn\.com\/.+\.webp$/,
+            handler: "CacheFirst",
+            options: {
+              cacheName: "map-hills",
+              expiration: { maxEntries: 500, maxAgeSeconds: 90 * 24 * 60 * 60, purgeOnQuotaError: true },
+            },
+          },
+          {
             urlPattern: /^https:\/\/tiles\.openfreemap\.org\/(planet$|fonts\/)/,
             handler: "StaleWhileRevalidate",
             options: { cacheName: "map-style", expiration: { maxEntries: 200 } },

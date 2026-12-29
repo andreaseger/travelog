@@ -4,17 +4,19 @@ import type {
   StyleSpecification,
   SymbolLayerSpecification,
 } from "maplibre-gl";
-import { mapColour, naturalMap, type MapLook } from "../design/tokens.ts";
+import { cityMap, mapColour, mapGrounds, outdoorsMap, railway, type MapLook } from "../design/tokens.ts";
 import { isLineSelected, lineStyle } from "./lineStyle.ts";
 import { arcLatLngs } from "./projection.ts";
 import type { MapLine } from "./types.ts";
 
 // The open map's style (ADR 0005): OpenFreeMap's OpenStreetMap tiles in grey, with few names, so
-// the trip is the darkest thing on it, or in natural colours with public transport for who picks
-// that (design language, Map layers). Lines are part of the style: MapLibre
+// the trip is the darkest thing on it, or in colours, also ones for nature and for towns, and with
+// public transport, for who picks that (design language, Map layers). Lines are part of the style: MapLibre
 // applies just the difference when they change.
 
 const TILES = "https://tiles.openfreemap.org";
+/** Heights of the ground, for the shade of the hills. The whole world has them up to zoom 12. */
+const HEIGHTS = "https://tiles.mapterhorn.com/{z}/{x}/{y}.webp";
 
 /** Names in Latin script, with the local one underneath (or after it, along a road). */
 const names = (separator: string): ExpressionSpecification => [
@@ -40,6 +42,8 @@ const isStation = (...subclasses: string[]): ExpressionSpecification => [
   isClass("railway"),
   ["match", ["get", "subclass"], subclasses, true, false],
 ];
+const isRailway: ExpressionSpecification = ["all", isClass("rail"), ["!", ["has", "service"]]];
+const isSiding: ExpressionSpecification = ["all", isClass("rail"), ["has", "service"]];
 /** How a name at a spot is set. */
 const name = (size: number) =>
   ({
@@ -70,6 +74,7 @@ export type StyleLayers = {
 };
 
 const LINES = "transit-lines";
+const HILLS = "hills";
 
 function baseLayers(
   look: MapLook,
@@ -77,9 +82,13 @@ function baseLayers(
   named: readonly string[],
 ): LayerSpecification[] {
   const c = mapColour(look);
-  const natural = look.natural ? naturalMap[look.mode] : null;
+  /** Any ground but the greys. */
+  const natural = look.style && look.style !== "quiet" ? mapGrounds[look.style][look.mode] : null;
+  const outdoors =
+    look.style === "outdoors" ? { ...mapGrounds.outdoors[look.mode], ...outdoorsMap[look.mode] } : null;
+  const city = look.style === "city" ? cityMap[look.mode] : null;
   const source = "osm";
-  /** A plain area of land, only in natural colours. */
+  /** A plain area of land, not in the greys. */
   const area = (id: string, layer: string, colour: string, ...classes: string[]): LayerSpecification => ({
     id,
     type: "fill",
@@ -96,6 +105,22 @@ function baseLayers(
   ];
   return [
     { id: "ground", type: "background", paint: { "background-color": c.land } },
+    ...(city
+      ? [
+          area("works", "landuse", city.works, "industrial", "railway", "garages"),
+          area(
+            "campus",
+            "landuse",
+            city.campus,
+            "school",
+            "university",
+            "college",
+            "kindergarten",
+            "hospital",
+          ),
+          area("shops", "landuse", city.shops, "commercial", "retail"),
+        ]
+      : []),
     ...(natural
       ? [
           area("farmland", "landcover", natural.farmland, "farmland"),
@@ -103,6 +128,39 @@ function baseLayers(
           area("cemetery", "landuse", natural.grass, "cemetery"),
           area("wood", "landcover", natural.wood, "wood"),
           area("sand", "landcover", natural.sand, "sand"),
+        ]
+      : []),
+    ...(outdoors
+      ? [
+          area("wetland", "landcover", outdoors.wetland, "wetland"),
+          area("rock", "landcover", outdoors.rock, "rock"),
+          area("ice", "landcover", outdoors.ice, "ice"),
+          {
+            id: "hills",
+            type: "hillshade",
+            source: HILLS,
+            paint: {
+              "hillshade-shadow-color": outdoors.shade,
+              "hillshade-highlight-color": outdoors.lit,
+              "hillshade-accent-color": outdoors.shade,
+              // Close up the heights are too coarse to say much.
+              "hillshade-exaggeration": ["interpolate", ["linear"], ["zoom"], 5, 0.2, 10, 0.28, 15, 0.2],
+            },
+          } satisfies LayerSpecification,
+          {
+            id: "reserve",
+            type: "line",
+            source,
+            "source-layer": "park",
+            minzoom: 6,
+            filter: ["!=", ["geometry-type"], "Point"],
+            paint: {
+              "line-color": outdoors.parkName,
+              "line-opacity": 0.45,
+              "line-width": width(1, 1.6, 2.5),
+              "line-dasharray": [4, 2],
+            },
+          } satisfies LayerSpecification,
         ]
       : []),
     {
@@ -125,10 +183,13 @@ function baseLayers(
       type: "fill",
       source,
       "source-layer": "building",
-      minzoom: 14,
+      minzoom: city ? 13 : 14,
       paint: {
         "fill-color": natural?.building ?? c.road,
-        "fill-opacity": ["interpolate", ["linear"], ["zoom"], 14, 0, 16, natural ? 0.9 : 0.35],
+        ...(city && { "fill-outline-color": city.edge }),
+        "fill-opacity": city
+          ? ["interpolate", ["linear"], ["zoom"], 13, 0.4, 15, 1]
+          : ["interpolate", ["linear"], ["zoom"], 14, 0, 16, natural ? 0.9 : 0.35],
       },
     },
     {
@@ -136,13 +197,13 @@ function baseLayers(
       type: "line",
       source,
       "source-layer": "transportation",
-      minzoom: 14,
+      minzoom: outdoors ? 12 : 14,
       filter: isClass("path", "track"),
-      layout: round,
+      layout: outdoors ? {} : round,
       paint: {
-        "line-color": natural?.casing ?? c.road,
-        "line-width": width(0, 0.8, 4),
-        "line-dasharray": [2, 1.5],
+        "line-color": outdoors?.path ?? natural?.casing ?? c.road,
+        "line-width": outdoors ? width(0.5, 1.5, 3) : width(0, 0.8, 4),
+        "line-dasharray": outdoors ? [3, 1.5] : [2, 1.5],
       },
     },
     ...(natural
@@ -160,6 +221,20 @@ function baseLayers(
           } satisfies LayerSpecification,
         ]
       : []),
+    ...(city
+      ? [
+          {
+            id: "minor-road-casing",
+            type: "line",
+            source,
+            "source-layer": "transportation",
+            minzoom: 13,
+            filter: isClass("minor", "service", "tertiary"),
+            layout: round,
+            paint: { "line-color": city.edge, "line-width": width(0.6, 3, 16) },
+          } satisfies LayerSpecification,
+        ]
+      : []),
     {
       id: "minor-road",
       type: "line",
@@ -171,16 +246,21 @@ function baseLayers(
       paint: { "line-color": c.road, "line-width": width(0.2, 2, 14) },
     },
     {
-      // Clearly lighter than the Hops behind you, which are grey as well; stronger with public transport.
+      // Clearly lighter than the Hops behind you, which are grey as well.
       id: "rail",
       type: "line",
       source,
       "source-layer": "transportation",
       minzoom: 8,
-      // "transit" is subways and trams, which are drawn in their colours then.
-      filter: transitUrl ? isClass("rail") : isClass("rail", "transit"),
+      // With public transport this is only sidings, and subways and trams ("transit") until their lines
+      // are known; the railways are drawn below.
+      filter: !transport
+        ? isClass("rail", "transit")
+        : transitUrl
+          ? isSiding
+          : ["any", isClass("transit"), isSiding],
       paint: transport
-        ? { "line-color": c.muted, "line-opacity": 0.6, "line-width": width(0.8, 1.6, 3) }
+        ? { "line-color": c.muted, "line-opacity": 0.6, "line-width": width(0.6, 1.2, 2) }
         : { "line-color": c.past, "line-opacity": natural ? 0.45 : 0.25, "line-width": width(0.6, 1, 2) },
     },
     {
@@ -202,6 +282,45 @@ function baseLayers(
       filter: ["all", ["<=", ["get", "admin_level"], 2], ["!=", ["get", "maritime"], 1]],
       paint: { "line-color": c.past, "line-opacity": 0.6, "line-dasharray": [3, 2], "line-width": 1 },
     },
+    // Railways between towns; the tiles have them from zoom 8.
+    ...(transport
+      ? [
+          {
+            id: "railway-casing",
+            type: "line",
+            source,
+            "source-layer": "transportation",
+            minzoom: 8,
+            filter: isRailway,
+            layout: { "line-join": "round" },
+            paint: { "line-color": natural ? c.ground : c.land, "line-width": width(3, 5, 9) },
+          } satisfies LayerSpecification,
+          {
+            id: "railway",
+            type: "line",
+            source,
+            "source-layer": "transportation",
+            minzoom: 8,
+            filter: isRailway,
+            layout: { "line-join": "round" },
+            paint: { "line-color": railway[look.mode], "line-width": width(1.8, 3, 6) },
+          } satisfies LayerSpecification,
+          {
+            // Striped close up, which no subway line is.
+            id: "railway-stripes",
+            type: "line",
+            source,
+            "source-layer": "transportation",
+            minzoom: 12,
+            filter: isRailway,
+            paint: {
+              "line-color": c.ground,
+              "line-width": width(0.6, 1.4, 3.4),
+              "line-dasharray": [6, 6],
+            },
+          } satisfies LayerSpecification,
+        ]
+      : []),
     ...(transitUrl
       ? [
           {
@@ -269,12 +388,89 @@ function baseLayers(
           } satisfies LayerSpecification,
         ]
       : []),
+    ...(outdoors
+      ? [
+          {
+            id: "peak-name",
+            type: "symbol",
+            source,
+            "source-layer": "mountain_peak",
+            minzoom: 9,
+            filter: [
+              "all",
+              isClass("peak", "volcano"),
+              ["<=", ["get", "rank"], ["step", ["zoom"], 1, 11, 3, 13, 100]],
+              ...unnamed,
+            ],
+            layout: {
+              ...name(11),
+              "text-field": [
+                "concat",
+                "▲\n",
+                names("\n"),
+                ["case", ["has", "ele"], ["concat", "\n", ["to-string", ["get", "ele"]], " m"], ""],
+              ],
+            },
+            paint: { "text-color": outdoors.peak, "text-halo-color": c.land, "text-halo-width": 1.2 },
+          } satisfies LayerSpecification,
+          {
+            id: "reserve-name",
+            type: "symbol",
+            source,
+            "source-layer": "park",
+            minzoom: 8,
+            filter: ["all", ["==", ["geometry-type"], "Point"], ...unnamed],
+            layout: name(11),
+            paint: { "text-color": outdoors.parkName, "text-halo-color": c.land, "text-halo-width": 1.2 },
+          } satisfies LayerSpecification,
+          {
+            // Where a walk leads to, or a night is spent.
+            id: "outdoor-name",
+            type: "symbol",
+            source,
+            "source-layer": "poi",
+            minzoom: 13,
+            filter: [
+              "all",
+              [
+                "match",
+                ["get", "subclass"],
+                ["alpine_hut", "wilderness_hut", "camp_site", "viewpoint"],
+                true,
+                false,
+              ],
+              ...unnamed,
+            ],
+            layout: name(11),
+            paint: { "text-color": outdoors.path, "text-halo-color": c.land, "text-halo-width": 1.2 },
+          } satisfies LayerSpecification,
+        ]
+      : []),
+    ...(city
+      ? [
+          {
+            id: "sight-name",
+            type: "symbol",
+            source,
+            "source-layer": "poi",
+            minzoom: 14,
+            filter: [
+              "all",
+              isClass("attraction", "museum", "castle", "art_gallery", "monument", "stadium", "zoo"),
+              ["<=", ["get", "rank"], ["step", ["zoom"], 5, 15, 20, 16, 100]],
+              ...unnamed,
+            ],
+            layout: name(11),
+            paint: { "text-color": city.sight, "text-halo-color": c.land, "text-halo-width": 1.2 },
+          } satisfies LayerSpecification,
+        ]
+      : []),
     {
       id: "road-name",
       type: "symbol",
       source,
       "source-layer": "transportation_name",
-      minzoom: 15,
+      minzoom: city ? 13.5 : 15,
       layout: {
         "symbol-placement": "line",
         "symbol-spacing": 400,
@@ -332,8 +528,9 @@ function baseLayers(
           isClass("country"),
           ["all", isClass("city"), ["<=", ["get", "rank"], ["step", ["zoom"], 3, 6, 6, 8, 14]]],
           ["all", isClass("city", "town"), [">=", ["zoom"], 10]],
-          ["all", isClass("village", "suburb"), [">=", ["zoom"], 12]],
-          ["all", isClass("quarter", "neighbourhood"), [">=", ["zoom"], 14]],
+          ["all", isClass("village"), [">=", ["zoom"], outdoors ? 11 : 12]],
+          ["all", isClass("suburb"), [">=", ["zoom"], city ? 11 : 12]],
+          ["all", isClass("quarter", "neighbourhood"), [">=", ["zoom"], city ? 13 : 14]],
         ],
       ],
       layout: {
@@ -391,6 +588,9 @@ export function openStyle(
     glyphs: `${TILES}/fonts/{fontstack}/{range}.pbf`,
     sources: {
       osm: { type: "vector", url: `${TILES}/planet` },
+      ...(look.style === "outdoors" && {
+        [HILLS]: { type: "raster-dem", tiles: [HEIGHTS], tileSize: 512, maxzoom: 12, encoding: "terrarium" },
+      }),
       ...(layers.transitUrl && { [LINES]: { type: "geojson", data: layers.transitUrl } }),
       ...drawn.sources,
     },

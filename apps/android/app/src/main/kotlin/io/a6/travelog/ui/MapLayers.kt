@@ -2,7 +2,7 @@ package io.a6.travelog.ui
 
 import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
@@ -23,6 +23,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.a6.travelog.R
 import io.a6.travelog.data.FoundLines
 import io.a6.travelog.data.MapLayers
+import io.a6.travelog.data.MapStyle
 import io.a6.travelog.data.Paths
 import io.a6.travelog.data.TransitLine
 import io.a6.travelog.data.Travelog
@@ -40,7 +41,7 @@ data class MapGround(
         val file =
             listOfNotNull(
                 if (palette.dark) "map-dark" else "map-light",
-                "natural".takeIf { layers.natural },
+                layers.style.key.takeIf { layers.style != MapStyle.QUIET },
                 if (!layers.transport) {
                     null
                 } else if (lines.isEmpty()) {
@@ -59,6 +60,9 @@ data class MapGround(
         return style.replace("\"%LINES%\"", "$drawn")
     }
 }
+
+/** Whom the map is from. */
+val MapLayers.credit get() = if (style == MapStyle.OUTDOORS) R.string.map_credit_hills else R.string.map_credit
 
 val Color.hex get() = "#%06x".format(Locale.ROOT, toArgb() and 0xFFFFFF)
 
@@ -126,16 +130,21 @@ fun LayersSheet(
 ) = Sheet(onClose) {
     val layers by app.mapLayers.collectAsStateWithLifecycle()
     Heading("Map layers", Modifier.padding(horizontal = Side).padding(bottom = 12.dp))
-    Row(Modifier.padding(horizontal = Side).selectableGroup(), Arrangement.spacedBy(8.dp)) {
-        Option("Quiet", !layers.natural) { app.setMapLayers(layers.copy(natural = false)) }
-        Option("Natural colours", layers.natural) { app.setMapLayers(layers.copy(natural = true)) }
+    FlowRow(
+        Modifier.padding(horizontal = Side).selectableGroup(),
+        Arrangement.spacedBy(8.dp),
+        Arrangement.spacedBy(8.dp),
+    ) {
+        for (style in MapStyle.entries) {
+            Option(style.label, layers.style == style) { app.setMapLayers(layers.copy(style = style)) }
+        }
     }
     ListRow(
         "Public transport",
         Modifier.padding(top = 8.dp).toggleable(layers.transport, role = Role.Checkbox) {
             app.setMapLayers(layers.copy(transport = it))
         },
-        meta = hint?.takeIf { layers.transport } ?: "Subways, trams, stations",
+        meta = hint?.takeIf { layers.transport } ?: "Railways, subways, trams",
         trailing = { Checkbox(layers.transport, null, Modifier.padding(12.dp)) },
     )
 }

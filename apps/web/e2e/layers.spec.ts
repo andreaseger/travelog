@@ -29,7 +29,7 @@ test(
     await open();
     const button = page.getByRole("button", { name: "Map layers" });
     const popover = page.getByRole("group", { name: "Map layers" });
-    const natural = popover.getByRole("radio", { name: "Natural colours" });
+    const natural = popover.getByRole("radio", { name: "Natural" });
     const transport = popover.getByRole("checkbox", { name: "Public transport" });
 
     await button.click();
@@ -52,7 +52,7 @@ test(
 
     // Remembered, also in Settings; the lines come once the source is back. A click beside it closes it.
     await page.goto("/settings");
-    await expect(page.getByRole("radio", { name: "Natural colours" })).toBeChecked();
+    await expect(page.getByRole("radio", { name: "Natural" })).toBeChecked();
     await expect(page.getByRole("checkbox", { name: "Public transport" })).toBeChecked();
     await page.unroute("**/transit-lines");
     await open();

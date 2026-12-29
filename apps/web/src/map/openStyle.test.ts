@@ -5,8 +5,8 @@ import { openStyle } from "./openStyle.ts";
 // stations, and with the lines of a city, which the app puts in place of "%LINES%". After changing the
 // style, write them again with `bun run test:web -u`.
 const looks = (["light", "dark"] as const).flatMap((mode) => [
-  { mode, natural: false, name: mode },
-  { mode, natural: true, name: `${mode}-natural` },
+  { mode, style: "quiet" as const, name: mode },
+  ...(["natural", "outdoors", "city"] as const).map((style) => ({ mode, style, name: `${mode}-${style}` })),
 ]);
 const transports = [
   { layers: { transport: false }, suffix: "" },
