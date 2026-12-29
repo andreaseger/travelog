@@ -68,11 +68,21 @@ class SavedNotes(
     val newer: String? = null,
 )
 
+/** The ground of the maps: our greys, or one with colours. The [key] is in the names of the web's style files. */
+enum class MapStyle(
+    val key: String,
+    val label: String,
+) {
+    QUIET("quiet", "Quiet"),
+    NATURAL("natural", "Natural"),
+    OUTDOORS("outdoors", "Outdoors"),
+    CITY("city", "City"),
+}
+
 /** What this phone's maps show besides the trip, the same choices as on the web. */
 data class MapLayers(
-    /** Green for parks and blue for water, instead of our greys. */
-    val natural: Boolean = false,
-    /** Subway and tram lines in their own colours, railways and stations stronger. */
+    val style: MapStyle = MapStyle.QUIET,
+    /** Railways and stations, and subway and tram lines in their own colours. */
     val transport: Boolean = false,
 )
 
@@ -162,15 +172,22 @@ class Travelog(
     val tripId: StateFlow<String?> = _tripId
 
     private val _mapLayers =
-        MutableStateFlow(MapLayers(prefs.getBoolean(NATURAL, false), prefs.getBoolean(TRANSPORT, false)))
+        MutableStateFlow(MapLayers(savedMapStyle(), prefs.getBoolean(TRANSPORT, false)))
 
     /** Of this phone, whoever is signed in; every open map follows. */
     val mapLayers: StateFlow<MapLayers> = _mapLayers
 
+    private fun savedMapStyle(): MapStyle {
+        val saved = prefs.getString(MAP_STYLE, null)
+        // Before there were more than two, only this was kept.
+        if (saved == null && prefs.getBoolean(NATURAL, false)) return MapStyle.NATURAL
+        return MapStyle.entries.firstOrNull { it.key == saved } ?: MapStyle.QUIET
+    }
+
     fun setMapLayers(layers: MapLayers) {
         _mapLayers.value = layers
         prefs.edit {
-            putBoolean(NATURAL, layers.natural)
+            putString(MAP_STYLE, layers.style.key)
             putBoolean(TRANSPORT, layers.transport)
         }
     }
@@ -993,6 +1010,7 @@ class Travelog(
         private const val OFFLINE = "No connection. This needs one; try again."
         private const val SIGNED_OUT = "You were signed out."
         private const val SUGGEST_TRIES = 30
+        private const val MAP_STYLE = "mapStyle"
         private const val NATURAL = "mapNatural"
         private const val TRANSPORT = "mapTransport"
         private const val LINES_MS = 24 * 60 * 60_000L

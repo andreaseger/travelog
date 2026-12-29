@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import io.a6.travelog.data.MapLayers
+import io.a6.travelog.data.MapStyle
 
 /** The colours of Quiet, docs/design/design-language.md; the values are those of the web's tokens.ts. */
 @Immutable
@@ -38,13 +39,20 @@ data class Palette(
     /** Of the map, below everything. */
     val land: Color,
 ) {
-    /** On a map in natural colours: what is behind you gets a stronger grey, to be seen on green and blue. */
+    /** On a map with colours: what is behind you gets a stronger grey, to be seen on green and blue. */
     fun on(layers: MapLayers) =
-        when {
-            !layers.natural -> this
-            dark -> copy(past = Color(0xFF858585), land = Color(0xFF1D1E1B))
-            else -> copy(past = Color(0xFF6F6F6F), land = Color(0xFFF3F1EA))
+        when (layers.style) {
+            MapStyle.QUIET -> this
+            MapStyle.NATURAL -> on(light = 0xFF6F6F6F to 0xFFF3F1EA, dark = 0xFF858585 to 0xFF1D1E1B)
+            MapStyle.OUTDOORS -> on(light = 0xFF666666 to 0xFFF4F1E4, dark = 0xFF8C8C8C to 0xFF1F211B)
+            MapStyle.CITY -> on(light = 0xFF707070 to 0xFFF1F0EE, dark = 0xFF868686 to 0xFF1B1B1C)
         }
+
+    /** The grey of the past and the land, of `mapGrounds` in tokens.ts. */
+    private fun on(
+        light: Pair<Long, Long>,
+        dark: Pair<Long, Long>,
+    ) = (if (this.dark) dark else light).let { (past, land) -> copy(past = Color(past), land = Color(land)) }
 }
 
 val LightPalette =

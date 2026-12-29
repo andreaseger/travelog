@@ -7,4 +7,5 @@
     <string name="cover_back">Back</string>
     <string name="cover_opening">Travelog</string>
     <string name="map_credit">© OpenMapTiles © OpenStreetMap</string>
+    <string name="map_credit_hills">© OpenMapTiles © OpenStreetMap © Mapterhorn</string>
 </resources>

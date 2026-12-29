@@ -4,13 +4,15 @@ import styles from "./MapLayers.module.css";
 
 const mapStyles: { value: MapLayers["style"]; name: string }[] = [
   { value: "quiet", name: "Quiet" },
-  { value: "natural", name: "Natural colours" },
+  { value: "natural", name: "Natural" },
+  { value: "outdoors", name: "Outdoors" },
+  { value: "city", name: "City" },
 ];
 
 /** The choices of a map's layers button, also in Settings: kept on this device, for every map. */
 export function LayerChoices({
   mapStyle = true,
-  transport = "Subways, trams, stations",
+  transport = "Railways, subways, trams",
   children,
 }: {
   /** False for a map that is drawn in greys only. */

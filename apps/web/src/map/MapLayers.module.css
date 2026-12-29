@@ -7,7 +7,7 @@
   position: absolute;
   top: calc(-1 * var(--hairline));
   right: calc(100% + var(--space-2));
-  width: 232px;
+  width: 248px;
   margin: 0;
   padding: var(--space-2) 0;
   border: var(--hairline) solid var(--rule);
@@ -55,6 +55,9 @@
   outline: none;
 }
 .popover .styles {
+  /* Two by two, so that all of it is on a phone's map above the sheet. */
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   margin-bottom: var(--space-2);
   padding-bottom: var(--space-2);
   border-bottom: var(--hairline) solid var(--line);
