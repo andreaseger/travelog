@@ -22,7 +22,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.a6.travelog.R
 import io.a6.travelog.data.FoundLines
-import io.a6.travelog.data.HighSpeedRail
 import io.a6.travelog.data.MapLayers
 import io.a6.travelog.data.MapStyle
 import io.a6.travelog.data.Paths
@@ -67,7 +66,6 @@ data class MapGround(
                 .reader()
                 .use { it.readText() }
                 .let { if (hills) it else flat(it) }
-                .replace(HighSpeedRail.SHIPPED, HighSpeedRail.source(context))
         if (!layers.transport || lines.isEmpty()) return style
         val drawn = transitGeoJson(lines, palette.land.hex, palette.ink.hex, palette.muted.hex)
         return style.replace("\"%LINES%\"", "$drawn")

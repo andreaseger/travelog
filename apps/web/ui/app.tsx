@@ -4,7 +4,6 @@ import { act, cleanup, configure, render, waitFor } from "@testing-library/react
 import userEvent from "@testing-library/user-event";
 import { expect } from "bun:test";
 import { loadConfig } from "../../server/src/config.ts";
-import type { FakeTransitLines } from "../../server/src/integrations/fakes.ts";
 import { createIntegrations } from "../../server/src/integrations/index.ts";
 import { makeApp } from "../../server/test/helpers.ts";
 import { queryClient } from "../src/data/queryClient.ts";
@@ -86,8 +85,6 @@ export async function demoTrip({ phone = false, email = "ana@example.com" }: Opt
   const overview = () => call("GET", trip);
   return {
     user: userEvent.setup(),
-    /** The made-up source of lines on the map. */
-    transit: integrations.transit as FakeTransitLines,
     call,
     trip,
     tripId: tripId as string,

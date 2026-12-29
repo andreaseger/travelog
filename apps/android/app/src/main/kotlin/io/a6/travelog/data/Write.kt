@@ -380,8 +380,6 @@ object Paths {
     const val UPDATE = "android/latest"
     const val APK = "android/apk"
     const val CONFIG = "config"
-    const val HIGH_SPEED_RAIL = "high-speed-rail"
-    const val HIGH_SPEED_LINES = "high-speed-rail/lines"
 
     /** What a place's source says about it. */
     fun place(ref: String) = "places/details?ref=${Plan.enc(ref)}"

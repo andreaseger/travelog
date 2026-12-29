@@ -14,7 +14,6 @@ import { createMcpHandler } from "./mcp/server.ts";
 import { idempotency, permission, tripMember } from "./routes/middleware.ts";
 import { documentRoutes, paperlessRoutes } from "./routes/documents.ts";
 import { androidRoutes } from "./routes/android.ts";
-import { highSpeedRailRoutes } from "./routes/high-speed-rail.ts";
 import { ideaRoutes } from "./routes/ideas.ts";
 import { placeIdeaRoutes, placeRoutes } from "./routes/places.ts";
 import { planRoutes } from "./routes/plan.ts";
@@ -24,7 +23,6 @@ import { shareRoutes, sharingRoutes } from "./routes/sharing.ts";
 import { tripRoutes } from "./routes/trips.ts";
 import { type AppUpdate, createAppUpdate } from "./services/app-update.ts";
 import { cachedGuides } from "./services/guide-cache.ts";
-import { createHighSpeedRail, type HighSpeedRail } from "./services/high-speed-rail.ts";
 import { cachedPlaces } from "./services/place-cache.ts";
 import { withGuidePlaces } from "./services/suggestions.ts";
 import { cachedTransitLines } from "./services/transit-cache.ts";
@@ -49,7 +47,6 @@ export type AppEnv = {
     documents: Documents | null;
     /** Newer versions of the Android app; null without GITHUB_TOKEN. */
     appUpdate: AppUpdate | null;
-    highSpeedRail: HighSpeedRail;
     principal: Principal;
     /** Set on /trips/:tripId routes once the principal is known to be a member. */
     tripId: string;
@@ -82,13 +79,11 @@ export function createApp(deps: AppDeps) {
   const { paperless } = integrations;
   const documents = paperless && createDocuments({ db: deps.db, config: deps.config, paperless });
   const appUpdate = integrations.appReleases && createAppUpdate(integrations.appReleases);
-  const highSpeedRail = createHighSpeedRail(deps.db, integrations.transit);
   const app = new Hono<AppEnv>();
   app.use(async (c, next) => {
     c.set("integrations", integrations);
     c.set("documents", documents);
     c.set("appUpdate", appUpdate);
-    c.set("highSpeedRail", highSpeedRail);
     c.set("db", deps.db);
     c.set("config", deps.config);
     c.set("auth", deps.auth);
@@ -185,7 +180,6 @@ export function createApp(deps: AppDeps) {
     .use("/places/*", requireAuth)
     .route("/places", placeRoutes)
     .route("/share", shareRoutes)
-    .route("/high-speed-rail", highSpeedRailRoutes)
     .use("/defaults/*", requireAuth, permission)
     .route("/defaults", defaultsRoutes)
     .use("/ideas/*", requireAuth, permission, idempotency)

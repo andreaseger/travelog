@@ -27,16 +27,6 @@ data class ServerConfig(
     val suggestionsEnabled: Boolean = false,
 )
 
-/** The server's high-speed railways on the map. */
-@Serializable
-data class HighSpeedRailStatus(
-    /** An ISO time, which tells whether the ones here are still the same. */
-    val fetchedAt: String,
-    /** It is fetching newer ones. */
-    val updating: Boolean,
-    val problem: String?,
-)
-
 /** The subway and tram lines around a Destination. */
 @Serializable
 data class FoundLines(

@@ -493,8 +493,7 @@ export const placeCache = sqliteTable(
 
 /**
  * The subway and tram lines around a spot, merged for the map (ADR 0005). `area` is its rounded
- * position, so every Destination in a city shares one row; a city without lines has an empty one. The
- * row `high-speed-rail` has the paths of the world's high-speed railways (services/high-speed-rail.ts).
+ * position, so every Destination in a city shares one row; a city without lines has an empty one.
  */
 export const transitCache = sqliteTable("transit_cache", {
   area: text("area").primaryKey(),

@@ -70,11 +70,11 @@ android {
         .resources.directories
         .add("../../server/test/android-api")
 
-    // The world's high-speed railways on the map, the same file as the server's.
+    // The world's high-speed railways on the map, the same file as the web's.
     sourceSets
         .getByName("main")
         .assets.directories
-        .add("../../server/data/high-speed-rail")
+        .add("../../web/src/map/high-speed-rail")
 
     // The widget is drawn in a test.
     testOptions.unitTests.isIncludeAndroidResources = true

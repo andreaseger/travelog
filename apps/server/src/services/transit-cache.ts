@@ -17,8 +17,6 @@ const PATIENCE_MS = 6000;
 export function cachedTransitLines(db: Db, provider: TransitLinesProvider): TransitLinesProvider {
   const running = new Map<string, Promise<TransitLine[]>>();
   return {
-    // Kept by services/high-speed-rail.ts.
-    highSpeedRail: () => provider.highSpeedRail(),
     async linesAround({ lat, lng }) {
       // About a kilometre: the source learns no more than the city.
       const at = { lat: Number(lat.toFixed(2)), lng: Number(lng.toFixed(2)) };

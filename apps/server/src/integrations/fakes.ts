@@ -255,14 +255,7 @@ export type FakeTransitLines = TransitLinesProvider & {
   calls: LatLng[];
   /** Set it to have the source refuse. */
   failing: boolean;
-  /** Set it to have the high-speed railways wait for it. */
-  slow: Promise<void> | null;
 };
-
-/** A made-up high-speed railway from Osaka to Tokyo, with about as many points as all real ones. */
-export const E2E_HIGH_SPEED_RAIL: TransitLine["paths"] = [
-  Array.from({ length: 20_000 }, (_, i) => [135.5 + (i * 4.2) / 20_000, 34.7 + i / 20_000]),
-];
 
 export function fakeTransitLines(lines: TransitLine[]): FakeTransitLines {
   const calls: LatLng[] = [];
@@ -273,12 +266,6 @@ export function fakeTransitLines(lines: TransitLine[]): FakeTransitLines {
       calls.push(at);
       if (this.failing) throw new IntegrationError("Overpass answered 504", 502, 504);
       return lines;
-    },
-    slow: null,
-    async highSpeedRail() {
-      await this.slow;
-      if (this.failing) throw new IntegrationError("Overpass answered 504", 502, 504);
-      return E2E_HIGH_SPEED_RAIL;
     },
   };
 }

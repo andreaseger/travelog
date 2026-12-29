@@ -1,7 +1,5 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { expect, test } from "bun:test";
-import { dayOf } from "../src/features/settings/settingText.ts";
-import shippedDate from "../../server/data/high-speed-rail/high-speed-rail-date.json";
 import { demoTrip, eventually, gone } from "./app.tsx";
 
 const setting = (name: string) => screen.findByRole("group", { name });
@@ -70,22 +68,6 @@ test("a Stop's travel mode is what its days go by", async () => {
     modes,
     before.map((m) => (m === "transit" ? "taxi" : m)),
   );
-});
-
-test("the high-speed railways are updated with a click, and a failure keeps the old ones", async () => {
-  const shipped = `from ${dayOf(shippedDate.fetchedAt)}`;
-  const { user, open, transit } = await demoTrip();
-  await open("/settings");
-  const section = within((await screen.findByRole("heading", { name: "Map data" })).closest("section")!);
-  await section.findByText(shipped);
-  let done = () => {};
-  transit.slow = new Promise((resolve) => (done = resolve));
-  transit.failing = true;
-  await user.click(await section.findByRole("button", { name: "Update" }));
-  await section.findByRole("button", { name: "Updating…" });
-  done();
-  await section.findByText(/OpenStreetMap didn't give the lines/);
-  section.getByText(shipped);
 });
 
 test("About offers the newest Android app, and its release", async () => {

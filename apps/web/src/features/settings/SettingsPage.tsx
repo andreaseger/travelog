@@ -13,7 +13,6 @@ import { DataCredits, ServerVersion, SourceCode } from "../ServerVersion.tsx";
 import { SyncStatus } from "../SyncStatus.tsx";
 import { AppMenu } from "../TripMenu.tsx";
 import { AccountSettings } from "./AccountSettings.tsx";
-import { MapDataSettings } from "./MapDataSettings.tsx";
 import { AgentSettings } from "./AgentSettings.tsx";
 import { Appearance } from "./Appearance.tsx";
 import { PaperlessSettings } from "./PaperlessSettings.tsx";
@@ -54,12 +53,6 @@ export function SettingsPage() {
       title: "Defaults for all Trips",
       text: "Every Trip uses these until it sets its own.",
       content: <DefaultsSettings />,
-    },
-    {
-      id: "map-data",
-      title: "Map data",
-      text: "One copy for everyone on this server, and for the Android app.",
-      content: <MapDataSettings />,
     },
     { id: "account", title: "Account", content: <AccountSettings /> },
     ...(mayChoose
@@ -107,7 +100,7 @@ export function SettingsPage() {
     >
       <SettingsLayout
         title="Settings"
-        text="Yours, on every Trip. Only the defaults and the map data are shared with everyone here."
+        text="Yours, on every Trip. Only the defaults are shared with everyone here."
         sections={sections}
       />
     </PageShell>
