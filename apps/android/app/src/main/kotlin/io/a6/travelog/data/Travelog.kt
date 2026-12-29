@@ -113,6 +113,12 @@ class Travelog(
             if (asked == session.value) answered(status)
         }
 
+    /** The high-speed railways on the map, and how old they are. */
+    val highSpeedRail =
+        HighSpeedRail(context, scope, api) { asked, status ->
+            if (asked == session.value) answered(status)
+        }
+
     /** The Document that is being downloaded. */
     val openingDocument: StateFlow<Opening?> = documentFiles.opening
 
@@ -861,7 +867,10 @@ class Travelog(
     private suspend fun resume(all: Boolean = false) {
         val session = session.value ?: return
         checkFit(session)
-        if (session == this.session.value) updater.check(session)
+        if (session == this.session.value) {
+            updater.check(session)
+            highSpeedRail.check(session)
+        }
         send()
         tripId.value?.let { keep(it, all) }
         // A screen that is open and couldn't load, such as a day far from today.
@@ -871,6 +880,11 @@ class Travelog(
     /** Downloads the newer version and opens Android's installer. */
     fun installUpdate() {
         session.value?.let(updater::install)
+    }
+
+    /** Has the server fetch newer high-speed railways, for every map of everyone on it. */
+    fun updateHighSpeedRail() {
+        session.value?.let(highSpeedRail::update)
     }
 
     fun start() {
@@ -995,6 +1009,7 @@ class Travelog(
         copiesLoaded.value = emptyMap()
         withContext(Dispatchers.IO) { copies.clear() }
         updater.clear()
+        highSpeedRail.stop()
         documentFiles.clear()
     }
 

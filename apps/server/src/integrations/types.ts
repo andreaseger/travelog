@@ -171,6 +171,8 @@ export type TransitLine = {
 export interface TransitLinesProvider {
   /** The lines in and around a city, for the map layer "Public transport"; none is an answer too. */
   linesAround(at: LatLng): Promise<TransitLine[]>;
+  /** The high-speed railways of the whole world, one path for both directions. Takes a minute or more. */
+  highSpeedRail(): Promise<TransitLine["paths"]>;
 }
 
 /** A place a travel guide lists, as plain text: somewhere to see, eat or sleep at. */

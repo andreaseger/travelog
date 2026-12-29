@@ -11,6 +11,7 @@ import io.a6.travelog.data.FoundLines
 import io.a6.travelog.data.FoundPlaces
 import io.a6.travelog.data.FoundSuggestions
 import io.a6.travelog.data.HiddenIdea
+import io.a6.travelog.data.HighSpeedRailStatus
 import io.a6.travelog.data.Idea
 import io.a6.travelog.data.IdeaFields
 import io.a6.travelog.data.IdeaSource
@@ -93,6 +94,7 @@ class ContractTest {
         check("stop", StopDetail.serializer())
         check("day", DayPlan.serializer())
         check("update", AppUpdate.serializer())
+        check("high-speed-rail", HighSpeedRailStatus.serializer())
         check("places", FoundPlaces.serializer())
         // Only a city that was looked up has it.
         check("cities", FoundCities.serializer(), without = "[].cities[].placeRef")

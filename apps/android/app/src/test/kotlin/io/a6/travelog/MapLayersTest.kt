@@ -23,6 +23,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import java.io.File
 
 /** The colours as in apps/web/src/map/transit.test.ts, and the styles the web's tests wrote. */
 @RunWith(RobolectricTestRunner::class)
@@ -75,6 +76,29 @@ class MapLayersTest {
         assertEquals(setOf("hills"), sources - still)
         assertEquals(all - "hills", fewer)
         assertTrue("hills" in all)
+    }
+
+    @Test
+    fun `newer high-speed railways from the server replace those of the app, older ones don't`() {
+        val context = RuntimeEnvironment.getApplication()
+        val folder = File(context.filesDir, "high-speed-rail").apply { mkdirs() }
+        val ground = MapGround(LightPalette, MapLayers(transport = true))
+
+        fun source() =
+            json
+                .parseToJsonElement(ground.style(context))
+                .jsonObject
+                .getValue("sources")
+                .jsonObject
+                .getValue("high-speed-rail")
+                .jsonObject
+                .getValue("data")
+                .jsonPrimitive.content
+        File(folder, "2020-01-01T00:00:00.000Z.json").writeText("{}")
+        File(folder, "part").writeText("{")
+        assertEquals("asset://high-speed-rail.json", source())
+        val newer = File(folder, "2999-01-01T00:00:00.000Z.json").apply { writeText("{}") }
+        assertEquals("file://${newer.path}", source())
     }
 
     @Test

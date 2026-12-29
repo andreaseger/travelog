@@ -146,6 +146,7 @@ test("the answers still have all the Android app reads", async () => {
     todos: [todos],
     documents: [await get(`/trips/${trip}/documents`)],
     update: [await get("/android/latest")],
+    "high-speed-rail": [await get("/high-speed-rail"), (await call("ana", "POST", "/high-speed-rail")).body],
     places: [await get("/places/autocomplete?input=Lantern&session=s&near=34.6,135.5")],
     cities: await all(["/places/cities?q=Pingy&session=s", "/places/cities?q=Osa&session=s"]),
     city: [await get("/places/cities/google%3Apingyao?name=Pingyao&session=s&country=CN")],

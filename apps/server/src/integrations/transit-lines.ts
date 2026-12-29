@@ -134,7 +134,7 @@ function simplify(path: readonly Position[], tolerance: number): Position[] {
   return path.filter((_, i) => keep.has(i));
 }
 
-/** Remembers which spots have a path already, in cells of SAME_M. */
+/** Remembers which spots have a path already, in cells of SAME_M or, towards the equator from `lat`, more. */
 function coverage(lat: number) {
   const cell: Position = [
     SAME_M / (METRES_PER_DEGREE * Math.cos((lat * Math.PI) / 180)),
@@ -181,7 +181,7 @@ export function mergePaths(
     .flatMap((path) => runs(densify(path), inBox))
     .map((path) => ({ path, length: lengthOf(path) }))
     .sort((a, b) => b.length - a.length);
-  const covered = coverage((box.south + box.north) / 2);
+  const covered = coverage(Math.max(Math.abs(box.south), Math.abs(box.north)));
   const kept: Position[][] = [];
   for (const { path } of paths) {
     const open = new Set(path.filter((p) => !covered.has(p)));

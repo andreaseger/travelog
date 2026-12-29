@@ -23,10 +23,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.a6.travelog.BuildConfig
 import io.a6.travelog.R
 import io.a6.travelog.data.Paths
+import io.a6.travelog.data.RailState
 import io.a6.travelog.data.Todos
 import io.a6.travelog.data.Update
+import io.a6.travelog.rules.longDateText
 import io.a6.travelog.rules.plural
 import io.a6.travelog.rules.with
+import java.time.Instant
+import java.time.ZoneId
 import java.util.Locale
 
 @Composable
@@ -41,6 +45,7 @@ fun MoreScreen(scope: TripScope) {
     val update by app.update.collectAsStateWithLifecycle()
     val unsent = writes.size + refused.size + app.unreadable
     val layers by app.mapLayers.collectAsStateWithLifecycle()
+    val rail by app.highSpeedRail.state.collectAsStateWithLifecycle()
     var leaving by remember { mutableStateOf(false) }
     var layering by remember { mutableStateOf(false) }
 
@@ -145,6 +150,18 @@ fun MoreScreen(scope: TripScope) {
                     onClick = { layering = true },
                 )
                 ListRow(
+                    "High-speed railways",
+                    meta = if (rail.updating) "Updating, this takes a few minutes" else "From ${rail.date}",
+                    problem = rail.problem,
+                    trailing = {
+                        Action(
+                            if (rail.updating) "Updating…" else "Update",
+                            enabled = !rail.updating,
+                            onClick = app::updateHighSpeedRail,
+                        )
+                    },
+                )
+                ListRow(
                     "Open on the web",
                     meta = "Stays, Legs, sharing, adding Documents, and settings",
                     onClick = { session?.let { context.open("${it.server}/trips/${scope.tripId}/route".toUri()) } },
@@ -175,6 +192,17 @@ fun MoreScreen(scope: TripScope) {
         )
     }
 }
+
+/** The day they are from, on this phone's clock. */
+private val RailState.date
+    get() =
+        longDateText(
+            Instant
+                .parse(fetchedAt)
+                .atZone(ZoneId.systemDefault())
+                .toLocalDate()
+                .toString(),
+        )
 
 /** How far the update is. */
 val Update.words
