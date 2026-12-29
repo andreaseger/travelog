@@ -48,7 +48,6 @@ import io.a6.travelog.ui.LightPalette
 import io.a6.travelog.ui.MapGround
 import io.a6.travelog.ui.Marker
 import io.a6.travelog.ui.Pin
-import io.a6.travelog.ui.credit
 import io.a6.travelog.ui.directionsLink
 import io.a6.travelog.ui.mapPicture
 import io.a6.travelog.ui.modeIcon
@@ -336,7 +335,6 @@ class CoverViews(
                 setImageViewBitmap(R.id.map, picture)
                 setTextViewText(R.id.sub, otherwise)
                 show(R.id.sub, picture == null)
-                setTextViewText(R.id.credit, context.getString(context.travelog.mapLayers.value.credit))
                 show(R.id.credit, picture != null)
             }
 

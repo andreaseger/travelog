@@ -260,7 +260,7 @@ function baseLayers(
           ? isSiding
           : ["any", isClass("transit"), isSiding],
       paint: transport
-        ? { "line-color": c.muted, "line-opacity": 0.6, "line-width": width(0.6, 1.2, 2) }
+        ? { "line-color": c.muted, "line-opacity": 0.6, "line-width": width(0.8, 1.6, 3) }
         : { "line-color": c.past, "line-opacity": natural ? 0.45 : 0.25, "line-width": width(0.6, 1, 2) },
     },
     {
@@ -306,7 +306,7 @@ function baseLayers(
             paint: { "line-color": railway[look.mode], "line-width": width(1.8, 3, 6) },
           } satisfies LayerSpecification,
           {
-            // Striped close up, which no subway line is.
+            // Striped close up, which no subway line is. From afar stripes would make them faint.
             id: "railway-stripes",
             type: "line",
             source,
@@ -399,6 +399,7 @@ function baseLayers(
             filter: [
               "all",
               isClass("peak", "volcano"),
+              ["has", "name"],
               ["<=", ["get", "rank"], ["step", ["zoom"], 1, 11, 3, 13, 100]],
               ...unnamed,
             ],
@@ -457,6 +458,8 @@ function baseLayers(
             filter: [
               "all",
               isClass("attraction", "museum", "castle", "art_gallery", "monument", "stadium", "zoo"),
+              // Statues, murals and shops for art are in there as well.
+              ["match", ["get", "subclass"], ["artwork", "art"], false, true],
               ["<=", ["get", "rank"], ["step", ["zoom"], 5, 15, 20, 16, 100]],
               ...unnamed,
             ],

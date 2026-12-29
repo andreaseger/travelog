@@ -55,6 +55,7 @@ import org.maplibre.android.geometry.LatLngBounds
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
+import org.maplibre.android.offline.OfflineManager
 import org.maplibre.android.snapshotter.MapSnapshot
 import org.maplibre.android.snapshotter.MapSnapshotter
 import org.maplibre.android.style.expressions.Expression
@@ -132,7 +133,7 @@ fun TripMap(
     val density = LocalDensity.current.density
     val view =
         remember {
-            MapLibre.getInstance(context)
+            startMaps(context)
             MapView(context).apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS }
         }
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
@@ -240,6 +241,14 @@ fun TripMap(
     }
 }
 
+/** MapLibre with room for the heights of Outdoors, which would push a city's own tiles out of its usual 50 MB. */
+private fun startMaps(context: Context) {
+    MapLibre.getInstance(context)
+    OfflineManager.getInstance(context).setMaximumAmbientCacheSize(MAP_CACHE_BYTES, null)
+}
+
+private const val MAP_CACHE_BYTES = 200L * 1024 * 1024
+
 /**
  * The same map as a still picture, for a widget. Null when it can't be drawn, such as offline in a place that
  * was never on the map.
@@ -256,8 +265,8 @@ suspend fun mapPicture(
         val p = ground.palette
         val places = markers.map { MapLatLng(it.at.lat, it.at.lng) }.distinct()
         if (places.isEmpty()) return@withContext null
-        MapLibre.getInstance(context)
-        val style = withContext(Dispatchers.Default) { ground.style(context) }
+        startMaps(context)
+        val style = withContext(Dispatchers.Default) { ground.withoutHills().style(context) }
         val density = context.resources.displayMetrics.density
         val options =
             MapSnapshotter

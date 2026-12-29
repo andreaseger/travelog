@@ -27,7 +27,13 @@ import io.a6.travelog.data.MapStyle
 import io.a6.travelog.data.Paths
 import io.a6.travelog.data.TransitLine
 import io.a6.travelog.data.Travelog
+import io.a6.travelog.data.json
 import io.a6.travelog.rules.transitGeoJson
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import java.util.Locale
 
 /** What a map shows below the trip: the layers picked on this phone, and the lines of the city it is about. */
@@ -35,7 +41,11 @@ data class MapGround(
     val palette: Palette,
     val layers: MapLayers = MapLayers(),
     val lines: List<TransitLine> = emptyList(),
+    private val hills: Boolean = true,
 ) {
+    /** For a still picture, which isn't drawn at all when one of its sources can't be had. */
+    fun withoutHills() = copy(hills = false)
+
     /** The web's style for it, with the lines in it. */
     fun style(context: Context): String {
         val file =
@@ -55,9 +65,24 @@ data class MapGround(
                 .open(file)
                 .reader()
                 .use { it.readText() }
+                .let { if (hills) it else flat(it) }
         if (!layers.transport || lines.isEmpty()) return style
         val drawn = transitGeoJson(lines, palette.land.hex, palette.ink.hex, palette.muted.hex)
         return style.replace("\"%LINES%\"", "$drawn")
+    }
+
+    private fun flat(style: String): String {
+        val all = json.parseToJsonElement(style).jsonObject
+        val layers =
+            all.getValue("layers").jsonArray.filter { it.jsonObject["source"]?.jsonPrimitive?.content != HILLS }
+        return JsonObject(
+            all + ("sources" to JsonObject(all.getValue("sources").jsonObject - HILLS)) +
+                ("layers" to JsonArray(layers)),
+        ).toString()
+    }
+
+    private companion object {
+        const val HILLS = "hills"
     }
 }
 

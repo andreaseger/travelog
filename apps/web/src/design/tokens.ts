@@ -136,7 +136,7 @@ export const mapGrounds = {
       past: "#868686",
       land: "#1B1B1C",
       sea: "#142835",
-      road: "#414144",
+      road: "#3A3A3D",
       casing: "#101011",
       building: "#2D2D30",
       wood: "#1F2E1D",
@@ -162,7 +162,7 @@ export const outdoorsMap = {
   },
   dark: {
     rock: "#33322E",
-    ice: "#3D4A50",
+    ice: "#34424A",
     wetland: "#1F3530",
     path: "#CF9A63",
     peak: "#D9B48C",

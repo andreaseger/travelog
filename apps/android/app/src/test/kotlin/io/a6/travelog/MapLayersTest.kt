@@ -57,6 +57,27 @@ class MapLayersTest {
     }
 
     @Test
+    fun `a still picture does without the hills, and only without them`() {
+        val layers = MapLayers(MapStyle.OUTDOORS, transport = true)
+        val ground = MapGround(LightPalette.on(layers), layers, listOf(TransitLine("L", "#c8102e", paths)))
+
+        fun MapGround.drawn() =
+            json.parseToJsonElement(style(RuntimeEnvironment.getApplication())).jsonObject.let { style ->
+                style.getValue("sources").jsonObject.keys to
+                    style.getValue("layers").jsonArray.map {
+                        it.jsonObject
+                            .getValue("id")
+                            .jsonPrimitive.content
+                    }
+            }
+        val (sources, all) = ground.drawn()
+        val (still, fewer) = ground.withoutHills().drawn()
+        assertEquals(setOf("hills"), sources - still)
+        assertEquals(all - "hills", fewer)
+        assertTrue("hills" in all)
+    }
+
+    @Test
     fun `every choice of layers has a style, on the ground its colours are for`() {
         val line = TransitLine("L", "#c8102e", paths)
         for (p in listOf(LightPalette, DarkPalette)) {
