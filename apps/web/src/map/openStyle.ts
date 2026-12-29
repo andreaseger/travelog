@@ -4,7 +4,15 @@ import type {
   StyleSpecification,
   SymbolLayerSpecification,
 } from "maplibre-gl";
-import { cityMap, mapColour, mapGrounds, outdoorsMap, railway, type MapLook } from "../design/tokens.ts";
+import {
+  cityMap,
+  highSpeedRail,
+  mapColour,
+  mapGrounds,
+  outdoorsMap,
+  railway,
+  type MapLook,
+} from "../design/tokens.ts";
 import { isLineSelected, lineStyle } from "./lineStyle.ts";
 import { arcLatLngs } from "./projection.ts";
 import type { MapLine } from "./types.ts";
@@ -79,19 +87,24 @@ const townwards = (between: number, town: number, z18: number): ExpressionSpecif
   z18,
 ];
 
+const townFade: ExpressionSpecification = ["interpolate", ["linear"], ["zoom"], 10.5, 1, 12, 0];
+
 /** What the map shows besides the trip. */
 export type StyleLayers = {
   transport: boolean;
+  /** Where the world's high-speed railways are (high-speed-rail.json); with public transport. */
+  highSpeedUrl?: string;
   /** Where the lines are (transitGeoJson), once they are known. */
   transitUrl?: string | null;
 };
 
 const LINES = "transit-lines";
 const HILLS = "hills";
+const HIGH_SPEED = "high-speed-rail";
 
 function baseLayers(
   look: MapLook,
-  { transport, transitUrl }: StyleLayers,
+  { transport, transitUrl, highSpeedUrl }: StyleLayers,
   named: readonly string[],
 ): LayerSpecification[] {
   const c = mapColour(look);
@@ -321,6 +334,36 @@ function baseLayers(
               "line-color": ["interpolate", ["linear"], ["zoom"], 10.5, railway[look.mode], 12, c.muted],
               "line-opacity": ["interpolate", ["linear"], ["zoom"], 10.5, 1, 12, 0.6],
               "line-width": townwards(2, 1.4, 3),
+            },
+          } satisfies LayerSpecification,
+        ]
+      : []),
+    // The fast ones on top, also from afar, where the tiles have no railways. In a town they are grey
+    // like the others: this path is too coarse there.
+    ...(transport && highSpeedUrl
+      ? [
+          {
+            id: "high-speed-casing",
+            type: "line",
+            source: HIGH_SPEED,
+            maxzoom: 12,
+            layout: round,
+            paint: {
+              "line-color": natural ? c.ground : c.land,
+              "line-opacity": townFade,
+              "line-width": ["interpolate", ["linear"], ["zoom"], 4, 1.8, 8, 4.4],
+            },
+          } satisfies LayerSpecification,
+          {
+            id: "high-speed",
+            type: "line",
+            source: HIGH_SPEED,
+            maxzoom: 12,
+            layout: round,
+            paint: {
+              "line-color": highSpeedRail[look.mode],
+              "line-opacity": townFade,
+              "line-width": ["interpolate", ["linear"], ["zoom"], 4, 1, 8, 2.8],
             },
           } satisfies LayerSpecification,
         ]
@@ -598,6 +641,8 @@ export function openStyle(
       ...(look.style === "outdoors" && {
         [HILLS]: { type: "raster-dem", tiles: [HEIGHTS], tileSize: 512, maxzoom: 12, encoding: "terrarium" },
       }),
+      ...(layers.transport &&
+        layers.highSpeedUrl && { [HIGH_SPEED]: { type: "geojson", data: layers.highSpeedUrl } }),
       ...(layers.transitUrl && { [LINES]: { type: "geojson", data: layers.transitUrl } }),
       ...drawn.sources,
     },

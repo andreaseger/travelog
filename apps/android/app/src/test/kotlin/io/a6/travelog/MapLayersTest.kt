@@ -90,6 +90,17 @@ class MapLayersTest {
                     val land = drawn[0].getValue("paint").jsonObject.getValue("background-color")
                     assertEquals(ground.palette.land.hex, land.jsonPrimitive.content.lowercase())
                     assertEquals(transport, drawn.any { it["id"]?.jsonPrimitive?.content == "station" })
+                    val fast = style.getValue("sources").jsonObject["high-speed-rail"]?.jsonObject
+                    assertEquals(transport, fast != null)
+                    // Packed from the web's folder.
+                    fast?.getValue("data")?.jsonPrimitive?.content?.let {
+                        val file = it.removePrefix("asset://")
+                        RuntimeEnvironment
+                            .getApplication()
+                            .assets
+                            .open(file)
+                            .close()
+                    }
                     val source = style.getValue("sources").jsonObject["transit-lines"]?.jsonObject
                     assertEquals(transport && lines.isNotEmpty(), source != null)
                     // The lines themselves, not the place kept for them.

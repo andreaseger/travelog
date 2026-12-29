@@ -13,6 +13,7 @@ import { labelSides } from "./labels.ts";
 import { stackStops } from "./stackStops.ts";
 import { MapLayers } from "./MapLayers.tsx";
 import { MarkerView } from "./MarkerView.tsx";
+import highSpeedUrl from "./high-speed-rail/high-speed-rail.json?url";
 import { openStyle } from "./openStyle.ts";
 import { fitPadding, fitProjection, type Bounds } from "./projection.ts";
 import type { LatLng, MapViewProps } from "./types.ts";
@@ -70,7 +71,7 @@ export default function OpenMap({ onFail, ...props }: MapViewProps & { onFail: (
       lines,
       selectedId,
       props.markers.filter((m) => m.kind === "stop" || m.kind === "stopover").map((m) => m.label),
-      { transport: layers.transport, transitUrl: transit.url },
+      { transport: layers.transport, transitUrl: transit.url, highSpeedUrl },
     ),
   );
 

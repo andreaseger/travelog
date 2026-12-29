@@ -127,6 +127,7 @@ The Google project is closed since 23 Dec; the app runs on open data. Only if th
 
 ## Done
 
+- **High-speed railways** (decision 112): teal with public transport on, also on the map of a whole country, on the web and in the Android app (`feat/high-speed-rail`).
 - **More map styles** (decision 111): Outdoors and City, on the web and in the Android app; railways are violet with public transport on (`feat/map-styles-rail-overlay`).
 - **Lighter end-to-end tests**: 48 browser runs instead of 142; each test runs on one screen size unless its steps differ, without the service worker (except offline) and traces; what needs no browser moved to server, unit and screen tests, the last a new kind in `apps/web/ui` (`bun run test:ui`) (`chore/review-e2e-tests`).
 - Google Maps links (web, Android, KML) land on the place in mainland China: shifted to GCJ-02 there, not in Hong Kong, Macau or Taiwan (`rules/china.ts`); coordinates from Google (pasted links, its places) are shifted back when they come in.
