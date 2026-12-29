@@ -17,6 +17,7 @@ import { eq } from "drizzle-orm";
 import type { Principal } from "../src/auth/principal.ts";
 import { loadConfig } from "../src/config.ts";
 import type { Ctx } from "../src/services/core.ts";
+import { insertIdea, isOnlyHere } from "../src/services/idea-rows.ts";
 import { createDestination, createStop } from "../src/services/route.ts";
 import { createTrip, deleteTrip } from "../src/services/trips.ts";
 
@@ -136,7 +137,13 @@ const join2 = (...parts: (string | null | undefined)[]) => [...new Set(parts.fil
 function seedTrekTrip(ctx: Ctx, key: string, route: TrekRoute, summary: TrekSummary, places: TrekPlace[]) {
   const { db } = ctx;
   const tripId = `trek-${key}-${ctx.principal.userId}`;
-  if (db.select().from(schema.trip).where(eq(schema.trip.id, tripId)).get()) deleteTrip(ctx, tripId, "owner");
+  if (db.select().from(schema.trip).where(eq(schema.trip.id, tripId)).get()) {
+    // Deleting a Trip keeps its Ideas for other Trips; these come again below.
+    const ideas = db.select().from(schema.idea).where(eq(schema.idea.tripId, tripId)).all();
+    const spots = ideas.filter((idea) => isOnlyHere(db, idea)).map((idea) => idea.spotId);
+    deleteTrip(ctx, tripId, "owner");
+    for (const id of spots) db.delete(schema.spot).where(eq(schema.spot.id, id)).run();
+  }
   createTrip(ctx, {
     id: tripId,
     name: route.name,
@@ -262,23 +269,18 @@ function seedTrekTrip(ctx: Ctx, key: string, route: TrekRoute, summary: TrekSumm
     let ideaId = ideaIds.get(same);
     if (!ideaId) {
       const spot = p.lat !== null && p.lng !== null ? { lat: p.lat, lng: p.lng } : null;
-      ideaId = crypto.randomUUID();
-      db.insert(schema.idea)
-        .values({
-          id: ideaId,
-          tripId,
-          name: p.name,
-          category: categoryOf(p),
-          durationMin: p.duration_minutes ?? 60,
-          placeRef: p.google_place_id ? `google:${p.google_place_id}` : null,
-          lat: spot?.lat ?? null,
-          lng: spot?.lng ?? null,
-          coordsFetchedAt: p.google_place_id && spot ? new Date().toISOString() : null,
-          address: p.address,
-          notes: join2(p.description, p.notes),
-          links: p.website ? [p.website] : [],
-        })
-        .run();
+      ideaId = insertIdea(db, ctx, tripId, {
+        name: p.name,
+        category: categoryOf(p),
+        durationMin: p.duration_minutes ?? undefined,
+        placeRef: p.google_place_id ? `google:${p.google_place_id}` : null,
+        lat: spot?.lat ?? null,
+        lng: spot?.lng ?? null,
+        coordsFetchedAt: p.google_place_id && spot ? new Date().toISOString() : null,
+        address: p.address,
+        notes: join2(p.description, p.notes),
+        links: p.website ? [p.website] : [],
+      }).id;
       ideaIds.set(same, ideaId);
     }
     ideaOfPlace.set(p.id, ideaId);

@@ -432,18 +432,19 @@ export function seedDemoTrip(db: Db, userId: string, now = new Date()) {
       for (const [name, localName, category, priority, durationMin, lat, lng] of rows) {
         const ideaId = id();
         ideas[name] = ideaId;
-        tx.insert(schema.idea)
+        // One spot for all demo Trips, like for everyone's (ADR 0010).
+        const spotId = `demo-${name}`;
+        tx.insert(schema.spot)
+          .values({ id: spotId, name, localName, category, durationMin, lat, lng })
+          .onConflictDoNothing()
+          .run();
+        tx.insert(schema.tripIdea)
           .values({
             id: ideaId,
             tripId,
+            spotId,
             destinationId: lat === null ? destinationId : null,
-            name,
-            localName,
-            category,
             priority,
-            durationMin,
-            lat,
-            lng,
           })
           .run();
       }
@@ -523,7 +524,10 @@ export function seedDemoTrip(db: Db, userId: string, now = new Date()) {
       const ideaId = ideas[name]!;
       const ref = `osm:demo-${name.toLowerCase().replaceAll(" ", "-")}`;
       const { lat, lng } = tx.select().from(schema.idea).where(eq(schema.idea.id, ideaId)).get()!;
-      tx.update(schema.idea).set({ placeRef: ref }).where(eq(schema.idea.id, ideaId)).run();
+      tx.update(schema.spot)
+        .set({ placeRef: ref })
+        .where(eq(schema.spot.id, `demo-${name}`))
+        .run();
       const place: PlaceDetails = {
         ref,
         name,

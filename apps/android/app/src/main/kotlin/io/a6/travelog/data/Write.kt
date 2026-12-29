@@ -376,6 +376,7 @@ data class NewTrip(
 /** What the app asks the server for, below `/api/`; also the names of the copies it keeps. */
 object Paths {
     const val TRIPS = "trips"
+    const val ALL_IDEAS = "ideas"
     const val UPDATE = "android/latest"
     const val APK = "android/apk"
     const val CONFIG = "config"
@@ -398,6 +399,17 @@ object Paths {
     fun trip(id: String) = "trips/$id"
 
     fun ideas(id: String) = "trips/$id/ideas"
+
+    /** Also what is far from its Stops. */
+    fun everywhere(id: String) = "trips/$id/ideas?scope=everywhere"
+
+    fun hiddenIdeas(id: String) = "trips/$id/ideas/hidden"
+
+    /** The other answers that are different once the Ideas of a Trip are. */
+    fun alsoIdeas(path: String): List<String> {
+        val id = path.removePrefix("$TRIPS/").removeSuffix("/ideas")
+        return if (path == ideas(id)) listOf(everywhere(id), hiddenIdeas(id), ALL_IDEAS) else emptyList()
+    }
 
     fun inbox(id: String) = "trips/$id/inbox"
 

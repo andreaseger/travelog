@@ -2,6 +2,7 @@ import { schema } from "@travelog/domain/db";
 import { resolveDueDate } from "@travelog/domain/rules";
 import { and, asc, desc, eq } from "drizzle-orm";
 import { type Ctx, DomainError, deleteRow, insertRow, must, patchRow, type Q } from "./core.ts";
+import { insertIdea } from "./idea-rows.ts";
 import { getIdea } from "./ideas.ts";
 import type { In, InboxConvert, InboxCreate, InboxPatch, TodoCreate, TodoPatch } from "./inputs.ts";
 import { getDestination } from "./route.ts";
@@ -118,9 +119,8 @@ export function convertInboxItem(ctx: Ctx, tripId: string, id: string, input: In
     const located = fields.lat != null && fields.lng != null;
     const destinationId = chosen !== undefined ? chosen : located ? null : item.destinationHintId;
     if (destinationId) getDestination(tx, tripId, destinationId);
-    const idea = insertRow(tx, ctx, tripId, "idea", schema.idea, {
+    const idea = insertIdea(tx, ctx, tripId, {
       id: ideaId,
-      tripId,
       destinationId,
       name: fields.name ?? item.title ?? item.url ?? item.text!.slice(0, 80),
       notes: fields.notes ?? item.text ?? "",

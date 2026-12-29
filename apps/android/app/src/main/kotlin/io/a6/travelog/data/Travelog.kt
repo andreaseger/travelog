@@ -316,6 +316,10 @@ class Travelog(
         scope.launch { refresh(path) }
     }
 
+    /** What changes with [touches]: the other lists of Ideas too, once a screen has shown them. */
+    private fun shownWith(touches: List<String>) =
+        touches + touches.flatMap(Paths::alsoIdeas).filter { it in copiesLoaded.value }
+
     private fun answered(status: Int) {
         _online.value = true
         _signedOut.value = status == 401
@@ -396,6 +400,9 @@ class Travelog(
         val stops = trip.stops.filter { it.departDate >= today.date }.take(2)
         val paths =
             listOf(Paths.ideas(tripId), Paths.inbox(tripId), Paths.todos(tripId), Paths.documents(tripId)) +
+                Paths.ALL_IDEAS +
+                // Without Stops nothing is near one, and all of them are shown.
+                listOfNotNull(Paths.everywhere(tripId).takeIf { trip.stops.isEmpty() }) +
                 offlineDates(trip, today.date).map { Paths.day(tripId, it) } +
                 stops.map { Paths.stop(tripId, it.id) }
         var complete = true
@@ -442,7 +449,7 @@ class Travelog(
                 var changed = Changed()
                 for (request in requests) if (changed.problem == null) changed = sendNow(request)
                 if (said != null && changed.problem == null) say(said)
-                for (path in touches) if (!refresh(path)) break
+                for (path in shownWith(touches)) if (!refresh(path)) break
                 changed
             }.await()
 
@@ -572,6 +579,71 @@ class Travelog(
         if (fields == IdeaFields()) return KeptIdea(idea)
         val problem = change(Plan.updateIdea(tripId, id, fields), touches = touches).problem
         return KeptIdea(kept() ?: idea, problem)
+    }
+
+    /** Hides an Idea on this Trip, with its Visits. Undo brings both back. */
+    fun hideIdea(
+        tripId: String,
+        idea: Idea,
+    ) = finish {
+        val days = idea.visits.map { it.date }.distinct()
+        val touches = listOf(Paths.ideas(tripId), Paths.trip(tripId)) + days.map { Paths.day(tripId, it) }
+        val changed = change(Plan.hideIdea(tripId, idea.id), touches = touches)
+        val undo =
+            changed.answer
+                ?.let { runCatching { json.decodeFromString<RouteChanged>(it) }.getOrNull() }
+                ?.undo
+                .orEmpty()
+        if (changed.problem != null) {
+            say("${idea.name} isn't hidden. ${changed.problem}")
+        } else {
+            say("${idea.name} is hidden on this Trip") {
+                finish {
+                    change(Plan.undo(tripId, undo), touches = touches).problem?.let { say("That didn't work: $it") }
+                }
+            }
+        }
+    }
+
+    fun showIdea(
+        tripId: String,
+        idea: HiddenIdea,
+    ) = finish {
+        change(Plan.showIdea(tripId, idea.id), touches = listOf(Paths.ideas(tripId)))
+            .problem
+            ?.let { say("${idea.name} is still hidden. $it") }
+    }
+
+    /** Changes something in All Ideas, or says why not. */
+    suspend fun changeShared(
+        request: WriteRequest,
+        said: String? = null,
+    ) = change(request, touches = listOf(Paths.ALL_IDEAS), said = said).problem
+
+    /** Saves an Idea without a Trip, or says why not. A place that was there already stays the one it was. */
+    suspend fun addShared(
+        id: String,
+        source: IdeaSource,
+        session: String,
+    ): String? {
+        val changed = change(Plan.createShared(id, source, session), touches = listOf(Paths.ALL_IDEAS))
+
+        fun kept() = last(Paths.ALL_IDEAS, ListSerializer(SharedIdea.serializer()))?.find { it.id == id }
+        val made =
+            changed.answer?.let { runCatching { json.decodeFromString<SharedIdea>(it) }.getOrNull() }
+                // From an earlier try whose answer was lost.
+                ?: kept()
+        if (made == null) return changed.problem
+        if (made.id != id) {
+            say("${made.name} was among your Ideas already")
+        } else {
+            say("${made.name} added to All Ideas") {
+                finish {
+                    changeShared(Plan.deleteShared(id))?.let { say("${made.name} wasn't removed. $it") }
+                }
+            }
+        }
+        return null
     }
 
     /** Adds the Stop to the route as it is now, or says why not. */
@@ -767,7 +839,7 @@ class Travelog(
                     if (e.status != 404 || method != "DELETE") refuse(write, e.message.orEmpty())
                 }
                 // The change stays on top until the server's own version of it is here.
-                for (changed in write.touches) if (!refresh(changed)) return
+                for (changed in shownWith(write.touches)) if (!refresh(changed)) return
                 _writes.update { it - write }
                 saveOutbox()
             }

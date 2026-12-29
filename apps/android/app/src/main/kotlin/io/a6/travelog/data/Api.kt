@@ -18,7 +18,7 @@ import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 
 /** The API this app was written for, see apps/server/src/api-version.ts. */
-const val APP_API = 1
+const val APP_API = 2
 
 val json =
     Json {

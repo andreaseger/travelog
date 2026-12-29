@@ -2,7 +2,8 @@ import { schema } from "@travelog/domain/db";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { type Ctx, DomainError, deleteRow, type Entity, insertRow, must, patchRow, type Q } from "./core.ts";
 import { renumberDay } from "./days.ts";
-import { deleteIdeaRows, syncLegs } from "./route.ts";
+import { deleteIdeaRows, type Idea, insertIdea, patchIdea } from "./idea-rows.ts";
+import { syncLegs } from "./route.ts";
 
 // Undo for writes that touch many rows at once: the history already has what every field was, so
 // taking back a write is applying its changes the other way round. Undoing is a change like any
@@ -20,7 +21,7 @@ const TABLES = {
   segment: schema.segment,
   planEntry: schema.planEntry,
   dayPlan: schema.dayPlan,
-  idea: schema.idea,
+  idea: schema.tripIdea,
 } satisfies Partial<Record<Entity, unknown>>;
 type Undoable = keyof typeof TABLES;
 
@@ -129,8 +130,17 @@ export function undoable<T extends object>(ctx: Ctx, write: (q: Q, ctx: Ctx) => 
  * since then keeps its newer value; a deleted row comes back as it was. The Stops only go back
  * together: half of an old route and half of a newer one is no route, so that is refused.
  */
-export function undoChanges(ctx: Ctx, tripId: string, ids: string[]) {
-  ctx.db.transaction((tx) => {
+export function undoChanges(given: Ctx, tripId: string, ids: string[]) {
+  given.db.transaction((tx) => {
+    const taken = new Set(ids);
+    // What undoing itself changes on the way isn't somebody's later change.
+    const ctx: Ctx = {
+      ...given,
+      onChange: (id) => {
+        taken.add(id);
+        given.onChange?.(id);
+      },
+    };
     const changes = tx
       .select()
       .from(schema.change)
@@ -141,7 +151,9 @@ export function undoChanges(ctx: Ctx, tripId: string, ids: string[]) {
     if (changes.length !== new Set(ids).size) throw new DomainError("notFound", "Change not found");
 
     const rowOf = (entity: Undoable, id: string) =>
-      tx.select().from(TABLES[entity]).where(eq(TABLES[entity].id, id)).get() as
+      (entity === "idea"
+        ? tx.select().from(schema.idea).where(eq(schema.idea.id, id)).get()
+        : tx.select().from(TABLES[entity]).where(eq(TABLES[entity].id, id)).get()) as
         | (Record<string, unknown> & { id: string })
         | undefined;
     const aside = new Map<string, unknown>();
@@ -152,7 +164,6 @@ export function undoChanges(ctx: Ctx, tripId: string, ids: string[]) {
     const undone = changes.filter((c) => !isAddedLeg(c));
     const movesDates = undone.some((c) => ["trip", "stop", "planEntry", "dayPlan"].includes(c.entity));
     const misplacedBefore = movesDates ? misplaced(tx, tripId) : 0;
-    const taken = new Set(ids);
     const added = new Set(undone.filter((c) => c.action === "create").map((c) => c.entityId));
     /** Changed since by a change not taken back too; a new place in the day's order doesn't count. */
     const changedLater = (entityId: string) =>
@@ -218,7 +229,11 @@ export function undoChanges(ctx: Ctx, tripId: string, ids: string[]) {
         // Its Stops are connected by a newer Leg.
         if (entity === "leg" && hasLeg(before)) continue;
         const values = { ...before, id: entityId, ...("tripId" in table ? { tripId } : {}) };
-        unlessTaken(() => insertRow(tx, ctx, tripId, entity as Entity, table, values as never));
+        unlessTaken(() =>
+          entity === "idea"
+            ? insertIdea(tx, ctx, tripId, values as never)
+            : insertRow(tx, ctx, tripId, entity as Entity, table, values as never),
+        );
       } else {
         const found = rowOf(entity as Undoable, entityId);
         if (!found) {
@@ -232,7 +247,11 @@ export function undoChanges(ctx: Ctx, tripId: string, ids: string[]) {
         );
         if (entity === "stop" && mine.length < Object.keys(fields).length) throw changedSince();
         const patch = Object.fromEntries(mine.map(([key]) => [key, before[key]]));
-        unlessTaken(() => patchRow(tx, ctx, tripId, entity as Entity, table, row as never, patch as never));
+        unlessTaken(() =>
+          entity === "idea"
+            ? patchIdea(tx, ctx, tripId, row as Idea, patch)
+            : patchRow(tx, ctx, tripId, entity as Entity, table, row as never, patch as never),
+        );
       }
       if (entity === "planEntry") {
         for (const date of fields.date ?? [must(rowOf("planEntry", entityId), "Day Plan entry").date]) {

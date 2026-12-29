@@ -227,10 +227,59 @@ object Plan {
         changed: IdeaFields,
     ) = WriteRequest("PATCH", "${Paths.ideas(tripId)}/$id", buildJsonObject { put(changed) })
 
-    fun deleteIdea(
+    /** Undoes adding it: the Trip has nothing to say about it any more. */
+    fun takeBackIdea(
         tripId: String,
         id: String,
-    ) = WriteRequest("DELETE", "${Paths.ideas(tripId)}/$id")
+    ) = WriteRequest("DELETE", "${Paths.ideas(tripId)}/$id?takeBack=1")
+
+    /** Only on this Trip, with its Visits; the answer has what brings them back. */
+    fun hideIdea(
+        tripId: String,
+        id: String,
+    ) = WriteRequest("POST", "${Paths.ideas(tripId)}/$id/hide")
+
+    fun showIdea(
+        tripId: String,
+        id: String,
+    ) = WriteRequest("PATCH", "${Paths.ideas(tripId)}/$id", buildJsonObject { put("hidden", false) })
+
+    /** One of All Ideas, without a Trip. */
+    fun createShared(
+        id: String,
+        source: IdeaSource,
+        session: String? = null,
+    ) = WriteRequest(
+        "POST",
+        Paths.ALL_IDEAS + if (source.name == null) "/from-place" else "",
+        buildJsonObject {
+            put("id", id)
+            source.ref?.let { put("ref", it) }
+            source.url?.let { put("url", it) }
+            source.name?.let { put("name", it) }
+            if (source.ref != null && session != null) put("session", session)
+        },
+    )
+
+    fun updateShared(
+        id: String,
+        changed: IdeaFields,
+    ) = WriteRequest("PATCH", "${Paths.ALL_IDEAS}/$id", buildJsonObject { put(changed) })
+
+    /** From every Trip, with its Visits. */
+    fun deleteShared(id: String) = WriteRequest("DELETE", "${Paths.ALL_IDEAS}/$id")
+
+    /** Makes them one, which keeps the name of [id]. There is no Undo. */
+    fun mergeShared(
+        id: String,
+        other: String,
+    ) = WriteRequest("POST", "${Paths.ALL_IDEAS}/$id/merge", buildJsonObject { put("other", other) })
+
+    /** They aren't the same place: not asked again. */
+    fun keepApart(
+        id: String,
+        other: String,
+    ) = WriteRequest("POST", "${Paths.ALL_IDEAS}/$id/keep-apart", buildJsonObject { put("other", other) })
 
     fun convertInbox(
         tripId: String,
@@ -450,6 +499,10 @@ object Plan {
         fields.priority?.let { put("priority", it) }
         fields.notes?.let { put("notes", it) }
         fields.keptWith?.let { put("destinationId", it.id) }
+        fields.own?.let {
+            put("ownNotes", it.notes)
+            put("ownDurationMin", it.durationMin)
+        }
     }
 }
 
@@ -460,6 +513,13 @@ data class IdeaFields(
     val priority: String? = null,
     val notes: String? = null,
     val keptWith: KeptWith? = null,
+    val own: Own? = null,
+)
+
+/** The notes and duration of only this Trip; with neither it goes back to the shared ones. */
+data class Own(
+    val notes: String? = null,
+    val durationMin: Int? = null,
 )
 
 /** The Destination an Idea without a place is kept with; none with a null [id]. */

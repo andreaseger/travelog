@@ -171,6 +171,8 @@ export function SchematicMap({
     onView?.({
       center: projection.unproject({ x, y }),
       span: (size.width / (projection.scale * view.zoom)) * 360,
+      south: projection.unproject({ x, y: y + size.height / 2 / view.zoom }).lat,
+      north: projection.unproject({ x, y: y - size.height / 2 / view.zoom }).lat,
     });
   });
   useEffect(() => follow(), [view, size, fit.count]);

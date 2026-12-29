@@ -59,6 +59,13 @@ export function AppMenu({ items = [] }: { items?: MenuItem[] }) {
             onSelect: () => void navigate({ to: "/" }),
           },
           {
+            id: "allIdeas",
+            label: "All Ideas",
+            icon: "lightbulb",
+            current: pathname === "/ideas",
+            onSelect: () => void navigate({ to: "/ideas" }),
+          },
+          {
             id: "settings",
             label: "Settings",
             icon: "settings",

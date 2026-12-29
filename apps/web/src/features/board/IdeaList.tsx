@@ -195,6 +195,7 @@ export function IdeaRows({
                   <PriorityText key="priority" priority={idea.priority} />,
                   hasPlace(idea) ? formatDuration(idea.durationMin) : "No place yet",
                   ...plannedText(idea),
+                  !!idea.visited && `visited on ${idea.visited.tripName}`,
                   !!day && isClosedOn(idea.hours, day) && `closed on ${dayOfMonth(day)}`,
                 ]}
               />

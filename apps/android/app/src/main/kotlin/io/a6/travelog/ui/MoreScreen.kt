@@ -131,6 +131,11 @@ fun MoreScreen(scope: TripScope) {
                 }
                 ListRow("All Trips", onClick = { app.open(null) })
                 ListRow(
+                    "All Ideas",
+                    meta = "Every place saved, on one map",
+                    onClick = { scope.pages.open(AllIdeasPage) },
+                )
+                ListRow(
                     "Map layers",
                     meta =
                         listOfNotNull(

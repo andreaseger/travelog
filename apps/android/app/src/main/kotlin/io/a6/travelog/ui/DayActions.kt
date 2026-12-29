@@ -319,7 +319,7 @@ fun IdeaText(
     HoursText(scope, idea, date)
     if (idea.notes.isNotBlank()) Notes(idea.notes, Modifier.padding(vertical = 8.dp))
     for (link in idea.links) Notes(link)
-    if (idea.placeRef?.startsWith("wikivoyage:") == true) GuideOf(scope, idea.placeRef, hours = idea.hours == null)
+    if (idea.placeRef?.startsWith("wikivoyage:") == true) GuideOf(scope.app, idea.placeRef, hours = idea.hours == null)
 }
 
 /** The opening hours in full: the day shown, the usual week, and where they are from. */

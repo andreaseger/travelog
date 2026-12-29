@@ -1,7 +1,7 @@
 import { CITY_KM, kmBetween } from "@travelog/domain/rules";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Banner,
   Button,
@@ -23,11 +23,11 @@ import { cityNearQuery } from "../../data/cities.ts";
 import { useIsOnline } from "../../data/connectivity.ts";
 import { useRouteMutations, type RouteMutations } from "../../data/route.ts";
 import { useOverview, type Overview } from "../../data/trip.ts";
-import { useScriptFonts } from "../../design/fonts.ts";
-import { font } from "../../design/tokens.ts";
+import { scriptsOf, useScriptFonts } from "../../design/fonts.ts";
 import { useEscape } from "../../lib/useEscape.ts";
 import { useIsPhone } from "../../lib/useMediaQuery.ts";
-import type { MapViewProps } from "../../map/index.ts";
+import type { MapArea } from "../../map/index.ts";
+import { onMap } from "../board/OnMapNote.tsx";
 import { useIdeaPanel } from "../board/useIdeaPanel.tsx";
 import { dayContext } from "../day/context.ts";
 import { useReplan } from "../day/useReplan.ts";
@@ -72,6 +72,8 @@ export type RouteSearch = {
   tab?: RouteTab;
   /** Open this Idea's details. */
   idea?: string;
+  /** With the Ideas: all there are, not only those near a Stop. */
+  scope?: "everywhere";
 };
 
 export function validateRouteSearch(search: Record<string, unknown>): RouteSearch {
@@ -91,6 +93,7 @@ export function validateRouteSearch(search: Record<string, unknown>): RouteSearc
     dates: search.dates === true ? true : undefined,
     tab,
     idea: str(search.idea),
+    scope: search.scope === "everywhere" ? search.scope : undefined,
   };
 }
 
@@ -109,7 +112,13 @@ export function RouteView(props: RouteViewProps) {
   return overview ? <LoadedRoute {...props} overview={overview} /> : null;
 }
 
-function LoadedRoute({ tripId, search, setSearch, overview }: RouteViewProps & { overview: Overview }) {
+function LoadedRoute({
+  tripId,
+  search,
+  setSearch: setAll,
+  overview,
+}: RouteViewProps & { overview: Overview }) {
+  const setSearch = (next: RouteSearch) => setAll({ scope: search.scope, ...next });
   const isPhone = useIsPhone();
   const hasDocuments = useDocumentAccess().enabled;
   const mutations = useRouteMutations(tripId);
@@ -124,27 +133,25 @@ function LoadedRoute({ tripId, search, setSearch, overview }: RouteViewProps & {
   // Without a route yet, planning starts with collecting Ideas.
   const tab = search.tab ?? (overview.stops.length ? "route" : "ideas");
   const online = useIsOnline();
-  const { query: ideasQuery, ideas, areas } = useNearness(tripId, overview);
+  // Before there is a Stop nothing is near one, so planning starts with everything there is.
+  const everywhere = tab === "ideas" && (!overview.stops.length || search.scope === "everywhere");
+  const {
+    query: ideasQuery,
+    ideas,
+    areas,
+  } = useNearness(tripId, overview, everywhere ? "everywhere" : "near");
   // The Trip's Destinations bring their scripts; before there are any, the Ideas' cities do.
-  useScriptFonts(
-    [...new Set(ideas.map((i) => i.city?.lang))].filter(
-      (lang): lang is keyof typeof font.localScript => !!lang && lang in font.localScript,
-    ),
-  );
+  useScriptFonts(scriptsOf(ideas));
   const [hovered, setHovered] = useState<string | null>(null);
   const [mapShown, setMapShown] = useState(false);
-  const [view, setView] = useState<Parameters<NonNullable<MapViewProps["onView"]>>[0] | null>(null);
+  const [view, setView] = useState<MapArea | null>(null);
   const [fitKey, setFitKey] = useState(0);
-  // The map reports every move; a search only cares about the rough place, and says so to no one.
-  const onView = useCallback<NonNullable<MapViewProps["onView"]>>(({ center, span }) => {
-    const next = { center: { lat: tenth(center.lat), lng: tenth(center.lng) }, span: tenth(span) };
-    setView((v) =>
-      v?.center.lat === next.center.lat && v.center.lng === next.center.lng && v.span === next.span
-        ? v
-        : next,
-    );
-  }, []);
-  const near = view && view.span <= SEARCH_SPAN ? view.center : null;
+  // A search only cares about the rough place, and says so to no one.
+  const [lat, lng] = [tenth(view?.center.lat ?? 0), tenth(view?.center.lng ?? 0)];
+  const zoomedIn = !!view && view.span <= SEARCH_SPAN;
+  const near = useMemo(() => (zoomedIn ? { lat, lng } : null), [zoomedIn, lat, lng]);
+  // Of everything there is, the list has what the map shows.
+  const listed = useMemo(() => (everywhere ? onMap(ideas, view) : ideas), [everywhere, ideas, view]);
   const replan = useReplan(dayContext(tripId, overview.trip.startDate, overview), undefined);
   const panel = useIdeaPanel({
     tripId,
@@ -345,6 +352,17 @@ function LoadedRoute({ tripId, search, setSearch, overview }: RouteViewProps & {
       tripId={tripId}
       overview={overview}
       ideas={ideas}
+      listed={listed}
+      scope={everywhere ? "everywhere" : "near"}
+      onScope={(scope) => {
+        panel.close();
+        setView(null);
+        setAll({ tab: search.tab, scope: scope === "everywhere" ? scope : undefined });
+      }}
+      onShowAll={() => {
+        setView(null);
+        setFitKey((k) => k + 1);
+      }}
       areas={areas}
       status={ideasQuery.isSuccess ? "ready" : ideasQuery.isError || !online ? "missing" : "loading"}
       panel={panel}
@@ -373,9 +391,9 @@ function LoadedRoute({ tripId, search, setSearch, overview }: RouteViewProps & {
           onHover: setHovered,
           extra: panel.pinMarker,
           movingId: panel.movingId,
-          fitKey,
+          fitKey: `${everywhere} ${fitKey}`,
           onMapClick: panel.onMapClick,
-          onView,
+          onView: setView,
         }}
       />
       {tab === "ideas" && <div className={board.mapTools}>{panel.pinTool}</div>}

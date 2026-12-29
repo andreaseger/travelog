@@ -14,6 +14,7 @@ import { createMcpHandler } from "./mcp/server.ts";
 import { idempotency, permission, tripMember } from "./routes/middleware.ts";
 import { documentRoutes, paperlessRoutes } from "./routes/documents.ts";
 import { androidRoutes } from "./routes/android.ts";
+import { ideaRoutes } from "./routes/ideas.ts";
 import { placeIdeaRoutes, placeRoutes } from "./routes/places.ts";
 import { planRoutes } from "./routes/plan.ts";
 import { routeRoutes } from "./routes/route.ts";
@@ -181,6 +182,8 @@ export function createApp(deps: AppDeps) {
     .route("/share", shareRoutes)
     .use("/defaults/*", requireAuth, permission)
     .route("/defaults", defaultsRoutes)
+    .use("/ideas/*", requireAuth, permission, idempotency)
+    .route("/ideas", ideaRoutes)
     .use("/rates/*", requireAuth)
     .route("/rates", ratesRoutes)
     .use("/documents/*", requireAuth)

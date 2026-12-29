@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures.ts";
 
 test("a signed-out visitor is sent to sign in, and can ask for a sign-in link", async ({ page }) => {
   await page.goto("/");

@@ -1,11 +1,11 @@
-import { useState, type ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
+import type { ReactNode } from "react";
 import {
   Button,
   DetailActions,
   DetailHead,
   Details,
   DetailSection,
-  Dialog,
   Facts,
   IconButton,
   LinkButton,
@@ -13,12 +13,14 @@ import {
   separated,
   type LocalName,
 } from "../../components/index.ts";
+import { allIdeasQuery } from "../../data/allIdeas.ts";
 import type { Idea, Visit } from "../../data/board.ts";
 import { placeSourceName, usePlaceDetails } from "../../data/places.ts";
 import { ideaCategoryIcons } from "../../design/tokens.ts";
 import { useMapLinks } from "../../lib/mapApp.ts";
 import { AddToDayGrid, dayName } from "./AddToDay.tsx";
-import { categoryLabels, formatDuration, hasPlace, type BoardDay } from "./logic.ts";
+import { categoryLabels, formatDuration, hasPlace, shortDate, type BoardDay } from "./logic.ts";
+import { formatLongDate } from "../route/format.ts";
 import { DocumentsSection } from "../documents/DocumentsSection.tsx";
 import { GuideCredit } from "../suggestions/GuideCredit.tsx";
 import { OpeningHours, useLoadHours } from "../OpeningHours.tsx";
@@ -42,7 +44,8 @@ export type IdeaDetailProps = {
   /** Counting it as in a Destination's city wherever it is, or no longer. */
   keep?: ReactNode;
   onEdit: () => void;
-  onDelete: () => void;
+  /** Hides it on this Trip only. */
+  onHide: () => void;
   onClose?: () => void;
 };
 
@@ -65,13 +68,16 @@ export function IdeaDetail({
   onRemove,
   keep,
   onEdit,
-  onDelete,
+  onHide,
   onClose,
 }: IdeaDetailProps) {
-  const [confirmDelete, setConfirmDelete] = useState(false);
   const maps = useMapLinks();
   const underWay = days.some((d) => d.date <= now.date) && days.some((d) => d.date >= now.date);
   useLoadHours(tripId, idea);
+  const everywhere = useQuery(allIdeasQuery).data?.find((i) => i.id === idea.spotId);
+  const others = (everywhere?.trips ?? []).filter(
+    (t) => t.tripId !== tripId && t.tripId !== idea.visited?.tripId && !t.hidden,
+  );
   const place = usePlaceDetails(idea.placeRef).data;
   const guide = place?.guide;
   const address = idea.address ?? place?.address;
@@ -87,7 +93,7 @@ export function IdeaDetail({
         actions={
           <>
             <IconButton icon="edit" label="Edit" onClick={onEdit} />
-            <IconButton icon="delete" label="Delete" onClick={() => setConfirmDelete(true)} />
+            <IconButton icon="visibility_off" label="Hide on this Trip" onClick={onHide} />
           </>
         }
         onClose={onClose}
@@ -96,7 +102,23 @@ export function IdeaDetail({
         facts={[
           guide?.description && { label: "About", value: guide.description },
           { label: "Priority", value: <PriorityText priority={idea.priority} /> },
-          { label: "Duration", value: `About ${formatDuration(idea.durationMin)}` },
+          {
+            label: "Duration",
+            value: separated([
+              `About ${formatDuration(idea.durationMin)}`,
+              idea.ownDurationMin !== null && "only for this Trip",
+            ]),
+          },
+          idea.visited && {
+            label: "Visited",
+            value: `On ${idea.visited.tripName}, ${formatLongDate(idea.visited.date)}`,
+          },
+          others.length > 0 && {
+            label: others.length > 1 ? "Other Trips" : "Other Trip",
+            value: others.map((t) => (
+              <p key={t.tripId}>{separated([t.name, ...t.dates.map((date) => shortDate(date))])}</p>
+            )),
+          },
           (!!idea.hours || !!idea.placeRef) && {
             label: "Opening hours",
             // The usual week says enough until the Trip is under way.
@@ -124,7 +146,10 @@ export function IdeaDetail({
             ),
           },
           guide && place?.phone && { label: "Phone", value: place.phone },
-          idea.notes && { label: "Notes", value: <span className={styles.notes}>{idea.notes}</span> },
+          idea.notes && {
+            label: idea.ownNotes === null ? "Notes" : "Notes for this Trip",
+            value: <span className={styles.notes}>{idea.notes}</span>,
+          },
           links.length > 0 && {
             label: links.length > 1 ? "Links" : "Link",
             value: (
@@ -164,32 +189,6 @@ export function IdeaDetail({
           {keep}
         </DetailActions>
       )}
-
-      <Dialog
-        open={confirmDelete}
-        onClose={() => setConfirmDelete(false)}
-        title={`Delete ${idea.name}?`}
-        actions={
-          <>
-            <Button onClick={() => setConfirmDelete(false)}>Cancel</Button>
-            <Button
-              variant="danger"
-              onClick={() => {
-                setConfirmDelete(false);
-                onDelete();
-              }}
-            >
-              Delete
-            </Button>
-          </>
-        }
-      >
-        <p>
-          {idea.visits.length
-            ? `It is planned on ${idea.visits.map((v) => dayName(v)).join(", ")}; those Visits are removed too.`
-            : "It isn't planned on any day."}
-        </p>
-      </Dialog>
     </Details>
   );
 }

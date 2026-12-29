@@ -340,25 +340,19 @@ export const segment = sqliteTable(
   (t) => [index("segment_option").on(t.legOptionId)],
 );
 
-/** A place or thing to do. It belongs to the Trip and its spot on the map (ADR 0006). */
-export const idea = sqliteTable(
-  "idea",
+/**
+ * What an Idea is everywhere: one row per place or thing to do, shared by all Trips and everyone on
+ * this server (ADR 0010). What one Trip does with it is in `tripIdea`; read both as `idea`.
+ */
+export const spot = sqliteTable(
+  "spot",
   {
     id: id(),
-    tripId: text("trip_id")
-      .notNull()
-      .references(() => trip.id, { onDelete: "cascade" }),
-    /**
-     * The Destination it is kept with, wherever it is: a pin the user sets, or for an Idea without
-     * a location the place it was added from. Null leaves it to its spot on the map.
-     */
-    destinationId: text("destination_id").references(() => destination.id, { onDelete: "set null" }),
     name: text("name").notNull(),
     localName: text("local_name"),
     /** Never shown next to the name, even with its language switched on. */
     localNameHidden: integer("local_name_hidden", { mode: "boolean" }).notNull().default(false),
     category: text("category", { enum: IDEA_CATEGORY }).notNull().default("activity"),
-    priority: text("priority", { enum: PRIORITY }).notNull().default("want"),
     durationMin: integer("duration_min").notNull().default(60),
     placeRef: text("place_ref"),
     lat: real("lat"),
@@ -368,10 +362,47 @@ export const idea = sqliteTable(
     address: text("address"),
     notes: text("notes").notNull().default(""),
     links: text("links", { mode: "json" }).$type<string[]>().notNull().default([]),
+    /** Spots that look like the same place and were said not to be. */
+    notSameAs: text("not_same_as", { mode: "json" }).$type<string[]>().notNull().default([]),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  (t) => [index("idea_trip").on(t.tripId), index("idea_destination").on(t.destinationId)],
+  (t) => [index("spot_place_ref").on(t.placeRef)],
+);
+
+/**
+ * An Idea on a Trip. There is a row once the Trip has something of its own to say about it: it was
+ * added there, scheduled, hidden or changed. Ideas that are only near its Stops have none.
+ */
+export const tripIdea = sqliteTable(
+  "idea",
+  {
+    id: id(),
+    tripId: text("trip_id")
+      .notNull()
+      .references(() => trip.id, { onDelete: "cascade" }),
+    /** Always set; the column can't say so, because the migration added it to existing rows. */
+    spotId: text("spot_id").references(() => spot.id, { onDelete: "cascade" }),
+    /**
+     * The Destination it is kept with, wherever it is: a pin the user sets, or for an Idea without
+     * a location the place it was added from. Null leaves it to its spot on the map.
+     */
+    destinationId: text("destination_id").references(() => destination.id, { onDelete: "set null" }),
+    priority: text("priority", { enum: PRIORITY }).notNull().default("want"),
+    /** "Hide on this Trip"; null shows it. */
+    hiddenAt: text("hidden_at"),
+    /** Only for this Trip, instead of the shared ones; null takes those. */
+    ownNotes: text("own_notes"),
+    ownDurationMin: integer("own_duration_min"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index("idea_trip").on(t.tripId),
+    index("idea_destination").on(t.destinationId),
+    index("idea_spot").on(t.spotId),
+    uniqueIndex("idea_once").on(t.tripId, t.spotId),
+  ],
 );
 
 /** Per-date settings. Days themselves are derived from the Trip dates; a row exists only to override. */
@@ -419,7 +450,7 @@ export const planEntry = sqliteTable(
      */
     afterBlock: text("after_block"),
     kind: text("kind", { enum: ENTRY_KIND }).notNull().default("visit"),
-    ideaId: text("idea_id").references(() => idea.id, { onDelete: "cascade" }),
+    ideaId: text("idea_id").references(() => tripIdea.id, { onDelete: "cascade" }),
     note: text("note"),
     /** Fixed time "HH:MM": makes this entry an Anchor. */
     anchorTime: text("anchor_time"),

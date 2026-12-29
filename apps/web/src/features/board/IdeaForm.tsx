@@ -9,7 +9,7 @@ import {
   type IdeaCategory,
   type Priority,
 } from "../../components/index.ts";
-import type { Idea, IdeaInput } from "../../data/board.ts";
+import type { Idea, IdeaChange } from "../../data/board.ts";
 import {
   pickPlace,
   type IdeaFromPlaceInput,
@@ -20,6 +20,7 @@ import type { LatLng } from "../../map/index.ts";
 import { categoryLabels, priorityLabels } from "./logic.ts";
 import { isWebLink, usePlaceSearch } from "./usePlaceSearch.ts";
 import { HideLocalName } from "../HideLocalName.tsx";
+import route from "../route/Route.module.css";
 import styles from "./Board.module.css";
 
 /** The Destination the Idea is for: search is biased to its spot, the local name is in its language. */
@@ -139,9 +140,20 @@ const fromLines = (text: string) =>
     .map((l) => l.trim())
     .filter(Boolean);
 
+type FormIdea = Pick<
+  Idea,
+  "name" | "localName" | "localNameHidden" | "category" | "durationMin" | "notes" | "links"
+> &
+  Partial<Pick<Idea, "priority" | "ownNotes" | "ownDurationMin">>;
+
+/** What the form has filled in; notes and duration are left out when the Trip's own ones are set instead. */
+export type IdeaFormInput = IdeaChange & { name: string };
+
 export type IdeaFormProps = {
   /** The Idea to edit, or nothing for a new one. */
-  idea?: Idea;
+  idea?: FormIdea;
+  /** In All Ideas: nothing that a Trip says for itself, like the priority. */
+  shared?: boolean;
   /** The location: the Idea's, a dropped pin, or none (a non-place Idea). */
   pin: LatLng | null;
   onClearPin: () => void;
@@ -151,7 +163,7 @@ export type IdeaFormProps = {
   busy?: boolean;
   /** Shown above the actions when saving failed. */
   error?: string;
-  onSave: (input: IdeaInput, ideaOnly: boolean) => void;
+  onSave: (input: IdeaFormInput, ideaOnly: boolean) => void;
   /** New Ideas: what was typed before the form opened, a name or a pasted link. */
   start?: string;
   /** New Ideas on a day ("Fri 10"): saving also schedules it there, unless "Idea only" is chosen. */
@@ -184,7 +196,10 @@ export function IdeaForm({
   quick,
   start = "",
   day,
+  shared,
 }: IdeaFormProps) {
+  const hadOwn = (idea?.ownNotes ?? idea?.ownDurationMin ?? null) !== null;
+  const [own, setOwn] = useState(hadOwn);
   const [name, setName] = useState(idea?.name ?? (isWebLink(start) ? "" : start));
   const [localName, setLocalName] = useState(idea?.localName ?? "");
   const [localHidden, setLocalHidden] = useState(idea?.localNameHidden ?? false);
@@ -208,6 +223,13 @@ export function IdeaForm({
     links: linkList.every(isWebLink) ? undefined : "Each line must be a web link starting with https://",
   };
 
+  const durationTyped = duration !== String(idea?.durationMin ?? 60);
+  /** What the Trip has of its own already, or was changed; the other one stays shared. */
+  const keepsOwn = {
+    ...((!hadOwn || idea?.ownNotes != null || notes !== idea?.notes) && { ownNotes: notes }),
+    ...((!hadOwn || idea?.ownDurationMin != null || durationTyped) && { ownDurationMin: minutes }),
+  };
+
   const save = (ideaOnly: boolean) => {
     setTried(true);
     if (errors.name || errors.duration || errors.links) return;
@@ -219,7 +241,8 @@ export function IdeaForm({
           localName: localName.trim() || null,
           category,
           priority,
-          durationMin: minutes,
+          // A place that is known already keeps its duration.
+          durationMin: durationTyped ? minutes : undefined,
           notes,
           links: linkList,
         },
@@ -231,9 +254,12 @@ export function IdeaForm({
         localName: localName.trim() || null,
         ...(idea && { localNameHidden: localHidden }),
         category,
-        priority,
-        durationMin: minutes,
-        notes,
+        ...(!shared && { priority }),
+        ...(own
+          ? keepsOwn
+          : hadOwn
+            ? { ownNotes: null, ownDurationMin: null }
+            : { notes, durationMin: minutes }),
         links: linkList,
         lat: pin?.lat ?? null,
         lng: pin?.lng ?? null,
@@ -252,7 +278,9 @@ export function IdeaForm({
       {idea && localName.trim() && <HideLocalName hidden={localHidden} onChange={setLocalHidden} />}
     </>
   );
-  const durationField = (
+  // Back to what all Trips share, which this Trip doesn't have at hand.
+  const dropsOwn = hadOwn && !own;
+  const durationField = !dropsOwn && (
     <TextField
       label="Duration"
       type="number"
@@ -268,7 +296,24 @@ export function IdeaForm({
   );
   const notesFields = (
     <>
-      <TextArea label="Notes" rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} />
+      {!dropsOwn && (
+        <TextArea label="Notes" rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} />
+      )}
+      {idea && !shared && (
+        <label className={route.check}>
+          <input type="checkbox" checked={own} onChange={(event) => setOwn(event.target.checked)} />
+          <span>
+            Notes and duration only for this Trip
+            <small>
+              {own
+                ? "Other Trips keep the shared ones."
+                : dropsOwn
+                  ? "Saving goes back to the shared ones."
+                  : "What you change here shows on every Trip."}
+            </small>
+          </span>
+        </label>
+      )}
       <TextArea
         label="Links, one per line"
         rows={2}
@@ -314,7 +359,8 @@ export function IdeaForm({
                 localName: localName.trim() || undefined,
                 category: categoryTouched ? category : undefined,
                 priority,
-                durationMin: minutes,
+                // A place that is known already keeps its duration.
+                durationMin: durationTyped ? minutes : undefined,
                 notes,
                 links: linkList,
               },
@@ -346,13 +392,15 @@ export function IdeaForm({
             </option>
           ))}
         </Select>
-        <Select label="Priority" value={priority} onChange={(e) => setPriority(e.target.value as Priority)}>
-          {Object.entries(priorityLabels).map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </Select>
+        {!shared && (
+          <Select label="Priority" value={priority} onChange={(e) => setPriority(e.target.value as Priority)}>
+            {Object.entries(priorityLabels).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </Select>
+        )}
       </div>
       {!quick && durationField}
       <div className={styles.section}>

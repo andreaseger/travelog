@@ -1,5 +1,4 @@
-import { expect, test } from "@playwright/test";
-import { signInWithDemoTrip } from "./fixtures.ts";
+import { expect, test, signInWithDemoTrip } from "./fixtures.ts";
 
 test("going via a place: decided on the Leg, a mode per ride, a Visit there, and direct again with Undo", async ({
   page,

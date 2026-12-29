@@ -1,4 +1,11 @@
-import { distanceMeters, guessCategory, hoursText, onRoute, outingText } from "@travelog/domain/rules";
+import {
+  distanceMeters,
+  guessCategory,
+  hoursText,
+  onRoute,
+  kmBetween,
+  outingText,
+} from "@travelog/domain/rules";
 import { z } from "zod";
 import type { Integrations, LatLng } from "../integrations/types.ts";
 import { addEntries, createIdeas, within } from "../services/batch.ts";
@@ -22,6 +29,9 @@ import {
   IdeaFromPlace,
   IdeaPatch,
   IdeasCreate,
+  SpotCreate,
+  SpotFromPlace,
+  SpotPatch,
   type In,
   InboxConvert,
   InboxCreate,
@@ -49,7 +59,8 @@ import {
   Undo,
   VisitCreate,
 } from "../services/inputs.ts";
-import { checkRef, createIdeaFromPlace, requirePlaces } from "../services/places.ts";
+import { checkRef, createIdeaFromPlace, createSpotFromPlace, requirePlaces } from "../services/places.ts";
+import * as spots from "../services/spots.ts";
 import * as route from "../services/route.ts";
 import * as stopovers from "../services/stopovers.ts";
 import * as todos from "../services/todos.ts";
@@ -104,7 +115,7 @@ export type ToolCtx = Ctx & {
 export const INSTRUCTIONS = `Travelog plans long multi-city trips. Words:
 - Trip: from Home and back. Destination: a city stayed in or passed through. Stop: one stay at a Destination, arriveDate to departDate (the day you leave).
 - Leg: travel between neighbouring Stops (a null Stop is Home); the route keeps one for every pair, so add Leg Options to it (ways to travel, one selected), each with Segments (one vehicle each). Stopover: a place on a Leg without a night. Ride: the part of a Leg between Stopovers.
-- Stay: accommodation at a Stop. Idea: a place or something to do; it belongs to the Trip and its lat/lng, and shows at every Stop near it. Day Plan: one date's Visits (an Idea scheduled that day) and notes. Visits away from the city make a Day Trip, on a Travel Day a Stopover; one too far away is a Conflict.
+- Stay: accommodation at a Stop. Idea: a place or something to do, shared by all Trips: a Trip shows the Ideas near its Stops by itself, and can hide them. Day Plan: one date's Visits (an Idea scheduled that day) and notes. Visits away from the city make a Day Trip, on a Travel Day a Stopover; one too far away is a Conflict.
 - Booking Status: idea | planned | booked (confirmed only) | cancelled; Leg Options also noBooking.
 - Settings inherit from all Trips to the Trip to a Destination; null inherits.
 Building a Trip: create_trip; then per Stop, in route order: search_cities, create_destination (once per city), create_stop. Find places with search_places near a Destination (check km), then create_idea_from_place, or create_ideas with their Visits; add_to_day_plan fills a day in order.
@@ -349,6 +360,7 @@ const ADDITIVE = new Set([
   "create_idea",
   "create_idea_from_place",
   "create_ideas",
+  "create_shared_idea",
   "add_visit",
   "add_note",
   "add_to_day_plan",
@@ -367,6 +379,7 @@ const OPEN_WORLD = new Set([
   "create_idea",
   "create_ideas",
   "create_idea_from_place",
+  "create_shared_idea",
   "list_documents",
   "read_document",
   "link_document",
@@ -438,11 +451,53 @@ export const TOOLS: Tool[] = [
   read(
     "list_ideas",
     "List Ideas",
-    "The Trip's Ideas with category, priority, duration, location, notes, links, openingHours (null when unknown) and the Visits that schedule them (date, dayNumber, status). With a stopId: that Stop's Ideas in its city (inCity), near it by distance (near) and on the way to the next Stop (onTheWay). Without: all Ideas by area, each area with what it is to the route (place: in or near a Stop, onTheWay between two, or alone, which means no Stop covers it), and those without a location or pin (withoutPlace).",
-    { tripId, stopId: id("Stop").optional() },
+    "The Ideas the Trip shows: its own, and those of all Trips near its Stops. Each has category, priority, duration, location, notes, links, openingHours (null when unknown) and the Visits that schedule them (date, dayNumber, status). With a stopId: that Stop's Ideas in its city (inCity), near it by distance (near) and on the way to the next Stop (onTheWay). Without: all Ideas by area, each area with what it is to the route (place: in or near a Stop, onTheWay between two, or alone, which means no Stop covers it), and those without a location or pin (withoutPlace). everywhere: true adds every other saved Idea, however far from the Stops: with its id here it can go on a day of this Trip.",
+    {
+      tripId,
+      stopId: id("Stop").optional(),
+      everywhere: z.literal(true).describe("Also those far from every Stop (not with stopId)").optional(),
+      hidden: z.literal(true).describe("Only those hidden on this Trip (not with stopId)").optional(),
+    },
     (ctx, a) => {
       member(ctx, a.tripId);
-      return a.stopId ? ideas.ideasAroundStop(ctx, a.tripId, a.stopId) : ideas.ideasByArea(ctx, a.tripId);
+      if (a.hidden) return { hidden: ideas.hiddenIdeas(ctx, a.tripId) };
+      return a.stopId
+        ? ideas.ideasAroundStop(ctx, a.tripId, a.stopId)
+        : ideas.ideasByArea(ctx, a.tripId, { everywhere: a.everywhere });
+    },
+  ),
+  read(
+    "list_all_ideas",
+    "List all Ideas",
+    "Every Idea on this server, on a Trip or not: with its notes, city, the user's Trips it is on (trips, with hidden and the dates of its Visits), where it was visited before (visited: the last Trip that is over) and which others may be the same place (maybeSame). Use it to start a Trip from what is saved, or to look before adding a place again. Narrow it down with near or text. The ids are for the *_shared_idea tools and merge_ideas, not for a Trip's tools: list_ideas with everywhere has those.",
+    {
+      near: z
+        .object({
+          lat: z.number().min(-90).max(90),
+          lng: z.number().min(-180).max(180),
+          km: z.number().min(1).max(20_000),
+        })
+        .describe("Only those this close to a spot, in a straight line")
+        .optional(),
+      text: z
+        .string()
+        .trim()
+        .min(1)
+        .max(100)
+        .describe("Only those with this in name, notes or city")
+        .optional(),
+    },
+    (ctx, { near, text }) => {
+      const words = text?.toLowerCase();
+      return spots
+        .listSpots(ctx)
+        .filter((s) => !near || (kmBetween(s, near) ?? Infinity) <= near.km)
+        .filter(
+          (s) =>
+            !words ||
+            [s.name, s.localName, s.notes, s.city?.name].some((part) => part?.toLowerCase().includes(words)),
+        )
+        .map(({ city, ...spot }) => ({ ...spot, city: city?.name ?? null }));
     },
   ),
   read(
@@ -807,9 +862,46 @@ export const TOOLS: Tool[] = [
   write(
     "update_idea",
     "Update an Idea",
-    "Changes an Idea; destinationId keeps it with a Destination, null no longer does.",
+    "Changes an Idea. Name, location, category, links, notes and duration are shared: they change on every Trip. For this Trip only: ownNotes and ownDurationMin (null goes back to the shared ones), priority, destinationId (keeps it with a Destination, null no longer does) and hidden (true hides it here and takes its Visits off their days).",
     { tripId, ideaId: id("Idea"), ...IdeaPatch.shape },
     (ctx, { tripId: t, ideaId, ...patch }) => (member(ctx, t), ideas.updateIdea(ctx, t, ideaId, patch)),
+  ),
+
+  write(
+    "create_shared_idea",
+    "Save an Idea without a Trip",
+    `Saves an Idea for any Trip: every Trip with a Stop near it shows it. Send placeRef (from search_places) or url, or a name with lat/lng and what else you know. A place that is there already is kept, with what is new about it. ${CATEGORIES}`,
+    (({ ref: _r, session: _s, id: _i, ...fromPlace }) => ({
+      ...SpotCreate.partial().shape,
+      url: fromPlace.url,
+    }))(SpotFromPlace.shape),
+    async (ctx, { url, ...input }) => {
+      if (url !== undefined || (input.placeRef && input.lat == null)) {
+        const { placeRef, lat: _lat, lng: _lng, address: _a, ...rest } = input;
+        if (url !== undefined && placeRef) throw new DomainError("invalid", "Send either placeRef or url");
+        const from = url === undefined ? { ref: placeRef! } : { url };
+        return createSpotFromPlace(ctx, ctx.integrations, { ...rest, ...from }, { patient: true });
+      }
+      if (!input.name) throw new DomainError("invalid", "Send a placeRef, a url or a name");
+      return spots.createSpot(ctx, input);
+    },
+  ),
+  write(
+    "update_shared_idea",
+    "Update an Idea on all Trips",
+    "Changes an Idea from list_all_ideas on every Trip that shows it. A Trip with its own notes or duration keeps them.",
+    { ideaId: id("Idea"), ...SpotPatch.shape },
+    (ctx, { ideaId, ...patch }) => spots.updateSpot(ctx, ideaId, patch),
+  ),
+  write(
+    "merge_ideas",
+    "Make two Ideas one",
+    "For two Ideas from list_all_ideas that are the same place: other goes, its Trips and Visits get ideaId, and notes that differ stay with their Trip, or go below the others when it has none. It can't be undone, so ask the user when unsure. same: false says instead that they are two places; it isn't asked again (maybeSame).",
+    { ideaId: id("Idea"), other: id("Idea"), same: z.boolean().default(true) },
+    (ctx, { ideaId, other, same }) =>
+      same
+        ? spots.mergeSpots(ctx, ideaId, other)
+        : (spots.keepApart(ctx, ideaId, other), { keptApart: true }),
   ),
 
   // Day Plans
@@ -993,9 +1085,22 @@ export const TOOLS: Tool[] = [
   remove("delete_stay", "Delete a Stay", "Deletes a Stay.", "Stay", (ctx, a) =>
     route.deleteStay(ctx, a.tripId, a.id),
   ),
-  remove("delete_idea", "Delete an Idea", "Deletes an Idea and all its Visits.", "Idea", (ctx, a) =>
-    ideas.deleteIdea(ctx, a.tripId, a.id),
+  remove(
+    "delete_idea",
+    "Delete an Idea",
+    "Takes an Idea and all its Visits off the Trip. One that only this Trip has is gone; one that other Trips have or that was saved without a Trip is hidden here (update_idea with hidden: false shows it again).",
+    "Idea",
+    (ctx, a) => ideas.deleteIdea(ctx, a.tripId, a.id),
   ),
+  {
+    name: "delete_shared_idea",
+    title: "Delete an Idea everywhere",
+    description:
+      "Deletes an Idea from list_all_ideas with its Visits on every Trip. To only stop showing it on one Trip use update_idea with hidden: true.",
+    access: "delete",
+    input: z.strictObject({ id: id("Idea"), idempotencyKey }),
+    run: (ctx, a) => spots.deleteSpot(ctx, a.id),
+  } satisfies Tool,
   remove(
     "remove_visit",
     "Remove a Visit or note",
@@ -1026,7 +1131,7 @@ export const TOOLS: Tool[] = [
     ...tool,
     ...hints,
     run: async (ctx: ToolCtx, a: any) => {
-      if (tool.access === "delete") member(ctx, a.tripId);
+      if (tool.access === "delete" && a.tripId !== undefined) member(ctx, a.tripId);
       const result = await tool.run(ctx, a);
       return withUndoId(ctx, result ?? (tool.access === "delete" ? { deleted: a.id } : result));
     },

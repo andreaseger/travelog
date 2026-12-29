@@ -25,8 +25,9 @@ export type PhoneShellProps = {
   /** The days to pick from, under the top bar. */
   pager?: ReactNode;
   banner?: ReactNode;
-  activeTab: PhoneTab;
-  onTabChange: (tab: PhoneTab) => void;
+  /** Left out outside a Trip, which has no tabs. */
+  activeTab?: PhoneTab;
+  onTabChange?: (tab: PhoneTab) => void;
   /** A count on the Inbox tab. */
   inboxCount?: number;
   /** Swiping sideways on the content changes the day; not over what has `data-no-swipe`, such as the map. */
@@ -94,25 +95,27 @@ export function PhoneShell({
       >
         {children}
       </Content>
-      <nav aria-label="Main" className={styles.tabBar} data-phone-tabbar="">
-        {tabs.map((tab) => {
-          const active = tab.id === activeTab;
-          const count = tab.id === "inbox" && inboxCount ? inboxCount : null;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              className={styles.tab}
-              aria-current={active ? "page" : undefined}
-              aria-label={count ? `${tab.label}, ${count} new` : undefined}
-              onClick={() => onTabChange(tab.id)}
-            >
-              <Icon name={tab.icon} filled={active} size={24} />
-              <span>{count ? separated([tab.label, String(count)]) : tab.label}</span>
-            </button>
-          );
-        })}
-      </nav>
+      {activeTab && (
+        <nav aria-label="Main" className={styles.tabBar} data-phone-tabbar="">
+          {tabs.map((tab) => {
+            const active = tab.id === activeTab;
+            const count = tab.id === "inbox" && inboxCount ? inboxCount : null;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                className={styles.tab}
+                aria-current={active ? "page" : undefined}
+                aria-label={count ? `${tab.label}, ${count} new` : undefined}
+                onClick={() => onTabChange?.(tab.id)}
+              >
+                <Icon name={tab.icon} filled={active} size={24} />
+                <span>{count ? separated([tab.label, String(count)]) : tab.label}</span>
+              </button>
+            );
+          })}
+        </nav>
+      )}
     </div>
   );
 }

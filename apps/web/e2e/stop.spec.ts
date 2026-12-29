@@ -1,5 +1,4 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
-import { signInWithDemoTrip } from "./fixtures.ts";
+import { expect, test, type Locator, type Page, signInWithDemoTrip } from "./fixtures.ts";
 
 /** The Stop view of one of the demo Trip's Stops, by its Destination: on all of it, or on `day`. */
 async function openStop(page: Page, tripId: string, name: string, day?: string) {

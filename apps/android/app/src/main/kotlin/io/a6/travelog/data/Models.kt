@@ -402,7 +402,14 @@ data class Idea(
     /** Not in the answer to a new one. */
     val visits: List<Badge> = emptyList(),
     val hours: PlaceHours? = null,
+    /** What it goes by in All Ideas. */
+    val spotId: String = "",
+    val visited: Visited? = null,
+    /** Set where this Trip has notes and a duration of its own; [notes] and [durationMin] are those then. */
+    val ownNotes: String? = null,
+    val ownDurationMin: Int? = null,
 ) : Spot {
+    val hasOwn get() = ownNotes != null || ownDurationMin != null
     val place
         get() =
             Place(
@@ -423,6 +430,78 @@ data class Idea(
                 hours,
             )
 }
+
+/** The last Trip that is over on which an Idea was visited. */
+@Serializable
+data class Visited(
+    val tripId: String,
+    val tripName: String,
+    val date: String,
+)
+
+/** An Idea that isn't shown on the Trip it is asked about. */
+@Serializable
+data class HiddenIdea(
+    val id: String,
+    val name: String,
+    val category: String,
+)
+
+/** One of All Ideas, whichever Trip it came from; its id is what a Trip's own has as `spotId`. */
+@Serializable
+data class SharedIdea(
+    val id: String,
+    val name: String,
+    val localName: String?,
+    val localNameHidden: Boolean,
+    val category: String,
+    val durationMin: Int,
+    val placeRef: String?,
+    override val lat: Double?,
+    override val lng: Double?,
+    val address: String?,
+    val notes: String,
+    val links: List<String>,
+    val city: City?,
+    val visited: Visited?,
+    /** Those of the user it is on. */
+    val trips: List<OnTrip>,
+    /** The ids of those that may be the same place. */
+    val maybeSame: List<String>,
+) : Spot {
+    /** As one of a Trip, for what works on those. */
+    val idea
+        get() =
+            Idea(
+                id,
+                null,
+                name,
+                localName,
+                localNameHidden,
+                category,
+                "want",
+                durationMin,
+                placeRef,
+                lat,
+                lng,
+                address,
+                notes,
+                links,
+                city,
+                visited = visited,
+                spotId = id,
+            )
+}
+
+/** That one of All Ideas is on a Trip, and the days it is on there. */
+@Serializable
+data class OnTrip(
+    val tripId: String,
+    val name: String,
+    val over: Boolean,
+    val hidden: Boolean,
+    val dates: List<String>,
+)
 
 /** Opening hours as the server worked them out; rules/Hours.kt says them. */
 @Serializable

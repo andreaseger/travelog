@@ -1,5 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
-import { signInWithDemoTrip } from "./fixtures.ts";
+import { expect, test, type Page, signInWithDemoTrip } from "./fixtures.ts";
 
 // Documents with a made-up Paperless. Every test that searches it signs in as the one user who may,
 // so each uses a booking reference of its own to tell its documents from the others'.

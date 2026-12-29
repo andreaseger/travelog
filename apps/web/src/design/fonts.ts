@@ -21,3 +21,9 @@ export function useScriptFonts(scripts: readonly Script[]) {
     for (const script of key.split(",").filter(Boolean) as Script[]) void scriptFaces[script]();
   }, [key]);
 }
+
+/** The scripts of the cities these places are in. */
+export const scriptsOf = (places: readonly { city: { lang: string | null } | null }[]) =>
+  [...new Set(places.map((p) => p.city?.lang))].filter(
+    (lang): lang is Script => !!lang && lang in scriptFaces,
+  );

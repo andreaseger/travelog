@@ -26,6 +26,7 @@ export function markerName(marker: MapMarker, selected: boolean) {
   if (marker.kind === "cluster") parts.push(`${marker.number ?? 0} Ideas`);
   else if (marker.kind !== "you")
     parts.push(marker.number ? `${kindName[marker.kind]} ${marker.number}` : kindName[marker.kind]);
+  if (marker.kind === "idea" && marker.when === "past") parts.push("visited before");
   if (marker.unbooked) parts.push("not booked yet");
   if (selected) parts.push("selected");
   return parts.join(", ");

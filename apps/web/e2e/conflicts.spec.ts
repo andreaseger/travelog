@@ -1,5 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
-import { signInWithDemoTrip } from "./fixtures.ts";
+import { expect, test, type Page, signInWithDemoTrip } from "./fixtures.ts";
 
 const nextDay = (date: string) =>
   new Date(Date.parse(`${date}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);

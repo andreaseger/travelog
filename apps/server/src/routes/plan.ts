@@ -35,7 +35,13 @@ const ROUTES_WAIT_MS = 1500;
 
 /** Ideas, Day Plans, To-dos and the Inbox of one Trip (mounted at /trips/:tripId). */
 export const planRoutes = new Hono<AppEnv>()
-  .get("/ideas", (c) => c.json(ideas.listIdeas(ctxOf(c), c.var.tripId)))
+  // Those near the Trip's Stops and its own; ?scope=everywhere all there are, to start a route from.
+  .get("/ideas", zValidator("query", z.object({ scope: z.literal("everywhere").optional() })), (c) =>
+    c.json(
+      ideas.listIdeas(ctxOf(c), c.var.tripId, { everywhere: c.req.valid("query").scope === "everywhere" }),
+    ),
+  )
+  .get("/ideas/hidden", (c) => c.json(ideas.hiddenIdeas(ctxOf(c), c.var.tripId)))
   .post("/ideas", zValidator("json", IdeaCreate), (c) =>
     c.json(ideas.shownIdea(ctxOf(c), ideas.createIdea(ctxOf(c), c.var.tripId, c.req.valid("json"))), 201),
   )
@@ -47,8 +53,12 @@ export const planRoutes = new Hono<AppEnv>()
       ),
     ),
   )
-  .delete("/ideas/:id", (c) => {
-    ideas.deleteIdea(ctxOf(c), c.var.tripId, c.req.param("id"));
+  // With its Visits; the answer has the changes that undo it. PATCH with hidden: false shows it again.
+  .post("/ideas/:id/hide", (c) => c.json(ideas.hideIdea(ctxOf(c), c.var.tripId, c.req.param("id"))))
+  // ?takeBack=1 undoes adding it, instead of deleting or hiding it.
+  .delete("/ideas/:id", zValidator("query", z.object({ takeBack: z.literal("1").optional() })), (c) => {
+    const takeBack = c.req.valid("query").takeBack === "1";
+    ideas.deleteIdea(ctxOf(c), c.var.tripId, c.req.param("id"), { takeBack });
     return c.body(null, 204);
   })
 

@@ -95,7 +95,12 @@ export default function OpenMap({ onFail, ...props }: MapViewProps & { onFail: (
   const follow = useEffectEvent((target: MapLibre) => {
     const { lat, lng } = target.getCenter();
     const bounds = target.getBounds();
-    props.onView?.({ center: { lat, lng }, span: bounds.getEast() - bounds.getWest() });
+    props.onView?.({
+      center: { lat, lng },
+      span: bounds.getEast() - bounds.getWest(),
+      south: bounds.getSouth(),
+      north: bounds.getNorth(),
+    });
   });
   const create = useEffectEvent((container: HTMLDivElement) => {
     try {

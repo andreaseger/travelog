@@ -16,6 +16,7 @@ import {
 import type { SegmentMode } from "@travelog/domain/schema";
 import { and, asc, eq, inArray, or } from "drizzle-orm";
 import { type Ctx, DomainError, deleteRow, insertRow, must, patchRow, type Q } from "./core.ts";
+import { patchIdea } from "./idea-rows.ts";
 import type {
   DestinationCreate,
   DestinationPatch,
@@ -177,13 +178,6 @@ function newSegment<T extends In<typeof SegmentPatch>>(s: T, optionMode: Segment
 
 type Row<T extends { $inferSelect: unknown }> = T["$inferSelect"];
 
-/** Deletes an Idea with its Visits. */
-export function deleteIdeaRows(q: Q, ctx: Ctx, tripId: string, idea: Row<typeof schema.idea>) {
-  const visits = q.select().from(schema.planEntry).where(eq(schema.planEntry.ideaId, idea.id)).all();
-  for (const visit of visits) deleteRow(q, ctx, tripId, "planEntry", schema.planEntry, visit);
-  deleteRow(q, ctx, tripId, "idea", schema.idea, idea);
-}
-
 /** Deletes a Leg Option with its Segments. */
 function deleteOptionRows(q: Q, ctx: Ctx, tripId: string, option: Row<typeof schema.legOption>) {
   const segments = q.select().from(schema.segment).where(eq(schema.segment.legOptionId, option.id)).all();
@@ -259,7 +253,7 @@ export function deleteDestination(ctx: Ctx, tripId: string, id: string) {
     }
     const kept = tx.select().from(schema.idea).where(eq(schema.idea.destinationId, id)).all();
     for (const idea of kept) {
-      patchRow(tx, ctx, tripId, "idea", schema.idea, idea, { destinationId: null });
+      patchIdea(tx, ctx, tripId, idea, { destinationId: null });
     }
     deleteRow(tx, ctx, tripId, "destination", schema.destination, destination);
   });

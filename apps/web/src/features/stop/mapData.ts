@@ -85,7 +85,7 @@ export function stopMapData({
       position,
       label: idea.name,
       icon: ideaCategoryIcons[idea.category],
-      when: past ? "past" : undefined,
+      when: past || (idea.visited && !idea.visits.length) ? "past" : undefined,
       faded: here.length ? !!plan : idea.visits.length > 0,
     });
   }

@@ -8,6 +8,7 @@ import { MIGRATIONS_FOLDER, openDb } from "../src/db.ts";
 // The migration to Ideas on the map runs unattended on a database with real Trips. It rebuilds the
 // `idea` table while foreign keys are on, so this starts from a database made with the old schema.
 
+// Later migrations change these tables again, so it ends right after its own.
 const dir = mkdtempSync(join(tmpdir(), "travelog-migration-"));
 const path = join(dir, "old.sqlite");
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
@@ -21,12 +22,18 @@ const all = (sql: string) => {
 };
 const without = (rows: Row[], ...columns: string[]) =>
   rows.map((row) => Object.fromEntries(Object.entries(row).filter(([column]) => !columns.includes(column))));
+/** The migrations up to a date, in a folder of their own. */
+const until = (stamp: string) => {
+  const folder = join(dir, stamp);
+  for (const name of readdirSync(MIGRATIONS_FOLDER).filter((n) => n < stamp))
+    cpSync(join(MIGRATIONS_FOLDER, name), join(folder, name), { recursive: true });
+  return folder;
+};
+const AFTER = "20261222220252";
 let before: { ideas: Row[]; entries: Row[] };
 
 beforeAll(() => {
-  const old = join(dir, "drizzle");
-  for (const name of readdirSync(MIGRATIONS_FOLDER).filter((n) => n < "20261222220000"))
-    cpSync(join(MIGRATIONS_FOLDER, name), join(old, name), { recursive: true });
+  const old = until("20261222220000");
   // The rows are typed for today's schema, so the old ones go in as SQL.
   (openDb(path, old).$client as Database).close();
   const db = new Database(path);
@@ -76,7 +83,7 @@ beforeAll(() => {
     ideas: all("SELECT * FROM idea ORDER BY id"),
     entries: all("SELECT * FROM plan_entry ORDER BY id"),
   };
-  (openDb(path).$client as Database).close();
+  (openDb(path, until(AFTER)).$client as Database).close();
 });
 
 test("every Idea is kept with all its fields and gets its Trip", () => {
@@ -145,7 +152,7 @@ test("the leftovers are gone and the constraints are in place", () => {
   const tables = all("SELECT name FROM sqlite_master WHERE type = 'table'").map((t) => t.name);
   expect(tables.filter((t) => String(t).startsWith("__") && t !== "__drizzle_migrations")).toEqual([]);
   expect(tables).not.toContain("day_trip");
-  const db = openDb(path).$client as Database;
+  const db = openDb(path, until(AFTER)).$client as Database;
   // Deleting a Destination lets go of its Ideas; deleting an Idea takes its Visits.
   db.exec("DELETE FROM destination WHERE id = 'himeji'; DELETE FROM idea WHERE id = 'castle';");
   expect(db.query("SELECT destination_id FROM idea WHERE id = 'noodles'").get()).toEqual({

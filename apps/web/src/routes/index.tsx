@@ -47,9 +47,15 @@ function Trips() {
       <div className={styles.page}>
         <div className={styles.head}>
           <h1>Trips</h1>
-          {!creating && list.length > 0 && (
-            <IconButton icon="add" size={22} label="New Trip" onClick={() => setCreating(true)} />
-          )}
+          <div className={styles.headEnd}>
+            <Link to="/ideas" className={styles.ideas}>
+              <Icon name="lightbulb" size={20} />
+              All Ideas
+            </Link>
+            {!creating && list.length > 0 && (
+              <IconButton icon="add" size={22} label="New Trip" onClick={() => setCreating(true)} />
+            )}
+          </div>
         </div>
         {creating && <NewTrip onCancel={() => setCreating(false)} />}
         {trips.isError && <p className={styles.error}>Couldn't load your Trips: {trips.error.message}</p>}

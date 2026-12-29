@@ -228,8 +228,11 @@ function HtmlMarkers({
   const stacked = zoom === null ? null : stackStops(markers, zoom - 1, [selectedId, hoveredId]);
   const follow = useEffectEvent((target: google.maps.Map) => {
     setZoom(target.getZoom() ?? null);
-    const [center, bounds] = [target.getCenter()?.toJSON(), target.getBounds()?.toSpan().toJSON()];
-    if (center && bounds) onView?.({ center, span: bounds.lng });
+    const [center, bounds] = [target.getCenter()?.toJSON(), target.getBounds()];
+    if (center && bounds) {
+      const { south, north } = bounds.toJSON();
+      onView?.({ center, span: bounds.toSpan().lng(), south, north });
+    }
   });
   useEffect(() => {
     if (!map) return;

@@ -236,11 +236,8 @@ private fun TripScreen(
     val scope = remember(app, trip, now) { TripScope(app, tripId, trip, now, pages, ::show, ::showStop) }
     // Of a Stop that was deleted, here or elsewhere.
     LaunchedEffect(trip.stops) { if (trip.stops.none { it.id == stopId }) stopId = null }
-    pages.top?.let { (id, page) ->
-        BackHandler { pages.back() }
-        behind.SaveableStateProvider(id) { PageScreen(scope, page) }
-        AskToLeave(pages)
-        DisposableEffect(id) { onDispose { if (!pages.has(id)) behind.removeState(id) } }
+    if (pages.top != null) {
+        PageInFront(pages, behind) { PageScreen(scope, it) }
         return
     }
     BackHandler(tab != Tab.DAYS || stopId != null || picked != null) {
@@ -433,8 +430,18 @@ private fun TripsScreen(app: Travelog) {
         NewTripScreen(app) { creating = false }
         return
     }
+    val pages = rememberPages()
+    val behind = rememberSaveableStateHolder()
+    if (pages.top != null) {
+        Column(Modifier.fillMaxSize()) {
+            PageInFront(pages, behind) { if (it is SharedPage) SharedPageScreen(app, pages, it) }
+        }
+        return
+    }
     val list = trips.value
-    TopBar(app, "Travelog")
+    TopBar(app, "Travelog") {
+        Action("All Ideas", weight = Weight.TEXT, icon = R.drawable.ic_lightbulb) { pages.open(AllIdeasPage) }
+    }
     Row(Modifier.fillMaxWidth().padding(start = Side, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Heading("Trips", Modifier.weight(1f).padding(vertical = 8.dp), Type.h1)
         // Without Trips the button below says it in words.

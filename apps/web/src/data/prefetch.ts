@@ -1,5 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { stopOn, todayIso } from "../features/TripFrame.tsx";
+import { allIdeasQuery } from "./allIdeas.ts";
 import { destinationQuery, ideasQuery, inboxQuery } from "./board.ts";
 import { dayQuery } from "./day.ts";
 import { documentsQuery } from "./documents.ts";
@@ -67,7 +68,7 @@ export function offlineDates(
 
 /**
  * Loads what the phone needs offline when a Trip is opened: the Day Plans around today, the
- * current Stop, the Trip's Ideas, To-dos, Inbox and list of Documents (their files: documentFiles.ts),
+ * current Stop, the Trip's Ideas and all others, To-dos, Inbox and list of Documents (their files: documentFiles.ts),
  * and the exchange rates. Cached queries are only
  * refetched when stale. Place details come along from our server; map tiles stay
  * once seen (the service worker keeps them).
@@ -86,6 +87,7 @@ export function prefetchForOffline(client: QueryClient, tripId: string, overview
   const queries = [
     ...dates.map((date) => client.prefetchQuery(dayQuery(tripId, date))),
     client.prefetchQuery(ideasQuery(tripId)),
+    client.prefetchQuery(allIdeasQuery),
     client.prefetchQuery(todosQuery(tripId)),
     client.prefetchQuery(inboxQuery(tripId)),
     client.prefetchQuery(documentsQuery(tripId)),

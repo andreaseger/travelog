@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures.ts";
 
 // Connecting an MCP client such as Claude: the provider sends the browser to /oauth/consent, which
 // signs in first when needed, then grants what the user picks and returns to the client with a code.

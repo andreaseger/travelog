@@ -12,6 +12,7 @@ Working list. The first release is PR #1 (`dev` → `main`). New issues go under
 
 ## Next
 
+- [ ] **Ideas for all Trips** (ADR 0010, decision 110). Before it goes live: rehearse the migration on a fresh copy of the database really used. After: go through "Same place?" under All Ideas, and try All Ideas, its map and Hide in the Android app on the phone.
 - [ ] **Planning in the Android app** (ADR 0009, decision 100). The measure: in week 2 of a trip, with only the phone, plan weeks 4 and 5. A new Trip, places and Ideas, Stops, Day Plans, To-dos, opening Documents and Trip notes are done and need a try on the phone. Next, in this order:
   1. **Next:** Stays (add, edit, Booking Status, times, address, reference, price, notes); Legs (choose, add and edit Leg Options and Segments, book them, Stopovers last).
   2. **Later:** keep Documents for offline, upload and link; route map, costs, local names and currency of a Trip, Amap and `geo:`, sending waiting changes in the background. Then take the PWA away.
@@ -126,7 +127,7 @@ The Google project is closed since 23 Dec; the app runs on open data. Only if th
 
 ## Done
 
-- **More map styles** (decision 110): Outdoors and City, on the web and in the Android app; railways are violet with public transport on (`feat/map-styles-rail-overlay`).
+- **More map styles** (decision 111): Outdoors and City, on the web and in the Android app; railways are violet with public transport on (`feat/map-styles-rail-overlay`).
 - **Lighter end-to-end tests**: 48 browser runs instead of 142; each test runs on one screen size unless its steps differ, without the service worker (except offline) and traces; what needs no browser moved to server, unit and screen tests, the last a new kind in `apps/web/ui` (`bun run test:ui`) (`chore/review-e2e-tests`).
 - Google Maps links (web, Android, KML) land on the place in mainland China: shifted to GCJ-02 there, not in Hong Kong, Macau or Taiwan (`rules/china.ts`); coordinates from Google (pasted links, its places) are shifted back when they come in.
 - **Day titles** (decision 108): a day can have a title, on the web, in the Android app and through the MCP; it moves with its Stop and is on Share links, in the calendar and in KML (`feat/add-day-titles`).
