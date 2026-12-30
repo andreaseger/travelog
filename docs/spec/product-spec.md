@@ -73,6 +73,7 @@ Rules worth spelling out:
 | Home | x | x | |
 
 - **Local names** appear only if their language is switched on for the Trip; the names are kept regardless. One place can have its own text or be hidden. Show driver, address cards and copied addresses always use the local name.
+- **Pictures** (decision 113): a Trip, a Destination, a day and an Idea can have one from Unsplash, picked by hand. A day without one shows that of its first Visit with one, a Trip that of its first Stop. Without the server's key there is nothing to pick from.
 - **Suggestion:** for the first country on the route whose names or currency aren't set, the Trip asks once ("Show Japanese names and use yen in Osaka?"). Nothing changes without a yes, and a no is remembered.
 
 ## 3. Level 1: Route
@@ -208,7 +209,7 @@ The phone side exists twice for now: as the installable web app and as a **nativ
 - **Login:** built-in passkeys, with an email magic link as a fallback, sent through plain SMTP (settings via environment variables, any existing mail provider). The app can be exposed publicly (for example through Tailscale Funnel or an ingress).
 - **Settings** (`/settings`): yours (theme, Stops monochrome or coloured, map app and map layers on this device, name, passkeys, devices signed in), the defaults for all Trips, whether Paperless is connected, how to connect an agent and its Agent tokens, and the app's version and credits. **Trip settings:** the Trip's name and dates, its own defaults, people, Share link, calendar and export. Changes save by themselves and a toast says for whom ("Saved for all Trips"); only the Trip's dates have a Save button, because a new start can move everything. Passkeys can be added, renamed and removed; the sign-in link by email always works, so nobody locks themselves out. The defaults belong to the instance: anyone `ALLOWED_EMAILS` lets in may change them, a Co-editor who was only invited to a Trip may not. Trip settings are open to Co-editors, except who has access, which is the Owner's.
 - **Roles:** Owner and Co-editor. Edits merge field by field, and only a clash on the very same field is resolved by "last write wins". A plain history of changes ("changed by Agent", "changed by Ana · phone") makes merges easy to trace.
-- **Share link:** read-only and revocable. It shows the route, dates, Day Plans with their titles, and the map; it hides booking references, Documents, costs, seats and room details. The route looks as in the planner, but every night is a filled block and Stays have no mark, because the link doesn't tell whether a Stay is booked.
+- **Share link:** read-only and revocable. It shows the route, dates, Day Plans with their titles, Pictures, and the map; it hides booking references, Documents, costs, seats and room details. The route looks as in the planner, but every night is a filled block and Stays have no mark, because the link doesn't tell whether a Stay is booked.
 - **ICS feed:** a secret calendar URL per Trip containing the Segments, Stay check-ins and check-outs and the planned Visits, each in the time zone it happens in, so the phone and watch calendars pick them up. A Stay's notes are left out, as they may hold a door code; a Share link leaves them out too. Documents are in neither, nor in an export. A switch in the Trip settings leaves the Visits out. They have the times their Day Plan works out, don't mark you as busy, and leave out an Idea's notes; skipped ones are not in it. A day with a title is also an all-day event that doesn't mark you as busy, under the same switch.
 
 ## 9. MCP server (MVP)
@@ -237,6 +238,7 @@ The phone side exists twice for now: as the installable web app and as a **nativ
 | Export | KML → Google My Maps | One layer per Day or per Destination. Another app can't create Google Maps saved lists. |
 | Time zones | Offline lookup from coordinates | IANA zone per place. |
 | Exchange rates | ECB rates (Frankfurter) | For totals, and about how much a price in another currency is. |
+| Pictures | Unsplash API, asked by our server; the images come straight from Unsplash | Optional; a free demo key is enough ([ADR 0011](../adr/0011-pictures-from-unsplash.md)). |
 | Calendar | ICS feed | |
 | Documents | Paperless-ngx 3.x through its API | Optional; set up as in [docs/paperless.md](../paperless.md). Files stay there ([ADR 0008](../adr/0008-documents-live-in-paperless.md)). |
 | Email (magic link) | Plain SMTP | Settings via environment variables; works with any existing mail provider. |

@@ -108,6 +108,10 @@ _Avoid_: Itinerary, schedule, day
 A few words that say what a day is about ("Imperial core on foot"), if you want one. It belongs to the Day Plan and moves with it. Without one, a day is its number and date.
 _Avoid_: Theme, day name, headline
 
+**Picture**:
+A photo from Unsplash that somebody picked for a Trip, a Destination, a day or an Idea. A day without one shows that of its first Visit that has one, a Trip that of its first Stop.
+_Avoid_: Cover, photo (your own), thumbnail
+
 **Travel Day**:
 A calendar date on which a Leg happens. Its Day Plan starts out with check-out, the Leg and check-in, and anything else is added around them.
 _Avoid_: Transit day, moving day

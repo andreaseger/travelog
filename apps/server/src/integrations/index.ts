@@ -9,6 +9,7 @@ import {
   E2E_TRANSIT_LINES,
   fakeGuides,
   fakePaperless,
+  fakePictures,
   fakePlaces,
   fakeRates,
   fakeTransitLines,
@@ -22,6 +23,7 @@ import { createValhalla } from "./valhalla.ts";
 import { createPaperless } from "./paperless.ts";
 import { stackPlaces } from "./place-stack.ts";
 import type { Integrations } from "./types.ts";
+import { createUnsplash } from "./unsplash.ts";
 import { createWikivoyage } from "./wikivoyage.ts";
 
 export type * from "./types.ts";
@@ -67,6 +69,11 @@ export function createIntegrations(config: Config, fetchFn: typeof fetch = fetch
       ? createAppReleases(config.GITHUB_TOKEN, userAgent, fetchFn)
       : config.E2E
         ? E2E_APP_RELEASES
+        : null,
+    pictures: config.E2E
+      ? fakePictures(config.BASE_URL)
+      : config.UNSPLASH_ACCESS_KEY
+        ? createUnsplash(config.UNSPLASH_ACCESS_KEY, fetchFn)
         : null,
     fetch: fetchFn,
   };

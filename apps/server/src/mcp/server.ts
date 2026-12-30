@@ -47,8 +47,11 @@ function allowed(tool: Tool, principal: Principal) {
   return true;
 }
 
+/** Pictures are for people (ADR 0011): to an agent they are only long addresses. */
+const withoutPictures = (key: string, value: unknown) => (key === "picture" ? undefined : value);
+
 const ok = (value: unknown): CallToolResult => ({
-  content: [{ type: "text", text: JSON.stringify(value ?? { ok: true }) }],
+  content: [{ type: "text", text: JSON.stringify(value ?? { ok: true }, withoutPictures) }],
 });
 const failed = (message: string): CallToolResult => ({
   isError: true,

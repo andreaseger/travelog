@@ -1,7 +1,8 @@
 import { zValidator } from "@hono/zod-validator";
 import { Hono } from "hono";
 import type { AppEnv } from "../app.ts";
-import { SpotCreate, SpotFromPlace, SpotOther, SpotPatch } from "../services/inputs.ts";
+import { PicturePick, SpotCreate, SpotFromPlace, SpotOther, SpotPatch } from "../services/inputs.ts";
+import { pickedPicture } from "../services/pictures.ts";
 import { createSpotFromPlace } from "../services/places.ts";
 import * as spots from "../services/spots.ts";
 import { ctxOf } from "./middleware.ts";
@@ -18,6 +19,10 @@ export const ideaRoutes = new Hono<AppEnv>()
   .patch("/:id", zValidator("json", SpotPatch), (c) =>
     c.json(spots.updateSpot(ctxOf(c), c.req.param("id"), c.req.valid("json"))),
   )
+  .put("/:id/picture", zValidator("json", PicturePick), async (c) => {
+    const picture = await pickedPicture(c.var.integrations.pictures, c.req.valid("json").photoId);
+    return c.json(spots.updateSpot(ctxOf(c), c.req.param("id"), { picture }));
+  })
   .delete("/:id", (c) => {
     spots.deleteSpot(ctxOf(c), c.req.param("id"));
     return c.body(null, 204);

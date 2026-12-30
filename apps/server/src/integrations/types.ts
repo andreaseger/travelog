@@ -1,4 +1,4 @@
-import type { SuggestionKind } from "@travelog/domain/rules";
+import type { Picture, SuggestionKind } from "@travelog/domain/rules";
 import type { HopMode } from "@travelog/domain/schema";
 
 // Our own interfaces to outside services (ADR 0002, 0005), so sources can be swapped or combined
@@ -307,6 +307,18 @@ export interface AppReleases {
   download(release: AppRelease): Promise<ReadableStream<Uint8Array>>;
 }
 
+/** A photo to pick, and where to report that it was. */
+export type FoundPicture = Picture & { reportTo: string };
+
+/** Pictures of places (ADR 0011). */
+export interface PictureProvider {
+  search(text: string): Promise<FoundPicture[]>;
+  /** Null when the photo is gone. */
+  photo(id: string): Promise<FoundPicture | null>;
+  /** Says that the photo was picked, which counts for its photographer. */
+  picked(picture: FoundPicture): Promise<void>;
+}
+
 /** Outside services the app uses; null when not configured (the app keeps working without them). */
 export type Integrations = {
   places: PlaceProvider | null;
@@ -317,6 +329,7 @@ export type Integrations = {
   guides: GuideProvider | null;
   paperless: PaperlessClient | null;
   appReleases: AppReleases | null;
+  pictures: PictureProvider | null;
   /** Used to follow short links (maps.app.goo.gl) even without a place provider. */
   fetch: typeof fetch;
 };

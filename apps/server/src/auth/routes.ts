@@ -8,7 +8,7 @@ import type { AppEnv } from "../app.ts";
 import { AGENT_ACCESS, createAgentToken, listAgentTokens, revokeAgentToken } from "./agent-tokens.ts";
 import { type Auth, mcpAvailable } from "./auth.ts";
 import { seedDemoTrip } from "../demo.ts";
-import type { FakePaperless } from "../integrations/fakes.ts";
+import { drawing, E2E_PICTURES, type FakePaperless } from "../integrations/fakes.ts";
 import type { PaperlessClient } from "../integrations/types.ts";
 import { requireAuth } from "./principal.ts";
 
@@ -148,6 +148,12 @@ export function testLoginRoutes(auth: Auth, paperless: PaperlessClient | null) {
       })
       // Gives the signed-in user the demo Trip, so e2e tests and screenshots start from real data.
       .post("/seed", requireAuth, (c) => c.json(seedDemoTrip(c.var.db, c.var.principal.userId), 201))
+      // The made-up photos, in place of images.unsplash.com.
+      .get("/pictures/:id", (c) => {
+        const photo = E2E_PICTURES.find((p) => p.id === c.req.param("id"));
+        if (!photo) return c.notFound();
+        return c.body(drawing(photo.color), 200, { "content-type": "image/svg+xml" });
+      })
       // Puts a document into the made-up Paperless, as if it had come in by email.
       .post("/paperless", async (c) => {
         if (!paperless || !("add" in paperless)) return c.notFound();
