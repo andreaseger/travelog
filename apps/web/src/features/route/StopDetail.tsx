@@ -13,6 +13,7 @@ import {
 } from "../../components/index.ts";
 import { useDeleteDestination, type RouteMutations } from "../../data/route.ts";
 import type { Overview } from "../../data/trip.ts";
+import { useDestinationPicture } from "../pictures/useDestinationPicture.ts";
 import { stopLink } from "../stop/links.ts";
 import { formatDate, plural } from "./format.ts";
 import { destinationName } from "./RouteTimeline.tsx";
@@ -58,6 +59,10 @@ export function StopDetail({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [alsoDestination, setAlsoDestination] = useState(false);
   const deleteDestination = useDeleteDestination(tripId);
+  const picture = useDestinationPicture(
+    tripId,
+    overview.destinations.find((d) => d.id === stop?.destinationId),
+  );
   // The last Stop at a Destination can take the Destination along; the Ideas there stay on the Trip.
   const lastAtDestination =
     !!stop && overview.stops.filter((s) => s.destinationId === stop.destinationId).length === 1;
@@ -108,7 +113,14 @@ export function StopDetail({
 
   return (
     <Details>
-      <DetailHead kind={`Stop ${stop.number}`} title={name} local={local} onClose={onClose} />
+      {picture.cover}
+      <DetailHead
+        kind={`Stop ${stop.number}`}
+        title={name}
+        local={local}
+        actions={picture.find}
+        onClose={onClose}
+      />
       <Facts
         facts={[
           { label: "Arrive", value: formatDate(stop.arriveDate) },

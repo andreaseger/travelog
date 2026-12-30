@@ -12,6 +12,7 @@ import { NightBlock } from "../../layouts/NightBar.tsx";
 import { stopNights } from "../../layouts/nights.ts";
 import type { Overview } from "../../data/trip.ts";
 import { destinationLocalName } from "../localName.ts";
+import { Thumb } from "../pictures/Picture.tsx";
 import { todayIso } from "../TripFrame.tsx";
 import { formatDate, formatDateRange, formatDuration, plural } from "./format.ts";
 import {
@@ -187,6 +188,7 @@ function StopRow({
 }) {
   const { stop, todos } = slot;
   const { name, local } = destinationName(overview, stop.destinationId);
+  const picture = overview.destinations.find((d) => d.id === stop.destinationId)?.picture;
   const stays = stop.stays.filter((s) => s.bookingStatus !== "cancelled");
   const stayConflict = todos.find((t) => t.kind === "conflict" && stays.some((s) => s.id === t.link.id));
   const first = stays.find((s) => s.id === stayConflict?.link.id) ?? stays[0];
@@ -199,6 +201,7 @@ function StopRow({
       <span className={styles.number} aria-hidden="true">
         {stop.number}
       </span>
+      <Thumb picture={picture} />
       <div className={styles.lines}>
         <div className={styles.titleLine}>
           <button

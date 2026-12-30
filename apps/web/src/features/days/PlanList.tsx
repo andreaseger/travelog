@@ -30,6 +30,7 @@ export function PlanList({
   plan,
   ctx,
   title,
+  cover,
   actions,
   next,
   large,
@@ -44,6 +45,8 @@ export function PlanList({
   ctx: DayContext;
   /** What the day is about, or the field for it. */
   title: ReactNode;
+  /** The day's picture. */
+  cover: ReactNode;
   actions: DayActions;
   next: VisitItem | SegmentItem | null;
   /** The sheet is all the way up: Next up is as large as it goes. */
@@ -131,6 +134,7 @@ export function PlanList({
   );
   return (
     <section aria-label="Plan" className={styles.plan}>
+      {!isToday && cover}
       {title}
       {pastEnd && (
         <p role="alert" className={styles.warning}>
@@ -195,6 +199,8 @@ export function PlanList({
         </details>
       )}
       {isToday && about}
+      {/* On the day itself what comes next goes first. */}
+      {isToday && cover}
       <DayTotals plan={plan} />
       {(opened?.kind === "segment" || opened?.kind === "arrival") && (
         <Sheet fit open title="Ticket" onClose={() => setTicketKey(null)}>

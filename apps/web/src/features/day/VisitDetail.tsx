@@ -31,6 +31,7 @@ import { hopModeText } from "../settings/settingText.ts";
 import { DocumentsSection } from "../documents/DocumentsSection.tsx";
 import { OpeningHours, useLoadHours } from "../OpeningHours.tsx";
 import { tripClock } from "../tripClock.ts";
+import { useIdeaPicture } from "../pictures/useIdeaPicture.ts";
 import { useDraft } from "../useDraft.ts";
 import styles from "./day.module.css";
 
@@ -68,6 +69,7 @@ export function VisitDetail({
   const { entry } = item;
   const idea = entry.idea!;
   useLoadHours(ctx.tripId, idea);
+  const picture = useIdeaPicture(ctx.tripId, ctx.overview, idea);
   const save = (patch: EntryPatch) => update.mutate({ id: entry.id, date: ctx.date, patch });
   const [duration, setDuration] = useDraft(entry.durationMin == null ? "" : String(entry.durationMin));
   const [hopMinutes, setHopMinutes] = useDraft(entry.hopMinutes == null ? "" : String(entry.hopMinutes));
@@ -88,11 +90,13 @@ export function VisitDetail({
 
   return (
     <Details>
+      {picture.cover}
       <DetailHead
         icon={ideaCategoryIcons[idea.category as IdeaCategory]}
         kind={separated(["Visit", categoryLabel(idea.category)])}
         title={idea.name}
         local={ctx.localOf(idea)}
+        actions={picture.find}
         onClose={onClose}
       />
       <Facts

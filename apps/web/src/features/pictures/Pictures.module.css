@@ -1,0 +1,155 @@
+/* Pictures from Unsplash. Tokens only: see docs/design/design-language.md. */
+
+/* From edge to edge, above the heading of what it shows. */
+.cover {
+  position: relative;
+  flex-shrink: 0;
+  height: 168px;
+  overflow: hidden;
+  background: var(--panel);
+}
+.cover[data-size="low"] {
+  height: 120px;
+}
+.cover[data-rounded] {
+  border-radius: var(--radius);
+}
+.image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.credit {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  max-width: 100%;
+  margin: 0;
+  padding: var(--space-1) var(--space-2);
+  overflow: hidden;
+  background: var(--picture-shade);
+  color: var(--on-picture);
+  font-size: var(--text-tiny);
+  line-height: var(--leading-tiny);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.credit a {
+  color: inherit;
+  text-underline-offset: 2px;
+}
+.change {
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-2);
+  border-radius: var(--radius);
+  background: var(--ground);
+}
+
+.thumb {
+  display: block;
+  flex-shrink: 0;
+  width: 72px;
+  height: 48px;
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: var(--panel);
+}
+.thumb[data-size="small"] {
+  width: 48px;
+}
+.thumb[data-size="large"] {
+  width: 112px;
+  height: 72px;
+}
+
+@media (max-width: 599.98px) {
+  .thumb[data-size="large"] {
+    width: 72px;
+    height: 56px;
+  }
+}
+
+.picker {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+/* The browser's own cross is blue, and the field has a button already. */
+.picker input::-webkit-search-cancel-button {
+  display: none;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  min-width: 0;
+  margin: 0 -10px;
+  padding: 0;
+  border: 0;
+}
+.now {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: var(--target-min);
+}
+.muted {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+}
+.muted a {
+  color: inherit;
+  text-underline-offset: 2px;
+}
+.found {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3) var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.found > li {
+  min-width: 0;
+}
+.photo {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--panel);
+  cursor: pointer;
+}
+.photo[aria-pressed="true"] {
+  outline: var(--ring) solid var(--ink);
+  outline-offset: var(--ring-offset);
+}
+.photo:hover .image {
+  opacity: 0.85;
+}
+.photo[aria-busy="true"] .image {
+  opacity: 0.5;
+}
+.by {
+  display: block;
+  padding: var(--space-1) 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--text-tiny);
+  line-height: var(--leading-tiny);
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.by:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}

@@ -16,6 +16,7 @@ import { useOverview, type Overview } from "../../data/trip.ts";
 import type { DateRange } from "../dateRange.ts";
 import { changesDates, planTripDates } from "../tripDates.ts";
 import { TripDatesFields } from "../TripDatesFields.tsx";
+import { TripPictureField } from "../pictures/TripPicture.tsx";
 import { formatLongDate, formatShortDate } from "../route/format.ts";
 import { TripFrame } from "../TripFrame.tsx";
 import { useDraft } from "../useDraft.ts";
@@ -387,6 +388,7 @@ export function TripSettingsPage({ tripId }: { tripId: string }) {
           title: "Trip",
           content: (
             <>
+              <TripPictureField tripId={tripId} overview={overview} />
               <NameField tripId={tripId} overview={overview} />
               <DatesField
                 key={`${overview.trip.startDate}|${overview.trip.endDate}`}

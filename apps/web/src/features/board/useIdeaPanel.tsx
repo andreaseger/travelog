@@ -231,6 +231,7 @@ export function useIdeaPanel({
     <IdeaDetail
       key={picked.id}
       tripId={tripId}
+      overview={overview}
       idea={picked}
       local={ideaLocalName(overview, picked)}
       where={whereIs(picked, areas, from)}

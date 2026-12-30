@@ -30,6 +30,8 @@
   --stop-3: #8a6a00;
   --stop-4: #00717a;
   --scrim: rgb(17 17 17 / 0.4);
+  --picture-shade: rgb(0 0 0 / 0.6); /* behind words on a picture, the same in the dark */
+  --on-picture: #ffffff;
 
   /* Hover and press are mixed, not separate colours. */
   --panel-hover: color-mix(in srgb, var(--ink) 8%, var(--panel));

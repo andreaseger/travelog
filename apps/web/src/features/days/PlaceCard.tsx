@@ -14,6 +14,7 @@ import { categoryLabel, type DayContext } from "../day/context.ts";
 import { DayStrip } from "../day/MoveSheet.tsx";
 import { formatDistance, formatDuration, type VisitItem } from "../day/plan.ts";
 import { OpeningHours, openText, useLoadHours } from "../OpeningHours.tsx";
+import { useIdeaPicture } from "../pictures/useIdeaPicture.ts";
 import { settingsAt } from "../settingsAt.ts";
 import { tripClock } from "../tripClock.ts";
 import sheet from "../day/VisitSheet.module.css";
@@ -53,6 +54,7 @@ export function PlaceCard({
 }) {
   const maps = useMapLinks();
   useLoadHours(ctx.tripId, idea);
+  const picture = useIdeaPicture(ctx.tripId, ctx.overview, idea, { size: "low", rounded: true });
   const now = tripClock(ctx.overview);
   const at = positionOf(idea);
   // In a straight line, like the list; the way there is the map app's to find.
@@ -100,6 +102,7 @@ export function PlaceCard({
           Show driver
         </Button>
       </div>
+      {picture.cover}
       {(status === "planned" || status === "done") && (
         <label className={styles.doneRow}>
           <input
@@ -133,6 +136,9 @@ export function PlaceCard({
         <ActionRow icon="event_busy" label={`Take off ${ctx.dayName(plannedOn)}`} onClick={onUnplan} />
       )}
       {at && <ActionRow icon="explore_nearby" label="What's near here" onClick={onLookAround} />}
+      {!idea.picture && picture.open && (
+        <ActionRow icon="image" label="Find a picture" onClick={picture.open} />
+      )}
       <ActionRow
         icon="edit"
         label="Edit"

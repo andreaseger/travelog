@@ -24,6 +24,33 @@
     padding-top: 0;
   }
 }
+/* A picture reaches the edges of the pane, and stays above the heading. */
+.cover {
+  margin: 0 calc(-1 * var(--pane-pad));
+}
+@media (max-width: 599.98px) {
+  .cover:not(:empty) {
+    margin-top: calc(-1 * var(--space-4));
+  }
+}
+.cover:not(:empty) + .head {
+  padding-top: var(--space-3);
+}
+.titleLine {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+/* Its icon lines up with the edge, not its larger target. */
+.titleLine > button {
+  margin-right: -8px;
+}
+.more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-3);
+}
 .title {
   margin: 0;
   font-size: var(--text-h1);
@@ -118,9 +145,10 @@
   outline-offset: calc(-1 * var(--ring));
 }
 .dayLink > :last-child {
-  margin: 0 -5px 0 auto;
+  margin: 0 -5px 0 0;
 }
 .dayText {
+  flex: 1;
   min-width: 0;
   padding: var(--space-1) 0;
 }
