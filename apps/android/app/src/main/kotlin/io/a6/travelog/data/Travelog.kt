@@ -113,6 +113,8 @@ class Travelog(
             if (asked == session.value) answered(status)
         }
 
+    val pictures = Pictures(File(context.cacheDir, "pictures"))
+
     /** The Document that is being downloaded. */
     val openingDocument: StateFlow<Opening?> = documentFiles.opening
 
@@ -683,6 +685,25 @@ class Travelog(
         return SavedNotes(problem.takeUnless { now() == notes })
     }
 
+    /**
+     * Gives something the photo with this id, or none with null; [request] makes the request for it. Undo goes
+     * back to [before]. Returns why it didn't work.
+     */
+    suspend fun setPicture(
+        before: String?,
+        photoId: String?,
+        touches: List<String>,
+        request: (String?) -> WriteRequest,
+    ): String? {
+        change(request(photoId), touches = touches).problem?.let { return "The picture didn't change: $it" }
+        say(if (photoId == null) "Picture removed" else "Picture saved") {
+            finish {
+                change(request(before), touches = touches).problem?.let { say("The picture didn't change: $it") }
+            }
+        }
+        return null
+    }
+
     /** Runs what belongs to a screen on, also when the screen is left meanwhile. */
     fun finish(block: suspend () -> Unit) {
         scope.launch(Dispatchers.Main.immediate) { block() }
@@ -996,6 +1017,7 @@ class Travelog(
         withContext(Dispatchers.IO) { copies.clear() }
         updater.clear()
         documentFiles.clear()
+        pictures.clear()
     }
 
     private fun readSession() =

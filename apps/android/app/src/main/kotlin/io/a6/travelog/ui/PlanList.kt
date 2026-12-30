@@ -85,6 +85,10 @@ fun PlanList(
     val earlier = plan.items.take(nextIndex.coerceAtLeast(0))
     val gaps = remember(plan) { if (date > scope.now.date) plan.gaps() else emptyMap() }
     var showEarlier by rememberSaveable { mutableStateOf(false) }
+    val picture = rememberDayPicture(scope, day)
+    val cover: LazyListScope.() -> Unit = {
+        if (picture.shown != null) item("cover") { picture.Cover(height = LowCover) }
+    }
     val list = rememberLazyListState()
     val drag =
         rememberDragOrder(
@@ -108,6 +112,7 @@ fun PlanList(
             list,
             userScrollEnabled = drag.dragged == null,
         ) {
+            if (!isToday) cover()
             plan.settings.title?.let {
                 item("title") {
                     Text(it, Modifier.padding(Side, 12.dp, Side, 0.dp), style = Type.h2, fontWeight = FontWeight.Normal)
@@ -149,7 +154,11 @@ fun PlanList(
                 }
                 if (showEarlier) rows(earlier)
             }
-            if (isToday) item("about") { About(scope, day) }
+            if (isToday) {
+                item("about") { About(scope, day) }
+                // What is next comes first; the picture is there to scroll to.
+                cover()
+            }
             item("end") { Box(Modifier.height(32.dp)) }
         }
         DragOverlay(drag) { key ->
@@ -161,6 +170,7 @@ fun PlanList(
         }
     }
     actions.Overlays(plan)
+    picture.Overlays()
 }
 
 /** Which day of the Trip it is and where you sleep. */

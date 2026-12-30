@@ -21,6 +21,7 @@ import io.a6.travelog.data.NewTrip
 import io.a6.travelog.data.Outbox
 import io.a6.travelog.data.Overview
 import io.a6.travelog.data.Own
+import io.a6.travelog.data.Picture
 import io.a6.travelog.data.Place
 import io.a6.travelog.data.PlaceDetails
 import io.a6.travelog.data.Plan
@@ -101,6 +102,7 @@ class ContractTest {
         check("suggestions", FoundSuggestions.serializer())
         check("lines", FoundLines.serializer())
         check("place", PlaceDetails.serializer())
+        check("pictures", Picture.serializer())
         strict.decodeFromString<List<KnownPlaces>>(fixture("known")).flatMap { it.places }.forEach {
             strict.decodeFromJsonElement(PlaceDetails.serializer(), it)
         }
@@ -128,8 +130,9 @@ class ContractTest {
                 Write.TickTodo("k", "{trip}", "{todo}", "Tickets", true),
             ) + dayWrites(idea) + todoWrites()
         val newTrip = NewTrip("{newTrip}", "Taiwan", "2027-03-01", "2027-03-14")
+        val planned = planning() + fixes() + sharing() + pictures()
         val sent =
-            (writes.map { it.request } + newTrip.request + planning() + fixes() + sharing()).map { request ->
+            (writes.map { it.request } + newTrip.request + planned).map { request ->
                 buildJsonObject {
                     put("method", request.method)
                     put("path", request.path)
@@ -207,9 +210,19 @@ class ContractTest {
                 "s",
             ),
             Plan.updateShared("{sharedIdea}", IdeaFields("Moon Festival", "activity", notes = "In autumn")),
+            Plan.setSharedPicture("{sharedIdea}", "osaka-canal"),
             Plan.keepApart("{sharedIdea}", "{sharedPlace}"),
             Plan.mergeShared("{sharedPlace}", "{sharedIdea}"),
             Plan.deleteShared("{sharedPlace}"),
+        )
+
+    private fun pictures(): List<WriteRequest> =
+        listOf(
+            Plan.setTripPicture("{trip}", "osaka-canal"),
+            Plan.setDestinationPicture("{trip}", "{destination}", "osaka-castle"),
+            Plan.setDayPicture("{trip}", "{date}", "kyoto-gates"),
+            Plan.setIdeaPicture("{trip}", "{idea}", "seoul-palace"),
+            Plan.setDayPicture("{trip}", "{date}", null),
         )
 
     private fun planning(): List<WriteRequest> {

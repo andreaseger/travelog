@@ -37,6 +37,7 @@ fun PlaceCard(
     val spot = day.spotOf(idea)
     val from = spot?.from ?: day.points.singleOrNull()?.takeIf { it.id != idea.id }
     val at = idea.at
+    val picture = rememberIdeaPicture(scope, idea)
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Column(Modifier.padding(horizontal = Side, vertical = 12.dp)) {
             Quiet(
@@ -72,7 +73,7 @@ fun PlaceCard(
                 }
             }
         }
-        Line(Modifier.padding(horizontal = Side))
+        if (picture.shown == null) Line(Modifier.padding(horizontal = Side)) else picture.Cover(height = LowCover)
         val status = item?.entry?.status
         if (item != null && (status == "planned" || status == "done")) {
             ListRow(
@@ -98,6 +99,7 @@ fun PlaceCard(
             leading = { Symbol(R.drawable.ic_edit) },
             onClick = { scope.pages.open(Page.EditIdea(idea.id)) },
         )
+        if (picture.shown == null) picture.FindRow()
         ListRow(
             "Open in Google Maps",
             leading = { Symbol(R.drawable.ic_open_in_new) },
@@ -108,4 +110,5 @@ fun PlaceCard(
         }
         DocumentRows(scope, "idea", idea.id)
     }
+    picture.Overlays()
 }

@@ -3,6 +3,39 @@
     "id": "id-1",
     "name": "Korea → Japan",
     "startDate": "2026-12-04",
-    "endDate": "2027-01-21"
+    "endDate": "2027-01-21",
+    "picture": {
+      "id": "osaka-canal",
+      "url": "https://images.unsplash.com/photo-1?ixid=made-up",
+      "page": "https://unsplash.com/photos/osaka-canal",
+      "color": "#7a4b8c",
+      "alt": "A drawing for osaka dotonbori",
+      "photographer": "Mina Example",
+      "photographerUrl": "https://unsplash.com/@mina-example",
+      "from": "Osaka"
+    }
+  },
+  {
+    "id": "id-2",
+    "name": "Korea → Japan",
+    "startDate": "2026-12-04",
+    "endDate": "2027-01-21",
+    "picture": {
+      "id": "osaka-canal",
+      "url": "https://images.unsplash.com/photo-1?ixid=made-up",
+      "page": "https://unsplash.com/photos/osaka-canal",
+      "color": null,
+      "alt": null,
+      "photographer": "Mina Example",
+      "photographerUrl": "https://unsplash.com/@mina-example",
+      "from": null
+    }
+  },
+  {
+    "id": "id-3",
+    "name": "Korea → Japan",
+    "startDate": "2026-12-04",
+    "endDate": "2027-01-21",
+    "picture": null
   }
 ]

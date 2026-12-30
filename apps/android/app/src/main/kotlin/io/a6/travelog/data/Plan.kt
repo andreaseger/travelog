@@ -281,6 +281,55 @@ object Plan {
         other: String,
     ) = WriteRequest("POST", "${Paths.ALL_IDEAS}/$id/keep-apart", buildJsonObject { put("other", other) })
 
+    /** Each search counts at Unsplash: ask when it is asked for, not while someone types. */
+    fun pictures(words: String) = "pictures?q=${enc(words)}"
+
+    // Null takes the picture away.
+
+    fun setTripPicture(
+        tripId: String,
+        photoId: String?,
+    ) = setPicture(tripId, "trip", null, photoId)
+
+    fun setDestinationPicture(
+        tripId: String,
+        id: String,
+        photoId: String?,
+    ) = setPicture(tripId, "destination", "id" to id, photoId)
+
+    fun setDayPicture(
+        tripId: String,
+        date: String,
+        photoId: String?,
+    ) = setPicture(tripId, "day", "date" to date, photoId)
+
+    /** Every Trip with the Idea shows it. */
+    fun setIdeaPicture(
+        tripId: String,
+        id: String,
+        photoId: String?,
+    ) = setPicture(tripId, "idea", "id" to id, photoId)
+
+    fun setSharedPicture(
+        id: String,
+        photoId: String?,
+    ) = WriteRequest("PUT", "${Paths.ALL_IDEAS}/$id/picture", buildJsonObject { put("photoId", photoId) })
+
+    private fun setPicture(
+        tripId: String,
+        of: String,
+        which: Pair<String, String>?,
+        photoId: String?,
+    ) = WriteRequest(
+        "PUT",
+        "${Paths.trip(tripId)}/picture",
+        buildJsonObject {
+            put("of", of)
+            which?.let { (key, value) -> put(key, value) }
+            put("photoId", photoId)
+        },
+    )
+
     fun convertInbox(
         tripId: String,
         itemId: String,

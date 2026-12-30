@@ -48,6 +48,7 @@ import io.a6.travelog.rules.durationText
 import io.a6.travelog.rules.longDateText
 import io.a6.travelog.rules.metersBetween
 import io.a6.travelog.rules.on
+import io.a6.travelog.rules.placeSearches
 import io.a6.travelog.rules.plural
 import io.a6.travelog.rules.searchIdeas
 import io.a6.travelog.rules.sharedItem
@@ -232,6 +233,16 @@ private fun SharedIdeaSheet(
         return
     }
     Sheet(onClose) {
+        val picture =
+            rememberPictureChange(
+                app,
+                idea.name,
+                idea.picture,
+                placeSearches(idea.name, idea.city?.name),
+                listOf(Paths.ALL_IDEAS),
+            ) { Plan.setSharedPicture(idea.id, it) }
+        picture.Cover(Modifier.padding(bottom = 12.dp))
+        picture.Overlays()
         Column(Modifier.padding(horizontal = Side).padding(bottom = 8.dp)) {
             Heading(idea.name)
             idea.localText?.let { Text(it, style = Type.body, color = palette.muted) }
@@ -270,6 +281,7 @@ private fun SharedIdeaSheet(
             onClose()
             pages.open(EditSharedPage(idea.id))
         })
+        if (picture.shown == null) picture.FindRow()
         if (idea.at != null || idea.placeRef != null) {
             ListRow("Open in Google Maps", leading = { Symbol(R.drawable.ic_open_in_new) }, onClick = {
                 context.open(placeLink(idea.name, idea.at, idea.placeRef))

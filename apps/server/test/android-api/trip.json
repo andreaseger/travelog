@@ -8,7 +8,17 @@
       "homeName": "Vienna",
       "homeTimeZone": "Europe/Vienna",
       "localNames": ["ko"],
-      "notes": "## Money\nT-money in Korea, Suica in Japan. Most places take cards; carry some cash for markets.\n\n## Phone\neSIM covers both countries."
+      "notes": "## Money\nT-money in Korea, Suica in Japan. Most places take cards; carry some cash for markets.\n\n## Phone\neSIM covers both countries.",
+      "picture": {
+        "id": "osaka-canal",
+        "url": "https://images.unsplash.com/photo-1?ixid=made-up",
+        "page": "https://unsplash.com/photos/osaka-canal",
+        "color": "#7a4b8c",
+        "alt": "A drawing for osaka dotonbori",
+        "photographer": "Mina Example",
+        "photographerUrl": "https://unsplash.com/@mina-example",
+        "from": "Busan"
+      }
     },
     "destinations": [
       {
@@ -20,7 +30,17 @@
         "lat": 35.1796,
         "lng": 129.0756,
         "timeZone": "Asia/Seoul",
-        "reachKm": 130
+        "reachKm": 130,
+        "countryCode": "KR",
+        "picture": {
+          "id": "osaka-canal",
+          "url": "https://images.unsplash.com/photo-1?ixid=made-up",
+          "page": "https://unsplash.com/photos/osaka-canal",
+          "color": "#7a4b8c",
+          "alt": "A drawing for osaka dotonbori",
+          "photographer": "Mina Example",
+          "photographerUrl": "https://unsplash.com/@mina-example"
+        }
       }
     ],
     "stops": [
@@ -99,7 +119,11 @@
             "lat": 35.18,
             "lng": 136.91,
             "date": "2026-12-05",
-            "visits": [{ "date": "2026-12-05" }]
+            "visits": [
+              {
+                "date": "2026-12-05"
+              }
+            ]
           },
           {
             "name": "Himeji",
@@ -143,7 +167,17 @@
         "stopIds": [],
         "isTravelDay": true,
         "visits": 0,
-        "title": null
+        "title": null,
+        "picture": {
+          "id": "osaka-canal",
+          "url": "https://images.unsplash.com/photo-1?ixid=made-up",
+          "page": "https://unsplash.com/photos/osaka-canal",
+          "color": "#7a4b8c",
+          "alt": "A drawing for osaka dotonbori",
+          "photographer": "Mina Example",
+          "photographerUrl": "https://unsplash.com/@mina-example",
+          "from": "Senso-ji"
+        }
       },
       {
         "date": "2026-12-05",
@@ -151,7 +185,84 @@
         "stopIds": ["id-3"],
         "isTravelDay": true,
         "visits": 0,
-        "title": "Deer, lanterns and old lanes"
+        "title": "Deer, lanterns and old lanes",
+        "picture": null
+      }
+    ]
+  },
+  {
+    "trip": {
+      "id": "id-1",
+      "name": "Korea → Japan",
+      "startDate": "2026-12-04",
+      "endDate": "2027-01-21",
+      "homeName": "Vienna",
+      "homeTimeZone": "Europe/Vienna",
+      "localNames": ["ko"],
+      "notes": "## Money\nT-money in Korea, Suica in Japan. Most places take cards; carry some cash for markets.\n\n## Phone\neSIM covers both countries.",
+      "picture": null
+    },
+    "destinations": [],
+    "stops": [],
+    "legs": [],
+    "days": []
+  },
+  {
+    "trip": {
+      "id": "id-1",
+      "name": "Korea → Japan",
+      "startDate": "2026-12-04",
+      "endDate": "2027-01-21",
+      "homeName": "Vienna",
+      "homeTimeZone": "Europe/Vienna",
+      "localNames": ["ko"],
+      "notes": "## Money\nT-money in Korea, Suica in Japan. Most places take cards; carry some cash for markets.\n\n## Phone\neSIM covers both countries.",
+      "picture": {
+        "id": "osaka-canal",
+        "url": "https://images.unsplash.com/photo-1?ixid=made-up",
+        "page": "https://unsplash.com/photos/osaka-canal",
+        "color": null,
+        "alt": null,
+        "photographer": "Mina Example",
+        "photographerUrl": "https://unsplash.com/@mina-example",
+        "from": null
+      }
+    },
+    "destinations": [
+      {
+        "id": "id-4",
+        "name": "Seoul",
+        "localName": "부산",
+        "localNameHidden": false,
+        "lang": "ko",
+        "lat": 35.1796,
+        "lng": 129.0756,
+        "timeZone": "Asia/Seoul",
+        "reachKm": 130,
+        "countryCode": null,
+        "picture": null
+      }
+    ],
+    "stops": [],
+    "legs": [],
+    "days": [
+      {
+        "date": "2026-12-06",
+        "dayNumber": 3,
+        "stopIds": ["id-3"],
+        "isTravelDay": true,
+        "visits": 0,
+        "title": "Deer, lanterns and old lanes",
+        "picture": {
+          "id": "osaka-canal",
+          "url": "https://images.unsplash.com/photo-1?ixid=made-up",
+          "page": "https://unsplash.com/photos/osaka-canal",
+          "color": null,
+          "alt": null,
+          "photographer": "Mina Example",
+          "photographerUrl": "https://unsplash.com/@mina-example",
+          "from": null
+        }
       }
     ]
   }

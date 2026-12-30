@@ -8,6 +8,7 @@ import {
   E2E_TRANSIT_LINES,
   fakeGuides,
   fakePaperless,
+  fakePictures,
   fakePlaces,
   fakeTransitLines,
 } from "../src/integrations/fakes.ts";
@@ -83,7 +84,8 @@ function demo() {
     { id: 2, title: "Way in", mime: "image/jpeg" },
   ]);
   const transit = fakeTransitLines(E2E_TRANSIT_LINES);
-  const integrations = { appReleases, places, paperless, guides, transit };
+  const pictures = fakePictures("http://localhost");
+  const integrations = { appReleases, places, paperless, guides, transit, pictures };
   const t = makeApp({ PAPERLESS_USER: "ana@example.com" }, {}, integrations);
   t.db.insert(schema.user).values({ id: "ana", name: "Ana", email: "ana@example.com" }).run();
   const seeded = seedDemoTrip(t.db, "ana");
@@ -130,6 +132,24 @@ test("the answers still have all the Android app reads", async () => {
   expect((await call("ana", "POST", `/trips/${trip}/ideas/from-place`, { ref })).status).toBe(201);
   await call("ana", "POST", `/trips/${trip}/ideas/${far.id}/hide`);
   const hidden = await get(`/trips/${trip}/ideas/hidden`);
+  // The Trip borrows the picture of the Destination, a day that of its Visit.
+  const ideasNow: { id: string; visits: { date: string; status: string }[] }[] = await get(
+    `/trips/${trip}/ideas`,
+  );
+  const visited = ideasNow.find((i) => i.visits.some((v) => v.date !== day && v.status !== "skipped"))!;
+  for (const what of [
+    { of: "destination", id: overview.stops[0].destinationId },
+    { of: "idea", id: visited.id },
+    { of: "day", date: day },
+  ]) {
+    const body = { ...what, photoId: "seoul-palace" };
+    expect((await call("ana", "PUT", `/trips/${trip}/picture`, body)).status).toBe(204);
+  }
+  const pictured = await get(`/trips/${trip}`);
+  expect(pictured.trip.picture.from).toBeString();
+  expect(
+    new Set(pictured.days.map((d: { picture?: { from: string | null } }) => typeof d.picture?.from)),
+  ).toEqual(new Set(["undefined", "object", "string"]));
   expect(hidden).toHaveLength(1);
   const answers = {
     config: [await get("/config")],
@@ -138,7 +158,8 @@ test("the answers still have all the Android app reads", async () => {
     known: await near("places"),
     lines: await near("transit-lines"),
     trips: await get("/trips"),
-    trip: [overview],
+    trip: [overview, pictured],
+    pictures: await get("/pictures?q=osaka"),
     ideas: [...(await get(`/trips/${trip}/ideas`)), ...(await get(`/trips/${trip}/ideas?scope=everywhere`))],
     "all-ideas": await get("/ideas"),
     "hidden-ideas": hidden,
@@ -270,6 +291,13 @@ test("the server still takes every change the Android app sends", async () => {
   expect(idea(values.inboxIdea!)).toMatchObject({ name: "Ramen", links: ["https://example.com/ramen"] });
   expect(idea(values.guideIdea!)).toMatchObject({ name: "Moon Bridge", localName: "月の橋" });
   expect(idea(values.newIdea!)).toBeUndefined();
+  expect(idea(values.idea!).picture.id).toBe("seoul-palace");
+  const { body: shown } = await call("ana", "GET", `/trips/${trip}`);
+  expect(shown.trip.picture).toMatchObject({ id: "osaka-canal", from: null });
+  expect(shown.destinations[0].picture.id).toBe("osaka-castle");
+  expect(shown.days.find((d: { date: string }) => d.date === values.date).picture?.id).not.toBe(
+    "kyoto-gates",
+  );
 });
 
 test("the server tells the app which API it speaks", async () => {

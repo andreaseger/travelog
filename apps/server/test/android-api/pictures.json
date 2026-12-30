@@ -1,0 +1,20 @@
+[
+  {
+    "id": "osaka-canal",
+    "url": "https://images.unsplash.com/photo-1?ixid=made-up",
+    "page": "https://unsplash.com/photos/osaka-canal",
+    "color": "#7a4b8c",
+    "alt": "A drawing for osaka dotonbori",
+    "photographer": "Mina Example",
+    "photographerUrl": "https://unsplash.com/@mina-example"
+  },
+  {
+    "id": "osaka-canal",
+    "url": "https://images.unsplash.com/photo-1?ixid=made-up",
+    "page": "https://unsplash.com/photos/osaka-canal",
+    "color": null,
+    "alt": null,
+    "photographer": "Mina Example",
+    "photographerUrl": "https://unsplash.com/@mina-example"
+  }
+]

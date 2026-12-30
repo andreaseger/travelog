@@ -16,6 +16,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
@@ -23,8 +24,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.a6.travelog.BuildConfig
 import io.a6.travelog.R
 import io.a6.travelog.data.Paths
+import io.a6.travelog.data.Plan
 import io.a6.travelog.data.Todos
 import io.a6.travelog.data.Update
+import io.a6.travelog.rules.pictureSearches
 import io.a6.travelog.rules.plural
 import io.a6.travelog.rules.with
 import java.util.Locale
@@ -43,6 +46,15 @@ fun MoreScreen(scope: TripScope) {
     val layers by app.mapLayers.collectAsStateWithLifecycle()
     var leaving by remember { mutableStateOf(false) }
     var layering by remember { mutableStateOf(false) }
+
+    val picture =
+        rememberPictureChange(
+            app,
+            scope.trip.trip.name,
+            scope.trip.trip.picture,
+            scope.trip.pictureSearches(),
+            listOf(Paths.trip(scope.tripId), Paths.TRIPS),
+        ) { Plan.setTripPicture(scope.tripId, it) }
 
     fun signOut() {
         leaving = false
@@ -117,6 +129,13 @@ fun MoreScreen(scope: TripScope) {
                     Quiet("What you want to have at hand all the way.", Modifier.padding(horizontal = Side))
                 } else {
                     Notes(notes, Modifier.padding(horizontal = Side))
+                }
+            }
+            if (picture.shown != null || picture.enabled) {
+                item("picture") {
+                    Title("Picture of the Trip")
+                    picture.Cover(Modifier.padding(horizontal = Side).clip(PictureCorner))
+                    if (picture.shown == null) picture.FindRow("Shown in the list of Trips")
                 }
             }
             item("app") {

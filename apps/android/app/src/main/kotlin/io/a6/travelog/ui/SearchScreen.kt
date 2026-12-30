@@ -319,6 +319,8 @@ fun IdeaSheet(
         all.value?.find { it.id == idea.spotId }?.trips.orEmpty().filter {
             it.tripId != scope.tripId && it.tripId != idea.visited?.tripId && !it.hidden
         }
+    val picture = rememberIdeaPicture(scope, idea)
+    picture.Cover(Modifier.padding(bottom = 12.dp))
     Column(Modifier.padding(horizontal = Side).padding(bottom = 8.dp)) {
         IdeaText(scope, idea.place, idea.city?.lang)
         Quiet(
@@ -341,8 +343,10 @@ fun IdeaSheet(
         onDay,
     )
     Do(R.drawable.ic_edit, "Edit") { scope.pages.open(Page.EditIdea(idea.id)) }
+    if (picture.shown == null) picture.FindRow()
     Do(R.drawable.ic_navigation, "Navigate") {
         context.open(directionsLink(idea.name, idea.at, idea.placeRef))
     }
     Do(R.drawable.ic_visibility_off, "Hide on this Trip") { scope.app.hideIdea(scope.tripId, idea) }
+    picture.Overlays()
 }

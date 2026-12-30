@@ -462,6 +462,13 @@
     }
   },
   {
+    "method": "PUT",
+    "path": "ideas/{sharedIdea}/picture",
+    "body": {
+      "photoId": "osaka-canal"
+    }
+  },
+  {
     "method": "POST",
     "path": "ideas/{sharedIdea}/keep-apart",
     "body": {
@@ -479,5 +486,49 @@
     "method": "DELETE",
     "path": "ideas/{sharedPlace}",
     "body": null
+  },
+  {
+    "method": "PUT",
+    "path": "trips/{trip}/picture",
+    "body": {
+      "of": "trip",
+      "photoId": "osaka-canal"
+    }
+  },
+  {
+    "method": "PUT",
+    "path": "trips/{trip}/picture",
+    "body": {
+      "of": "destination",
+      "id": "{destination}",
+      "photoId": "osaka-castle"
+    }
+  },
+  {
+    "method": "PUT",
+    "path": "trips/{trip}/picture",
+    "body": {
+      "of": "day",
+      "date": "{date}",
+      "photoId": "kyoto-gates"
+    }
+  },
+  {
+    "method": "PUT",
+    "path": "trips/{trip}/picture",
+    "body": {
+      "of": "idea",
+      "id": "{idea}",
+      "photoId": "seoul-palace"
+    }
+  },
+  {
+    "method": "PUT",
+    "path": "trips/{trip}/picture",
+    "body": {
+      "of": "day",
+      "date": "{date}",
+      "photoId": null
+    }
   }
 ]

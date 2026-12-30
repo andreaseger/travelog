@@ -471,6 +471,7 @@ private fun TripsScreen(app: Travelog) {
                         trip.name,
                         meta = "${rangeText(trip.startDate, trip.endDate)} ${trip.endDate.take(4)}",
                         faded = trip.endDate < today,
+                        leading = trip.picture?.let { { Thumb(app, it.picture) } },
                         onClick = { app.open(trip.id) },
                     )
                 }

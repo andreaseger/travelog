@@ -169,6 +169,7 @@ fun TimeChoice(
 fun DaySheet(
     scope: TripScope,
     date: String,
+    picture: PictureChange,
     onClose: () -> Unit,
 ) = Sheet(onClose) {
     val answer by scope.app.answer(Paths.day(scope.tripId, date), DayPlan.serializer(), DayPlan::with)
@@ -178,6 +179,7 @@ fun DaySheet(
         onClose()
         scope.pages.open(Page.Note(date))
     })
+    picture.FindRow(before = onClose)
     scope.trip.stopsOn(date).lastOrNull()?.let { stop ->
         ListRow(
             "All of ${scope.trip.destinationOf(stop)?.name.orEmpty()}",

@@ -25,7 +25,41 @@ data class ApiVersion(
 data class ServerConfig(
     /** Not said by one from before there were suggestions. */
     val suggestionsEnabled: Boolean = false,
+    /** Whether it can look for pictures. Those picked before show either way. */
+    val picturesEnabled: Boolean = false,
 )
+
+/** A picture from Unsplash, which asks for its own address to be used and for the credit (ADR 0011). */
+@Serializable
+data class Picture(
+    /** The photo's id at Unsplash. */
+    val id: String,
+    /** Of the original; what is shown is a size of it, see rules/Pictures.kt. */
+    val url: String,
+    /** Its page at Unsplash. */
+    val page: String,
+    /** `#rrggbb`: stands in until the picture is there, or without a connection. */
+    val color: String?,
+    val alt: String?,
+    val photographer: String,
+    val photographerUrl: String,
+)
+
+/** The picture a Trip or a day shows, its own or a borrowed one. */
+@Serializable
+data class ShownPicture(
+    val id: String,
+    val url: String,
+    val page: String,
+    val color: String?,
+    val alt: String?,
+    val photographer: String,
+    val photographerUrl: String,
+    /** What it is borrowed from; null when it is its own. */
+    val from: String?,
+) {
+    val picture get() = Picture(id, url, page, color, alt, photographer, photographerUrl)
+}
 
 /** The subway and tram lines around a Destination. */
 @Serializable
@@ -103,6 +137,7 @@ data class TripSummary(
     val name: String,
     val startDate: String,
     val endDate: String,
+    val picture: ShownPicture? = null,
 )
 
 @Serializable
@@ -124,6 +159,7 @@ data class Trip(
     val homeTimeZone: String,
     val localNames: List<String>,
     val notes: String,
+    val picture: ShownPicture? = null,
 )
 
 @Serializable
@@ -137,6 +173,9 @@ data class Destination(
     override val lng: Double?,
     val timeZone: String,
     val reachKm: Int,
+    val countryCode: String? = null,
+    /** Every Stop there shows it. */
+    val picture: Picture? = null,
 ) : Spot
 
 @Serializable
@@ -222,6 +261,7 @@ data class TripDay(
     val isTravelDay: Boolean,
     val visits: Int,
     val title: String? = null,
+    val picture: ShownPicture? = null,
 )
 
 @Serializable
@@ -408,6 +448,8 @@ data class Idea(
     /** Set where this Trip has notes and a duration of its own; [notes] and [durationMin] are those then. */
     val ownNotes: String? = null,
     val ownDurationMin: Int? = null,
+    /** The same on every Trip. */
+    val picture: Picture? = null,
 ) : Spot {
     val hasOwn get() = ownNotes != null || ownDurationMin != null
     val place
@@ -468,6 +510,7 @@ data class SharedIdea(
     val trips: List<OnTrip>,
     /** The ids of those that may be the same place. */
     val maybeSame: List<String>,
+    val picture: Picture? = null,
 ) : Spot {
     /** As one of a Trip, for what works on those. */
     val idea
