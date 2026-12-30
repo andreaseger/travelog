@@ -56,7 +56,11 @@ beforeAll(() => {
     INSERT INTO change (id, trip_id, entity, entity_id, action, actor_type) VALUES ('h', 'b', 'idea', 'castle-b', 'create', 'user');`);
   db.close();
   before = rowsOf();
-  (openDb(path).$client as Database).close();
+  // Up to this migration: later ones add columns of their own.
+  const now = join(dir, "now");
+  for (const name of readdirSync(MIGRATIONS_FOLDER).filter((n) => n <= MIGRATION))
+    cpSync(join(MIGRATIONS_FOLDER, name), join(now, name), { recursive: true });
+  (openDb(path, now).$client as Database).close();
 });
 
 const ideas = () =>
@@ -104,6 +108,6 @@ test("what only looks alike stays apart: without a place, far away, or two on on
 test("the database from before is kept beside it, once", () => {
   const copy = `${path}.before-${MIGRATION}`;
   expect(all("SELECT count(*) AS n FROM idea WHERE name IS NOT NULL", copy)).toEqual([{ n: 12 }]);
-  (openDb(path).$client as Database).close();
+  (openDb(path, join(dir, "now")).$client as Database).close();
   expect(readdirSync(dir).filter((f) => f.includes(".before-"))).toHaveLength(1);
 });

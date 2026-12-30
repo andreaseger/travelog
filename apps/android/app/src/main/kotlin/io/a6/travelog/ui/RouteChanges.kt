@@ -103,6 +103,7 @@ fun Choice(
 fun StopMenu(
     scope: TripScope,
     stop: Stop,
+    picture: PictureChange,
     onClose: () -> Unit,
     onDelete: () -> Unit,
 ) = Sheet(onClose) {
@@ -130,6 +131,7 @@ fun StopMenu(
         onClose()
         scope.pages.open(Page.NewStop(at + 1))
     })
+    picture.FindRow(before = onClose)
     ListRow("Delete Stop", onClick = {
         onClose()
         onDelete()

@@ -13,6 +13,8 @@ import { tripsQuery } from "../data/trip.ts";
 import { type City, CityField } from "../features/CityField.tsx";
 import type { DateRange } from "../features/dateRange.ts";
 import { RangeCalendar } from "../features/RangeCalendar.tsx";
+import { Thumb } from "../features/pictures/Picture.tsx";
+import { TripPictureButton } from "../features/pictures/TripPicture.tsx";
 import { formText } from "../features/route/forms.tsx";
 import { formatDateRange, formatLongDate } from "../features/route/format.ts";
 import { SyncStatus } from "../features/SyncStatus.tsx";
@@ -94,28 +96,36 @@ function TripRow({ trip, today }: { trip: ListedTrip; today: string }) {
   const under = trip.startDate <= today && today <= trip.endDate;
   const sameYear = trip.startDate.slice(0, 4) === trip.endDate.slice(0, 4);
   return (
-    <Link to="/trips/$tripId" params={{ tripId: trip.id }} className={styles.trip}>
-      <strong className={styles.name}>{trip.name}</strong>
-      <span className={styles.dates}>
-        {separated([
-          sameYear
-            ? `${formatDateRange(trip.startDate, trip.endDate)} ${trip.endDate.slice(0, 4)}`
-            : `${formatLongDate(trip.startDate)} – ${formatLongDate(trip.endDate)}`,
-          under && `day ${daysBetween(trip.startDate, today) + 1} today`,
-        ])}
-      </span>
-      <span className={styles.nights} aria-hidden="true">
-        {trip.stops.map((stop) => (
-          <span key={stop.id}>
-            {stopNights(stop, today).map((night) => (
-              <NightBlock key={night.date} {...night} />
-            ))}
+    <div className={styles.row}>
+      <Link to="/trips/$tripId" params={{ tripId: trip.id }} className={styles.trip}>
+        {trip.picture && (
+          <span className={styles.picture}>
+            <Thumb picture={trip.picture} size="large" />
           </span>
-        ))}
-      </span>
-      <span className={styles.role}>{roleText[trip.role] ?? trip.role}</span>
-      <Icon name="chevron_right" size={20} className={styles.chevron} />
-    </Link>
+        )}
+        <strong className={styles.name}>{trip.name}</strong>
+        <span className={styles.dates}>
+          {separated([
+            sameYear
+              ? `${formatDateRange(trip.startDate, trip.endDate)} ${trip.endDate.slice(0, 4)}`
+              : `${formatLongDate(trip.startDate)} – ${formatLongDate(trip.endDate)}`,
+            under && `day ${daysBetween(trip.startDate, today) + 1} today`,
+          ])}
+        </span>
+        <span className={styles.nights} aria-hidden="true">
+          {trip.stops.map((stop) => (
+            <span key={stop.id}>
+              {stopNights(stop, today).map((night) => (
+                <NightBlock key={night.date} {...night} />
+              ))}
+            </span>
+          ))}
+        </span>
+        <span className={styles.role}>{roleText[trip.role] ?? trip.role}</span>
+        <Icon name="chevron_right" size={20} className={styles.chevron} />
+      </Link>
+      <TripPictureButton trip={trip} />
+    </div>
   );
 }
 

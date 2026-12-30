@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { index, integer, real, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import type { Picture } from "../rules/pictures.ts";
 import type { RelativeDue } from "../rules/todos.ts";
 
 // Conventions
@@ -22,6 +23,9 @@ const updatedAt = () =>
     .notNull()
     .default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`)
     .$onUpdateFn(() => new Date().toISOString());
+
+/** The picture somebody picked from Unsplash (rules/pictures.ts); null has none of its own. */
+const picture = () => text("picture", { mode: "json" }).$type<Picture>();
 
 export const BOOKING_STATUS = ["idea", "planned", "booked", "cancelled"] as const;
 export type BookingStatus = (typeof BOOKING_STATUS)[number];
@@ -96,6 +100,7 @@ export const trip = sqliteTable("trip", {
   /** Countries whose names and currency were offered and turned down (`suggestSettings`). */
   dismissedCountries: text("dismissed_countries", { mode: "json" }).$type<string[]>().notNull().default([]),
   notes: text("notes").notNull().default(""),
+  picture: picture(),
   /** Read-only share link token; null when no link is active. */
   shareToken: text("share_token").unique(),
   /** Secret token for the ICS calendar feed. */
@@ -172,6 +177,7 @@ export const destination = sqliteTable(
     /** How Hops starting here are taken unless they say so themselves; null as the Trip says. */
     travelMode: text("travel_mode", { enum: HOP_MODE }),
     notes: text("notes").notNull().default(""),
+    picture: picture(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -362,6 +368,7 @@ export const spot = sqliteTable(
     address: text("address"),
     notes: text("notes").notNull().default(""),
     links: text("links", { mode: "json" }).$type<string[]>().notNull().default([]),
+    picture: picture(),
     /** Spots that look like the same place and were said not to be. */
     notSameAs: text("not_same_as", { mode: "json" }).$type<string[]>().notNull().default([]),
     createdAt: createdAt(),
@@ -419,6 +426,7 @@ export const dayPlan = sqliteTable(
     startTime: text("start_time"),
     endTime: text("end_time"),
     notes: text("notes").notNull().default(""),
+    picture: picture(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

@@ -45,6 +45,7 @@ test("a Co-editor has the same edit rights as the Owner, but can't delete the Tr
       endDate: "2027-04-03",
       role: "coeditor",
       stops: [],
+      picture: null,
     },
   ]);
   expect((await t.call("carol", "PATCH", `/trips/${trip.id}`, { notes: "Bring adapters" })).status).toBe(200);

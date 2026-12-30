@@ -82,6 +82,15 @@ const Env = z.object({
     .trim()
     .optional()
     .transform((v) => v || undefined),
+  /**
+   * The Access Key of an application at unsplash.com/developers, to look for pictures of places. It never
+   * leaves the server. Without it there is nothing to pick from; pictures picked before still show.
+   */
+  UNSPLASH_ACCESS_KEY: z
+    .string()
+    .trim()
+    .optional()
+    .transform((v) => v || undefined),
   /** e.g. smtps://user:pass@smtp.example.com:465. Without it, sign-in links are printed to the console. */
   SMTP_URL: z.string().optional(),
   MAIL_FROM: z.string().default("Travelog <travelog@localhost>"),

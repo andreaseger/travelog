@@ -33,8 +33,9 @@ let before: Record<string, Row[]>;
 
 beforeAll(() => {
   const old = join(dir, "drizzle");
-  // The travel mode's changes a table that one makes; the shared Ideas' takes the Ideas apart.
-  const later = /_(settings_that_inherit|travel_mode|shared_ideas)$/;
+  // The travel mode's changes a table that one makes; the shared Ideas' takes the Ideas apart,
+  // and the pictures' needs what that one makes.
+  const later = /_(settings_that_inherit|travel_mode|shared_ideas|pictures)$/;
   for (const name of readdirSync(MIGRATIONS_FOLDER).filter((n) => !later.test(n)))
     cpSync(join(MIGRATIONS_FOLDER, name), join(old, name), { recursive: true });
   (openDb(path, old).$client as Database).close();
@@ -76,7 +77,7 @@ beforeAll(() => {
   db.close();
   before = snapshot();
   const now = join(dir, "now");
-  for (const name of readdirSync(MIGRATIONS_FOLDER).filter((n) => !n.endsWith("_shared_ideas")))
+  for (const name of readdirSync(MIGRATIONS_FOLDER).filter((n) => !/_(shared_ideas|pictures)$/.test(n)))
     cpSync(join(MIGRATIONS_FOLDER, name), join(now, name), { recursive: true });
   (openDb(path, now).$client as Database).close();
 });

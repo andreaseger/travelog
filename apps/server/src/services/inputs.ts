@@ -348,6 +348,20 @@ export const IdeaPatch = IdeaFields.extend({
 const SpotFields = IdeaFields.omit({ priority: true });
 export const SpotCreate = SpotFields.extend({ id: Id.optional() });
 export const SpotPatch = SpotFields.partial();
+/** What gets a picture from Unsplash; a day goes by its date. */
+export const PictureOf = z.discriminatedUnion("of", [
+  z.object({ of: z.literal("trip") }),
+  z.object({ of: z.literal("destination"), id: Id }),
+  z.object({ of: z.literal("day"), date: DateString }),
+  z.object({ of: z.literal("idea"), id: Id }),
+]);
+/** Null takes the picture away. */
+export const PicturePick = z.object({
+  photoId: z
+    .string()
+    .regex(/^[\w-]{1,40}$/)
+    .nullable(),
+});
 export const SpotOther = z.object({ other: Id });
 /**
  * An Idea from a place search result (`ref`, e.g. "google:ChIJ…") or a pasted map link (`url`).

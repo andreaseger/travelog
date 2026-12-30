@@ -25,6 +25,7 @@ import io.a6.travelog.R
 import io.a6.travelog.data.Idea
 import io.a6.travelog.data.Leg
 import io.a6.travelog.data.Paths
+import io.a6.travelog.data.Plan
 import io.a6.travelog.data.Stop
 import io.a6.travelog.data.StopDetail
 import io.a6.travelog.data.TripDay
@@ -34,6 +35,7 @@ import io.a6.travelog.rules.dayText
 import io.a6.travelog.rules.destinationOf
 import io.a6.travelog.rules.freeNights
 import io.a6.travelog.rules.isInCity
+import io.a6.travelog.rules.pictureSearches
 import io.a6.travelog.rules.plural
 import io.a6.travelog.rules.rangeText
 import io.a6.travelog.rules.shownLocalName
@@ -184,7 +186,10 @@ private fun StopRow(
         line = false,
         meta = "${rangeText(stop.arriveDate, stop.departDate)} · ${plural(stop.nights, "night")}",
         onClick = onClick,
-        trailing = { Symbol(R.drawable.ic_chevron_right, tint = palette.muted, modifier = Modifier.padding(12.dp)) },
+        trailing = {
+            destination?.picture?.let { Thumb(scope.app, it) }
+            Symbol(R.drawable.ic_chevron_right, tint = palette.muted, modifier = Modifier.padding(12.dp))
+        },
     )
     Row(
         Modifier.padding(horizontal = Side, vertical = 8.dp),
@@ -246,11 +251,20 @@ fun StopScreen(
     var menu by rememberSaveable { mutableStateOf(false) }
     var deleting by rememberSaveable { mutableStateOf(false) }
     var openedId by rememberSaveable { mutableStateOf<String?>(null) }
+    val picture =
+        rememberPictureChange(
+            scope.app,
+            destination?.name.orEmpty(),
+            destination?.picture,
+            destination?.pictureSearches().orEmpty(),
+            listOf(Paths.trip(scope.tripId), Paths.TRIPS),
+        ) { Plan.setDestinationPicture(scope.tripId, stop.destinationId, it) }
     Column(Modifier.fillMaxSize()) {
         TopBar(scope.app, "${stop.number}  ${destination?.name.orEmpty()}", onBack) {
             IconAction(R.drawable.ic_more_horiz, "More for this Stop") { menu = true }
         }
         LazyColumn(Modifier.fillMaxSize()) {
+            if (picture.shown != null) item("picture") { picture.Cover() }
             item("dates") {
                 ListRow(
                     "${rangeText(stop.arriveDate, stop.departDate)} · ${plural(stop.nights, "night")}",
@@ -298,6 +312,10 @@ fun StopScreen(
                     leading = {
                         if (day.date == today) Text("Today", style = Type.small, color = palette.now)
                     },
+                    trailing =
+                        day.picture?.let {
+                            { Thumb(scope.app, it.picture, Modifier.padding(end = 12.dp), width = 48.dp) }
+                        },
                     onClick = { onDay(day.date) },
                 )
             }
@@ -314,7 +332,8 @@ fun StopScreen(
         IdeaSheet(scope, idea, { planner.choose(idea) }) { openedId = null }
     }
     if (nights) NightsSheet(scope, stop) { nights = false }
-    if (menu) StopMenu(scope, stop, { menu = false }) { deleting = true }
+    picture.Overlays()
+    if (menu) StopMenu(scope, stop, picture, { menu = false }) { deleting = true }
     DeleteStop(scope, stop.takeIf { deleting }) { deleting = false }
 }
 

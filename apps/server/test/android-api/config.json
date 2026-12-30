@@ -1,5 +1,6 @@
 [
   {
-    "suggestionsEnabled": true
+    "suggestionsEnabled": true,
+    "picturesEnabled": true
   }
 ]

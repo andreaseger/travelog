@@ -41,6 +41,7 @@ import { NextUpLine } from "./NextUpLine.tsx";
 import { PlaceCard } from "./PlaceCard.tsx";
 import { PlanList } from "./PlanList.tsx";
 import { useMyLocation } from "./useMyLocation.ts";
+import { useDayPicture } from "../pictures/useDayPicture.ts";
 import styles from "./Days.module.css";
 
 const YOU = "you";
@@ -77,6 +78,7 @@ export function Days({ ctx }: { ctx: DayContext }) {
   const { areas } = useNearness(tripId, overview);
   const actions = useDayActions(ctx, plan);
   const title = useDayTitle(ctx);
+  const picture = useDayPicture(ctx, plan, { size: "low", rounded: true });
 
   // The sheet stays as it is from day to day.
   const [detent, setDetent] = useState<SheetDetent>("half");
@@ -384,6 +386,7 @@ export function Days({ ctx }: { ctx: DayContext }) {
               plan={plan}
               ctx={ctx}
               title={title.line}
+              cover={picture.cover}
               actions={actions}
               next={next}
               large={detent === "full"}
@@ -526,6 +529,7 @@ export function Days({ ctx }: { ctx: DayContext }) {
                             title.item.onSelect();
                           },
                         },
+                        ...picture.item,
                         {
                           id: "times",
                           label: "Start and end of the day",

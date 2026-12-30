@@ -79,6 +79,16 @@
   gap: 6px;
   min-width: 0;
 }
+/* A picture stands between the number and the text, which keeps the marks in their column. */
+.stop:has(> [data-picture]) {
+  grid-template-columns: 26px auto minmax(0, 1fr);
+}
+.stop:has(> [data-picture]) > .lines {
+  grid-column: 3;
+}
+.stop > [data-picture] {
+  margin-top: 2px;
+}
 .titleLine {
   display: flex;
   flex-wrap: wrap;

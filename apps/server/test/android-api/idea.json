@@ -55,7 +55,16 @@
       "date": "2025-04-12"
     },
     "ownNotes": "At night",
-    "ownDurationMin": 30
+    "ownDurationMin": 30,
+    "picture": {
+      "id": "osaka-canal",
+      "url": "https://images.unsplash.com/photo-1?ixid=made-up",
+      "page": "https://unsplash.com/photos/osaka-canal",
+      "color": "#7a4b8c",
+      "alt": "A drawing for osaka dotonbori",
+      "photographer": "Mina Example",
+      "photographerUrl": "https://unsplash.com/@mina-example"
+    }
   },
   {
     "id": "id-1",
@@ -77,6 +86,7 @@
     "spotId": "id-11",
     "visited": null,
     "ownNotes": null,
-    "ownDurationMin": null
+    "ownDurationMin": null,
+    "picture": null
   }
 ]

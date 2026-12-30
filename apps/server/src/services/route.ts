@@ -530,6 +530,7 @@ export function moveDayPlans(
       patchRow(q, ctx, tripId, "dayPlan", schema.dayPlan, there, {
         startTime: there.startTime ?? day.startTime,
         endTime: there.endTime ?? day.endTime,
+        picture: there.picture ?? day.picture,
         title: [...new Set([there.title, day.title])].filter(Boolean).join(" / ") || null,
         notes: [there.notes, day.notes].filter(Boolean).join("\n\n"),
       }),

@@ -38,6 +38,7 @@ const SHARED = [
   "address",
   "notes",
   "links",
+  "picture",
 ] as const satisfies readonly (keyof Spot)[];
 const OWN = ["destinationId", "priority", "hiddenAt", "ownNotes", "ownDurationMin"] as const;
 
@@ -164,6 +165,7 @@ export function joinSpot(q: Q, spot: Spot, values: Partial<SpotValues>) {
     ...(spot.address === null && values.address ? { address: values.address } : {}),
     ...(notes && !spot.notes.trim() ? { notes } : {}),
     ...(links.length > spot.links.length ? { links } : {}),
+    ...(spot.picture === null && values.picture ? { picture: values.picture } : {}),
   };
   if (Object.keys(patch).length) q.update(schema.spot).set(patch).where(eq(schema.spot.id, spot.id)).run();
   return {

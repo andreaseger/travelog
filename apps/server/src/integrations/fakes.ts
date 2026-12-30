@@ -16,6 +16,7 @@ import {
   type PaperlessDocument,
   type PaperlessTag,
   type PaperlessTask,
+  type PictureProvider,
   type PlaceDetails,
   type PlaceKind,
   type PlaceProvider,
@@ -512,4 +513,40 @@ function fakePdf(title: string, text: string, pages: number): Uint8Array {
   pdf += offsets.map((at) => `${String(at).padStart(10, "0")} 00000 n \n`).join("");
   pdf += `trailer<</Size ${objects.length + 1}/Root 1 0 R>>\nstartxref\n${xref}\n%%EOF\n`;
   return new TextEncoder().encode(pdf);
+}
+
+/** What stands in for a made-up photo; the server has it at /api/test/pictures/:id. */
+export const drawing = (color: string) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800"><rect width="1200" height="800" fill="${color}"/><circle cx="820" cy="260" r="110" fill="#fff" opacity=".7"/><path d="M0 800V560l320-220 260 200 220-140 400 260v140z" opacity=".35"/></svg>`;
+
+/** Made-up photos; every search finds those with one of its words, "Nowhere" finds none. */
+export const E2E_PICTURES = [
+  { id: "osaka-canal", words: "osaka dotonbori", color: "#7a4b8c", photographer: "Mina Example" },
+  { id: "osaka-castle", words: "osaka castle", color: "#4b7a5a", photographer: "Jo Sample" },
+  { id: "seoul-palace", words: "seoul", color: "#8c5a4b", photographer: "Kim Sample" },
+  { id: "kyoto-gates", words: "kyoto fushimi", color: "#b8542a", photographer: "Mina Example" },
+];
+
+export function fakePictures(origin: string, photos = E2E_PICTURES): PictureProvider & { picks: string[] } {
+  const all = photos.map(({ words, ...photo }) => ({
+    words: words.split(" "),
+    picture: {
+      ...photo,
+      url: `${origin}/api/test/pictures/${photo.id}?ixid=made-up`,
+      page: `https://unsplash.com/photos/${photo.id}`,
+      alt: `A drawing for ${words}`,
+      photographerUrl: `https://unsplash.com/@${photo.photographer.toLowerCase().replace(" ", "-")}`,
+      reportTo: photo.id,
+    },
+  }));
+  const picks: string[] = [];
+  return {
+    picks,
+    async search(text) {
+      const asked = text.toLowerCase().split(/\s+/);
+      return all.filter(({ words }) => words.some((w) => asked.includes(w))).map((p) => p.picture);
+    },
+    photo: async (id) => all.find((p) => p.picture.id === id)?.picture ?? null,
+    picked: async ({ reportTo }) => void picks.push(reportTo),
+  };
 }

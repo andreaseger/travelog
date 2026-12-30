@@ -32,7 +32,16 @@
         "dates": ["2025-04-12"]
       }
     ],
-    "maybeSame": ["id-2"]
+    "maybeSame": ["id-2"],
+    "picture": {
+      "id": "osaka-canal",
+      "url": "https://images.unsplash.com/photo-1?ixid=made-up",
+      "page": "https://unsplash.com/photos/osaka-canal",
+      "color": "#7a4b8c",
+      "alt": "A drawing for osaka dotonbori",
+      "photographer": "Mina Example",
+      "photographerUrl": "https://unsplash.com/@mina-example"
+    }
   },
   {
     "id": "id-2",
@@ -55,7 +64,8 @@
     },
     "visited": null,
     "trips": [],
-    "maybeSame": ["id-1"]
+    "maybeSame": ["id-1"],
+    "picture": null
   },
   {
     "id": "id-3",
@@ -73,6 +83,15 @@
     "city": null,
     "visited": null,
     "trips": [],
-    "maybeSame": []
+    "maybeSame": [],
+    "picture": {
+      "id": "osaka-canal",
+      "url": "https://images.unsplash.com/photo-1?ixid=made-up",
+      "page": "https://unsplash.com/photos/osaka-canal",
+      "color": null,
+      "alt": null,
+      "photographer": "Mina Example",
+      "photographerUrl": "https://unsplash.com/@mina-example"
+    }
   }
 ]

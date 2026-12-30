@@ -16,6 +16,7 @@ const destination = (id: string, name: string, localName: string | null = null, 
   reachKm: 130,
   currency: "EUR",
   travelMode: "transit" as const,
+  picture: null,
   own: { reachKm: null, currency: null, travelMode: null },
 });
 const stop = (number: number, destinationId: string) => ({

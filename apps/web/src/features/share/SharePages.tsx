@@ -22,6 +22,7 @@ import {
   type SharedTrip,
 } from "../../data/share.ts";
 import { HopLine, RideRow, SegmentIcon } from "../day/DayPlanList.tsx";
+import { Cover, Thumb } from "../pictures/Picture.tsx";
 import { formatDate, formatDuration, plural } from "../route/format.ts";
 import { destinationOf, SharedRoute, stopName, stopOf, useTripFonts } from "./SharedRoute.tsx";
 import { SharedDayMap, SharedRouteMap } from "./ShareMap.tsx";
@@ -101,6 +102,7 @@ export function SharedTripPage({ token }: { token: string }) {
   return (
     <ShareShell title={trip.trip.name} map={<SharedRouteMap trip={trip} />}>
       <section className={styles.section} aria-labelledby="share-route">
+        {trip.trip.picture && <Cover picture={trip.trip.picture} rounded />}
         <div>
           <h1>{trip.trip.name}</h1>
           <p className={styles.muted}>
@@ -143,7 +145,12 @@ export function SharedTripPage({ token }: { token: string }) {
                   day.isTravelDay && "Travel Day",
                   outingsText(trip, day.date),
                 ])}
-                trailing={<Icon name="chevron_right" size={20} />}
+                trailing={
+                  <>
+                    <Thumb picture={day.picture} size="small" />
+                    <Icon name="chevron_right" size={20} />
+                  </>
+                }
               />
             </li>
           ))}
@@ -263,6 +270,7 @@ export function SharedDayPage({ token, date }: { token: string; date: string }) 
   const index = trip.days.findIndex((d) => d.date === date);
   const previous = trip.days[index - 1];
   const next = trip.days[index + 1];
+  const picture = trip.days[index]?.picture;
   const visits = plan.items.filter((i) => i.kind === "visit").length;
   const stopAt = stopsOfItems(trip, plan);
   return (
@@ -281,6 +289,7 @@ export function SharedDayPage({ token, date }: { token: string; date: string }) 
           <Icon name="arrow_back" size={20} />
           Route and all days
         </Link>
+        {picture && <Cover picture={picture} rounded />}
         <div>
           <h1 id="share-day">
             {plan.dayNumber ? `Day ${plan.dayNumber} · ` : ""}

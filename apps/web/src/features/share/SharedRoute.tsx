@@ -3,6 +3,7 @@ import { Icon, PlaceName, Separated } from "../../components/index.ts";
 import type { SharedTrip } from "../../data/share.ts";
 import { useScriptFonts } from "../../design/fonts.ts";
 import { font } from "../../design/tokens.ts";
+import { Thumb } from "../pictures/Picture.tsx";
 import { formatDate, formatDateRange, formatDuration } from "../route/format.ts";
 import { LegMark, ModeIcons, Nights, Times } from "../route/RouteTimeline.tsx";
 import rows from "../route/RouteTimeline.module.css";
@@ -154,6 +155,7 @@ export function SharedRoute({ trip }: { trip: SharedTrip }) {
           <span className={styles.srOnly}>Stop </span>
           {stop.number}
         </span>
+        <Thumb picture={destinationOf(trip, stop.destinationId)?.picture} />
         <div className={rows.lines}>
           <div className={rows.titleLine}>
             <span className={rows.name}>

@@ -11,6 +11,7 @@ export * from "./hours.ts";
 export * from "./modes.ts";
 export * from "./money.ts";
 export * from "./nearness.ts";
+export * from "./pictures.ts";
 export * from "./reorder.ts";
 export * from "./resize.ts";
 export * from "./rides.ts";

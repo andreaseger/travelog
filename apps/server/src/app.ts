@@ -15,6 +15,7 @@ import { idempotency, permission, tripMember } from "./routes/middleware.ts";
 import { documentRoutes, paperlessRoutes } from "./routes/documents.ts";
 import { androidRoutes } from "./routes/android.ts";
 import { ideaRoutes } from "./routes/ideas.ts";
+import { pictureRoutes, tripPictureRoutes } from "./routes/pictures.ts";
 import { placeIdeaRoutes, placeRoutes } from "./routes/places.ts";
 import { planRoutes } from "./routes/plan.ts";
 import { routeRoutes } from "./routes/route.ts";
@@ -23,6 +24,7 @@ import { shareRoutes, sharingRoutes } from "./routes/sharing.ts";
 import { tripRoutes } from "./routes/trips.ts";
 import { type AppUpdate, createAppUpdate } from "./services/app-update.ts";
 import { cachedGuides } from "./services/guide-cache.ts";
+import { rememberedPictures } from "./services/pictures.ts";
 import { cachedPlaces } from "./services/place-cache.ts";
 import { withGuidePlaces } from "./services/suggestions.ts";
 import { cachedTransitLines } from "./services/transit-cache.ts";
@@ -66,6 +68,7 @@ export function createApp(deps: AppDeps) {
     guides: null,
     paperless: null,
     appReleases: null,
+    pictures: null,
     fetch,
     ...deps.integrations,
   };
@@ -75,6 +78,7 @@ export function createApp(deps: AppDeps) {
   if (integrations.places && guides) integrations.places = withGuidePlaces(integrations.places, guides);
   if (integrations.places) integrations.places = cachedPlaces(deps.db, integrations.places);
   if (integrations.transit) integrations.transit = cachedTransitLines(deps.db, integrations.transit);
+  if (integrations.pictures) integrations.pictures = rememberedPictures(integrations.pictures);
   setCityList(deps.config.CITIES_PATH);
   const { paperless } = integrations;
   const documents = paperless && createDocuments({ db: deps.db, config: deps.config, paperless });
@@ -164,6 +168,8 @@ export function createApp(deps: AppDeps) {
         placesEnabled: integrations.places !== null,
         /** The travel guide can be asked for Ideas; they are looked up like places. */
         suggestionsEnabled: integrations.places !== null && integrations.guides !== null,
+        /** There are pictures to look for (GET /pictures). */
+        picturesEnabled: integrations.pictures !== null,
         /** Google can be asked for places that open data misses. */
         googlePlaces: integrations.places !== null && !!deps.config.GOOGLE_SERVER_API_KEY,
         /** Where an agent connects, or null when MCP is off (BASE_URL isn't https or localhost). */
@@ -184,6 +190,8 @@ export function createApp(deps: AppDeps) {
     .route("/defaults", defaultsRoutes)
     .use("/ideas/*", requireAuth, permission, idempotency)
     .route("/ideas", ideaRoutes)
+    .use("/pictures/*", requireAuth)
+    .route("/pictures", pictureRoutes)
     .use("/rates/*", requireAuth)
     .route("/rates", ratesRoutes)
     .use("/documents/*", requireAuth)
@@ -197,6 +205,7 @@ export function createApp(deps: AppDeps) {
     .route("/trips", tripRoutes)
     .route("/trips/:tripId", routeRoutes)
     .route("/trips/:tripId", planRoutes)
+    .route("/trips/:tripId", tripPictureRoutes)
     .route("/trips/:tripId", placeIdeaRoutes)
     .route("/trips/:tripId", sharingRoutes)
     .route("/trips/:tripId", documentRoutes)

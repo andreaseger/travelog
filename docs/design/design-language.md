@@ -170,6 +170,13 @@ No night bar. Tabs: Days, Route, Ideas, Inbox, More, each an icon with its word,
 - **Next up (phone):** on the full sheet "Next up" and the time in blue, large, the name in Heading 1, the local script below, how to get there, then Navigate (primary), Show driver, the done box, ···. On the half sheet the time is in the first line and the name in Title, so the rest of the day is in sight.
 - **Show driver:** ink on ground, no colour, the local name as large as it fits.
 
+### Pictures
+
+- **Large** at the top of what it shows, from edge to edge above the heading: 168 px high, 120 where the page is about more than looking. The credit stands on it at the bottom left, 12 px in white on a black shade, the same in the dark; the button to change it at the top right on ground.
+- **Small** in the lists of Trips, Stops and days: 72 × 48, 48 × 48 for a day, 112 × 72 for a Trip on the desktop. No credit there; it is one tap away. Never in the rows of Visits or Ideas.
+- **Its own colour stands in** until it is there, or without a connection. No shimmer, no placeholder drawing, and nothing at all where no Picture was picked.
+- Pictures are the one place with colours of their own. Nothing else takes a colour from them, and no words of ours stand on them.
+
 ### The Route list
 
 - A Stop: its number (18 px, muted), name, dates at the right; below, its night blocks and the number of nights with a moon; then its Stay with its mark.

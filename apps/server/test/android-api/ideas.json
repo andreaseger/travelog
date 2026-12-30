@@ -25,7 +25,16 @@
     "spotId": "id-10",
     "visited": null,
     "ownNotes": null,
-    "ownDurationMin": null
+    "ownDurationMin": null,
+    "picture": {
+      "id": "osaka-canal",
+      "url": "https://images.unsplash.com/photo-1?ixid=made-up",
+      "page": "https://unsplash.com/photos/osaka-canal",
+      "color": "#7a4b8c",
+      "alt": "A drawing for osaka dotonbori",
+      "photographer": "Mina Example",
+      "photographerUrl": "https://unsplash.com/@mina-example"
+    }
   },
   {
     "id": "id-2",
@@ -90,7 +99,8 @@
       "date": "2025-04-12"
     },
     "ownNotes": "Only the garden",
-    "ownDurationMin": 45
+    "ownDurationMin": 45,
+    "picture": null
   },
   {
     "id": "id-4",
@@ -118,6 +128,15 @@
     "spotId": "id-12",
     "visited": null,
     "ownNotes": null,
-    "ownDurationMin": null
+    "ownDurationMin": null,
+    "picture": {
+      "id": "osaka-canal",
+      "url": "https://images.unsplash.com/photo-1?ixid=made-up",
+      "page": "https://unsplash.com/photos/osaka-canal",
+      "color": null,
+      "alt": null,
+      "photographer": "Mina Example",
+      "photographerUrl": "https://unsplash.com/@mina-example"
+    }
   }
 ]

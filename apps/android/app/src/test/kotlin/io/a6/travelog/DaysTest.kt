@@ -181,7 +181,7 @@ class DaysTest {
     }
 
     private val example =
-        Json.decodeFromString<List<Overview>>(checkNotNull(javaClass.getResource("/trip.json")).readText()).single()
+        Json.decodeFromString<List<Overview>>(checkNotNull(javaClass.getResource("/trip.json")).readText()).first()
 
     private fun trip(reachKm: Int): Overview {
         val cities =

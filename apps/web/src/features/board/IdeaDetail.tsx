@@ -15,6 +15,7 @@ import {
 } from "../../components/index.ts";
 import { allIdeasQuery } from "../../data/allIdeas.ts";
 import type { Idea, Visit } from "../../data/board.ts";
+import type { Overview } from "../../data/trip.ts";
 import { placeSourceName, usePlaceDetails } from "../../data/places.ts";
 import { ideaCategoryIcons } from "../../design/tokens.ts";
 import { useMapLinks } from "../../lib/mapApp.ts";
@@ -23,12 +24,14 @@ import { categoryLabels, formatDuration, hasPlace, shortDate, type BoardDay } fr
 import { formatLongDate } from "../route/format.ts";
 import { DocumentsSection } from "../documents/DocumentsSection.tsx";
 import { GuideCredit } from "../suggestions/GuideCredit.tsx";
+import { useIdeaPicture } from "../pictures/useIdeaPicture.ts";
 import { OpeningHours, useLoadHours } from "../OpeningHours.tsx";
 import type { LocalNow } from "../tripClock.ts";
 import styles from "./Board.module.css";
 
 export type IdeaDetailProps = {
   tripId: string;
+  overview: Overview;
   idea: Idea;
   /** Its local name, if the Trip shows it. */
   local: LocalName | undefined;
@@ -58,6 +61,7 @@ export const bareLink = (url: string) => url.replace(/^https?:\/\/(www\.)?/, "")
 /** Everything about one Idea, with "Put it on a day" and the way into the map app. */
 export function IdeaDetail({
   tripId,
+  overview,
   idea,
   local,
   where,
@@ -74,6 +78,7 @@ export function IdeaDetail({
   const maps = useMapLinks();
   const underWay = days.some((d) => d.date <= now.date) && days.some((d) => d.date >= now.date);
   useLoadHours(tripId, idea);
+  const picture = useIdeaPicture(tripId, overview, idea);
   const everywhere = useQuery(allIdeasQuery).data?.find((i) => i.id === idea.spotId);
   const others = (everywhere?.trips ?? []).filter(
     (t) => t.tripId !== tripId && t.tripId !== idea.visited?.tripId && !t.hidden,
@@ -85,6 +90,7 @@ export function IdeaDetail({
   const links = [...(website ? [website] : []), ...idea.links];
   return (
     <Details>
+      {picture.cover}
       <DetailHead
         icon={ideaCategoryIcons[idea.category]}
         kind={separated(["Idea", categoryLabels[idea.category]])}
@@ -92,6 +98,7 @@ export function IdeaDetail({
         local={local}
         actions={
           <>
+            {picture.find}
             <IconButton icon="edit" label="Edit" onClick={onEdit} />
             <IconButton icon="visibility_off" label="Hide on this Trip" onClick={onHide} />
           </>

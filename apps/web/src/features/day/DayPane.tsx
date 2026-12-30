@@ -11,6 +11,7 @@ import { DayMissing } from "./DayMissing.tsx";
 import { DayPlanList, DayTotals, dayInShort } from "./DayPlanList.tsx";
 import { DayHeading } from "./DayHeading.tsx";
 import { useDayTitle } from "./DayTitle.tsx";
+import { useDayPicture } from "../pictures/useDayPicture.ts";
 import { formatDuration } from "./plan.ts";
 import type { DayActions } from "./useDayActions.tsx";
 import styles from "./day.module.css";
@@ -79,6 +80,7 @@ export function DayPane({
   const plan = query.data;
   const { date } = ctx;
   const title = useDayTitle(ctx);
+  const picture = useDayPicture(ctx, plan);
 
   const onDragOver = (event: DragEvent) => {
     if (!onDropIdea || !event.dataTransfer.types.includes(IDEA_TYPE)) return;
@@ -105,6 +107,7 @@ export function DayPane({
       onDragLeave={() => setDropping(false)}
       onDrop={onDrop}
     >
+      <div className={styles.cover}>{picture.cover}</div>
       <header className={styles.head}>
         {ctx.stop && ctx.destination ? (
           <Link {...stopLink(ctx.tripId, ctx.overview, ctx.stop.id, null)} className={styles.where}>
@@ -120,6 +123,7 @@ export function DayPane({
               label="Actions for this day"
               items={[
                 title.item,
+                ...picture.item,
                 {
                   id: "times",
                   label: times ? "Close start and end" : "Start and end of the day",

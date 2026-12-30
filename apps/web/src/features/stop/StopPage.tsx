@@ -5,6 +5,7 @@ import {
   CategoryIcon,
   EmptyState,
   Icon,
+  Button,
   IconButton,
   Loading,
   PlaceName,
@@ -55,6 +56,8 @@ import {
 } from "../nearness.ts";
 import { formatDateRange, plural } from "../route/format.ts";
 import { mapFallback } from "../route/RouteMap.tsx";
+import { Thumb } from "../pictures/Picture.tsx";
+import { useDestinationPicture } from "../pictures/useDestinationPicture.ts";
 import { StopSettings } from "../settings/StopSettings.tsx";
 import { StayPanel, stayTitle, stopOfStay, type OpenStay } from "../route/StayPanel.tsx";
 import { StopStays } from "../route/StopStays.tsx";
@@ -111,6 +114,7 @@ export function StopPage({
   const detailQuery = useDestination(tripId, destination.id);
   const { query: ideasQuery, ideas, areas, outings } = useNearness(tripId, overview);
   const setOwn = useSetStopSettings(tripId);
+  const picture = useDestinationPicture(tripId, destination);
 
   // On All there is no Day Plan: the context then only serves names and languages.
   const ctx = dayContext(tripId, day ?? days[0]?.date ?? overview.trip.startDate, overview, stop.id);
@@ -342,34 +346,48 @@ export function StopPage({
           }}
         />
       ) : (
-        <header className={styles.head}>
-          {!isPhone && (
-            <h1 className={styles.title}>
-              <span className={styles.number}>{stop.number}</span>{" "}
-              <PlaceName name={destination.name} local={destinationLocalName(overview, destination)} />
-            </h1>
-          )}
-          <p className={styles.headMeta}>
-            <Separated
-              parts={[
-                formatDateRange(stop.arriveDate, stop.departDate),
-                plural(stop.nights, "night"),
-                whichStop(overview.stops, stop),
-                stop.stays.length === 0 && "No Stay yet",
-                ...dayTrips.map(({ outing, date }) => (
-                  <span key={date + outing.area.key}>
-                    {outingKind(outing.kind)}{" "}
-                    <Link {...scopeLink(date)} aria-label={outingWords(outing)}>
-                      {outing.area.name}
-                    </Link>
-                  </span>
-                )),
-              ]}
-            />
-          </p>
-          <div className={styles.search}>{search}</div>
-          <SuggestIdeas tripId={tripId} destination={destination} />
-        </header>
+        <>
+          <div className={styles.cover}>{picture.cover}</div>
+          <header className={styles.head}>
+            {!isPhone && (
+              <div className={styles.titleLine}>
+                <h1 className={styles.title}>
+                  <span className={styles.number}>{stop.number}</span>{" "}
+                  <PlaceName name={destination.name} local={destinationLocalName(overview, destination)} />
+                </h1>
+                {picture.find}
+              </div>
+            )}
+            <p className={styles.headMeta}>
+              <Separated
+                parts={[
+                  formatDateRange(stop.arriveDate, stop.departDate),
+                  plural(stop.nights, "night"),
+                  whichStop(overview.stops, stop),
+                  stop.stays.length === 0 && "No Stay yet",
+                  ...dayTrips.map(({ outing, date }) => (
+                    <span key={date + outing.area.key}>
+                      {outingKind(outing.kind)}{" "}
+                      <Link {...scopeLink(date)} aria-label={outingWords(outing)}>
+                        {outing.area.name}
+                      </Link>
+                    </span>
+                  )),
+                ]}
+              />
+            </p>
+            <div className={styles.search}>{search}</div>
+            <div className={styles.more}>
+              <SuggestIdeas tripId={tripId} destination={destination} />
+              {/* The phone names the Stop in its bar, so there is no heading to put the icon beside. */}
+              {isPhone && picture.find && (
+                <Button variant="text" icon="image" onClick={picture.open!}>
+                  Find a picture
+                </Button>
+              )}
+            </div>
+          </header>
+        </>
       )}
       {via.map(({ stopover, ideas }) => {
         const open = ideas.filter((i) => !i.visits.length);
@@ -759,6 +777,7 @@ function DayInShort({
           </span>
           {day.title && <span className={styles.dayTitle}>{day.title}</span>}
         </span>
+        <Thumb picture={day.picture} size="small" />
         <Icon name="chevron_right" size={20} />
       </Link>
       {visits.length > 0 && (

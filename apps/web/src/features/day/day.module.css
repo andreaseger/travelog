@@ -58,6 +58,13 @@
     padding-top: 0;
   }
 }
+/* A picture reaches the edges of the pane. */
+.cover {
+  margin: 0 calc(-1 * var(--pane-pad));
+}
+.cover:not(:empty) + .head {
+  padding-top: var(--space-3);
+}
 /* The Stop the day is in, above its date. */
 .where {
   align-self: flex-start;

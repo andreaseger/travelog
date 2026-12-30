@@ -8,6 +8,7 @@ import {
   legRuns,
   nightsOf,
   runsStatus,
+  shownPicture,
   sortStops,
 } from "@travelog/domain/rules";
 import type { MemberRole } from "@travelog/domain/schema";
@@ -16,6 +17,7 @@ import type { Principal } from "../auth/principal.ts";
 import { type Ctx, DomainError, must, notFound, type Q, recordSnapshot } from "./core.ts";
 import type { In, TripCreate } from "./inputs.ts";
 import { areasOf, outingsOf } from "./nearness.ts";
+import { dayPictures, stopPictures } from "./pictures.ts";
 import {
   allTripsSettings,
   ownOfDestination,
@@ -82,8 +84,30 @@ export function listTripsWithStops(ctx: Ctx) {
     .innerJoin(schema.stop, eq(schema.stop.id, schema.stay.stopId))
     .where(inArray(schema.stop.tripId, ids))
     .all();
+  const own = new Map(
+    ctx.db
+      .select({ id: schema.trip.id, picture: schema.trip.picture })
+      .from(schema.trip)
+      .where(inArray(schema.trip.id, ids))
+      .all()
+      .map((t) => [t.id, t.picture]),
+  );
+  const destinations = ctx.db
+    .select({
+      id: schema.destination.id,
+      name: schema.destination.name,
+      picture: schema.destination.picture,
+    })
+    .from(schema.destination)
+    .where(inArray(schema.destination.tripId, ids))
+    .all();
   return trips.map((trip) => ({
     ...trip,
+    /** Its own, or that of its first Stop with one. */
+    picture: shownPicture(
+      own.get(trip.id),
+      stopPictures(sortStops(stops.filter((s) => s.tripId === trip.id)), destinations),
+    ),
     stops: sortStops(stops.filter((s) => s.tripId === trip.id)).map(({ id, arriveDate, departDate }) => ({
       id,
       arriveDate,
@@ -368,10 +392,15 @@ export function tripOverview(ctx: Ctx, tripId: string, role: MemberRole) {
       .map((r) => [r.date, Number(r.n)]),
   );
   const titles = dayTitles(ctx.db, tripId);
+  const pictures = dayPictures(ctx.db, tripId);
   const areas = areasOf(ctx.db, route);
   const stopovers = outingsOf(ctx.db, route, areas).byLeg;
   return {
-    trip: tripFields(trip),
+    trip: {
+      ...tripFields(trip),
+      /** Its own, or that of its first Stop with one. */
+      picture: shownPicture(trip.picture, stopPictures(route.stops, route.destinations)),
+    },
     /** What all Trips and this one set themselves; the Trip above has the values that apply. */
     settings: route.settings,
     /** Local names and a currency to offer for a country new to the Trip, or null. */
@@ -390,6 +419,7 @@ export function tripOverview(ctx: Ctx, tripId: string, role: MemberRole) {
       reachKm: d.reachKm,
       currency: d.currency,
       travelMode: d.travelMode,
+      picture: d.picture,
       own: d.own,
     })),
     stops: route.stops.map((s, i) => ({
@@ -472,6 +502,8 @@ export function tripOverview(ctx: Ctx, tripId: string, role: MemberRole) {
       date,
       dayNumber,
       title: titles.get(date) ?? null,
+      /** Its own, or that of its first Visit with one. */
+      picture: pictures.get(date) ?? null,
       stopIds,
       isTravelDay,
       isHome,

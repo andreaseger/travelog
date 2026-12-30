@@ -407,7 +407,9 @@ fun DaysScreen(
     }
     day.plan?.let { actions.Overlays(it) }
     planner.Overlays()
-    if (menu) DaySheet(scope, date) { menu = false }
+    val picture = rememberDayPicture(scope, day)
+    picture.Overlays()
+    if (menu) DaySheet(scope, date, picture) { menu = false }
     if (choosing) {
         AllDays(scope, date, { choosing = false }) {
             choosing = false

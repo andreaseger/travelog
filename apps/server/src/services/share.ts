@@ -1,9 +1,10 @@
 import { schema } from "@travelog/domain/db";
-import { nightsOf, outingText } from "@travelog/domain/rules";
+import { nightsOf, outingText, shownPicture } from "@travelog/domain/rules";
 import { and, asc, eq, isNotNull } from "drizzle-orm";
 import { type Ctx, notFound } from "./core.ts";
 import { getDayPlan } from "./days.ts";
 import { outingsOf } from "./nearness.ts";
+import { dayPictures, stopPictures } from "./pictures.ts";
 import { shownNames } from "./settings.ts";
 import { dayTitles, legView, loadRoute, routeDays } from "./trips.ts";
 
@@ -87,6 +88,7 @@ export function sharedOverview(ctx: Pick<Ctx, "db">, tripId: string) {
     .all();
   const days = routeDays(route);
   const titles = dayTitles(ctx.db, tripId);
+  const pictures = dayPictures(ctx.db, tripId);
   const { byDate: outings, byLeg: stopovers } = outingsOf(ctx.db, route);
   return {
     trip: {
@@ -95,6 +97,7 @@ export function sharedOverview(ctx: Pick<Ctx, "db">, tripId: string) {
       endDate: trip.endDate,
       homeName: trip.homeName,
       homeTimeZone: trip.homeTimeZone,
+      picture: shownPicture(trip.picture, stopPictures(route.stops, route.destinations)),
     },
     destinations: route.destinations.map((d) => ({
       id: d.id,
@@ -105,6 +108,7 @@ export function sharedOverview(ctx: Pick<Ctx, "db">, tripId: string) {
       lat: d.lat,
       lng: d.lng,
       timeZone: d.timeZone,
+      picture: d.picture,
     })),
     stops: route.stops.map((s, i) => ({
       id: s.id,
@@ -155,6 +159,7 @@ export function sharedOverview(ctx: Pick<Ctx, "db">, tripId: string) {
       date,
       dayNumber,
       title: titles.get(date) ?? null,
+      picture: pictures.get(date) ?? null,
       stopIds,
       isTravelDay,
       isHome,
@@ -224,6 +229,7 @@ export function sharedDayPlan(ctx: Pick<Ctx, "db">, tripId: string, date: string
                     lat: entry.idea.lat,
                     lng: entry.idea.lng,
                     durationMin: entry.idea.durationMin,
+                    picture: entry.idea.picture,
                   }
                 : null,
             },

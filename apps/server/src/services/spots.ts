@@ -111,7 +111,7 @@ const ideasOf = (q: Q, spotId: string): Idea[] =>
   q.select().from(schema.idea).where(eq(schema.idea.spotId, spotId)).all();
 
 /** Changes an Idea on every Trip; each has it in its history. */
-export function updateSpot(ctx: Ctx, id: string, patch: In<typeof SpotPatch>) {
+export function updateSpot(ctx: Ctx, id: string, patch: In<typeof SpotPatch> & Pick<SpotValues, "picture">) {
   ctx.db.transaction((tx) => {
     const before = getSpot(tx, id);
     const changed = changedFields<Record<string, unknown>>(before, patch) as Partial<SpotValues>;
